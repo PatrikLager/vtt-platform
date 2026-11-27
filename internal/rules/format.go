@@ -319,11 +319,13 @@ type Form struct {
 	Properties             []string
 }
 
-// Place is where a sheet holds references to entries of the forms it lists,
-// each entry once unless Copies, in one of States when it names any (VTT-1015).
+// Place is where a sheet holds references to abilities when Abilities, else to
+// entries of the forms it lists, each once unless Copies, in one of States when
+// it names any (VTT-1015, VTT-1076).
 type Place struct {
 	Key, Name, Description string
 	Forms                  []string
+	Abilities              bool
 	Copies                 bool
 	States                 []string
 }

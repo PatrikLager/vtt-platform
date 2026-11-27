@@ -131,7 +131,7 @@ func qaRF2Want(t *testing.T, f *rules.SheetFault, id string, want, not []string)
 	}
 }
 
-// VTT-1037.
+// VTT-1080.
 func TestQARF2EachFaultAlone(t *testing.T) {
 	rs := qaRF2Load(t, qaRF2PlacesOne)
 	cases := []struct {
@@ -158,7 +158,7 @@ func TestQARF2EachFaultAlone(t *testing.T) {
 	}
 }
 
-// VTT-1037, VTT-1038.
+// VTT-1080, VTT-1038.
 func TestQARF2FittingReferencesAnswerNil(t *testing.T) {
 	rs := qaRF2Load(t, qaRF2PlacesOne)
 	fits := map[string]*vttv1.Reference{
@@ -182,7 +182,7 @@ func TestQARF2FittingReferencesAnswerNil(t *testing.T) {
 	}
 }
 
-// VTT-1037.
+// VTT-1080.
 func TestQARF2FaultPairsInOneReference(t *testing.T) {
 	one := qaRF2Load(t, qaRF2PlacesOne)
 	three := qaRF2Load(t, qaRF2PlacesThree)
@@ -222,7 +222,7 @@ func TestQARF2FaultPairsInOneReference(t *testing.T) {
 	}
 }
 
-// VTT-1037.
+// VTT-1080.
 func TestQARF2FaultsAcrossReferencesInByteOrder(t *testing.T) {
 	rs := qaRF2Load(t, qaRF2PlacesOne)
 	cases := []struct {
@@ -377,7 +377,7 @@ func TestQARF2FitFaultBeforeCopiesFault(t *testing.T) {
 	}
 }
 
-// VTT-1037, VTT-1038.
+// VTT-1080, VTT-1038.
 func TestQARF2CommittedFixturePlaces(t *testing.T) {
 	rs, err := rules.Load(filepath.Join("testdata", "valid"))
 	if err != nil {
@@ -392,6 +392,12 @@ func TestQARF2CommittedFixturePlaces(t *testing.T) {
 		for id, e := range rs.Catalogue {
 			if len(p.Forms) > 0 && e.Form == p.Forms[0] {
 				entry = id
+			}
+		}
+		if p.Abilities {
+			for id := range rs.Compiled {
+				entry = id
+				break
 			}
 		}
 		if entry == "" {
@@ -413,7 +419,7 @@ func TestQARF2CommittedFixturePlaces(t *testing.T) {
 		if !p.Copies {
 			qaRF2Want(t, f, "b", []string{entry}, nil)
 		}
-		wrong := "november"
+		wrong := "papa"
 		if state != "" {
 			wrong = ""
 		}

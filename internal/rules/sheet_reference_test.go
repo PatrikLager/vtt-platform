@@ -50,7 +50,7 @@ func expectReferenceFault(t *testing.T, got, want *rules.SheetFault) {
 	}
 }
 
-// VTT-1037
+// VTT-1080
 func TestReferenceFaultReadsAReferenceAgainstTheCatalogueAndItsPlace(t *testing.T) {
 	cases := []struct {
 		name string
@@ -101,7 +101,7 @@ func runSheetReferenceCases(t *testing.T, cases []sheetReferenceCase) {
 	}
 }
 
-// VTT-1037
+// VTT-1080
 func TestSheetReferenceFaultAnswersTheFirstReferenceThatDoesNotFitInByteOrder(t *testing.T) {
 	runSheetReferenceCases(t, []sheetReferenceCase{
 		{name: "a sheet holding none fits"},

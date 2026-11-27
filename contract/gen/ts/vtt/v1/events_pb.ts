@@ -294,8 +294,8 @@ export type Actor = Message<"vtt.v1.Actor"> & {
   abilityIds: string[];
 
   /**
-   * The sheet's references to catalogue entries, keyed by the reference's id;
-   * SPEC-028.
+   * The sheet's references to catalogue entries and abilities, keyed by the
+   * reference's id; SPEC-028.
    *
    * @generated from field: map<string, vtt.v1.Reference> references = 11;
    */
@@ -310,13 +310,16 @@ export const ActorSchema: GenMessage<Actor> = /*@__PURE__*/
   messageDesc(file_vtt_v1_events, 6);
 
 /**
- * Reference names a catalogue entry, the place on the sheet that holds it and
- * its state there (SPEC-028).
+ * Reference names a catalogue entry, or an ability in a place that holds
+ * abilities, the place on the sheet that holds it and its state there
+ * (SPEC-028).
  *
  * @generated from message vtt.v1.Reference
  */
 export type Reference = Message<"vtt.v1.Reference"> & {
   /**
+   * The entry's id, or the ability's in a place that holds abilities.
+   *
    * @generated from field: string entry_id = 1;
    */
   entryId: string;

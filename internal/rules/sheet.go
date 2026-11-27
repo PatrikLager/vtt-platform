@@ -83,20 +83,30 @@ func (rs *Ruleset) SheetSpendFault(abilityIDs, resources []string) *SheetFault {
 }
 
 // ReferenceFault answers the first way r, the reference under id, does not
-// fit rs, its entry, place and form read before its state, or nil (VTT-1037).
+// fit rs, its ability or else its entry, place and form read before its state,
+// or nil (VTT-1080).
 func (rs *Ruleset) ReferenceFault(id string, r *vttv1.Reference) *SheetFault {
+	p := rs.Place(r.GetPlace())
+	if p != nil && p.Abilities {
+		if _, held := rs.Compiled[r.GetEntryId()]; !held {
+			return referenceFault(id, fmt.Sprintf("names ability %q, which the ruleset does not hold", r.GetEntryId()))
+		}
+		return stateFault(id, r.GetState(), p)
+	}
 	entry, held := rs.Catalogue[r.GetEntryId()]
 	if !held {
 		return referenceFault(id, fmt.Sprintf("names entry %q, which the catalogue does not hold", r.GetEntryId()))
 	}
-	p := rs.Place(r.GetPlace())
 	if p == nil {
 		return referenceFault(id, fmt.Sprintf("is in place %q, which the ruleset does not declare", r.GetPlace()))
 	}
 	if !slices.Contains(p.Forms, entry.Form) {
 		return referenceFault(id, fmt.Sprintf("names entry %q of form %q, which place %q does not hold", entry.ID, entry.Form, p.Key))
 	}
-	state := r.GetState()
+	return stateFault(id, r.GetState(), p)
+}
+
+func stateFault(id, state string, p *Place) *SheetFault {
 	if state == "" && len(p.States) > 0 {
 		return referenceFault(id, fmt.Sprintf("names no state, and place %q names its states", p.Key))
 	}
@@ -110,9 +120,9 @@ func (rs *Ruleset) ReferenceFault(id string, r *vttv1.Reference) *SheetFault {
 }
 
 // SheetReferenceFault answers the first of refs, in byte order of their ids,
-// that ReferenceFault refuses, then the first naming an entry an earlier one
-// names in the same place, when that place holds an entry once, or nil
-// (VTT-1037, VTT-1038).
+// that ReferenceFault refuses, then the first naming an entry or ability an
+// earlier one names in the same place, when that place holds each once, or nil
+// (VTT-1080, VTT-1038, VTT-1155).
 func (rs *Ruleset) SheetReferenceFault(refs map[string]*vttv1.Reference) *SheetFault {
 	ids := slices.Sorted(maps.Keys(refs))
 	for _, id := range ids {
@@ -121,6 +131,19 @@ func (rs *Ruleset) SheetReferenceFault(refs map[string]*vttv1.Reference) *SheetF
 		}
 	}
 	return rs.copiesFault(ids, refs)
+}
+
+// AbilitiesOf answers the ids that refs name in places holding abilities, in
+// byte order, each once, or nil when they name none.
+func (rs *Ruleset) AbilitiesOf(refs map[string]*vttv1.Reference) []string {
+	var ids []string
+	for _, r := range refs {
+		if p := rs.Place(r.GetPlace()); p != nil && p.Abilities {
+			ids = append(ids, r.GetEntryId())
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 // Pass only references that fit, ids in byte order: Place of an undeclared place
@@ -139,15 +162,16 @@ func (rs *Ruleset) copiesFault(ids []string, refs map[string]*vttv1.Reference) *
 			continue
 		}
 		if !rs.Place(k.place).Copies {
-			return copyFault(id, k.entry, earlier, k.place)
+			return copyFault(id, k.entry, earlier, rs.Place(k.place))
 		}
 	}
 	return nil
 }
 
-// CopyFault answers the first of refs but id, in byte order, naming r's entry in
-// r's place when that place holds an entry once, or nil (VTT-1046, VTT-1047).
-// Never ask SheetReferenceFault of refs and r for this: it blames the first id.
+// CopyFault answers the first of refs but id, in byte order, naming r's entry or
+// ability in r's place when it holds each once, or nil (VTT-1046, VTT-1047,
+// VTT-1155). Never ask SheetReferenceFault of refs and r for this: it blames the
+// first id.
 func (rs *Ruleset) CopyFault(refs map[string]*vttv1.Reference, id string, r *vttv1.Reference) *SheetFault {
 	p := rs.Place(r.GetPlace())
 	if p == nil || p.Copies {
@@ -155,15 +179,19 @@ func (rs *Ruleset) CopyFault(refs map[string]*vttv1.Reference, id string, r *vtt
 	}
 	for _, other := range slices.Sorted(maps.Keys(refs)) {
 		if other != id && refs[other].GetPlace() == p.Key && refs[other].GetEntryId() == r.GetEntryId() {
-			return copyFault(id, r.GetEntryId(), other, p.Key)
+			return copyFault(id, r.GetEntryId(), other, p)
 		}
 	}
 	return nil
 }
 
-func copyFault(id, entry, holder, place string) *SheetFault {
-	return referenceFault(id, fmt.Sprintf("names entry %q, which reference %q holds in place %q already, "+
-		"and that place holds an entry once", entry, holder, place))
+func copyFault(id, entry, holder string, p *Place) *SheetFault {
+	noun := "entry"
+	if p.Abilities {
+		noun = "ability"
+	}
+	return referenceFault(id, fmt.Sprintf("names %s %q, which reference %q holds in place %q already, "+
+		"and that place holds an %s once", noun, entry, holder, p.Key, noun))
 }
 
 func referenceFault(id, reason string) *SheetFault {

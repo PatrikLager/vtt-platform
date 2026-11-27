@@ -75,6 +75,12 @@
       "forms": [
         "crate"
       ]
+    },
+    {
+      "key": "november",
+      "name": "November",
+      "description": "The fixture's november, which holds abilities.",
+      "abilities": true
     }
   ],
   "sheet": [

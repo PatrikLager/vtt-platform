@@ -150,6 +150,7 @@ type placeJSON struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Forms       []string `json:"forms"`
+	Abilities   bool     `json:"abilities"`
 	Copies      bool     `json:"copies"`
 	States      []string `json:"states"`
 }
@@ -330,7 +331,8 @@ func loadForms(path string, raw []formJSON, props []Property) ([]Form, error) {
 }
 
 // loadPlaces checks each place against the forms declared beside it and
-// returns them in order, or nil when there are none (VTT-1015 to VTT-1017).
+// returns them in order, or nil when there are none (VTT-1015, VTT-1016,
+// VTT-1076, VTT-1077).
 func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 	declared := map[string]bool{}
 	for _, f := range forms {
@@ -353,7 +355,10 @@ func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 			return nil, fieldErr(path, field+".key", fmt.Sprintf("duplicate place key %q", p.Key))
 		}
 		keys[p.Key] = true
-		if len(p.Forms) == 0 {
+		if p.Abilities && len(p.Forms) > 0 {
+			return nil, fieldErr(path, field+".forms", fmt.Sprintf("place %q: holds abilities and must name no form", p.Key))
+		}
+		if !p.Abilities && len(p.Forms) == 0 {
 			return nil, fieldErr(path, field+".forms", fmt.Sprintf("place %q: must name a form", p.Key))
 		}
 		listed := map[string]bool{}
@@ -378,10 +383,10 @@ func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 			}
 			named[state] = true
 		}
-		// Keep the copy: a place that names no state holds nil, written [] or not.
-		states := append([]string(nil), p.States...)
+		// Keep these copied: no form or no state holds nil, written [] or not.
 		places = append(places, Place{Key: p.Key, Name: p.Name, Description: p.Description,
-			Forms: p.Forms, Copies: p.Copies, States: states})
+			Forms: append([]string(nil), p.Forms...), Abilities: p.Abilities, Copies: p.Copies,
+			States: append([]string(nil), p.States...)})
 	}
 	return places, nil
 }
@@ -800,7 +805,7 @@ func (u *ShownUsage) UnmarshalJSON(data []byte) error {
 
 // checkSheet checks the sheet a manifest declares against the loaded ruleset
 // and returns it, or nil when none is declared (VTT-826 to VTT-828, VTT-1019,
-// VTT-1020, VTT-1060).
+// VTT-1060, VTT-1078, VTT-1079).
 func checkSheet(path string, raw *[]sheetPageJSON, rs *Ruleset) ([]SheetPage, error) {
 	if raw == nil {
 		return nil, nil
@@ -853,7 +858,7 @@ func checkSheet(path string, raw *[]sheetPageJSON, rs *Ruleset) ([]SheetPage, er
 		}
 	}
 	for _, p := range rs.Places {
-		if !shown.places[p.Key] {
+		if !p.Abilities && !shown.places[p.Key] {
 			return nil, fieldErr(path, "sheet", fmt.Sprintf("no section shows place %q", p.Key))
 		}
 	}
@@ -870,7 +875,8 @@ type sheetShown struct {
 }
 
 // checkSection checks one section of a sheet against rs and against what the
-// sections before it show, and returns it (VTT-826, VTT-827, VTT-1019, VTT-1060).
+// sections before it show, and returns it (VTT-826, VTT-827, VTT-1019,
+// VTT-1060, VTT-1078).
 func checkSection(path, field string, raw sheetSectionJSON, rs *Ruleset, types map[string]string, shown *sheetShown) (SheetSection, error) {
 	if raw.Name == "" {
 		return SheetSection{}, fieldErr(path, field+".name", "must not be empty")
@@ -934,11 +940,16 @@ func checkSection(path, field string, raw sheetSectionJSON, rs *Ruleset, types m
 		}
 		for k, key := range *raw.Places {
 			pfield := fmt.Sprintf("%s.places[%d]", field, k)
-			if rs.Place(key) == nil {
+			place := rs.Place(key)
+			if place == nil {
 				return SheetSection{}, fieldErr(path, pfield, fmt.Sprintf("names %q, which no place declares", key))
 			}
 			if shown.places[key] {
 				return SheetSection{}, fieldErr(path, pfield, fmt.Sprintf("names %q, which the sheet shows already", key))
+			}
+			if place.Abilities {
+				return SheetSection{}, fieldErr(path, pfield,
+					fmt.Sprintf("names %q, which holds abilities, and a sheet shows abilities by their usage", key))
 			}
 			shown.places[key] = true
 		}

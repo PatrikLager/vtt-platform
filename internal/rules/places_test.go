@@ -150,6 +150,8 @@ func TestTheFixtureKeepsItsPlaces(t *testing.T) {
 			Forms: []string{"crate"}, Copies: true, States: []string{"stacked", "loose"}},
 		{Key: "hook", Name: "Hook", Description: "The fixture's hook, which holds a crate once.",
 			Forms: []string{"crate"}},
+		{Key: "november", Name: "November", Description: "The fixture's november, which holds abilities.",
+			Abilities: true},
 	})
 }
 
@@ -247,7 +249,7 @@ func TestAPlaceKeyAtTheIDBoundLoads(t *testing.T) {
 	}
 }
 
-// VTT-1016 VTT-1017
+// VTT-1016 VTT-1077
 func TestTheBoundsOnAPlaceAreReadBeforeItsOtherFaults(t *testing.T) {
 	long := strings.Repeat("k", 129)
 	p := kiloPlace()
@@ -259,7 +261,7 @@ func TestTheBoundsOnAPlaceAreReadBeforeItsOtherFaults(t *testing.T) {
 	expectFormRefusal(t, placesRuleset(t, kiloPlace(), p), "places[1].states[1]", "must be at most 128 bytes, got 129")
 }
 
-// VTT-1017
+// VTT-1077
 func TestAPlaceNamingNoFormIsRefused(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -278,7 +280,7 @@ func TestAPlaceNamingNoFormIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1017
+// VTT-1077
 func TestAPlaceNamingAFormItMayNotHoldIsRefused(t *testing.T) {
 	for _, c := range []struct {
 		name, field, msg string
@@ -298,7 +300,7 @@ func TestAPlaceNamingAFormItMayNotHoldIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1017
+// VTT-1077
 func TestAPlaceStateThatIsEmptyOrRepeatedIsRefused(t *testing.T) {
 	for _, c := range []struct {
 		name, field, msg string
@@ -316,7 +318,7 @@ func TestAPlaceStateThatIsEmptyOrRepeatedIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1017
+// VTT-1077
 func TestAPlaceStatePastTheIDBoundIsRefused(t *testing.T) {
 	for _, state := range []string{strings.Repeat("s", 129), strings.Repeat("é", 64) + "s"} {
 		t.Run(fmt.Sprint(len([]rune(state))), func(t *testing.T) {
@@ -330,7 +332,7 @@ func TestAPlaceStatePastTheIDBoundIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1017
+// VTT-1077
 func TestAPlaceStateAtTheIDBoundLoads(t *testing.T) {
 	for _, state := range []string{strings.Repeat("s", 128), strings.Repeat("é", 64)} {
 		t.Run(fmt.Sprint(len([]rune(state))), func(t *testing.T) {
@@ -464,20 +466,20 @@ func TestASheetShowingAPlaceTwiceIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1020
+// VTT-1079
 func TestAPlaceNoSectionShowsIsRefused(t *testing.T) {
 	expectFormRefusal(t, placesSheetRuleset(t, placesSheet(carried("mike"))), "sheet", `no section shows place "kilo"`)
 	expectFormRefusal(t, placesSheetRuleset(t, baseSheet()), "sheet", `no section shows place "mike"`)
 }
 
-// VTT-1020
+// VTT-1079
 func TestAnUnshownAbilityIsNamedBeforeAnUnshownPlace(t *testing.T) {
 	s := baseSheet()
 	sheetSection(s, 0, 2)["abilities"] = []any{"at_will"}
 	expectFormRefusal(t, placesSheetRuleset(t, s), "sheet", `no section shows ability "guard-stance", whose usage is spends "pool_a"`)
 }
 
-// VTT-1020
+// VTT-1079
 func TestPlacesLoadWithoutASheetToShowThem(t *testing.T) {
 	expectLoadedPlaces(t, placesRuleset(t, mikePlace(), kiloPlace()), []rules.Place{mikeAsLoaded(), kiloAsLoaded()})
 	expectLoadedPlaces(t, placesSheetRuleset(t, placesSheet(carried("kilo", "mike"))), []rules.Place{mikeAsLoaded(), kiloAsLoaded()})
@@ -497,7 +499,7 @@ func TestTheSchemaDescribesEveryPlaceField(t *testing.T) {
 		t.Errorf("a place is %v with additionalProperties %v, want an object admitting no other field", item["type"], item["additionalProperties"])
 	}
 	fields := asMap(item["properties"])
-	want := []string{"key", "name", "description", "forms", "copies", "states"}
+	want := []string{"key", "name", "description", "forms", "abilities", "copies", "states"}
 	if len(fields) != len(want) {
 		t.Errorf("a place holds %d fields, the format defines %v", len(fields), want)
 	}
@@ -513,8 +515,8 @@ func TestTheSchemaDescribesEveryPlaceField(t *testing.T) {
 			t.Errorf("place %s = %v, want an array of distinct non-empty strings", k, list)
 		}
 	}
-	if asMap(fields["forms"])["minItems"] != float64(1) {
-		t.Errorf("place forms = %v, want at least one", fields["forms"])
+	if entries := placeArm(t, item, false); asMap(asMap(entries["properties"])["forms"])["minItems"] != float64(1) {
+		t.Errorf("a place of entries' forms = %v, want at least one", entries)
 	}
 	if _, ok := asMap(fields["states"])["minItems"]; ok {
 		t.Errorf("place states = %v, want a place to name none", fields["states"])
@@ -526,9 +528,10 @@ func TestTheSchemaDescribesEveryPlaceField(t *testing.T) {
 	for _, r := range asList(item["required"]) {
 		req = append(req, r.(string))
 	}
+	req = append(req, requiredOf(placeArm(t, item, false))...)
 	slices.Sort(req)
 	if !slices.Equal(req, []string{"description", "forms", "key", "name"}) {
-		t.Errorf("a place requires %v, want key, name, description and forms", req)
+		t.Errorf("a place of entries requires %v, want key, name, description and forms", req)
 	}
 
 	sheet, _ := schemaField(t, "ruleset.schema.json", "sheet")

@@ -160,14 +160,16 @@ message Actor {
   ActorKind kind = 9;
   // The ruleset's abilities this actor has, by id; SPEC-025.
   repeated string ability_ids = 10;
-  // The sheet's references to catalogue entries, keyed by the reference's id;
-  // SPEC-028.
+  // The sheet's references to catalogue entries and abilities, keyed by the
+  // reference's id; SPEC-028.
   map<string, Reference> references = 11;
 }
 
-// Reference names a catalogue entry, the place on the sheet that holds it and
-// its state there (SPEC-028).
+// Reference names a catalogue entry, or an ability in a place that holds
+// abilities, the place on the sheet that holds it and its state there
+// (SPEC-028).
 message Reference {
+  // The entry's id, or the ability's in a place that holds abilities.
   string entry_id = 1;
   string place = 2;
   string state = 3;

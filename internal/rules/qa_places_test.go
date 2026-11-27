@@ -372,7 +372,7 @@ func TestQAPLAPlaceKeyIsFreeInItsCharactersAndNamespace(t *testing.T) {
 	}
 }
 
-// VTT-1017.
+// VTT-1077.
 func TestQAPLAPlacesFormsAreRefusedWhenAbsentEmptyUndeclaredOrRepeated(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -403,7 +403,7 @@ func TestQAPLAPlacesFormsAreRefusedWhenAbsentEmptyUndeclaredOrRepeated(t *testin
 	}
 }
 
-// VTT-1017.
+// VTT-1077.
 func TestQAPLAPlacesStatesAreRefusedWhenEmptyRepeatedOrPastTheBound(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -449,7 +449,7 @@ func TestQAPLAPlacesStatesAreRefusedWhenEmptyRepeatedOrPastTheBound(t *testing.T
 	})
 }
 
-// VTT-1017.
+// VTT-1077.
 func TestQAPLWithNoFormDeclaredAPlacesFormIsRefused(t *testing.T) {
 	cases := map[string]func(m qaplObj){
 		"absent": func(m qaplObj) { delete(m, "forms") },
@@ -466,7 +466,7 @@ func TestQAPLWithNoFormDeclaredAPlacesFormIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1016, VTT-1017: the order within a place and place by place.
+// VTT-1016, VTT-1077: the order within a place and place by place.
 func TestQAPLAPlacesRefusalsComeInTheirOrder(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -574,7 +574,7 @@ func qaplLongFormKey(m qaplObj) {
 		"name": "F", "description": "F"})
 }
 
-// VTT-1016, VTT-1017: the bounds follow the manifest's, before any other refusal.
+// VTT-1016, VTT-1077: the bounds follow the manifest's, before any other refusal.
 func TestQAPLThePlaceBoundsComeInTheirOrder(t *testing.T) {
 	badCondition := map[string]string{"conditions/lima-cond.json": `{"id": "", "name": "C"}`}
 	qaplRunOrder(t, []qaplOrderCase{
@@ -606,7 +606,7 @@ func TestQAPLThePlaceBoundsComeInTheirOrder(t *testing.T) {
 	})
 }
 
-// VTT-1016, VTT-1017: places load after properties and forms, before the catalogue.
+// VTT-1016, VTT-1077: places load after properties and forms, before the catalogue.
 func TestQAPLAPlacesRefusalComesAfterThePropertiesAndForms(t *testing.T) {
 	qaplRunOrder(t, []qaplOrderCase{
 		{"form-field-first", false, func(m qaplObj) { qaplForm(m, 1)["name"] = "" },
@@ -918,7 +918,7 @@ func TestQAPLASectionNamingNoDeclaredPlaceIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1060, VTT-1020.
+// VTT-1060, VTT-1079.
 func TestQAPLARulesetDeclaringNoPlace(t *testing.T) {
 	t.Run("a-section-names-one", func(t *testing.T) {
 		m := qaplManifest(t, true)
@@ -958,7 +958,7 @@ func qaplFirstAtWill(t *testing.T) string {
 	return ids[0]
 }
 
-// VTT-1020.
+// VTT-1079.
 func TestQAPLASheetThatShowsNoPlaceIsRefused(t *testing.T) {
 	dropVictor := func(m qaplObj) {
 		p := qaplPage(m, 1)
@@ -1081,11 +1081,14 @@ func TestQAPLTheSchemaDescribesPlaces(t *testing.T) {
 		t.Errorf("a place is %v with additionalProperties %v", item["type"], item["additionalProperties"])
 	}
 	fields := qaplAt(t, item, "properties")
-	if got := qaplKeys(fields); !qaplSameStrings(got, "copies", "description", "forms", "key", "name", "states") {
+	if got := qaplKeys(fields); !qaplSameStrings(got, "abilities", "copies", "description", "forms", "key", "name",
+		"states") {
 		t.Errorf("a place's fields %q", got)
 	}
-	if got := qaplRequired(item); !qaplSameStrings(got, "description", "forms", "key", "name") {
-		t.Errorf("a place's required fields %q", got)
+	entries := placeArm(t, item, false)
+	if got := append(qaplRequired(item), qaplRequired(entries)...); !qaplSameStrings(got, "description", "key", "name",
+		"forms") {
+		t.Errorf("a place of entries' required fields %q", got)
 	}
 	for _, f := range []string{"key", "name", "description"} {
 		if n := qaplAt(t, fields, f); n["type"] != "string" || n["minLength"] != float64(1) {
@@ -1096,8 +1099,9 @@ func TestQAPLTheSchemaDescribesPlaces(t *testing.T) {
 		t.Errorf("copies is %v", n)
 	}
 	forms := qaplAt(t, fields, "forms")
-	if forms["type"] != "array" || forms["minItems"] != float64(1) || qaplAt(t, forms, "items")["type"] != "string" {
-		t.Errorf("forms is %v", forms)
+	if forms["type"] != "array" || qaplAt(t, entries, "properties", "forms")["minItems"] != float64(1) ||
+		qaplAt(t, forms, "items")["type"] != "string" {
+		t.Errorf("forms is %v, and in a place of entries %v", forms, entries)
 	}
 	states := qaplAt(t, fields, "states")
 	sItems := qaplAt(t, states, "items")
@@ -1120,11 +1124,11 @@ func TestQAPLTheSchemaDescribesPlaces(t *testing.T) {
 	}
 }
 
-// VTT-1021, VTT-1016, VTT-1017: the schema requires what Load refuses absent.
+// VTT-1021, VTT-1016, VTT-1077: the schema requires what Load refuses absent.
 func TestQAPLTheSchemasRequiredPlaceFieldsAreTheLoadersOwn(t *testing.T) {
 	item := qaplAt(t, qaplSchema(t, "ruleset.schema.json"), "properties", "places", "items")
 	required := map[string]bool{}
-	for _, r := range qaplRequired(item) {
+	for _, r := range append(qaplRequired(item), qaplRequired(placeArm(t, item, false))...) {
 		required[r] = true
 	}
 	for _, f := range qaplKeys(qaplAt(t, item, "properties")) {
@@ -1184,7 +1188,7 @@ func TestQAPLTheSchemasStateEachIDBound(t *testing.T) {
 	}
 }
 
-// VTT-1022, VTT-1016, VTT-1017: the stated bound is the one Load enforces.
+// VTT-1022, VTT-1016, VTT-1077: the stated bound is the one Load enforces.
 func TestQAPLTheStatedPlaceBoundsAreTheOnesLoadEnforces(t *testing.T) {
 	fields := qaplAt(t, qaplSchema(t, "ruleset.schema.json"), "properties", "places", "items", "properties")
 	keyBound := qaplStatedBound(t, qaplAt(t, fields, "key"), "a place key")

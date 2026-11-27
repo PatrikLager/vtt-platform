@@ -620,8 +620,8 @@ type Actor struct {
 	Kind ActorKind `protobuf:"varint,9,opt,name=kind,proto3,enum=vtt.v1.ActorKind" json:"kind,omitempty"`
 	// The ruleset's abilities this actor has, by id; SPEC-025.
 	AbilityIds []string `protobuf:"bytes,10,rep,name=ability_ids,json=abilityIds,proto3" json:"ability_ids,omitempty"`
-	// The sheet's references to catalogue entries, keyed by the reference's id;
-	// SPEC-028.
+	// The sheet's references to catalogue entries and abilities, keyed by the
+	// reference's id; SPEC-028.
 	References    map[string]*Reference `protobuf:"bytes,11,rep,name=references,proto3" json:"references,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -734,13 +734,15 @@ func (x *Actor) GetReferences() map[string]*Reference {
 	return nil
 }
 
-// Reference names a catalogue entry, the place on the sheet that holds it and
-// its state there (SPEC-028).
+// Reference names a catalogue entry, or an ability in a place that holds
+// abilities, the place on the sheet that holds it and its state there
+// (SPEC-028).
 type Reference struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	Place         string                 `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
-	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The entry's id, or the ability's in a place that holds abilities.
+	EntryId       string `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	Place         string `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
+	State         string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
