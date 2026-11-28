@@ -7,8 +7,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 )
 
-// stamped numbers envs from seq on and stamps each with the issuer a log
-// carries, so a forwarded frame can be told from the event.
+// stamped numbers envs from seq on and stamps each with a log's issuer.
 func stamped(seq int64, envs ...*vttv1.Envelope) []*vttv1.Envelope {
 	for i, env := range envs {
 		env.EventId, env.Sequence, env.SessionId = "e", seq+int64(i), "sess-1"
@@ -17,8 +16,7 @@ func stamped(seq int64, envs ...*vttv1.Envelope) []*vttv1.Envelope {
 	return envs
 }
 
-// sheetLog is a table of two scenes: the hero, its player p-1's goblin
-// and the rogue, p-2's, stand together in near; the far scene is empty.
+// sheetLog stands the hero, p-1's goblin and p-2's rogue together in near.
 func sheetLog() []*vttv1.Envelope {
 	party, creature := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, vttv1.ActorKind_ACTOR_KIND_NON_PARTY
 	scene := func(id string) *vttv1.Envelope {
@@ -56,8 +54,7 @@ func rogueGoesFar(seq int64) []*vttv1.Envelope {
 			TokenId: "t-rogue-far", SceneId: "far", ActorId: "rogue", Position: &vttv1.GridPosition{}}}})
 }
 
-// verdictAt projects log for eyes as a seat does, folding what it is sent,
-// then folds change into the world and returns classify's ruling on it.
+// verdictAt folds log for eyes as a seat does, then classifies change.
 func verdictAt(t *testing.T, eyes Eyes, log []*vttv1.Envelope, change *vttv1.Envelope) verdict {
 	t.Helper()
 	world, shown := engine.NewState(), engine.NewState()
