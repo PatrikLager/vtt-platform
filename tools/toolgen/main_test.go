@@ -837,6 +837,29 @@ func TestUseAbilitySaysAPlayersTargetMustBeSeen(t *testing.T) {
 	}
 }
 
+// VTT-1092
+func TestUseAbilityDocumentsItsReferenceAndDoesNotRequireIt(t *testing.T) {
+	schema := findTool(t, "use_ability")["inputSchema"].(map[string]any)
+	if got, want := schema["required"], []any{"actorId", "abilityId", "targetIds"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("use_ability required = %v, want %v", got, want)
+	}
+	prop, _ := schema["properties"].(map[string]any)["referenceId"].(map[string]any)
+	if prop["type"] != "string" {
+		t.Fatalf("use_ability referenceId = %v, want a string", prop)
+	}
+	desc, _ := prop["description"].(string)
+	for _, want := range []string{
+		"Optional. Only for an ability that draws an item",
+		"the id of the reference on the acting actor's sheet whose entry is that item",
+		"Leave it out for an ability that draws none",
+		"through a reference the sheet does not hold",
+	} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("use_ability referenceId description = %q, want it to say %q", desc, want)
+		}
+	}
+}
+
 // VTT-786
 func TestAddActorSaysASpentResourceIsHeldExactlyWhileAnAbilitySpendingItIsNamed(t *testing.T) {
 	props := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)["properties"].(map[string]any)

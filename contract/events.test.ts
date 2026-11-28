@@ -63,6 +63,19 @@ for (const [fixture, schema] of cases) {
   });
 }
 
+// VTT-1091
+test("a use_ability naming a reference round-trips with it", async () => {
+  const raw = await Bun.file(
+    new URL("./testdata/use_ability_reference_command.json", import.meta.url),
+  ).json();
+  const msg = fromJson(ClientCommandSchema, raw);
+  expect(msg.command.case).toBe("useAbility");
+  if (msg.command.case === "useAbility") {
+    expect(msg.command.value.referenceId).toBe("ref-echo");
+  }
+  expect(toJson(ClientCommandSchema, msg)).toEqual(raw);
+});
+
 test("envelope payload is a discriminated case/value pair", async () => {
   const raw = await Bun.file(
     new URL("./testdata/envelope.json", import.meta.url),

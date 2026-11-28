@@ -92,7 +92,7 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		return nil, err
 	}
 
-	compiled, err := compileCompositions(rs, atoms, compositions)
+	compiled, scopes, err := compileCompositions(rs, atoms, compositions)
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +116,9 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		abilityFiles[id] = c.sourcePath
 	}
 	if err := checkOneNamespace(entryFiles, abilityFiles, conditionFiles); err != nil {
+		return nil, err
+	}
+	if err := checkItemEntries(catalogue, scopes); err != nil {
 		return nil, err
 	}
 	rs.Catalogue = catalogue
@@ -401,7 +404,7 @@ func checkPropertyKey(path, field, key string, seen map[string]bool) error {
 		return fieldErr(path, field, fmt.Sprintf("property key %q must match the expression IDENT charset ^[A-Za-z_][A-Za-z0-9_]*$ (it is read as '@'+key or '#'+key inside expressions)", key))
 	}
 	if reservedScopeWords[key] {
-		return fieldErr(path, field, fmt.Sprintf("property key %q is a reserved actor scope word (caster/target): \"@caster.%s\" would be ambiguous", key, key))
+		return fieldErr(path, field, fmt.Sprintf("property key %q is a reserved scope word (caster/target/item): \"@%s.x\" would read %s as a scope", key, key, key))
 	}
 	if seen[key] {
 		return fieldErr(path, field, fmt.Sprintf("duplicate property key %q", key))
@@ -452,6 +455,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 		if e.HasDice() {
 			return nil, fieldErr(path, field+".default_max_expr", "must not contain dice (v1: default_max_expr is evaluated without recording its rolls — see internal/rules/expr.go)")
 		}
+		if ref, ok := itemRefIn(e); ok {
+			return nil, fieldErr(path, field+".default_max_expr", fmt.Sprintf("reads %s, and default_max_expr is a single-actor position, which reads no item", ref))
+		}
 		if hasScopedRef(e) {
 			return nil, fieldErr(path, field+".default_max_expr", "must not contain a scoped reference (@caster.x / @target.x): default_max_expr is a single-actor position, write a bare reference instead")
 		}
@@ -478,6 +484,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 		}
 		if whenExpr.HasDice() {
 			return nil, fieldErr(path, thField+".when", "must not contain dice (v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract — see internal/rules/expr.go)")
+		}
+		if ref, ok := itemRefIn(whenExpr); ok {
+			return nil, fieldErr(path, thField+".when", fmt.Sprintf("reads %s, and threshold when is a single-actor position, which reads no item", ref))
 		}
 		if hasScopedRef(whenExpr) {
 			return nil, fieldErr(path, thField+".when", "must not contain a scoped reference (@caster.x / @target.x): threshold when is a single-actor position, write a bare reference instead")
@@ -522,7 +531,7 @@ func loadConditions(dir string) (map[string]*Condition, map[string]string, error
 			return nil, nil, fieldErr(path, "name", "must not be empty")
 		}
 		if reservedScopeWords[raw.ID] {
-			return nil, nil, fieldErr(path, "id", fmt.Sprintf("condition id %q is a reserved actor scope word (caster/target): reserved against condition ids too so a condition-kind param binding cannot occupy a ref scope position (finding F2)", raw.ID))
+			return nil, nil, fieldErr(path, "id", fmt.Sprintf("condition id %q is a reserved scope word (caster/target/item): reserved against condition ids too so a condition-kind param binding cannot occupy a ref scope position (finding F2)", raw.ID))
 		}
 		if _, dup := out[raw.ID]; dup {
 			return nil, nil, fieldErr(path, "id", fmt.Sprintf("duplicate condition id %q", raw.ID))
@@ -1044,6 +1053,17 @@ func toSet(items []string) map[string]bool {
 	return out
 }
 
+// itemRefIn answers e's first item ref as written: a single-actor position
+// refuses it in its own words before a caster's or target's (VTT-630).
+func itemRefIn(e *Expr) (string, bool) {
+	for _, r := range e.ScopedRefs() {
+		if r.Scope == ScopeItem {
+			return string(r.Sigil) + "item." + r.Name, true
+		}
+	}
+	return "", false
+}
+
 // hasScopedRef reports whether e contains any scoped ref (@caster.x /
 // @target.x, either sigil), which a single-actor position refuses
 // (VTT-630).
@@ -1065,8 +1085,7 @@ var placeholderRe = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 
 // placeholderWholeFieldRe matches a JSON string value that is EXACTLY one
 // placeholder and nothing else — the shape targeting's range/max_targets
-// fields require (spec §4: targeting is a compile-time constant, never an
-// expression, so no arithmetic/parenthesization applies there).
+// fields require, so no arithmetic or parenthesization applies there.
 var placeholderWholeFieldRe = regexp.MustCompile(`^\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 
 // scopePositionPlaceholderRe matches a "{param}" placeholder occupying a
@@ -1075,11 +1094,11 @@ var placeholderWholeFieldRe = regexp.MustCompile(`^\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 // checkNoScopePositionPlaceholder (finding F2).
 var scopePositionPlaceholderRe = regexp.MustCompile(`[@#]\{[A-Za-z_][A-Za-z0-9_]*\}\.`)
 
-// reservedScopeWords are the actor scope words (expr.go's parseScopeName).
-// No property key or condition id may be one: "@caster.x" would be
-// ambiguous, and a name-kind binding could occupy a ref's scope position,
+// reservedScopeWords are the scope words (expr.go's parseScopeName). No
+// property key or condition id may be one: "@item.x" reads item as a scope,
+// never as a key, and a name-kind binding could occupy a ref's scope position,
 // which substTemplate relies on being impossible.
-var reservedScopeWords = map[string]bool{"caster": true, "target": true}
+var reservedScopeWords = map[string]bool{"caster": true, "target": true, "item": true}
 
 // reservedBranchLabels are the branch-label words a resolution may NOT use
 // because Resolve stamps them as fixed reason phases (finding R3): "always"
@@ -1220,10 +1239,9 @@ func checkPlaceholders(path, field, raw string, paramNames map[string]bool) erro
 
 // checkIntOrPlaceholderField validates a targeting range/max_targets raw
 // field: either a JSON integer, or a JSON string holding EXACTLY one
-// "{param}" placeholder (spec §4: targeting is a compile-time constant).
-// Returns the field's normalized source text (decimal digits, or the bare
-// placeholder text) for compile.go's resolveIntField to resolve per
-// composition.
+// "{param}" placeholder. Returns the field's normalized source text (decimal
+// digits, or the bare placeholder text) for compile.go's resolveIntField to
+// resolve per composition.
 func checkIntOrPlaceholderField(path, field string, raw json.RawMessage, paramNames map[string]bool) (string, error) {
 	var n int
 	if err := json.Unmarshal(raw, &n); err == nil {
@@ -1502,6 +1520,7 @@ type compositionAbility struct {
 	Name        string
 	Description string
 	Usage       Usage
+	Item        *AbilityItem
 	Compose     []composeEntry
 
 	sourcePath string
@@ -1522,7 +1541,13 @@ type compositionJSON struct {
 	// A pointer, so that "" is told apart from no description (VTT-848).
 	Description *string            `json:"description"`
 	Usage       Usage              `json:"usage"`
+	Item        *abilityItemJSON   `json:"item"`
 	Compose     []composeEntryJSON `json:"compose"`
+}
+
+type abilityItemJSON struct {
+	Place string `json:"place"`
+	Form  string `json:"form"`
 }
 
 // composeEntryJSON's Bind is json.RawMessage, not map[string]json.RawMessage
@@ -1593,7 +1618,8 @@ func loadCompositions(dir string) (map[string]*compositionAbility, error) {
 		}
 
 		out[raw.ID] = &compositionAbility{
-			ID: raw.ID, Name: raw.Name, Description: description, Usage: raw.Usage, Compose: compose, sourcePath: path,
+			ID: raw.ID, Name: raw.Name, Description: description, Usage: raw.Usage, Item: (*AbilityItem)(raw.Item),
+			Compose: compose, sourcePath: path,
 		}
 	}
 	return out, nil

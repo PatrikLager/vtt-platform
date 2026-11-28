@@ -120,6 +120,10 @@ message UseAbility {
   // Actor ids, never token ids: rules.Resolve looks each one up among the
   // folded actors and refuses one it does not find (SPEC-018).
   repeated string target_ids = 3;
+  // The id of the reference on the actor's sheet whose entry is the item the
+  // ability draws, and empty for an ability that draws none; rules.ItemFault
+  // says what it refuses (SPEC-028, VTT-1090).
+  string reference_id = 4;
 }
 
 message RemoveCondition {

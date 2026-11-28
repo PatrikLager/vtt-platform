@@ -619,7 +619,7 @@ func TestQAPFUnknownManifestFieldIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-626
+// VTT-1085
 func TestQAPFKeyShapeIsChecked(t *testing.T) {
 	for _, key := range []string{"nerve-2", "2nerve", "caster", "target", "", "a b", "nervé"} {
 		t.Run("key="+key, func(t *testing.T) {

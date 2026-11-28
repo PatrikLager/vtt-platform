@@ -1,0 +1,9 @@
+{
+  "requestId": "req-01JC3G1VE0USEABILITYREF01",
+  "useAbility": {
+    "actorId": "act-ada",
+    "abilityId": "golf",
+    "targetIds": ["act-bo"],
+    "referenceId": "ref-echo"
+  }
+}

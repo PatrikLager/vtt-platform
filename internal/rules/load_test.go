@@ -468,7 +468,7 @@ func TestLoadAcceptsUsageLimitedZeroCost(t *testing.T) {
 	}
 }
 
-// TestLoadRejectsANumberKeyThatIsNotAnIdentifier holds VTT-626's charset
+// TestLoadRejectsANumberKeyThatIsNotAnIdentifier holds VTT-1085's charset
 // for a number key: "grit-bonus" would lex as a subtraction after '@'.
 func TestLoadRejectsANumberKeyThatIsNotAnIdentifier(t *testing.T) {
 	dir := t.TempDir()

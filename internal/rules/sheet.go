@@ -221,6 +221,38 @@ func Offers(a *vttv1.Actor, abilityID string) bool {
 	return slices.Contains(a.GetAbilityIds(), abilityID)
 }
 
+// ItemFault answers the first way cmd's reference does not fit the item its
+// ability draws, or nil, and nil for an ability rs does not hold (VTT-1090).
+func (rs *Ruleset) ItemFault(a *vttv1.Actor, cmd *vttv1.UseAbility) error {
+	c, held := rs.Compiled[cmd.GetAbilityId()]
+	if !held {
+		return nil
+	}
+	use := fmt.Sprintf("rules: resolve: actor %q uses ability %q", a.GetActorId(), c.ID)
+	id := cmd.GetReferenceId()
+	if c.Item != nil {
+		if id == "" {
+			return fmt.Errorf("%s naming no reference, and the ability draws an item of form %q from place %q",
+				use, c.Item.Form, c.Item.Place)
+		}
+		r, held := a.GetReferences()[id]
+		if !held {
+			return fmt.Errorf("%s through reference %q, which the actor's sheet does not hold", use, id)
+		}
+		if r.GetPlace() != c.Item.Place {
+			return fmt.Errorf("%s through reference %q, which is in place %q, not %q", use, id, r.GetPlace(), c.Item.Place)
+		}
+		if e := rs.Catalogue[r.GetEntryId()]; e == nil || e.Form != c.Item.Form {
+			return fmt.Errorf("%s through reference %q, whose entry %q is not of form %q", use, id, r.GetEntryId(), c.Item.Form)
+		}
+		return nil
+	}
+	if id != "" {
+		return fmt.Errorf("%s through reference %q, and the ability draws no item", use, id)
+	}
+	return nil
+}
+
 func (rs *Ruleset) keyFault(field string, keys []string, want string) *SheetFault {
 	for _, key := range slices.Sorted(slices.Values(keys)) {
 		p := rs.Property(key)

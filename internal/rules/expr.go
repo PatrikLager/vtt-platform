@@ -174,31 +174,35 @@ const (
 	ScopeNone Scope = iota
 	ScopeCaster
 	ScopeTarget
+	ScopeItem
 )
 
 // scopeName renders s for error messages and ref-display strings ("caster",
-// "target", or "" for ScopeNone — callers needing a bare-ref display omit
-// the scope entirely rather than printing an empty one; see refDisplay).
+// "target", "item", or "" for ScopeNone — callers needing a bare-ref display
+// omit the scope entirely rather than printing an empty one; see refDisplay).
 func scopeName(s Scope) string {
 	switch s {
 	case ScopeCaster:
 		return "caster"
 	case ScopeTarget:
 		return "target"
+	case ScopeItem:
+		return "item"
 	default:
 		return ""
 	}
 }
 
 // parseScopeName maps a scope word to its Scope, or reports ok=false for
-// anything other than the exact lowercase words "caster"/"target" — the
-// only two valid scopes (spec §5).
+// anything but the exact lowercase words caster, target and item.
 func parseScopeName(s string) (Scope, bool) {
 	switch s {
 	case "caster":
 		return ScopeCaster, true
 	case "target":
 		return ScopeTarget, true
+	case "item":
+		return ScopeItem, true
 	default:
 		return ScopeNone, false
 	}
@@ -510,19 +514,17 @@ func Eval(e *Expr, attrs map[string]int, resources map[string]int, roller Roller
 	return evalTree(e.root, resolve, roller)
 }
 
-// EvalScoped evaluates e against caster and target actor contexts — a
-// TWO-actor position (spec §5: resolution roll/vs, outcome effect
-// expressions). Every ref in e must carry a scope (ScopeCaster or
-// ScopeTarget) naming which context it resolves against; a bare ref
-// ('@x') is a defense-in-depth eval error naming the ref (the v2 loader
-// should already require a scope here at load time; see Expr.Scopes). An
-// expression with no refs at all (pure arithmetic/dice/func) needs neither
-// context and evaluates the same as it would under Eval.
-func EvalScoped(e *Expr, caster, target EvalContext, roller Roller) (int, error) {
+// EvalScoped evaluates e in a two-actor position, each ref reading the
+// caster's context, the target's, or item, the values of the item an ability
+// is used with, nil for one that draws none (VTT-1089); a bare ref is an error.
+func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller Roller) (int, error) {
 	if e == nil || e.root == nil {
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
 	}
 	resolve := func(n *Node) (int, error) {
+		if n.scope == ScopeItem {
+			return itemValue(n, item)
+		}
 		var ctx EvalContext
 		switch n.scope {
 		case ScopeCaster:
@@ -550,6 +552,17 @@ func EvalScoped(e *Expr, caster, target EvalContext, roller Roller) (int, error)
 		}
 	}
 	return evalTree(e.root, resolve, roller)
+}
+
+func itemValue(n *Node, item map[string]int) (int, error) {
+	if n.kind != nodeAttrRef {
+		return 0, fmt.Errorf("rules: expr: resource reference %s not allowed: an item holds number values only", refDisplay(n))
+	}
+	v, ok := item[n.ident]
+	if !ok {
+		return 0, fmt.Errorf("rules: expr: unknown value %q for item", n.ident)
+	}
+	return v, nil
 }
 
 // refDisplay renders n (a nodeAttrRef or nodeResourceRef) back into
@@ -1192,13 +1205,10 @@ func (p *parser) parsePrimary() (*Node, bool, error) {
 	}
 }
 
-// parseRef parses ('@'|'#') (scope '.')? IDENT — sigilKind is tokAt or
-// tokHash, selecting nodeAttrRef vs nodeResourceRef. The first identifier
-// after the sigil is tentatively the ref's name; if a '.' follows, that
-// first identifier must instead be a valid scope word ("caster"/"target" —
-// anything else is a ParseError naming ITS position, per the task brief),
-// and the real ref name is the identifier after the '.'. No '.' at all
-// means a bare, unscoped ref — exactly v1's shape.
+// parseRef parses ('@'|'#') (scope '.')? IDENT, sigilKind tokAt or tokHash
+// selecting nodeAttrRef or nodeResourceRef. An identifier a '.' follows must be
+// a scope word (parseScopeName), or the ParseError names its position; with no
+// '.', the ref is bare.
 func (p *parser) parseRef(sigilKind tokenKind) (*Node, error) {
 	sigilPos := p.tok.pos
 	sigilName := "@"
@@ -1225,7 +1235,7 @@ func (p *parser) parseRef(sigilKind tokenKind) (*Node, error) {
 
 	scope, ok := parseScopeName(name1)
 	if !ok {
-		return nil, &ParseError{Pos: name1Pos, Msg: fmt.Sprintf("unknown scope %q (valid scopes: caster, target)", name1)}
+		return nil, &ParseError{Pos: name1Pos, Msg: fmt.Sprintf("unknown scope %q (valid scopes: caster, target, item)", name1)}
 	}
 	dotPos := p.tok.pos
 	if err := p.advance(); err != nil { // consume '.'

@@ -490,7 +490,7 @@ func equalStrings(a, b []string) bool {
 func mustEvalScoped(t *testing.T, src string, caster, target rules.EvalContext, roller rules.Roller) int {
 	t.Helper()
 	e := mustParse(t, src)
-	got, err := rules.EvalScoped(e, caster, target, roller)
+	got, err := rules.EvalScoped(e, caster, target, nil, roller)
 	if err != nil {
 		t.Fatalf("EvalScoped(%q): unexpected error: %v", src, err)
 	}
@@ -558,8 +558,8 @@ func TestParseScopedRefsValid(t *testing.T) {
 }
 
 // TestParseScopedRefsInvalidScope pins the exact error contract (task
-// brief): only 'caster'/'target' are valid scope words — anything else
-// before a '.' is a ParseError naming the position of the offending word
+// brief): only 'caster', 'target' and 'item' are valid scope words — anything
+// else before a '.' is a ParseError naming the position of the offending word
 // ("@self.x or @foo.x = parse error naming position").
 func TestParseScopedRefsInvalidScope(t *testing.T) {
 	cases := []struct {
@@ -664,7 +664,7 @@ func TestEvalScopedResolutionMatrix(t *testing.T) {
 	})
 	t.Run("bare_ref_is_eval_error", func(t *testing.T) {
 		e := mustParse(t, "@brawn")
-		if _, err := rules.EvalScoped(e, caster, target, nil); err == nil {
+		if _, err := rules.EvalScoped(e, caster, target, nil, nil); err == nil {
 			t.Fatal("EvalScoped(@brawn) [bare ref]: want error, got nil")
 		}
 	})
@@ -673,7 +673,7 @@ func TestEvalScopedResolutionMatrix(t *testing.T) {
 		// too, not just the identifier — "unknown attribute missing" alone
 		// wouldn't tell you which context was consulted.
 		e := mustParse(t, "@caster.missing")
-		_, err := rules.EvalScoped(e, caster, target, nil)
+		_, err := rules.EvalScoped(e, caster, target, nil, nil)
 		if err == nil {
 			t.Fatalf("EvalScoped(@caster.missing) error = %v, want an error", err)
 		}
@@ -686,7 +686,7 @@ func TestEvalScopedResolutionMatrix(t *testing.T) {
 	})
 	t.Run("target_missing_resource_names_it", func(t *testing.T) {
 		e := mustParse(t, "#target.missing_pool")
-		_, err := rules.EvalScoped(e, caster, target, nil)
+		_, err := rules.EvalScoped(e, caster, target, nil, nil)
 		if err == nil {
 			t.Fatalf("EvalScoped(#target.missing_pool) error = %v, want an error", err)
 		}
@@ -826,7 +826,7 @@ func (r *recordingRoller) Roll(n, sides int) ([]int, int) {
 func TestEvalScopedExpressionSizedDice(t *testing.T) {
 	caster := rules.EvalContext{Attrs: map[string]int{"weapon_count": 2, "weapon_die": 8}}
 	target := rules.EvalContext{}
-	got, err := rules.EvalScoped(mustParse(t, "(@caster.weapon_count)d(@caster.weapon_die)"), caster, target, constRoller{val: 3})
+	got, err := rules.EvalScoped(mustParse(t, "(@caster.weapon_count)d(@caster.weapon_die)"), caster, target, nil, constRoller{val: 3})
 	if err != nil {
 		t.Fatalf("EvalScoped: unexpected error: %v", err)
 	}
@@ -899,7 +899,7 @@ func TestEvalDiceEvalTimeBounds(t *testing.T) {
 	})
 	t.Run("computed_count_over_bound_via_scoped_attr", func(t *testing.T) {
 		caster := rules.EvalContext{Attrs: map[string]int{"n": 101}}
-		_, err := rules.EvalScoped(mustParse(t, "(@caster.n)d6"), caster, rules.EvalContext{}, roller)
+		_, err := rules.EvalScoped(mustParse(t, "(@caster.n)d6"), caster, rules.EvalContext{}, nil, roller)
 		assertBoundsError(t, err, "out of bounds", "101", "count", "[1, 100]")
 	})
 	t.Run("computed_count_at_lower_boundary_100_succeeds_and_rolls", func(t *testing.T) {

@@ -196,8 +196,10 @@ var manifest = []toolSpec{
 		descriptor:  (&vttv1.UseAbility{}).ProtoReflect().Descriptor(),
 		overrides: map[protoreflect.FullName]fieldOverride{
 			"vtt.v1.UseAbility": {
+				requiredOverride: []string{"actorId", "abilityId", "targetIds"},
 				fieldDocs: map[string]string{
-					"targetIds": "The ACTOR ids of the creatures the ability is aimed at, never a token's id: a token is only where an actor stands on a scene, and an id that names no actor is refused. Each target must have a token in the caster's scene within the ability's range. A player's every target must be an actor the character judging their moves sees; any other is refused exactly as an id that names no actor is.",
+					"referenceId": "Optional. Only for an ability that draws an item: the id of the reference on the acting actor's sheet whose entry is that item, in the place the ability draws from and of the form it draws. Leave it out for an ability that draws none. Refused, appending nothing: an ability that draws an item used naming no reference, through a reference the sheet does not hold, one in another place, or one whose entry is of another form, and an ability that draws none used through a reference.",
+					"targetIds":   "The ACTOR ids of the creatures the ability is aimed at, never a token's id: a token is only where an actor stands on a scene, and an id that names no actor is refused. Each target must have a token in the caster's scene within the ability's range. A player's every target must be an actor the character judging their moves sees; any other is refused exactly as an id that names no actor is.",
 				},
 			},
 		},

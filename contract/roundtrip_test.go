@@ -104,6 +104,15 @@ func TestAbilityUsedEnvelopeRoundTrip(t *testing.T) {
 func TestUseAbilityCommandRoundTrip(t *testing.T) {
 	roundTrip(t, "use_ability_command.json", &vttv1.ClientCommand{})
 }
+
+// VTT-1091
+func TestUseAbilityNamingAReferenceRoundTrips(t *testing.T) {
+	cmd := &vttv1.ClientCommand{}
+	roundTrip(t, "use_ability_reference_command.json", cmd)
+	if got := cmd.GetUseAbility().GetReferenceId(); got != "ref-echo" {
+		t.Fatalf("reference_id = %q, want ref-echo", got)
+	}
+}
 func TestNarrationAddedEnvelopeRoundTrip(t *testing.T) {
 	roundTrip(t, "narration_added_envelope.json", &vttv1.Envelope{})
 }

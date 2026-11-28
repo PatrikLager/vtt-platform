@@ -80,6 +80,7 @@ func TestLoadValidV2Fixture(t *testing.T) {
 		total, err := rules.EvalScoped(got.Resolution.Roll,
 			rules.EvalContext{Attrs: map[string]int{"vim": 4}},
 			rules.EvalContext{},
+			nil,
 			fixedRoller{result: 15})
 		if err != nil {
 			t.Fatalf("EvalScoped(quick-jab roll): %v", err)
@@ -327,7 +328,7 @@ func TestCompileHygienicSplice(t *testing.T) {
 		t.Fatalf("compiled roll source = %q, want %q (hygienic splice: bound expr must be parenthesized)", got, wantSrc)
 	}
 
-	total, err := rules.EvalScoped(cp.Resolution.Roll, rules.EvalContext{}, rules.EvalContext{}, nil)
+	total, err := rules.EvalScoped(cp.Resolution.Roll, rules.EvalContext{}, rules.EvalContext{}, nil, nil)
 	if err != nil {
 		t.Fatalf("EvalScoped: %v", err)
 	}
@@ -357,6 +358,7 @@ func TestCompileHygienicSpliceNameKindPrecedence(t *testing.T) {
 	total, err := rules.EvalScoped(cp.Resolution.Vs,
 		rules.EvalContext{},
 		rules.EvalContext{Attrs: map[string]int{"vim": 7}},
+		nil,
 		nil)
 	if err != nil {
 		t.Fatalf("EvalScoped(vs): %v", err)

@@ -36,6 +36,16 @@
         }
       ]
     },
+    "item": {
+      "type": "object",
+      "description": "Optional. The item the ability is used with: a place of the ruleset's that holds entries, not abilities, and a form that place holds. A use names a reference on the caster's sheet in that place to an entry of that form, and the ability's roll, vs and delta_expr read that entry's values, after what it extends, as @item.<key>, each key one the form lists (#item is refused: an item holds number values only). The ruleset is refused when no catalogue entry has the form, or when an entry of the form holds no value for a key the ability reads.",
+      "required": ["place", "form"],
+      "additionalProperties": false,
+      "properties": {
+        "place": { "type": "string", "minLength": 1, "description": "The key of a place the ruleset declares, one that holds entries." },
+        "form": { "type": "string", "minLength": 1, "description": "The key of a form that place holds." }
+      }
+    },
     "compose": {
       "description": "The ordered list of atom refs + param bindings this ability composes (spec §4). Execution order is derived from the atoms' declared provides/consumes graph, NOT this list's order — list order breaks ties deterministically (and, where tied same-branch outcomes touch the same clamped resource, meaningfully; spec §4).",
       "type": "array",
@@ -56,7 +66,7 @@
         },
         "bind": {
           "type": "object",
-          "description": "param name -> bound value: an integer for an int-kind param, a string (an expression) for an expr-kind param, or a string (a declared key or condition id) for a number/resource/condition-kind param. Must bind every param the referenced atom declares, and no others (atom.schema.json's params list)."
+          "description": "param name -> bound value: an integer for an int-kind param (or, in an ability that names an item, \"@item.<key>\" for the one int-kind param its targeting range names and no other field reads, so that the reach is the value the use's entry holds for that key, which no entry of the form may hold negative), a string (an expression) for an expr-kind param, or a string (a declared key or condition id) for a number/resource/condition-kind param. Must bind every param the referenced atom declares, and no others (atom.schema.json's params list)."
         }
       }
     }

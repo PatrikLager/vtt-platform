@@ -142,6 +142,15 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		return nil, fmt.Errorf("rules: resolve: unknown actor %q", casterID)
 	}
 
+	// Keep the item before the targets and the range: a reach may be the item's.
+	if err := rs.ItemFault(caster, cmd); err != nil {
+		return nil, err
+	}
+	var item map[string]int
+	if ability.Item != nil {
+		item = rs.Catalogue[caster.GetReferences()[cmd.GetReferenceId()].GetEntryId()].Values
+	}
+
 	targetIDs := cmd.GetTargetIds()
 	if len(targetIDs) == 0 {
 		return nil, fmt.Errorf("rules: resolve: ability %q requires at least one target", ability.ID)
@@ -219,6 +228,11 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		}
 	}
 
+	reach := ability.Targeting.Range
+	if ability.Targeting.RangeFrom != "" {
+		reach = item[ability.Targeting.RangeFrom]
+	}
+
 	// Range: Chebyshev distance from the caster's token to each target's
 	// token, both required to be in the SAME scene (the caster's own
 	// token's scene is "the active scene" for this resolution).
@@ -231,13 +245,13 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		if !ok {
 			return nil, fmt.Errorf("rules: resolve: target actor %q has no token in the active scene %q (cannot determine range)", tid, casterTok.SceneID)
 		}
-		if d := chebyshevDistance(casterTok, tok); d > ability.Targeting.Range {
-			return nil, fmt.Errorf("rules: resolve: target actor %q is out of range for ability %q (distance %d > range %d)", tid, ability.ID, d, ability.Targeting.Range)
+		if d := chebyshevDistance(casterTok, tok); d > reach {
+			return nil, fmt.Errorf("rules: resolve: target actor %q is out of range for ability %q (distance %d > range %d)", tid, ability.ID, d, reach)
 		}
 	}
 
 	// --- validation complete; build the ordered event batch ---
-	rst := &resolveState{rs: rs, st: st, rng: rng, running: map[resKey]int{}, condOverride: map[string]map[string]bool{}}
+	rst := &resolveState{rs: rs, st: st, rng: rng, item: item, running: map[resKey]int{}, condOverride: map[string]map[string]bool{}}
 
 	var events []*vttv1.Envelope
 	var rolls []*vttv1.AbilityUsed_Roll
@@ -255,7 +269,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 			casterCtx := EvalContext{Attrs: rst.attributesOf(casterID), Resources: rst.resourcesOf(casterID)}
 			targetCtx := EvalContext{Attrs: rst.attributesOf(tid), Resources: rst.resourcesOf(tid)}
 
-			total, dice, err := evalRecordingScoped(ability.Resolution.Roll, casterCtx, targetCtx, rng)
+			total, dice, err := evalRecordingScoped(ability.Resolution.Roll, casterCtx, targetCtx, item, rng)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: ability %q resolution roll: %w", ability.ID, err)
 			}
@@ -275,7 +289,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 			// roll's always-recorded rule. This is what keeps a v1-adapted
 			// ability's Vs ("@target.<defense>", never containing dice)
 			// invisible to testimony, preserving every existing v1 golden.
-			vsTotal, vsDice, err := evalRecordingScoped(ability.Resolution.Vs, casterCtx, targetCtx, rng)
+			vsTotal, vsDice, err := evalRecordingScoped(ability.Resolution.Vs, casterCtx, targetCtx, item, rng)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: ability %q resolution vs: %w", ability.ID, err)
 			}
@@ -359,9 +373,10 @@ type resKey struct{ actor, resource string }
 // apply/remove so far (condOverride, layered over st.Conditions the same
 // way running is layered over the actors' actual resource values).
 type resolveState struct {
-	rs  *Ruleset
-	st  *engine.State
-	rng Roller
+	rs   *Ruleset
+	st   *engine.State
+	rng  Roller
+	item map[string]int
 
 	running      map[resKey]int
 	changedOrder []resKey
@@ -478,7 +493,7 @@ func (r *resolveState) applyOutcomes(casterID, actorID string, outcomes []Outcom
 			}
 			casterCtx := EvalContext{Attrs: r.attributesOf(casterID), Resources: r.resourcesOf(casterID)}
 			targetCtx := EvalContext{Attrs: r.attributesOf(actorID), Resources: r.resourcesOf(actorID)}
-			delta, dice, err := evalRecordingScoped(rc.DeltaExpr, casterCtx, targetCtx, r.rng)
+			delta, dice, err := evalRecordingScoped(rc.DeltaExpr, casterCtx, targetCtx, r.item, r.rng)
 			if err != nil {
 				return nil, nil, fmt.Errorf("rules: resolve: ability %q resource_change on %q: %w", abilityID, rc.Resource, err)
 			}
@@ -591,13 +606,13 @@ func (rr *recordingRoller) Roll(n, sides int) ([]int, int) {
 // CompiledPower carries: Resolution.Roll (always recorded), Resolution.Vs
 // and every resource_change DeltaExpr (recorded only when dice actually
 // rolled — see Resolve's doc comment).
-func evalRecordingScoped(e *Expr, caster, target EvalContext, roller Roller) (int, []int, error) {
+func evalRecordingScoped(e *Expr, caster, target EvalContext, item map[string]int, roller Roller) (int, []int, error) {
 	if roller == nil {
-		total, err := EvalScoped(e, caster, target, nil)
+		total, err := EvalScoped(e, caster, target, item, nil)
 		return total, nil, err
 	}
 	rr := &recordingRoller{inner: roller}
-	total, err := EvalScoped(e, caster, target, rr)
+	total, err := EvalScoped(e, caster, target, item, rr)
 	if err != nil {
 		return 0, nil, err
 	}

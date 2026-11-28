@@ -113,11 +113,9 @@ type Contribution struct {
 
 	// --- Kind == "targeting" (exactly one required per composition) ---
 	//
-	// RangeSrc/MaxTargetsSrc are each either the decimal text of a
-	// literal integer, or a whole-field "{param}" placeholder naming an
-	// int-kind param — targeting is compiled into the plain
-	// Targeting{Range,MaxTargets int}, a compile-time constant, never a
-	// runtime expression.
+	// RangeSrc and MaxTargetsSrc are a literal integer or a whole-field
+	// "{param}" naming an int-kind param; a range whose param the ability
+	// binds to "@item.<key>" compiles to Targeting.RangeFrom (VTT-1093).
 	RangeSrc      string
 	MaxTargetsSrc string
 
@@ -177,6 +175,9 @@ type CompiledPower struct {
 
 	Usage     Usage
 	Targeting Targeting
+	// Item is the item the ability is used with, or nil when it draws none
+	// (VTT-1082).
+	Item *AbilityItem
 
 	// Resolution is nil for a non-attack composition (no resolution
 	// contribution at all — a composition needs no resolution atom to be
@@ -367,6 +368,15 @@ type LimitedUsage struct {
 type Targeting struct {
 	Range      int
 	MaxTargets int
+	// RangeFrom is the key of the item's value that is the reach, in place of
+	// Range, or none (VTT-1093).
+	RangeFrom string
+}
+
+// AbilityItem is the place an ability draws its item from and the form that
+// item is of (VTT-1082).
+type AbilityItem struct {
+	Place, Form string
 }
 
 // OutcomeKind tags which of Outcome's three fields is populated.

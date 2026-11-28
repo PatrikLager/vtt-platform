@@ -815,7 +815,11 @@ type UseAbility struct {
 	AbilityId string                 `protobuf:"bytes,2,opt,name=ability_id,json=abilityId,proto3" json:"ability_id,omitempty"`
 	// Actor ids, never token ids: rules.Resolve looks each one up among the
 	// folded actors and refuses one it does not find (SPEC-018).
-	TargetIds     []string `protobuf:"bytes,3,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
+	TargetIds []string `protobuf:"bytes,3,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
+	// The id of the reference on the actor's sheet whose entry is the item the
+	// ability draws, and empty for an ability that draws none; rules.ItemFault
+	// says what it refuses (SPEC-028, VTT-1090).
+	ReferenceId   string `protobuf:"bytes,4,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -869,6 +873,13 @@ func (x *UseAbility) GetTargetIds() []string {
 		return x.TargetIds
 	}
 	return nil
+}
+
+func (x *UseAbility) GetReferenceId() string {
+	if x != nil {
+		return x.ReferenceId
+	}
+	return ""
 }
 
 type RemoveCondition struct {
@@ -3213,14 +3224,15 @@ const file_vtt_v1_commands_proto_rawDesc = "" +
 	"\fStartSession\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\f\n" +
 	"\n" +
-	"EndSession\"e\n" +
+	"EndSession\"\x88\x01\n" +
 	"\n" +
 	"UseAbility\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
 	"ability_id\x18\x02 \x01(\tR\tabilityId\x12\x1d\n" +
 	"\n" +
-	"target_ids\x18\x03 \x03(\tR\ttargetIds\"O\n" +
+	"target_ids\x18\x03 \x03(\tR\ttargetIds\x12!\n" +
+	"\freference_id\x18\x04 \x01(\tR\vreferenceId\"O\n" +
 	"\x0fRemoveCondition\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\fcondition_id\x18\x02 \x01(\tR\vconditionId\"\xd9\x01\n" +

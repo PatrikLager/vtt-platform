@@ -58,7 +58,7 @@
       ]
     },
     "intOrParam": {
-      "description": "A literal integer, or a JSON string holding EXACTLY one \"{param}\" placeholder naming an int-kind param — never a partial-text template or an arithmetic expression: targeting is a compile-time constant (CompiledPower.Targeting is v1's plain Targeting{Range,MaxTargets int}), not a runtime expression.",
+      "description": "A literal integer, or a JSON string holding exactly one \"{param}\" placeholder naming an int-kind param, never a partial-text template or an arithmetic expression. In an ability that names an item, the param a targeting range names may be bound to \"@item.<key>\" (ability.schema.json's bind), and the reach is then the value the use's entry holds.",
       "oneOf": [
         { "type": "integer" },
         { "type": "string", "pattern": "^\\{[A-Za-z_][A-Za-z0-9_]*\\}$" }

@@ -30,16 +30,19 @@ package rules
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // compileCompositions compiles every composition ability in compositions
 // (already individually decoded/shape-validated by loadCompositions)
 // against atoms (already individually decoded/shape-validated by
 // loadAtoms) and rs's declared vocabulary, returning one CompiledPower per
-// ability id.
-func compileCompositions(rs *Ruleset, atoms map[string]*AtomDef, compositions map[string]*compositionAbility) (map[string]*CompiledPower, error) {
+// ability id and the scope of each ability that draws an item.
+func compileCompositions(rs *Ruleset, atoms map[string]*AtomDef, compositions map[string]*compositionAbility) (map[string]*CompiledPower, map[string]*itemScope, error) {
 	types := propertyTypes(rs)
 
 	// Stable iteration order — determinism of which composition fails first
@@ -53,24 +56,38 @@ func compileCompositions(rs *Ruleset, atoms map[string]*AtomDef, compositions ma
 	sort.Strings(ids)
 
 	out := make(map[string]*CompiledPower, len(compositions))
+	scopes := map[string]*itemScope{}
 	for _, id := range ids {
-		cp, err := compilePower(rs, atoms, compositions[id], types)
+		cp, scope, err := compilePower(rs, atoms, compositions[id], types)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out[id] = cp
+		if scope != nil {
+			scopes[id] = scope
+		}
 	}
-	return out, nil
+	return out, scopes, nil
 }
 
 // compilePower flattens one composition ability into a CompiledPower.
-func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility, types map[string]string) (*CompiledPower, error) {
+func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility, types map[string]string) (*CompiledPower, *itemScope, error) {
 	path := ca.sourcePath
 	n := len(ca.Compose)
 
+	// Keep the item first: a binding's and an expression's checks read its form.
+	var scope *itemScope
+	if ca.Item != nil {
+		s, err := itemScopeOf(rs, path, ca.Item)
+		if err != nil {
+			return nil, nil, err
+		}
+		scope = s
+	}
+
 	if ca.Usage.Limited != nil {
 		if err := checkPropertyRef(path, "usage.limited.resource", ca.Usage.Limited.Resource, PropertyResource, types); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
@@ -82,14 +99,14 @@ func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility
 	for i, entry := range ca.Compose {
 		atom, ok := atoms[entry.Atom]
 		if !ok {
-			return nil, fieldErr(path, fmt.Sprintf("compose[%d].atom", i), fmt.Sprintf("unknown atom %q", entry.Atom))
+			return nil, nil, fieldErr(path, fmt.Sprintf("compose[%d].atom", i), fmt.Sprintf("unknown atom %q", entry.Atom))
 		}
 		atomInstances[i] = atom
 		names[i] = entry.Atom
 
-		tb, ib, err := bindAtom(rs, path, i, atom, entry.Bind, types)
+		tb, ib, err := bindAtom(rs, path, i, atom, entry.Bind, types, scope)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		textBindings[i] = tb
 		intBindings[i] = ib
@@ -97,17 +114,17 @@ func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility
 
 	order, err := buildAndSortDAG(path, atomInstances, names)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	targeting, err := compileTargeting(path, atomInstances, intBindings)
+	targeting, err := compileTargeting(path, atomInstances, intBindings, scope)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	resolution, resolutionKey, err := compileResolution(path, atomInstances, textBindings, types)
+	resolution, resolutionKey, err := compileResolution(path, atomInstances, textBindings, types, scope)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	var branchOutcomes [2][]Outcome
@@ -117,19 +134,19 @@ func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility
 			if c.Kind != "outcome" {
 				continue
 			}
-			outcomes, err := compileEffects(path, i, ci, c.Effects, textBindings[i], rs, types)
+			outcomes, err := compileEffects(path, i, ci, c.Effects, textBindings[i], rs, types, scope)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if c.Branch == "always" {
 				effects = append(effects, outcomes...)
 				continue
 			}
 			if resolution == nil {
-				return nil, fieldErr(path, "compose", fmt.Sprintf("atom %q at compose[%d] contributes an outcome for resolution key %q, but this composition has no resolution contribution", names[i], i, *c.OutcomeKey))
+				return nil, nil, fieldErr(path, "compose", fmt.Sprintf("atom %q at compose[%d] contributes an outcome for resolution key %q, but this composition has no resolution contribution", names[i], i, *c.OutcomeKey))
 			}
 			if *c.OutcomeKey != resolutionKey {
-				return nil, fieldErr(path, "compose", fmt.Sprintf("atom %q at compose[%d] contributes an outcome for key %q, but this composition's resolution provides key %q", names[i], i, *c.OutcomeKey, resolutionKey))
+				return nil, nil, fieldErr(path, "compose", fmt.Sprintf("atom %q at compose[%d] contributes an outcome for key %q, but this composition's resolution provides key %q", names[i], i, *c.OutcomeKey, resolutionKey))
 			}
 			switch c.Branch {
 			case resolution.Branches[0]:
@@ -137,27 +154,23 @@ func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility
 			case resolution.Branches[1]:
 				branchOutcomes[1] = append(branchOutcomes[1], outcomes...)
 			default:
-				return nil, fieldErr(path, "compose", fmt.Sprintf("atom %q at compose[%d] outcome branch %q is not among the resolution's labels (%q, %q)", names[i], i, c.Branch, resolution.Branches[0], resolution.Branches[1]))
+				return nil, nil, fieldErr(path, "compose", fmt.Sprintf("atom %q at compose[%d] outcome branch %q is not among the resolution's labels (%q, %q)", names[i], i, c.Branch, resolution.Branches[0], resolution.Branches[1]))
 			}
 		}
 	}
 
 	return &CompiledPower{
 		ID: ca.ID, Name: ca.Name, Description: ca.Description,
-		Usage: ca.Usage, Targeting: targeting,
+		Usage: ca.Usage, Targeting: targeting, Item: scope.abilityItem(),
 		Resolution: resolution, BranchOutcomes: branchOutcomes, Effects: effects,
-	}, nil
+	}, scope, nil
 }
 
-// bindAtom validates compose[idx]'s bind map against atom's declared
-// params (spec §4 validation catalogue: kind mismatch vs manifest
-// declarations) and returns two lookup tables for template substitution:
-// textBindings (every param's HYGIENIC substitution text — parenthesized
-// for value kinds "int"/"expr", bare for name kinds) and intBindings (raw
-// integer values, for "int"-kind params only, used by targeting's
-// range/max_targets which are compile-time constants rather than parsed
-// expressions).
-func bindAtom(rs *Ruleset, path string, idx int, atom *AtomDef, bind map[string]json.RawMessage, types map[string]string) (textBindings map[string]string, intBindings map[string]int, err error) {
+// bindAtom checks compose[idx]'s bind against atom's declared params and
+// answers each param's splice text (parenthesized for int and expr, bare for
+// a name) and each int-kind param's value; a range bound to the item has
+// neither and is kept in scope (VTT-1093).
+func bindAtom(rs *Ruleset, path string, idx int, atom *AtomDef, bind map[string]json.RawMessage, types map[string]string, scope *itemScope) (textBindings map[string]string, intBindings map[string]int, err error) {
 	textBindings = make(map[string]string, len(atom.Params))
 	intBindings = make(map[string]int, len(atom.Params))
 
@@ -188,6 +201,12 @@ func bindAtom(rs *Ruleset, path string, idx int, atom *AtomDef, bind map[string]
 
 		switch p.Kind {
 		case "int":
+			if key, ok := itemReachKey(raw); ok {
+				if err := scope.bindReach(path, field, key, atom, p.Name); err != nil {
+					return nil, nil, err
+				}
+				continue
+			}
 			var n int
 			if err := json.Unmarshal(raw, &n); err != nil {
 				return nil, nil, fieldErr(path, field, fmt.Sprintf("must be an integer: %v", err))
@@ -465,10 +484,10 @@ func buildAndSortDAG(path string, atomInstances []*AtomDef, names []string) ([]i
 	return order, nil
 }
 
-// compileTargeting finds the composition's single targeting contribution
-// (spec §4: exactly one required) and resolves its range/max_targets to
-// concrete ints.
-func compileTargeting(path string, atomInstances []*AtomDef, intBindings []map[string]int) (Targeting, error) {
+// compileTargeting finds the composition's one targeting contribution and
+// resolves its range and max_targets to ints, or keeps the key of a range bound
+// to the item (VTT-1093).
+func compileTargeting(path string, atomInstances []*AtomDef, intBindings []map[string]int, scope *itemScope) (Targeting, error) {
 	found := -1
 	var contrib Contribution
 	for i, a := range atomInstances {
@@ -487,12 +506,17 @@ func compileTargeting(path string, atomInstances []*AtomDef, intBindings []map[s
 		return Targeting{}, fieldErr(path, "compose", "no atom in this composition contributes targeting — every ability needs exactly one")
 	}
 
-	rng, err := resolveIntField(contrib.RangeSrc, intBindings[found])
-	if err != nil {
-		return Targeting{}, fieldErr(path, fmt.Sprintf("compose[%d]", found), fmt.Sprintf("targeting.range: %v", err))
-	}
-	if rng < 0 {
-		return Targeting{}, fieldErr(path, fmt.Sprintf("compose[%d]", found), "targeting.range must not be negative")
+	rangeFrom, fromItem := scope.reachKey()
+	rng := 0
+	if !fromItem {
+		var err error
+		rng, err = resolveIntField(contrib.RangeSrc, intBindings[found])
+		if err != nil {
+			return Targeting{}, fieldErr(path, fmt.Sprintf("compose[%d]", found), fmt.Sprintf("targeting.range: %v", err))
+		}
+		if rng < 0 {
+			return Targeting{}, fieldErr(path, fmt.Sprintf("compose[%d]", found), "targeting.range must not be negative")
+		}
 	}
 	maxT, err := resolveIntField(contrib.MaxTargetsSrc, intBindings[found])
 	if err != nil {
@@ -501,7 +525,7 @@ func compileTargeting(path string, atomInstances []*AtomDef, intBindings []map[s
 	if maxT < 1 {
 		return Targeting{}, fieldErr(path, fmt.Sprintf("compose[%d]", found), "targeting.max_targets must be at least 1")
 	}
-	return Targeting{Range: rng, MaxTargets: maxT}, nil
+	return Targeting{Range: rng, MaxTargets: maxT, RangeFrom: rangeFrom}, nil
 }
 
 // resolveIntField resolves a targeting RangeSrc/MaxTargetsSrc value
@@ -526,7 +550,7 @@ func resolveIntField(src string, intBindings map[string]int) (int, error) {
 // set to the same fully-substituted text (rollSub/vsSub) Roll/Vs are
 // parsed from — v2's testimony text is its post-splice source, unlike a
 // v1-adapted ability's (see CompiledResolution's doc comment).
-func compileResolution(path string, atomInstances []*AtomDef, textBindings []map[string]string, types map[string]string) (resolution *CompiledResolution, key string, err error) {
+func compileResolution(path string, atomInstances []*AtomDef, textBindings []map[string]string, types map[string]string, scope *itemScope) (resolution *CompiledResolution, key string, err error) {
 	found := -1
 	var contrib Contribution
 	for i, a := range atomInstances {
@@ -548,11 +572,11 @@ func compileResolution(path string, atomInstances []*AtomDef, textBindings []map
 	rollSub := substTemplate(contrib.RollSrc, textBindings[found])
 	vsSub := substTemplate(contrib.VsSrc, textBindings[found])
 
-	rollExpr, rerr := compileTwoActorExpr(path, fmt.Sprintf("compose[%d].resolution.roll", found), rollSub, types)
+	rollExpr, rerr := compileTwoActorExpr(path, fmt.Sprintf("compose[%d].resolution.roll", found), rollSub, types, scope)
 	if rerr != nil {
 		return nil, "", rerr
 	}
-	vsExpr, verr := compileTwoActorExpr(path, fmt.Sprintf("compose[%d].resolution.vs", found), vsSub, types)
+	vsExpr, verr := compileTwoActorExpr(path, fmt.Sprintf("compose[%d].resolution.vs", found), vsSub, types, scope)
 	if verr != nil {
 		return nil, "", verr
 	}
@@ -566,7 +590,7 @@ func compileResolution(path string, atomInstances []*AtomDef, textBindings []map
 
 // compileEffects splices bindings into and validates one outcome
 // contribution's effect templates, producing v1-shaped Outcomes.
-func compileEffects(path string, atomIdx, contribIdx int, templates []EffectTemplate, bindings map[string]string, rs *Ruleset, types map[string]string) ([]Outcome, error) {
+func compileEffects(path string, atomIdx, contribIdx int, templates []EffectTemplate, bindings map[string]string, rs *Ruleset, types map[string]string, scope *itemScope) ([]Outcome, error) {
 	out := make([]Outcome, 0, len(templates))
 	for ei, t := range templates {
 		field := fmt.Sprintf("compose[%d].contributes[%d].effects[%d]", atomIdx, contribIdx, ei)
@@ -577,7 +601,7 @@ func compileEffects(path string, atomIdx, contribIdx int, templates []EffectTemp
 				return nil, err
 			}
 			deltaSub := substTemplate(t.DeltaExprSrc, bindings)
-			deltaExpr, err := compileTwoActorExpr(path, field+".resource_change.delta_expr", deltaSub, types)
+			deltaExpr, err := compileTwoActorExpr(path, field+".resource_change.delta_expr", deltaSub, types, scope)
 			if err != nil {
 				return nil, err
 			}
@@ -630,9 +654,9 @@ func substTemplate(raw string, bindings map[string]string) string {
 
 // compileTwoActorExpr parses a fully-substituted resolution roll/vs or
 // outcome delta_expr and checks it for a two-actor position: every ref
-// carries a scope, an '@' ref names a number property and a '#' ref a
-// resource property.
-func compileTwoActorExpr(path, field, substituted string, types map[string]string) (*Expr, error) {
+// carries a scope, an item ref fits the ability's item (VTT-1083, VTT-1084),
+// and any other '@' ref names a number property and a '#' ref a resource one.
+func compileTwoActorExpr(path, field, substituted string, types map[string]string, scope *itemScope) (*Expr, error) {
 	e, err := Parse(substituted)
 	if err != nil {
 		return nil, fieldErr(path, field, err.Error())
@@ -640,6 +664,12 @@ func compileTwoActorExpr(path, field, substituted string, types map[string]strin
 	for _, r := range e.ScopedRefs() {
 		if r.Scope == ScopeNone {
 			return nil, fieldErr(path, field, fmt.Sprintf("bare reference %c%s not allowed here: this is a two-actor position, write %c%s.%s or %c%s.%s", r.Sigil, r.Name, r.Sigil, scopeName(ScopeCaster), r.Name, r.Sigil, scopeName(ScopeTarget), r.Name))
+		}
+		if r.Scope == ScopeItem {
+			if err := scope.read(path, field, r); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		want := PropertyNumber
 		if r.Sigil == '#' {
@@ -650,4 +680,176 @@ func compileTwoActorExpr(path, field, substituted string, types map[string]strin
 		}
 	}
 	return e, nil
+}
+
+// itemScope is what an ability that draws an item may read of it, and each
+// read, in order, that checkItemEntries holds every entry of its form to.
+type itemScope struct {
+	path  string
+	item  *AbilityItem
+	keys  []string
+	reads []itemRead
+}
+
+type itemRead struct {
+	field, key string
+	reach      bool
+}
+
+// itemScopeOf refuses an ability's item in VTT-1082's order, or answers what
+// the ability may read of it.
+func itemScopeOf(rs *Ruleset, path string, it *AbilityItem) (*itemScope, error) {
+	// Keep these refusals ifs, never a switch (tools/mutation-scope.md).
+	if it.Place == "" {
+		return nil, fieldErr(path, "item.place", "must not be empty")
+	}
+	p := rs.Place(it.Place)
+	if p == nil {
+		return nil, fieldErr(path, "item.place", fmt.Sprintf("names place %q, which the ruleset does not declare", it.Place))
+	}
+	if p.Abilities {
+		return nil, fieldErr(path, "item.place", fmt.Sprintf("names place %q, which holds abilities", it.Place))
+	}
+	if it.Form == "" {
+		return nil, fieldErr(path, "item.form", "must not be empty")
+	}
+	if !slices.Contains(p.Forms, it.Form) {
+		return nil, fieldErr(path, "item.form", fmt.Sprintf("names form %q, which place %q does not hold", it.Form, p.Key))
+	}
+	s := &itemScope{path: path, item: it}
+	for _, f := range rs.Forms {
+		if f.Key == it.Form {
+			s.keys = f.Properties
+		}
+	}
+	return s, nil
+}
+
+func (s *itemScope) abilityItem() *AbilityItem {
+	if s == nil {
+		return nil
+	}
+	return s.item
+}
+
+func (s *itemScope) read(path, field string, r ScopedRef) error {
+	shown := string(r.Sigil) + "item." + r.Name
+	if s == nil {
+		return fieldErr(path, field, fmt.Sprintf("reads %s, and the ability names no item", shown))
+	}
+	if r.Sigil == '#' {
+		return fieldErr(path, field, fmt.Sprintf("reads %s, and an item holds number values only", shown))
+	}
+	if !slices.Contains(s.keys, r.Name) {
+		return fieldErr(path, field, fmt.Sprintf("reads %s, which form %q does not list", shown, s.item.Form))
+	}
+	s.reads = append(s.reads, itemRead{field: field, key: r.Name})
+	return nil
+}
+
+// itemReachKey answers the key of an int-kind binding written "@item.<key>",
+// which may bind a reach to the item (VTT-1093).
+func itemReachKey(raw json.RawMessage) (string, bool) {
+	var written string
+	if json.Unmarshal(raw, &written) != nil {
+		return "", false
+	}
+	key, ok := strings.CutPrefix(written, "@item.")
+	return key, ok && isValidIdentName(key)
+}
+
+// bindReach refuses a reach bound to the item in VTT-1093's order, or keeps it.
+func (s *itemScope) bindReach(path, field, key string, atom *AtomDef, param string) error {
+	shown := "@item." + key
+	if s == nil {
+		return fieldErr(path, field, fmt.Sprintf("binds %s, and the ability names no item", shown))
+	}
+	if !slices.Contains(s.keys, key) {
+		return fieldErr(path, field, fmt.Sprintf("binds %s, which form %q does not list", shown, s.item.Form))
+	}
+	named, uses := placeholderUses(atom, param)
+	if !named {
+		return fieldErr(path, field, fmt.Sprintf("binds %s, and only the param that atom %q's targeting range names may", shown, atom.ID))
+	}
+	if uses > 1 {
+		return fieldErr(path, field, fmt.Sprintf("binds %s, and atom %q reads %q in another field too", shown, atom.ID, param))
+	}
+	s.reads = append(s.reads, itemRead{field: field, key: key, reach: true})
+	return nil
+}
+
+// placeholderUses answers whether a targeting range of atom is param's whole
+// placeholder, and how many placeholders of param its templates hold
+// (VTT-1093).
+func placeholderUses(atom *AtomDef, param string) (named bool, uses int) {
+	for _, c := range atom.Contributes {
+		if c.RangeSrc == "{"+param+"}" {
+			named = true
+		}
+		srcs := []string{c.RangeSrc, c.MaxTargetsSrc, c.RollSrc, c.VsSrc}
+		for _, e := range c.Effects {
+			srcs = append(srcs, e.ResourceSrc, e.DeltaExprSrc, e.ApplyConditionSrc, e.RemoveConditionSrc)
+		}
+		for _, src := range srcs {
+			for _, m := range placeholderRe.FindAllStringSubmatch(src, -1) {
+				if m[1] == param {
+					uses++
+				}
+			}
+		}
+	}
+	return named, uses
+}
+
+// Keep the first reach: compileTargeting refuses a second targeting
+// contribution before it asks, so at most one is kept (VTT-1093).
+func (s *itemScope) reachKey() (string, bool) {
+	if s == nil {
+		return "", false
+	}
+	for _, r := range s.reads {
+		if r.reach {
+			return r.key, true
+		}
+	}
+	return "", false
+}
+
+// checkItemEntries refuses an ability drawing an item of a form no catalogue
+// entry has, then an entry of that form holding no value for a key it reads or
+// a negative one for its reach, abilities and entries in id order (VTT-1087,
+// VTT-1088, VTT-1094).
+func checkItemEntries(catalogue map[string]*Entry, scopes map[string]*itemScope) error {
+	ids := slices.Sorted(maps.Keys(catalogue))
+	for _, id := range slices.Sorted(maps.Keys(scopes)) {
+		s := scopes[id]
+		var entries []*Entry
+		for _, eid := range ids {
+			if catalogue[eid].Form == s.item.Form {
+				entries = append(entries, catalogue[eid])
+			}
+		}
+		if len(entries) == 0 {
+			return fieldErr(s.path, "item.form", fmt.Sprintf("names form %q, which no catalogue entry has", s.item.Form))
+		}
+		for _, e := range entries {
+			if err := s.fits(e); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *itemScope) fits(e *Entry) error {
+	for _, r := range s.reads {
+		v, held := e.Values[r.key]
+		if !held {
+			return fieldErr(s.path, r.field, fmt.Sprintf("reads @item.%s, and entry %q of form %q holds no value for it", r.key, e.ID, e.Form))
+		}
+		if r.reach && v < 0 {
+			return fieldErr(s.path, r.field, fmt.Sprintf("binds @item.%s as the reach, and entry %q of form %q holds %d for it: a reach must not be negative", r.key, e.ID, e.Form, v))
+		}
+	}
+	return nil
 }
