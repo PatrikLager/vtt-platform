@@ -124,7 +124,7 @@ test("a section listing one place does not name the place on its lines", () => {
   }
 });
 
-// VTT-1056 VTT-1075
+// VTT-1124 VTT-1075
 test("the default page's place sections do not name the place on their lines", () => {
   const st = world(character(HELD));
   for (const layout of [{ catalogue: CATALOGUE, places: [RACK, POUCH] }, undefined]) {

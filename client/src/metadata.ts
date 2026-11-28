@@ -9,7 +9,7 @@ export interface Ability {
   id: string;
   name: string;
   description?: string;
-  range: number;
+  range?: number;
   rangeFrom?: string;
   maxTargets: number;
   usage: { kind: "atWill" | "resource"; resource?: string; cost?: number };

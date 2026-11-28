@@ -4,15 +4,16 @@ import { boot } from "../src/app";
 import { renderPlayerPanel, type PanelLayout, type PlayerUIState } from "../src/view/player";
 import { newState, type State } from "../src/state";
 import type { Ability, Me, Property } from "../src/metadata";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const me: Me = { participantId: "p", name: "Lera", role: "player" };
 const props: Property[] = [{ key: "mana", type: "resource", name: "Mana", description: "" }];
 
-function stateWith(abilityIds: string[], resources: Record<string, { current: number; max: number }> = {}): State {
+function stateWith(holds: string[], resources: Record<string, { current: number; max: number }> = {}): State {
   const st = newState();
   st.Actors["a1"] = {
     actorId: "a1", name: "Lera", moduleId: "", attributes: {}, resources,
-    controllerId: "p", controllerIds: ["p"], kind: "ACTOR_KIND_PARTY_MEMBER" as never, abilityIds, references: {},
+    controllerId: "p", controllerIds: ["p"], kind: "ACTOR_KIND_PARTY_MEMBER" as never, abilityIds: [], references: abilityRefs(...holds),
   };
   return st;
 }
@@ -28,7 +29,8 @@ const spell = (id: string, name: string, cost: number, description?: string): Ab
 
 function buttons(a: Ability[], layout?: PanelLayout, res: Record<string, { current: number; max: number }> = { mana: { current: 5, max: 10 } }, role: Me["role"] = "player") {
   const st = stateWith(a.map((x) => x.id), res);
-  const el = renderPlayerPanel(st, { ...me, role }, a, ui(), async () => ({ ok: true }) as never, () => {}, undefined, undefined, props, layout);
+  const el = renderPlayerPanel(st, { ...me, role }, a, ui(), async () => ({ ok: true }) as never, () => {}, undefined, undefined, props,
+    { ...layout, places: layout?.places ?? [NOVEMBER] });
   return Array.from(el.querySelectorAll("button"));
 }
 function titleOf(a: Ability, layout?: PanelLayout, res?: Record<string, { current: number; max: number }>, role?: Me["role"]) {
@@ -107,7 +109,7 @@ test("a description of only whitespace is a description as written", () => {
   expect(T(free("p", "Poke", " "), named)).toBe(" \nAt will");
 });
 
-// VTT-846
+// VTT-1122
 test("the label is the ability's name, else its id", () => {
   const a = buttons([free("p1", "Poke", "x"), free("p2", "", "y")], named).map((b) => b.textContent);
   expect(a).toContain("Poke");
@@ -174,6 +176,7 @@ function boots(abilityIds: string[]) {
 const body = (extra: Record<string, unknown>) => ({
   id: "r", name: "R", conditions: [], resources: [],
   abilities: [{ id: "poke", name: "Poke", description: "Jab", range: 1, maxTargets: 1, usage: { kind: "atWill" } }],
+  places: [NOVEMBER],
   ...extra,
 });
 function seed(sock: FakeSocket, ids: string[], actors: { actorId: string; name: string; abilityIds?: string[] }[]) {
@@ -181,7 +184,7 @@ function seed(sock: FakeSocket, ids: string[], actors: { actorId: string; name: 
   sock.deliver({ viewpointChanged: { actorId: "a1" } });
   sock.deliver(env(1, { sessionStarted: { name: "N" } }));
   sock.deliver(env(2, { sceneCreated: { sceneId: "s1", name: "H", gridWidth: 8, gridHeight: 8 } }));
-  sock.deliver(env(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", abilityIds: ids } } }));
+  sock.deliver(env(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", references: abilityRefs(...ids) } } }));
   sock.deliver(env(4, { actorControlGranted: { actorId: "a1", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
   sock.deliver(env(5, { tokenPlaced: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 1, y: 1 } } }));
 }

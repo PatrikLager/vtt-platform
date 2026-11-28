@@ -752,7 +752,7 @@ VTT-936). Any other click, with no ability
 armed, moves the watched one's token, if it has one, to that square
 (VTT-408, VTT-939); a selection the watched one's sheet does not name is not
 armed, so such a click moves (`client/test/qa-window-offers.test.ts`'s "a
-player's board click with a carried-over ability the sheet does not name moves
+player's board click with a carried-over ability the sheet does not hold moves
 the watched token"). A click that sends nothing draws nothing either: no
 command reaches the server, so no refusal comes back. A player's board click
 never sends `open_door` or `close_door`, whatever the window's arming bit

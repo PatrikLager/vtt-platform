@@ -12,6 +12,7 @@ import { namer } from "../src/view/naming";
 import { renderPlayerPanel } from "../src/view/player";
 import { describe as qaPNLine, renderSpectator } from "../src/view/spectator";
 import { ok } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const ARIA = "act-aria-01";
 const GRUB = "act-grub-02";
@@ -51,7 +52,8 @@ function qaPNActor(
 ): State["Actors"][string] {
   return {
     actorId: id, name, moduleId: "mod", attributes: { ac: 17 }, resources,
-    controllerId: controllers[0] ?? "", controllerIds: controllers, kind, abilityIds: ["ab-zap", "ab-focus", "ab-hp", "ab-poke"], references: {},
+    controllerId: controllers[0] ?? "", controllerIds: controllers, kind, abilityIds: [],
+    references: abilityRefs("ab-zap", "ab-focus", "ab-hp", "ab-poke"),
   };
 }
 
@@ -124,7 +126,7 @@ function qaPNPanel(
   return renderPlayerPanel(
     st, QA_PN_ME, QA_PN_ABILITIES,
     { selectedActorId: actorId, selectedAbilityId: abilityId, doorsArmed: false },
-    async () => ok(), () => {}, undefined, undefined, properties,
+    async () => ok(), () => {}, undefined, undefined, properties, { places: [NOVEMBER] },
   );
 }
 

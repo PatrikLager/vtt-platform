@@ -9,6 +9,7 @@ import { boot } from "../src/app";
 import { missingTileColors, plainObjectColors } from "../src/view/canvas";
 import { boardCamera, CELL } from "../src/view/spectator";
 import { forgetTheSay } from "./support/say";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 // happy-dom starts at about:blank and does NOT move location on
 // history.replaceState — setURL is its control surface. Discovered the hard
@@ -1252,10 +1253,10 @@ function opensOn(sock: FakeSocket, viewpoint: string, actors: [string, string][]
 // a controller: creation makes a character, a grant hands it over (visibility
 // spec §5.1, 2026-08-24). This is also the shape the server's own projection
 // now sends a seat — an introduction with the grants behind it.
-function seedTable(sock: FakeSocket, actorId = "a1", participantId = "p", abilityIds: string[] = []) {
+function seedTable(sock: FakeSocket, actorId = "a1", participantId = "p", holds: string[] = []) {
   sock.deliver(envelope(1, { sessionStarted: { name: "Night" } }));
   sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8 } }));
-  sock.deliver(envelope(3, { actorAdded: { actor: { actorId, name: "Lera", abilityIds } } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId, name: "Lera", references: abilityRefs(...holds) } } }));
   sock.deliver(
     envelope(4, {
       actorControlGranted: { actorId, participantId, kind: "ACTOR_KIND_PARTY_MEMBER" },
@@ -1273,7 +1274,7 @@ test("the ruleset's abilities reach the player panel, and nothing else does", as
   stubMetadata({
     "/api/me": { participantId: "p", name: "Lera", role: "player" },
     "/api/ruleset": {
-      id: "r", name: "R", conditions: [], resources: [],
+      id: "r", name: "R", conditions: [], resources: [], places: [NOVEMBER],
       abilities: [{ id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } }],
     },
     "/api/adventures": { adventures: [] },
@@ -1322,7 +1323,7 @@ function stubRulesetReads(role: string | (() => string)) {
     if (path === "/api/adventures") return json({ adventures: [] });
     if (path === "/api/ruleset") {
       return new Promise<Response>((answer) => reads.push((ids) => answer(json({
-        id: "r", name: "R", conditions: [], resources: [], properties: [],
+        id: "r", name: "R", conditions: [], resources: [], properties: [], places: [NOVEMBER],
         abilities: ids.map((id) => ({ id, name: id.toUpperCase(), range: 1, maxTargets: 1, usage: { kind: "atWill" } })),
       }))));
     }
@@ -1507,6 +1508,7 @@ test("a player's ability button is titled by the description and the free-usage 
   }) as typeof fetch;
   const answer = (freeUsageName?: string) => ({
     id: "r", name: "R", resources: [], properties: [], conditions: [], ...(freeUsageName === undefined ? {} : { freeUsageName }),
+    places: [NOVEMBER],
     abilities: [{ id: "jab", name: "Jab", description: "Pokes.", range: 1, maxTargets: 1, usage: { kind: "atWill" } }],
     sheet: [{ name: "Front", sections: [{ name: "Moves", kind: "abilities", abilities: [{ kind: "atWill" }] }] }],
   });
@@ -1802,6 +1804,36 @@ test("with doors armed, a DM's click on a door square opens it and sends no move
   clickBoard(r, 90, 10); // cell (0,0), the door
   await settle();
   expect(sock.sent.map((f) => Object.keys(JSON.parse(f)).filter((k) => k !== "requestId"))).toEqual([["openDoor"]]);
+  s?.close();
+});
+
+// VTT-1162
+test("a DM's board click with an ability armed sends nothing, and moves once it is disarmed", async () => {
+  const { r, s, sock } = await dmTable({
+    "/api/ruleset": {
+      id: "r", name: "R", conditions: [], resources: [], places: [NOVEMBER],
+      abilities: [{ id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } }],
+    },
+  });
+  sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "g1", name: "Grukk", references: abilityRefs("poke") } } }));
+  sock.deliver(envelope(4, { actorControlGranted: { actorId: "g1", participantId: "p-dm", kind: "ACTOR_KIND_NON_PARTY" } }));
+  sock.deliver(envelope(5, { tokenPlaced: { tokenId: "tg", sceneId: "s1", actorId: "g1", position: { x: 1, y: 1 } } }));
+  await settle();
+  byText(r, "Grukk")!.click();
+  await settle();
+  const press = () => Array.from(r.querySelectorAll<HTMLButtonElement>(".player button")).find((b) => b.textContent === "Poke")!
+    .click();
+  press();
+  await settle();
+  clickBoard(r, ...squareAt(3, 3, 4, 4));
+  await settle();
+  expect(sock.sent).toEqual([]);
+  press();
+  await settle();
+  clickBoard(r, ...squareAt(3, 3, 4, 4));
+  await settle();
+  expect(sentKinds(sock)).toEqual([["moveToken"]]);
   s?.close();
 });
 
@@ -3432,11 +3464,11 @@ test("the window follows the ViewpointChanged, not the command's result", async 
  * holding Lera (a1) at (1,1) and Bram (a2) at (1,0), opened on `viewpoint`.
  */
 async function twoMemberTable(viewpoint: string, set: [string, string][], abilities: { id: string }[] = []) {
-  const abilityIds = abilities.map((a) => a.id);
+  const references = abilityRefs(...abilities.map((a) => a.id));
   localStorage.setItem("vtt.token", "tok");
   stubMetadata({
     "/api/me": { participantId: "p", name: "Mira", role: "player" },
-    "/api/ruleset": { id: "r", name: "R", abilities, conditions: [], resources: [] },
+    "/api/ruleset": { id: "r", name: "R", abilities, conditions: [], resources: [], places: [NOVEMBER] },
     "/api/adventures": { adventures: [] },
   });
   useFakeSocket();
@@ -3447,9 +3479,9 @@ async function twoMemberTable(viewpoint: string, set: [string, string][], abilit
   opensOn(sock, viewpoint, set);
   sock.deliver(envelope(1, { sessionStarted: { name: "Night" } }));
   sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } }));
-  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", abilityIds } } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", references } } }));
   sock.deliver(envelope(4, { actorControlGranted: { actorId: "a1", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
-  sock.deliver(envelope(5, { actorAdded: { actor: { actorId: "a2", name: "Bram", abilityIds } } }));
+  sock.deliver(envelope(5, { actorAdded: { actor: { actorId: "a2", name: "Bram", references } } }));
   sock.deliver(envelope(6, { actorControlGranted: { actorId: "a2", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
   sock.deliver(envelope(7, { tokenPlaced: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 1, y: 1 } } }));
   sock.deliver(envelope(8, { tokenPlaced: { tokenId: "t2", sceneId: "s1", actorId: "a2", position: { x: 1, y: 0 } } }));
@@ -3546,12 +3578,31 @@ test("a player's armed ability stays armed, and a switch disarms it", async () =
   sock.deliver({ viewpointChanged: { actorId: "a2" } });
   sock.deliver(envelope(1, { sessionStarted: { name: "Night" } }));
   sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } }));
-  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a2", name: "Bram", abilityIds: ["poke"] } } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a2", name: "Bram", references: abilityRefs("poke") } } }));
   sock.deliver(envelope(4, { actorControlGranted: { actorId: "a2", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
   sock.deliver(envelope(5, { tokenPlaced: { tokenId: "t2", sceneId: "s1", actorId: "a2", position: { x: 1, y: 0 } } }));
   await settle();
   expect(r.querySelector(".player")!.textContent).toContain("Poke");
   expect(r.querySelector(".player")!.textContent).not.toContain("Targets");
+  s?.close();
+});
+
+// VTT-1162
+test("a player's board click with an ability armed sends nothing, and moves once it is disarmed", async () => {
+  const poke = { id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+  const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [poke]);
+  const press = () => Array.from(r.querySelectorAll(".player button")).find((b) => b.textContent === "Poke")!
+    .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  press();
+  await settle();
+  clickBoard(r, 330, 250);
+  await settle();
+  expect(sock.sent).toEqual([]);
+  press();
+  await settle();
+  clickBoard(r, 330, 250);
+  await settle();
+  expect(sock.sent.map((raw) => JSON.parse(raw).moveToken?.to)).toEqual([{ x: 2, y: 2 }]);
   s?.close();
 });
 
@@ -4423,6 +4474,7 @@ test("the ruleset's properties reach the chip and the cost, and the Story draws 
       id: "r", name: "R", conditions: [], resources: ["vigor"],
       abilities: [{ id: "jab", name: "Jab", range: 1, maxTargets: 1, usage: { kind: "resource", resource: "vigor", cost: 1 } }],
       properties: [{ key: "vigor", type: "resource", name: "Vigor Points", description: "How much fight is left." }],
+      places: [NOVEMBER],
     },
     "/api/adventures": { adventures: [] },
   });
@@ -4434,7 +4486,7 @@ test("the ruleset's properties reach the chip and the cost, and the Story draws 
   opensOn(sock, "a1");
   sock.deliver(envelope(1, { sessionStarted: { name: "Night" } }));
   sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8 } }));
-  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", resources: { vigor: { current: 3, max: 10 } }, abilityIds: ["jab"] } } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", resources: { vigor: { current: 3, max: 10 } }, references: abilityRefs("jab") } } }));
   sock.deliver(envelope(4, { actorControlGranted: { actorId: "a1", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
   sock.deliver(envelope(5, { tokenPlaced: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 1, y: 1 } } }));
   sock.deliver(envelope(6, { resourceChanged: { actorId: "a1", resource: "vigor", delta: -1, newValue: 2 } }));
@@ -4447,7 +4499,7 @@ test("the ruleset's properties reach the chip and the cost, and the Story draws 
   s?.close();
 });
 
-// VTT-1055 VTT-1056 VTT-1057
+// VTT-1055 VTT-1124 VTT-1057
 test("a ruleset answer's catalogue and places reach the player panel and the DM console", async () => {
   for (const role of ["player", "dm"]) {
     localStorage.setItem("vtt.token", "tok");

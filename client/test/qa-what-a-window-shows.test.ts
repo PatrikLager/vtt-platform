@@ -13,6 +13,7 @@ import { initialOf, namer, UNNAMED } from "../src/view/naming";
 import { renderPlayerPanel } from "../src/view/player";
 import type { Ability, Me } from "../src/metadata";
 import { ok } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const PT = "pt-mira";
 const DM_PT = "pt-dm";
@@ -39,7 +40,7 @@ const SECRETS = [
 function actor(id: string, name: string, kind: ActorKind, ctl: string[] = []): Actor {
   return {
     actorId: id, name, moduleId: "mod-x", attributes: {}, resources: {},
-    controllerId: ctl[0] ?? "", controllerIds: ctl, kind, abilityIds: ["ab-strike"], references: {},
+    controllerId: ctl[0] ?? "", controllerIds: ctl, kind, abilityIds: [], references: abilityRefs("ab-strike"),
   };
 }
 
@@ -166,7 +167,7 @@ function panelFor(role: Me["role"], sent: ClientCommand[] = []): HTMLElement {
   const me: Me = { participantId: role === "player" ? PT : DM_PT, name: "x", role };
   return renderPlayerPanel(world(), me, ABILITIES, {
     selectedActorId: "act-p1", selectedAbilityId: "ab-strike", doorsArmed: false,
-  }, async (c) => { sent.push(c); return ok(); }, () => {});
+  }, async (c) => { sent.push(c); return ok(); }, () => {}, undefined, undefined, undefined, { places: [NOVEMBER] });
 }
 
 // VTT-475

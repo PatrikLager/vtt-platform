@@ -7,6 +7,7 @@ import {
 import { ActorKind, EnvelopeSchema } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { boot } from "../src/app";
 import type { Ability } from "../src/metadata";
+import { NOVEMBER, abilityRefs } from "./support/held";
 import type { Session } from "../src/session";
 
 type QaWinRole = "player" | "dm" | "agent" | "spectator";
@@ -189,7 +190,7 @@ async function qaWinFlush(): Promise<void> {
 }
 
 function qaWinRuleset(abilities: Ability[]): unknown {
-  return { id: "qa-rules", name: "QA Rules", abilities, conditions: [], resources: [], properties: [] };
+  return { id: "qa-rules", name: "QA Rules", abilities, conditions: [], resources: [], properties: [], places: [NOVEMBER] };
 }
 
 function qaWinSet(actors: [string, string][], controlsNoPartyMember = false): QaWinFrameInit {
@@ -207,10 +208,10 @@ function qaWinEvent(seq: number, payload: QaWinPayload): QaWinFrameInit {
   return { case: "event", value: { eventId: `ev-${seq}`, sequence: BigInt(seq), payload } };
 }
 
-function qaWinActorAdded(actorId: string, name: string, abilityIds: string[]): QaWinPayload {
+function qaWinActorAdded(actorId: string, name: string, holds: string[]): QaWinPayload {
   return {
     case: "actorAdded",
-    value: { actor: { actorId, name, moduleId: "qa", kind: ActorKind.PARTY_MEMBER, abilityIds } },
+    value: { actor: { actorId, name, moduleId: "qa", kind: ActorKind.PARTY_MEMBER, references: abilityRefs(...holds) } },
   };
 }
 
@@ -221,8 +222,8 @@ function qaWinGranted(actorId: string, participantId: string): QaWinPayload {
 function qaWinLogOf(socket: QaWinSocket, actors: [string, string, string[], string[]][]): void {
   let seq = 1;
   socket.qaWinFrame(qaWinEvent(seq++, { case: "sceneCreated", value: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8 } }));
-  actors.forEach(([id, name, controllers, abilityIds], i) => {
-    socket.qaWinFrame(qaWinEvent(seq++, qaWinActorAdded(id, name, abilityIds)));
+  actors.forEach(([id, name, controllers, holds], i) => {
+    socket.qaWinFrame(qaWinEvent(seq++, qaWinActorAdded(id, name, holds)));
     for (const p of controllers) socket.qaWinFrame(qaWinEvent(seq++, qaWinGranted(id, p)));
     socket.qaWinFrame(qaWinEvent(seq++, {
       case: "tokenPlaced",

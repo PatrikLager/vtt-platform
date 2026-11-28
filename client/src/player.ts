@@ -26,14 +26,58 @@ export function controlledActors(st: State, participantId: string): Actor[] {
     .sort((a, b) => (a.actorId < b.actorId ? -1 : a.actorId > b.actorId ? 1 : 0));
 }
 
-/** Whether actor's sheet names abilityId (VTT-695). */
-export function sheetNames(actor: Actor, abilityId: string): boolean {
-  return actor.abilityIds.includes(abilityId);
+/** Offer is one ability the panel offers, through one reference (VTT-1120). */
+export interface Offer {
+  ability: Ability;
+  /** The reference whose entry is the item, or "" for an ability naming none. */
+  referenceId: string;
+  /** That reference's entry in the window's catalogue, absent with no item. */
+  entry?: CatalogueEntry;
 }
 
-/** The window's abilities the actor's sheet names, in the window's order (VTT-695). */
-export function offered(abilities: Ability[], actor: Actor): Ability[] {
-  return abilities.filter((a) => sheetNames(actor, a.id));
+/** offersFor answers what the panel offers actor, by its references (VTT-1120). */
+export function offersFor(
+  abilities: readonly Ability[],
+  actor: Actor,
+  places: readonly PlaceDef[] | undefined,
+  catalogue: readonly CatalogueEntry[] | undefined,
+): Offer[] {
+  const ids = Object.keys(actor.references).sort();
+  const held = (a: Ability) => ids.some((id) => {
+    const r = actor.references[id]!;
+    return r.entryId === a.id && holdsAbilities(places, r.place);
+  });
+  return abilities.filter(held).flatMap((ability): Offer[] => {
+    const item = ability.item;
+    if (!item) return [{ ability, referenceId: "" }];
+    return ids.flatMap((referenceId): Offer[] => {
+      const r = actor.references[referenceId]!;
+      const entry = catalogue?.find((e) => e.id === r.entryId);
+      if (r.place !== item.place || entry?.form !== item.form) return [];
+      return [{ ability, referenceId, entry }];
+    });
+  });
+}
+
+/** armedOffer answers the offer a selection arms, if any (VTT-1123, VTT-1162). */
+export function armedOffer(
+  offers: readonly Offer[],
+  selection: { selectedAbilityId: string; selectedReferenceId?: string | undefined },
+): Offer | undefined {
+  return offers.find((o) => o.ability.id === selection.selectedAbilityId
+    && o.referenceId === (selection.selectedReferenceId ?? ""));
+}
+
+function holdsAbilities(places: readonly PlaceDef[] | undefined, key: string): boolean {
+  return places?.some((p) => p.key === key && p.abilities) === true;
+}
+
+/** reachOf answers how far o aims, or undefined with no reach (VTT-1125). */
+export function reachOf(o: Offer): number | undefined {
+  const key = o.ability.rangeFrom;
+  if (key === undefined) return o.ability.range;
+  const v = o.entry?.values[key];
+  return typeof v === "number" ? v : undefined;
 }
 
 /** ShownValue is one value as the sheet shows it: named, written and titled. */
@@ -65,7 +109,7 @@ export interface ShownReference {
 export type ShownSection =
   | { name: string; kind: "values"; values: ShownValue[] }
   | { name: string; kind: "conditions"; conditions: ShownCondition[] }
-  | { name: string; kind: "abilities"; abilities: Ability[] }
+  | { name: string; kind: "abilities"; offers: Offer[] }
   | { name: string; kind: "places"; references: ShownReference[] };
 
 /** ShownPage is one page of the sheet as the panel draws it. */
@@ -104,7 +148,7 @@ function shows(s: ShownSection): boolean {
     case "conditions":
       return s.conditions.length > 0;
     case "abilities":
-      return s.abilities.length > 0;
+      return s.offers.length > 0;
     case "places":
       return s.references.length > 0;
   }
@@ -112,9 +156,8 @@ function shows(s: ShownSection): boolean {
 
 /**
  * sheetFor is the character's sheet as the panel draws it: the declared pages
- * and sections in order, each section left out when empty, or with none
- * declared one page of "Values", "Conditions", "Abilities" and a section per
- * place holding a reference (VTT-839, VTT-841 to VTT-843, VTT-1055, VTT-1056).
+ * and sections in order, each left out when empty, or with none declared the
+ * default page (VTT-839, VTT-841, VTT-842, VTT-1055, VTT-1121, VTT-1124).
  */
 export function sheetFor(
   actor: Actor,
@@ -131,7 +174,7 @@ export function sheetFor(
     const d = conditionDefs?.find((x) => x.id === c.ID);
     return { id: c.ID, name: d?.name || c.ID, title: d?.description ?? "" };
   });
-  const offers = offered(abilities, actor);
+  const offers = offersFor(abilities, actor, places, catalogue);
   const referenceIds = Object.keys(actor.references).sort();
   const placeName = (key: string) => places?.find((p) => p.key === key)?.name || key;
   const heldIn = (keys: readonly string[]): ShownReference[] =>
@@ -158,9 +201,9 @@ export function sheetFor(
     const sections: ShownSection[] = [
       { name: "Values", kind: "values", values },
       { name: "Conditions", kind: "conditions", conditions: shownConditions },
-      { name: "Abilities", kind: "abilities", abilities: offers },
+      { name: "Abilities", kind: "abilities", offers },
     ];
-    const holding = new Set(referenceIds.map((id) => actor.references[id]!.place));
+    const holding = new Set(referenceIds.map((id) => actor.references[id]!.place).filter((key) => !holdsAbilities(places, key)));
     const declared = (places ?? []).map((p) => p.key).filter((key) => holding.has(key));
     const undeclared = [...holding].filter((key) => !declared.includes(key)).sort();
     for (const key of [...declared, ...undeclared]) {
@@ -178,7 +221,7 @@ export function sheetFor(
         case "conditions":
           return { name: s.name, kind: "conditions", conditions: shownConditions };
         case "abilities":
-          return { name: s.name, kind: "abilities", abilities: offers.filter((a) => s.abilities.some((u) => usageShows(u, a))) };
+          return { name: s.name, kind: "abilities", offers: offers.filter((o) => s.abilities.some((u) => usageShows(u, o.ability))) };
         case "places":
           return { name: s.name, kind: "places", references: heldIn(s.places) };
       }
@@ -206,15 +249,15 @@ export function withinRange(from: Point, to: Point, range: number): boolean {
   return Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) <= range;
 }
 
-/** Tokens a given acting token could legally aim at with ability. */
-export function targetableTokens(st: State, actingTokenId: string, ability: Ability): Token[] {
+/** Tokens a given acting token could legally aim at within reach. */
+export function targetableTokens(st: State, actingTokenId: string, reach: number): Token[] {
   const from = st.Tokens[actingTokenId];
   // A missing acting token is a transient state — the board re-renders on
   // every event, and a token can vanish between a click and its handler.
   if (!from) return [];
   return Object.values(st.Tokens)
     .filter((t) => t.SceneID === from.SceneID)
-    .filter((t) => withinRange({ x: from.X, y: from.Y }, { x: t.X, y: t.Y }, ability.range))
+    .filter((t) => withinRange({ x: from.X, y: from.Y }, { x: t.X, y: t.Y }, reach))
     .sort((a, b) => (a.ID < b.ID ? -1 : a.ID > b.ID ? 1 : 0));
 }
 

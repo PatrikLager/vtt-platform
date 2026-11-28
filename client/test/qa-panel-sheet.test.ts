@@ -7,10 +7,11 @@ import { boot } from "../src/app";
 import type { Ability, ConditionDef, Me, Property, SheetPage } from "../src/metadata";
 import { newState, type Actor, type ActorCondition } from "../src/state";
 import { renderPlayerPanel, type PanelLayout, type PlayerUIState } from "../src/view/player";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const ok = async () => create(CommandResultSchema, { ok: true });
 
-function actor(id: string, name: string, o: Partial<Actor> = {}): Actor {
+function actor(id: string, name: string, { holds = [], ...o }: Partial<Actor> & { holds?: string[] } = {}): Actor {
   return {
     actorId: id,
     name,
@@ -20,7 +21,7 @@ function actor(id: string, name: string, o: Partial<Actor> = {}): Actor {
     controllerId: "p1",
     controllerIds: ["p1"],
     kind: ActorKind.PARTY_MEMBER,
-    abilityIds: [], references: {},
+    abilityIds: [], references: abilityRefs(...holds),
     ...o,
   };
 }
@@ -64,7 +65,7 @@ class Rig {
       chips ? { actors: chips, onSwitch: () => {} } : undefined,
       undefined,
       this.properties,
-      this.layout,
+      { ...this.layout, places: this.layout?.places ?? [NOVEMBER] },
     );
   }
 }
@@ -269,9 +270,9 @@ test("a section with nothing to show is left out with its heading", () => {
   expect(el.textContent).not.toContain("Missing");
 });
 
-// VTT-1056
+// VTT-1124
 test("no sheet: one page of Values, Conditions, Abilities, no tab", () => {
-  const r = new Rig(actor("a1", "Ann", { attributes: { str: 3 }, abilityIds: ["x"] }));
+  const r = new Rig(actor("a1", "Ann", { attributes: { str: 3 }, holds: ["x"] }));
   r.abilities = [ab("x", "Slash", { kind: "atWill" })];
   r.conditions("a1", ["prone"]);
   for (const layout of [undefined, {}, { sheet: [] }] as (PanelLayout | undefined)[]) {
@@ -283,7 +284,7 @@ test("no sheet: one page of Values, Conditions, Abilities, no tab", () => {
   }
 });
 
-// VTT-1056
+// VTT-1124
 test("no sheet: each section with nothing to show is left out", () => {
   const r = new Rig(actor("a1", "Ann"));
   expect(names(r.draw())).toEqual([]);
@@ -294,7 +295,7 @@ test("no sheet: each section with nothing to show is left out", () => {
   expect(names(r.draw())).toEqual(["Values"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("no sheet: values in the properties' order", () => {
   const r = new Rig(
     actor("a1", "Ann", {
@@ -306,7 +307,7 @@ test("no sheet: values in the properties' order", () => {
   expect(texts(within(section(r.draw(), "Values"), ".value"))).toEqual(["Zed 2", "Em 1/2", "Ay 1"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("no sheet: by key, an attribute before a resource of the same key", () => {
   const r = new Rig(
     actor("a1", "Ann", {
@@ -393,7 +394,7 @@ function abilityRig(): Rig {
   const r = new Rig(
     actor("a1", "Ann", {
       resources: { mana: { current: 5, max: 8 }, rage: { current: 0, max: 3 } },
-      abilityIds: ["slash", "bolt", "smash", "jab"],
+      holds: ["slash", "bolt", "smash", "jab"],
     }),
   );
   r.abilities = SPELLS;
@@ -413,7 +414,7 @@ function abilityRig(): Rig {
   return r;
 }
 
-// VTT-843
+// VTT-1121
 test("each offered ability is one button in the section naming its usage", () => {
   const el = abilityRig().draw();
   expect(names(el)).toEqual(["Spells", "Fury", "Free"]);
@@ -423,7 +424,7 @@ test("each offered ability is one button in the section naming its usage", () =>
   expect(el.textContent).not.toContain("Offsheet");
 });
 
-// VTT-843
+// VTT-1121
 test("a section naming two usages holds both, in the window's list order", () => {
   const r = abilityRig();
   r.layout = {
@@ -443,12 +444,12 @@ test("a section naming two usages holds both, in the window's list order", () =>
   expect(texts(within(section(r.draw(), "All"), "button"))).toEqual(["Jab", "Slash", "Bolt"]);
 });
 
-// VTT-843
-test("an ability the sheet does not name gets no button", () => {
+// VTT-1121
+test("an ability the sheet does not hold gets no button", () => {
   const r = abilityRig();
   r.st.Actors["a1"] = actor("a1", "Ann", {
     resources: { mana: { current: 5, max: 8 } },
-    abilityIds: ["slash"],
+    holds: ["slash"],
   });
   const el = r.draw();
   expect(names(el)).toEqual(["Free"]);
@@ -462,15 +463,15 @@ test("a resource ability's title: affordable, unaffordable, off the sheet", () =
   expect(bolt()).toBe("Mana 5/8, costs 2");
   r.st.Actors["a1"] = actor("a1", "Ann", {
     resources: { mana: { current: 2, max: 8 } },
-    abilityIds: ["bolt"],
+    holds: ["bolt"],
   });
   expect(bolt()).toBe("Mana 2/8, costs 2");
   r.st.Actors["a1"] = actor("a1", "Ann", {
     resources: { mana: { current: 1, max: 8 } },
-    abilityIds: ["bolt"],
+    holds: ["bolt"],
   });
   expect(bolt()).toBe("Mana 1/8, costs 2 — not enough");
-  r.st.Actors["a1"] = actor("a1", "Ann", { abilityIds: ["bolt"] });
+  r.st.Actors["a1"] = actor("a1", "Ann", { holds: ["bolt"] });
   expect(bolt()).toBe("Mana, costs 2 — not enough");
 });
 
@@ -490,15 +491,15 @@ test("a button for an ability that spends no resource is titled by the ruleset's
   expect(within(section(r.draw(), "Free"), "button")[0]?.title).toBe("Freely");
 });
 
-// VTT-846
+// VTT-1122
 test("a button is labelled by the ability's name, else its id", () => {
   const r = abilityRig();
   r.abilities = [ab("jab", "", { kind: "atWill" }), ab("slash", "Slash", { kind: "atWill" })];
-  r.st.Actors["a1"] = actor("a1", "Ann", { abilityIds: ["jab", "slash"] });
+  r.st.Actors["a1"] = actor("a1", "Ann", { holds: ["jab", "slash"] });
   expect(texts(within(section(r.draw(), "Free"), "button"))).toEqual(["jab", "Slash"]);
 });
 
-// VTT-843
+// VTT-1121
 test("an armed ability's targets are drawn outside the page, on every page", () => {
   const r = abilityRig();
   r.st.Actors["a2"] = actor("a2", "Goblin", { kind: ActorKind.NON_PARTY });

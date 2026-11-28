@@ -11,17 +11,18 @@ import {
   type ServerFrame,
 } from "../../contract/gen/ts/vtt/v1/commands_pb";
 import {
-  AbilityGivenSchema,
-  AbilityTakenSchema,
   ActorAddedSchema,
   ActorControlGrantedSchema,
   ActorKind,
   ActorSchema,
   EnvelopeSchema,
+  ReferenceAddedSchema,
+  ReferenceRemovedSchema,
 } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { boot } from "../src/app";
 import { Session, type SheetChange } from "../src/session";
 import { sheetNews } from "../src/view/naming";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 // ---------------------------------------------------------------------------
 // Fakes: a WebSocket the test drives, and a fetch that answers the read
@@ -109,6 +110,7 @@ function rulesetBody(abilities: Ability[]): string {
       maxTargets: 1,
       usage: { kind: "atWill" },
     })),
+    places: [NOVEMBER],
     conditions: [],
     resources: [],
     properties: [],
@@ -229,7 +231,7 @@ function introduce(ws: QAFakeSocket, actorId: string, name: string, owner: strin
       payload: {
         case: "actorAdded",
         value: create(ActorAddedSchema, {
-          actor: create(ActorSchema, { actorId, name, kind: ActorKind.PARTY_MEMBER, abilityIds: ids }),
+          actor: create(ActorSchema, { actorId, name, kind: ActorKind.PARTY_MEMBER, references: abilityRefs(...ids) }),
         }),
       },
     }),
@@ -257,7 +259,10 @@ function given(seq: bigint, actorId: string, abilityId: string): ServerFrame["fr
     value: create(EnvelopeSchema, {
       eventId: `e${seq}`,
       sequence: seq,
-      payload: { case: "abilityGiven", value: create(AbilityGivenSchema, { actorId, abilityId }) },
+      payload: {
+        case: "referenceAdded",
+        value: create(ReferenceAddedSchema, { actorId, referenceId: `n-${abilityId}`, reference: abilityRefs(abilityId)[`n-${abilityId}`] }),
+      },
     }),
   };
 }
@@ -268,7 +273,7 @@ function taken(seq: bigint, actorId: string, abilityId: string): ServerFrame["fr
     value: create(EnvelopeSchema, {
       eventId: `e${seq}`,
       sequence: seq,
-      payload: { case: "abilityTaken", value: create(AbilityTakenSchema, { actorId, abilityId }) },
+      payload: { case: "referenceRemoved", value: create(ReferenceRemovedSchema, { actorId, referenceId: `n-${abilityId}` }) },
     }),
   };
 }
@@ -548,8 +553,8 @@ describe("qa sheet news: Session.onSheetChanged", () => {
 // The browser window, end to end through boot().
 
 describe("qa sheet news: a player's window", () => {
-  // VTT-732, VTT-733, VTT-734, VTT-695
-  test("VTT-732 VTT-733 VTT-734 VTT-695 a give and a take re-read the ruleset, then tell the player and change the panel", async () => {
+  // VTT-732, VTT-733, VTT-734, VTT-1120
+  test("VTT-732 VTT-733 VTT-734 VTT-1120 a give and a take re-read the ruleset, then tell the player and change the panel", async () => {
     const { root, ws } = await bootWindow("p1", "player", [
       { id: "slash", name: "Slash" },
       { id: "dodge", name: "Dodge" },
@@ -588,7 +593,7 @@ describe("qa sheet news: a player's window", () => {
     ]);
     await settle();
     expect(toast(root)).toBe("Alda can now use Parry."); // VTT-733
-    expect(offersAbility(root, "Parry")).toBe(true); // VTT-695
+    expect(offersAbility(root, "Parry")).toBe(true); // VTT-1120
     expect(storyText(root)).not.toContain("can now use"); // VTT-1029
 
     // A take: the answer no longer lists the taken ability; the window still
@@ -606,7 +611,7 @@ describe("qa sheet news: a player's window", () => {
     ]);
     await settle();
     expect(toast(root)).toBe("Alda can no longer use Slash."); // VTT-733, VTT-734
-    expect(offersAbility(root, "Slash")).toBe(false); // VTT-695
+    expect(offersAbility(root, "Slash")).toBe(false); // VTT-1120
     expect(offersAbility(root, "Parry")).toBe(true);
     expect(storyText(root)).not.toContain("can no longer use"); // VTT-1029
 

@@ -1,17 +1,21 @@
 import "./support/dom";
 import { test, expect } from "bun:test";
-import { sheetFor } from "../src/player";
+import { sheetFor as drawSheet } from "../src/player";
 import type { Ability, ConditionDef, Property, SheetPage, SheetSection, SheetUsage } from "../src/metadata";
 import type { Actor, ActorCondition } from "../src/state";
 import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
-type Held = { attrs?: Record<string, number>; res?: Record<string, [number, number]>; abilityIds?: string[] };
+// The window knows NOVEMBER holds abilities unless a test hands it places.
+const sheetFor = (...a: Parameters<typeof drawSheet>) => drawSheet(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7] ?? [NOVEMBER]);
+
+type Held = { attrs?: Record<string, number>; res?: Record<string, [number, number]>; holds?: string[] };
 const actor = (h: Held = {}): Actor => {
   const resources: Record<string, { current: number; max: number }> = {};
   for (const [k, [c, m]] of Object.entries(h.res ?? {})) resources[k] = { current: c, max: m };
   return {
     actorId: "a1", name: "Ayla", moduleId: "", attributes: { ...(h.attrs ?? {}) }, resources,
-    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, abilityIds: h.abilityIds ?? [], references: {},
+    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: abilityRefs(...(h.holds ?? [])),
   };
 };
 const ab = (id: string, usage: Ability["usage"]): Ability =>
@@ -28,7 +32,7 @@ const abs = (name: string, abilities: SheetUsage[]): SheetSection => ({ name, ki
 const names = (p: { sections: { name: string }[] }) => p.sections.map((s) => s.name);
 const section = (p: any, name: string): any => p.sections.find((s: any) => s.name === name);
 const keys = (s: any) => s.values.map((v: any) => v.key);
-const ids = (s: any) => s.abilities.map((a: any) => a.id);
+const ids = (s: any) => s.offers.map((o: any) => o.ability.id);
 
 const PROPS = [
   prop("zeta", "number", "Zeta Name", "zeta desc"),
@@ -70,9 +74,9 @@ test("a declared sheet draws no section it does not declare, whatever the charac
   expect(keys(pages[0]!.sections[0])).toEqual(["alpha"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("with no sheet declared (undefined or empty) one page of Values, Conditions and Abilities in that order, each left out when empty", () => {
-  const a = actor({ attrs: { alpha: 1 }, abilityIds: ["slash"] });
+  const a = actor({ attrs: { alpha: 1 }, holds: ["slash"] });
   const all = [ab("slash", { kind: "atWill" })];
   for (const sh of [undefined, [] as SheetPage[]]) {
     const pages = sheetFor(a, [cond("c", 1)], all, PROPS, [], sh);
@@ -82,12 +86,12 @@ test("with no sheet declared (undefined or empty) one page of Values, Conditions
     expect(names(bare[0]!)).toEqual(["Values"]);
     const onlyCond = sheetFor(actor(), [cond("c", 1)], all, PROPS, [], sh);
     expect(names(onlyCond[0]!)).toEqual(["Conditions"]);
-    const onlyAb = sheetFor(actor({ abilityIds: ["slash"] }), [], all, PROPS, [], sh);
+    const onlyAb = sheetFor(actor({ holds: ["slash"] }), [], all, PROPS, [], sh);
     expect(names(onlyAb[0]!)).toEqual(["Abilities"]);
   }
 });
 
-// VTT-1056
+// VTT-1124
 test("with no ruleset at all the undeclared page holds every value the sheet holds, by key", () => {
   const a = actor({ attrs: { b: 2, c: 3, a: 1 }, res: { hp: [1, 2] } });
   const pages = sheetFor(a, [], [], undefined, undefined, undefined);
@@ -95,7 +99,7 @@ test("with no ruleset at all the undeclared page holds every value the sheet hol
   expect(keys(section(pages[0], "Values"))).toEqual(["a", "b", "c", "hp"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("the undeclared page orders values by the window's properties, then undeclared keys by key, an attribute before a resource of the same key", () => {
   const a = actor({
     attrs: { alpha: 1, zeta: 2, q: 5, m: 6, k: 7 },
@@ -108,14 +112,14 @@ test("the undeclared page orders values by the window's properties, then undecla
   ]);
 });
 
-// VTT-1056
+// VTT-1124
 test("the undeclared page orders undeclared keys by < (code unit order), not by locale", () => {
   const a = actor({ attrs: { b: 1, B: 2, a: 3, Z: 4, _x: 5 } });
   const v = section(sheetFor(a, [], [], [], [], undefined)[0], "Values");
   expect(keys(v)).toEqual(["B", "Z", "_x", "a", "b"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("the undeclared page leaves out a property the character does not hold", () => {
   const a = actor({ attrs: { alpha: 1 } });
   const v = section(sheetFor(a, [], [], PROPS, [], undefined)[0], "Values");
@@ -217,9 +221,9 @@ const LIST = [
   ab("unknown", { kind: "atWill" }),
 ];
 
-// VTT-843
+// VTT-1121
 test("each offered ability sits in exactly the one section whose usages name its usage, in the window's list order", () => {
-  const a = actor({ abilityIds: ["jab", "rage", "frost", "slash", "fire"] });
+  const a = actor({ holds: ["jab", "rage", "frost", "slash", "fire"] });
   const pages = sheetFor(a, [], LIST, [], [], sheet([{ name: "P", sections: [
     abs("Basic", [{ kind: "atWill" }]),
     abs("Magic", [{ kind: "resource", resource: "mana" }]),
@@ -231,9 +235,9 @@ test("each offered ability sits in exactly the one section whose usages name its
   expect(ids(section(p, "Rage"))).toEqual(["rage"]);
 });
 
-// VTT-843
+// VTT-1121
 test("a section naming several usages holds the abilities of each, in the list's order", () => {
-  const a = actor({ abilityIds: ["jab", "rage", "frost", "slash", "fire"] });
+  const a = actor({ holds: ["jab", "rage", "frost", "slash", "fire"] });
   const pages = sheetFor(a, [], LIST, [], [], sheet([{ name: "P", sections: [
     abs("Mixed", [{ kind: "resource", resource: "mana" }, { kind: "atWill" }]),
     abs("Rest", [{ kind: "resource", resource: "fury" }]),
@@ -242,9 +246,9 @@ test("a section naming several usages holds the abilities of each, in the list's
   expect(ids(section(pages[0], "Rest"))).toEqual(["rage"]);
 });
 
-// VTT-843
-test("an ability the character's sheet does not name is drawn in no section", () => {
-  const a = actor({ abilityIds: ["slash"] });
+// VTT-1121
+test("an ability the character's sheet does not hold is drawn in no section", () => {
+  const a = actor({ holds: ["slash"] });
   const pages = sheetFor(a, [], LIST, [], [], sheet([{ name: "P", sections: [
     abs("Basic", [{ kind: "atWill" }]),
     abs("Magic", [{ kind: "resource", resource: "mana" }]),
@@ -253,36 +257,36 @@ test("an ability the character's sheet does not name is drawn in no section", ()
   expect(ids(section(pages[0], "Basic"))).toEqual(["slash"]);
 });
 
-// VTT-843
+// VTT-1121
 test("a usage no section names draws its ability nowhere on a declared sheet", () => {
-  const a = actor({ abilityIds: ["slash", "fire"] });
+  const a = actor({ holds: ["slash", "fire"] });
   const pages = sheetFor(a, [], LIST, [], [], sheet([{ name: "P", sections: [abs("Basic", [{ kind: "atWill" }])] }]));
   expect(JSON.stringify(pages)).not.toContain("fire");
   expect(ids(section(pages[0], "Basic"))).toEqual(["slash"]);
 });
 
-// VTT-843
+// VTT-1121
 test("an abilities section whose usages match no offered ability is left out", () => {
-  const a = actor({ abilityIds: ["slash"] });
+  const a = actor({ holds: ["slash"] });
   const pages = sheetFor(a, [], LIST, [], [], sheet([{ name: "P", sections: [abs("Magic", [{ kind: "resource", resource: "mana" }])] }]));
   expect(pages[0]!.sections).toEqual([]);
 });
 
-// VTT-843
+// VTT-1121
 test("a resource usage names only the resource it spends, not another resource", () => {
-  const a = actor({ abilityIds: ["rage", "fire"] });
+  const a = actor({ holds: ["rage", "fire"] });
   const pages = sheetFor(a, [], LIST, [], [], sheet([{ name: "P", sections: [abs("Fury", [{ kind: "resource", resource: "fury" }])] }]));
   expect(ids(section(pages[0], "Fury"))).toEqual(["rage"]);
 });
 
-// VTT-1056
-test("the undeclared page's Abilities section holds every offered ability in the list's order and none the sheet does not name", () => {
-  const a = actor({ abilityIds: ["jab", "rage", "frost", "slash", "fire"] });
+// VTT-1124
+test("the undeclared page's Abilities section holds every offered ability in the list's order and none the sheet does not hold", () => {
+  const a = actor({ holds: ["jab", "rage", "frost", "slash", "fire"] });
   const pages = sheetFor(a, [], LIST, [], [], undefined);
   expect(ids(section(pages[0], "Abilities"))).toEqual(["fire", "slash", "frost", "rage", "jab"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("a character holding nothing on the undeclared page gets one page with no section", () => {
   const pages = sheetFor(actor(), [], LIST, PROPS, [], undefined);
   expect(pages).toHaveLength(1);

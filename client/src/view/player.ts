@@ -1,4 +1,4 @@
-// Keep every rule this panel applies — what its sheet names, what you can
+// Keep every rule this panel applies — what its sheet holds, what you can
 // afford, what is in reach — in player.ts as a tested pure function; none is
 // a security boundary, since the server checks each.
 // Offer every token in range, your own included: the ruleset format has no
@@ -6,7 +6,9 @@
 
 import type { Ability, CatalogueEntry, ConditionDef, Me, PlaceDef, Property, SheetPage } from "../metadata";
 import type { Actor, State } from "../state";
-import { affordable, controlledActors, offered, readLine, sheetFor, sheetNames, targetableTokens, type ShownSection } from "../player";
+import {
+  affordable, armedOffer, controlledActors, offersFor, reachOf, readLine, sheetFor, targetableTokens, type Offer, type ShownSection,
+} from "../player";
 import { moveToken, useAbility, setViewpoint, speakAs, speakOutOfCharacter, addWhisper } from "../commands";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
 import { doorKey } from "../fold";
@@ -17,6 +19,8 @@ import { namer, type Namer } from "./naming";
 export interface PlayerUIState {
   selectedActorId: string;
   selectedAbilityId: string;
+  /** The armed ability's reference, stale while none is armed (VTT-1123). */
+  selectedReferenceId?: string;
   /** Whether a DM's or an agent's board click works a door instead of moving a token (SPEC-022). */
   doorsArmed: boolean;
   /** The name of the sheet's page the panel shows (VTT-838). */
@@ -129,14 +133,16 @@ export function renderPlayerPanel(
     wrap.appendChild(tabs);
   }
   const sheet = el("div", "sheet");
-  const button = (ab: Ability) => {
+  const button = (o: Offer) => {
+    const ab = o.ability;
     const can = affordable(ab, actor);
-    const b = el("button", ui.selectedAbilityId === ab.id ? "chip sel" : "chip", ab.name || ab.id);
-    // Show an unaffordable ability disabled, never hide it (VTT-695).
+    const b = el("button", armedOffer([o], ui) ? "chip sel" : "chip", offerLabel(o));
+    // Show an unaffordable ability disabled, never hide it (VTT-1120).
     (b as HTMLButtonElement).disabled = !can || tokenId === "";
     b.title = buttonTitle(ab.description, costTitle(ab, actor, names, can, layout?.freeUsageName));
     b.addEventListener("click", () => {
-      ui.selectedAbilityId = ui.selectedAbilityId === ab.id ? "" : ab.id;
+      ui.selectedAbilityId = armedOffer([o], ui) ? "" : ab.id;
+      ui.selectedReferenceId = o.referenceId;
       rerender();
     });
     return b;
@@ -146,34 +152,28 @@ export function renderPlayerPanel(
     sheet.appendChild(drawSection(s, button));
   }
   wrap.appendChild(sheet);
-  const offers = offered(abilities, actor);
 
   // --- targets, when an ability is armed ---
-  const armed = offers.find((a) => a.id === ui.selectedAbilityId);
+  const armed = armedOffer(offersFor(abilities, actor, layout?.places, layout?.catalogue), ui);
   if (armed && tokenId !== "") {
-    const targets = targetableTokens(st, tokenId, armed);
-    wrap.appendChild(el("h3", undefined, `Targets (range ${armed.range})`));
-    const list = el("div", "row");
-    for (const t of targets) {
-      const b = el("button", "chip", names.token(t.ID));
-      b.dataset["action"] = "use-ability";
-      b.addEventListener("click", () => {
-        void send(useAbility(actorId, armed.id, [t.ActorID]));
-        ui.selectedAbilityId = "";
-        rerender();
-      });
-      list.appendChild(b);
+    const reach = reachOf(armed);
+    if (reach !== undefined) {
+      wrap.appendChild(el("h3", undefined, `Targets (range ${reach})`));
+      const list = el("div", "row");
+      for (const t of targetableTokens(st, tokenId, reach)) {
+        const b = el("button", "chip", names.token(t.ID));
+        b.dataset["action"] = "use-ability";
+        b.addEventListener("click", () => {
+          void send(useAbility(actorId, armed.ability.id, [t.ActorID], armed.referenceId));
+          ui.selectedAbilityId = "";
+          rerender();
+        });
+        list.appendChild(b);
+      }
+      // Add no empty-state: the acting token is always listed, as no reach is
+      // negative (compileTargeting, VTT-1094).
+      wrap.appendChild(list);
     }
-    // No empty-state here, deliberately: this list can never BE empty. The
-    // acting token is at Chebyshev distance 0 from itself and shares its own
-    // SceneID, so it passes both of targetableTokens' filters for any range
-    // >= 0 — and the ruleset compiler rejects a negative one outright
-    // (internal/rules/compile.go: "targeting.range must not be negative"), so
-    // no ability reaching this client can carry it. targetableTokens' other
-    // empty return, the missing acting token, is unreachable from here too:
-    // tokenId comes from tokenForActor, which only ever returns an ID it
-    // found IN st.Tokens, and the branch above requires it to be non-empty.
-    wrap.appendChild(list);
   } else if (tokenId !== "") {
     wrap.appendChild(el("p", "hint", "Click the board to move."));
   }
@@ -238,6 +238,12 @@ export function renderPlayerPanel(
   return wrap;
 }
 
+// VTT-1122
+function offerLabel(o: Offer): string {
+  const name = o.ability.name || o.ability.id;
+  return o.entry ? `${name} — ${o.entry.name || o.entry.id}` : name;
+}
+
 // VTT-854
 function buttonTitle(description: string | undefined, costLine: string): string {
   return [description ?? "", costLine].filter((part) => part !== "").join("\n");
@@ -252,8 +258,8 @@ function costTitle(ab: Ability, actor: Actor, names: Namer, can: boolean, freeUs
   return `${names.resource(key)}${amount}, costs ${ab.usage.cost ?? 0}${can ? "" : " — not enough"}`;
 }
 
-// VTT-839 VTT-841 VTT-842 VTT-843 VTT-1055
-function drawSection(s: ShownSection, button: (ab: Ability) => HTMLElement): HTMLElement {
+// VTT-839 VTT-841 VTT-842 VTT-1055 VTT-1121
+function drawSection(s: ShownSection, button: (o: Offer) => HTMLElement): HTMLElement {
   switch (s.kind) {
     case "values": {
       const list = el("div", "values");
@@ -275,7 +281,7 @@ function drawSection(s: ShownSection, button: (ab: Ability) => HTMLElement): HTM
     }
     case "abilities": {
       const row = el("div", "row");
-      for (const ab of s.abilities) row.appendChild(button(ab));
+      for (const o of s.offers) row.appendChild(button(o));
       return row;
     }
     case "places": {
@@ -298,6 +304,8 @@ export function moveCommandFor(
   me: Me,
   ui: PlayerUIState,
   cell: { x: number; y: number },
+  abilities: readonly Ability[],
+  layout: PanelLayout,
 ): ClientCommand | null {
   if (controlledActors(st, me.participantId).length === 0) return null;
   const actorId = actingActor(st, me, ui);
@@ -305,9 +313,11 @@ export function moveCommandFor(
   if (tokenId === "") return null;
   // An armed ability means the click is aimed, not a move; targeting is
   // handled by the target buttons so a stray board click cannot fire it. Keep
-  // a selection the sheet does not name unarmed (VTT-695).
+  // a pair the sheet does not hold unarmed (VTT-1162).
   const actor = st.Actors[actorId];
-  if (ui.selectedAbilityId !== "" && actor && sheetNames(actor, ui.selectedAbilityId)) return null;
+  if (ui.selectedAbilityId !== "" && actor && armedOffer(offersFor(abilities, actor, layout.places, layout.catalogue), ui)) {
+    return null;
+  }
   return moveToken(tokenId, cell);
 }
 
@@ -322,6 +332,8 @@ export function playerClickFor(
   ui: PlayerUIState,
   watchable: readonly string[],
   cell: { x: number; y: number },
+  abilities: readonly Ability[],
+  layout: PanelLayout,
 ): ClientCommand | null {
   const sceneId = currentSceneId(st);
   const scene = st.Scenes[sceneId];
@@ -332,5 +344,5 @@ export function playerClickFor(
   const others = watchable.filter((id) => id !== ui.selectedActorId && here.includes(id)).sort();
   if (others.length > 0) return setViewpoint(others[0]!);
   if (here.includes(ui.selectedActorId) || blocksMove(scene, cell)) return null;
-  return moveCommandFor(st, me, ui, cell);
+  return moveCommandFor(st, me, ui, cell, abilities, layout);
 }

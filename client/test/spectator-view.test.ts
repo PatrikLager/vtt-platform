@@ -26,6 +26,7 @@ import { worldFromScreen } from "../src/view/camera";
 import { cellFromPoint, type Geometry } from "../src/view/grid";
 import { UNNAMED, namer } from "../src/view/naming";
 import { ok, refused, held, settle } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 import { forgetTheSay, sayConsole } from "./support/say";
 
 afterEach(forgetTheSay);
@@ -45,7 +46,7 @@ function world(): State {
   st.Scenes["s1"] = { ID: "s1", Name: "The Hall", GridWidth: 6, GridHeight: 4 };
   st.Actors["a1"] = {
     actorId: "a1", name: "Lera", moduleId: "", attributes: {},
-    resources: { vigor: { current: 3, max: 10 } }, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, abilityIds: ["jab", "poke", "m", "swing", "surge"], references: {},
+    resources: { vigor: { current: 3, max: 10 } }, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "s1", ActorID: "a1", X: 2, Y: 1 };
   st.Conditions["a1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 4 }];
@@ -380,7 +381,7 @@ function panel(
   const node = renderPlayerPanel(st, who, abilities, ui, async (c) => {
     sent.push(c);
     return ok();
-  }, () => { repaints++; });
+  }, () => { repaints++; }, undefined, undefined, undefined, { places: [NOVEMBER] });
   return {
     node, sent, ui,
     repaints: () => repaints,
@@ -400,7 +401,7 @@ test("a participant controlling nothing is told so, not shown empty controls", (
   expect(panel(st, [atWill]).node.textContent).toContain("do not control");
 });
 
-// VTT-695
+// VTT-1120
 test("an unaffordable ability is shown but DISABLED, not hidden", () => {
   // A player needs to know the ability exists and why it is unavailable.
   const node = panel(world(), [costly]).node;
@@ -1734,7 +1735,7 @@ test("omitted extras leave no trace, not the word 'undefined'", () => {
 test("the selected actor's chip is marked, and the others are not", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, abilityIds: ["jab", "poke", "m", "swing", "surge"], references: {},
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   const p = panel(st, [atWill], { selectedActorId: "a2", selectedAbilityId: "" });
   expect(p.button("Bran").className).toBe("chip sel");
@@ -1744,7 +1745,7 @@ test("the selected actor's chip is marked, and the others are not", () => {
 test("clicking an actor selects it, drops any armed ability, and repaints", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, abilityIds: ["jab", "poke", "m", "swing", "surge"], references: {},
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   const p = panel(st, [atWill], { selectedActorId: "a1", selectedAbilityId: "swing" });
   p.button("Bran").click();
@@ -1807,7 +1808,8 @@ test("a resource chip, its Events panel line and an ability's cost name the reso
     usage: { kind: "resource", resource: "vigor", cost: 1 },
   };
   const ui: PlayerUIState = { selectedActorId: "", selectedAbilityId: "", doorsArmed: false };
-  const node = renderPlayerPanel(world(), me, [cheap], ui, async () => ok(), () => {}, undefined, undefined, props);
+  const node = renderPlayerPanel(world(), me, [cheap], ui, async () => ok(), () => {}, undefined, undefined, props,
+    { places: [NOVEMBER] });
   const jab = Array.from(node.querySelectorAll("button")).find((b) => b.textContent === "Jab")!;
   expect(jab.title).toBe("Vigor Points 3/10, costs 1");
 });
@@ -2011,7 +2013,10 @@ test("a selection naming an actor that no longer exists renders nothing further"
   const st = world();
   const ui: PlayerUIState = { selectedActorId: "gone", selectedAbilityId: "", doorsArmed: false };
   let node: HTMLElement | null = null;
-  expect(() => { node = renderPlayerPanel(st, me, [atWill], ui, async () => ok(), () => {}); }).not.toThrow();
+  expect(() => {
+    node = renderPlayerPanel(st, me, [atWill], ui, async () => ok(), () => {}, undefined, undefined, undefined,
+      { places: [NOVEMBER] });
+  }).not.toThrow();
   expect(Array.from(node!.querySelectorAll("h3")).some((n) => n.textContent === "Abilities")).toBe(false);
 });
 

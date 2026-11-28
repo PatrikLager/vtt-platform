@@ -91,8 +91,7 @@ test("a target on the same square is in range of anything", () => {
 
 test("targetable tokens are on the same scene and within the ability's range", () => {
   const st = world();
-  const ab: Ability = { id: "a", name: "A", range: 2, maxTargets: 1, usage: { kind: "atWill" } };
-  const ids = targetableTokens(st, "t-mine", ab).map((t) => t.ID);
+  const ids = targetableTokens(st, "t-mine", 2).map((t) => t.ID);
   // t-theirs is 2 away, t-far is 8 away, t-elsewhere is on another scene.
   // The ACTOR'S OWN token is included, at distance 0: the ruleset format has
   // no target-kind (T3's ledgered limitation), so the client cannot tell a
@@ -104,18 +103,17 @@ test("targetable tokens are on the same scene and within the ability's range", (
 
 test("the acting token can target itself when the ability reaches its own square", () => {
   const st = world();
-  const ab: Ability = { id: "a", name: "A", range: 0, maxTargets: 1, usage: { kind: "atWill" } };
-  expect(targetableTokens(st, "t-mine", ab).map((t) => t.ID)).toEqual(["t-mine"]);
+  expect(targetableTokens(st, "t-mine", 0).map((t) => t.ID)).toEqual(["t-mine"]);
 });
 
 test("targeting from a token that does not exist yields nothing rather than throwing", () => {
-  const ab: Ability = { id: "a", name: "A", range: 5, maxTargets: 1, usage: { kind: "atWill" } };
-  expect(targetableTokens(world(), "t-ghost", ab)).toEqual([]);
+  expect(targetableTokens(world(), "t-ghost", 5)).toEqual([]);
 });
 
 // --- board-click behaviour --------------------------------------------------
 
 import { moveCommandFor, playerClickFor, tokenForActor } from "../src/view/player";
+import { NOVEMBER, abilityRefs } from "./support/held";
 import type { Me } from "../src/metadata";
 
 const me: Me = { participantId: "p-me", name: "Me", role: "player" };
@@ -126,41 +124,44 @@ test("tokenForActor finds the actor's token", () => {
 });
 
 test("a board click moves the selected actor's token", () => {
-  const cmd = moveCommandFor(world(), me, { selectedActorId: "mine", selectedAbilityId: "", doorsArmed: false }, { x: 4, y: 5 });
+  const cmd = moveCommandFor(world(), me, { selectedActorId: "mine", selectedAbilityId: "", doorsArmed: false }, { x: 4, y: 5 }, [], {});
   expect(cmd).not.toBeNull();
   expect(cmd!.command.case).toBe("moveToken");
   expect((cmd!.command.value as any).tokenId).toBe("t-mine");
   expect((cmd!.command.value as any).to).toMatchObject({ x: 4, y: 5 });
 });
 
+// VTT-1162
 test("a board click does NOT move while an ability is armed", () => {
   // Otherwise arming an ability and then clicking the board to aim would walk
   // your token onto the target instead of attacking it.
   const st = world();
-  st.Actors["mine"]!.abilityIds = ["strike"];
-  const cmd = moveCommandFor(st, me, { selectedActorId: "mine", selectedAbilityId: "strike", doorsArmed: false }, { x: 4, y: 5 });
+  st.Actors["mine"]!.references = abilityRefs("strike");
+  const strike: Ability = { id: "strike", name: "Strike", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+  const ui = { selectedActorId: "mine", selectedAbilityId: "strike", doorsArmed: false };
+  const cmd = moveCommandFor(st, me, ui, { x: 4, y: 5 }, [strike], { places: [NOVEMBER] });
   expect(cmd).toBeNull();
 });
 
 test("a participant controlling nothing cannot move anything by clicking", () => {
   const spectator: Me = { participantId: "p-nobody", name: "W", role: "spectator" };
-  expect(moveCommandFor(world(), spectator, { selectedActorId: "", selectedAbilityId: "", doorsArmed: false }, { x: 1, y: 1 })).toBeNull();
+  expect(moveCommandFor(world(), spectator, { selectedActorId: "", selectedAbilityId: "", doorsArmed: false }, { x: 1, y: 1 }, [], {})).toBeNull();
 });
 
 test("a player who controls no actor moves nothing, though the window still has one selected", () => {
   const stranger: Me = { participantId: "p-stranger", name: "S", role: "player" };
-  expect(moveCommandFor(world(), stranger, { selectedActorId: "mine", selectedAbilityId: "", doorsArmed: false }, { x: 4, y: 5 })).toBeNull();
+  expect(moveCommandFor(world(), stranger, { selectedActorId: "mine", selectedAbilityId: "", doorsArmed: false }, { x: 4, y: 5 }, [], {})).toBeNull();
 });
 
 test("an actor with no token on the board cannot be moved", () => {
-  const cmd = moveCommandFor(world(), me, { selectedActorId: "also-mine", selectedAbilityId: "", doorsArmed: false }, { x: 1, y: 1 });
+  const cmd = moveCommandFor(world(), me, { selectedActorId: "also-mine", selectedAbilityId: "", doorsArmed: false }, { x: 1, y: 1 }, [], {});
   expect(cmd).toBeNull();
 });
 
 test("with no explicit selection the first controlled actor is used", () => {
   // "also-mine" sorts first and has no token, so this must be null rather
   // than silently moving a different actor than the player expects.
-  const cmd = moveCommandFor(world(), me, { selectedActorId: "", selectedAbilityId: "", doorsArmed: false }, { x: 1, y: 1 });
+  const cmd = moveCommandFor(world(), me, { selectedActorId: "", selectedAbilityId: "", doorsArmed: false }, { x: 1, y: 1 }, [], {});
   expect(cmd).toBeNull();
 });
 
@@ -178,31 +179,31 @@ const watching = (actorId: string) => ({ selectedActorId: actorId, selectedAbili
 
 // VTT-940
 test("a click on a listed party member's token switches to it", () => {
-  const cmd = playerClickFor(crowded(), me, watching("mine"), ["mine", "also-mine"], { x: 3, y: 3 });
+  const cmd = playerClickFor(crowded(), me, watching("mine"), ["mine", "also-mine"], { x: 3, y: 3 }, [], {});
   expect(cmd?.command.case).toBe("setViewpoint");
   expect((cmd!.command.value as any).actorId).toBe("also-mine");
 });
 
 // VTT-940
 test("two listed party members on one cell switch to the lowest id", () => {
-  const cmd = playerClickFor(crowded(), me, watching("mine"), ["zed", "mine", "also-mine"], { x: 3, y: 3 });
+  const cmd = playerClickFor(crowded(), me, watching("mine"), ["zed", "mine", "also-mine"], { x: 3, y: 3 }, [], {});
   expect((cmd!.command.value as any).actorId).toBe("also-mine");
 });
 
 test("a click on the watched character's token sends nothing", () => {
-  expect(playerClickFor(world(), me, watching("mine"), ["mine", "also-mine"], { x: 1, y: 1 })).toBeNull();
+  expect(playerClickFor(world(), me, watching("mine"), ["mine", "also-mine"], { x: 1, y: 1 }, [], {})).toBeNull();
 });
 
 // VTT-408, VTT-939
 test("a click on a square with no listed party member moves the watched character", () => {
-  const cmd = playerClickFor(world(), me, watching("mine"), ["mine"], { x: 4, y: 5 });
+  const cmd = playerClickFor(world(), me, watching("mine"), ["mine"], { x: 4, y: 5 }, [], {});
   expect(cmd!.command.case).toBe("moveToken");
   expect((cmd!.command.value as any).tokenId).toBe("t-mine");
 });
 
 // VTT-940, VTT-408, VTT-939
 test("a token the set does not name moves the watched character onto its square", () => {
-  const cmd = playerClickFor(crowded(), me, watching("mine"), ["mine"], { x: 3, y: 3 });
+  const cmd = playerClickFor(crowded(), me, watching("mine"), ["mine"], { x: 3, y: 3 }, [], {});
   expect(cmd!.command.case).toBe("moveToken");
   expect((cmd!.command.value as any).tokenId).toBe("t-mine");
   expect((cmd!.command.value as any).to).toMatchObject({ x: 3, y: 3 });
@@ -213,7 +214,7 @@ test("a listed party member on the same row or column, not the same square, does
   const st = world();
   st.Tokens["t-also"] = { ID: "t-also", SceneID: "s1", ActorID: "also-mine", X: 5, Y: 5 };
   for (const cell of [{ x: 5, y: 2 }, { x: 2, y: 5 }]) {
-    const cmd = playerClickFor(st, me, watching("mine"), ["mine", "also-mine"], cell);
+    const cmd = playerClickFor(st, me, watching("mine"), ["mine", "also-mine"], cell, [], {});
     expect(cmd!.command.case).toBe("moveToken");
   }
 });
@@ -222,7 +223,7 @@ test("a listed party member on the same row or column, not the same square, does
 test("a listed party member's token in another scene does not switch", () => {
   const st = world();
   st.Tokens["t-also"] = { ID: "t-also", SceneID: "s2", ActorID: "also-mine", X: 4, Y: 4 };
-  const cmd = playerClickFor(st, me, watching("mine"), ["mine", "also-mine"], { x: 4, y: 4 });
+  const cmd = playerClickFor(st, me, watching("mine"), ["mine", "also-mine"], { x: 4, y: 4 }, [], {});
   expect(cmd!.command.case).toBe("moveToken");
 });
 
@@ -255,7 +256,7 @@ function seenHall(): State {
 }
 
 const sends = (st: State, cell: { x: number; y: number }, watchable = ["mine"]) =>
-  playerClickFor(st, me, watching("mine"), watchable, cell);
+  playerClickFor(st, me, watching("mine"), watchable, cell, [], {});
 
 // VTT-935
 test("a click on a remembered square or a never-seen one sends nothing", () => {
@@ -367,9 +368,7 @@ function unsorted(): State {
   return st;
 }
 
-const reach: Ability = {
-  id: "reach", name: "Reach", range: 5, maxTargets: 1, usage: { kind: "atWill" },
-};
+const reach = 5;
 
 test("controlled actors come back sorted by id, not in insertion order", () => {
   expect(controlledActors(unsorted(), "p-me").map((a) => a.actorId))

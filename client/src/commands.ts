@@ -48,10 +48,11 @@ export function useAbility(
   actorId: string,
   abilityId: string,
   targetIds: string[],
+  referenceId: string,
 ): ClientCommand {
   return create(ClientCommandSchema, {
     requestId: requestId(),
-    command: { case: "useAbility", value: { actorId, abilityId, targetIds } },
+    command: { case: "useAbility", value: { actorId, abilityId, targetIds, referenceId } },
   });
 }
 

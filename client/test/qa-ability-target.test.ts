@@ -7,6 +7,7 @@ import type { Ability, Me } from "../src/metadata";
 import type { ClientCommand, UseAbility } from "../../contract/gen/ts/vtt/v1/commands_pb";
 import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { ok } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const SCENE = "cellar";
 const OTHER_SCENE = "taproom";
@@ -30,7 +31,7 @@ function actor(id: string, name: string, controllers: string[], kind: ActorKind)
     resources: { drink: { current: 1, max: 4 }, stamina: { current: 2, max: 2 } },
     controllerId: controllers[0] ?? "",
     controllerIds: [...controllers],
-    kind, abilityIds: ["fists", "splash-of-water", "sober-up"], references: {},
+    kind, abilityIds: [], references: abilityRefs("fists", "splash-of-water", "sober-up"),
   };
 }
 
@@ -58,7 +59,8 @@ interface Drawn {
 
 function draw(st: State, me: Me, abilities: Ability[], ui: PlayerUIState): Drawn {
   const sent: ClientCommand[] = [];
-  const el = renderPlayerPanel(st, me, abilities, ui, async (c) => { sent.push(c); return ok(); }, () => {});
+  const el = renderPlayerPanel(st, me, abilities, ui, async (c) => { sent.push(c); return ok(); }, () => {}, undefined,
+    undefined, undefined, { places: [NOVEMBER] });
   document.body.appendChild(el);
   return { el, sent };
 }
@@ -127,7 +129,7 @@ test("qaAT: one target — the button aims at the actor its token shows, never a
   expect(ua.targetIds).not.toContain("tok-hollis");
 });
 
-// VTT-441
+// VTT-1123
 test("qaAT: the command names the caster as actorId and the armed ability as abilityId", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-mara", "act-mara", 5, 5), token("tok-hollis", "act-hollis", 5, 6)]);
   const ua = clickOnly(st, PLAYER, [FISTS, SPLASH], armed("act-mara", "splash-of-water"), "Hollis Brack");
@@ -176,7 +178,7 @@ test("qaAT: a target button is labelled by the window's naming, the token's name
   }
 });
 
-// VTT-436, VTT-441
+// VTT-436, VTT-1123
 test("qaAT: a token showing another actor the player controls is aimed at that actor", () => {
   const dog = actor("act-dog", "Biscuit", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
   const st = world([MARA(), dog], [token("tok-mara", "act-mara", 5, 5), token("tok-biscuit", "act-dog", 6, 4)]);
@@ -241,7 +243,7 @@ test("qaAT: two tokens of one actor give two buttons, each aimed at that actor",
   for (const shot of s) expect(shot.ua.targetIds).toEqual(["rat-1"]);
 });
 
-// VTT-441
+// VTT-1123
 test("qaAT: the click disarms the ability", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-mara", "act-mara", 5, 5), token("tok-hollis", "act-hollis", 6, 5)]);
   const ui = armed("act-mara", "fists");
@@ -254,7 +256,7 @@ test("qaAT: the click disarms the ability", () => {
   expect(shots(st, PLAYER, [FISTS], after, "Hollis Brack").length).toBe(0);
 });
 
-// VTT-439
+// VTT-1125
 test("qaAT: targets are tokens within Chebyshev range on the acting token's scene", () => {
   const actors = [MARA(), HOLLIS(), RAT(), actor("rat-2", "Bilge Rat", [], ActorKind.NON_PARTY)];
   const tokens = [
@@ -270,13 +272,13 @@ test("qaAT: targets are tokens within Chebyshev range on the acting token's scen
   expect(shots(st, PLAYER, [FISTS], ui, "Bilge Rat").length).toBe(0);
 });
 
-// VTT-439
+// VTT-1125
 test("qaAT: a caster with no token on the board is offered no target", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-hollis", "act-hollis", 6, 5)]);
   expect(shots(st, PLAYER, [FISTS], armed("act-mara", "fists"), "Hollis Brack").length).toBe(0);
 });
 
-// VTT-441
+// VTT-1123
 test("qaAT: with no actor selected the first controlled actor by id casts, from its own token", () => {
   const bram = actor("act-bram", "Bram Holt", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
   const st = world(
@@ -288,8 +290,8 @@ test("qaAT: with no actor selected the first controlled actor by id casts, from 
   expect(ua.targetIds).toEqual(["act-hollis"]);
 });
 
-// VTT-695
-test("qaAT: one button per ability the sheet names", () => {
+// VTT-1120
+test("qaAT: one button per ability the sheet holds", () => {
   const st = world([MARA()], [token("tok-mara", "act-mara", 5, 5)]);
   const { el } = draw(st, PLAYER, [FISTS, SPLASH, SOBER], armed("act-mara", ""));
   const t = texts(el);
@@ -300,7 +302,7 @@ test("qaAT: one button per ability the sheet names", () => {
 
 // UseAbility.target_ids in contract/vtt/v1/commands.proto
 test("qaAT: useAbility carries the actor ids it is given as target_ids", () => {
-  const c = useAbility("act-mara", "fists", ["act-hollis", "rat-1"]);
+  const c = useAbility("act-mara", "fists", ["act-hollis", "rat-1"], "");
   const ua = onlyUseAbility([c]);
   expect(ua.actorId).toBe("act-mara");
   expect(ua.abilityId).toBe("fists");

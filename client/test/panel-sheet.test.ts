@@ -6,6 +6,7 @@ import type { Ability, CatalogueEntry, ConditionDef, Me, PlaceDef, Property, She
 import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { create } from "@bufbuild/protobuf";
 import { CommandResultSchema } from "../../contract/gen/ts/vtt/v1/commands_pb";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const ME: Me = { participantId: "p-me", name: "Me", role: "player" };
 const DM: Me = { participantId: "p-me", name: "Dee", role: "dm" };
@@ -17,7 +18,8 @@ function table(): State {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: { wit: 4, grit: 2 },
       resources: { vigor: { current: 3, max: 10 }, sparks: { current: 1, max: 2 } },
-      controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, abilityIds: ["jab", "flare", "rally"], references: {},
+      controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, abilityIds: [],
+      references: abilityRefs("jab", "flare", "rally"),
     };
     st.Tokens[`t-${id}`] = { ID: `t-${id}`, SceneID: "s1", ActorID: id, X: x, Y: 1 };
   }
@@ -54,9 +56,10 @@ function draw(o: { st?: State; me?: Me; ui?: Partial<PlayerUIState>; layout?: Pa
   const me = o.me ?? ME;
   const switcher = o.switcher === null ? undefined : (o.switcher ?? (me.role === "player" ? SWITCH : undefined));
   let node!: HTMLElement;
+  const layout = o.layout ?? { sheet: SHEET, conditions: CONDS };
   const paint = () => {
     node = renderPlayerPanel(st, me, o.abilities ?? ABILITIES, ui, async () => create(CommandResultSchema, { ok: true }),
-      paint, switcher, undefined, PROPS, o.layout ?? { sheet: SHEET, conditions: CONDS });
+      paint, switcher, undefined, PROPS, { ...layout, places: layout.places ?? [NOVEMBER] });
   };
   paint();
   return {
@@ -154,7 +157,7 @@ test("a section with nothing to show for the character draws no heading", () => 
   expect(draw({ st }).h3()).toEqual(["Moves", "Costly"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("with no sheet declared the panel draws no tab and one page of Values, Conditions and Abilities", () => {
   for (const sheet of [undefined, []]) {
     const p = draw({ layout: { sheet, conditions: CONDS } });
@@ -188,7 +191,7 @@ test("a section's values and conditions stand in the list the stylesheet lays ou
   expect(Array.from(sheet.querySelectorAll(".conditions > .condition"), (c) => c.textContent)).toEqual(["glum", "Dazed"]);
 });
 
-// VTT-843 VTT-846
+// VTT-1121 VTT-1122
 test("each offered ability is one button in the section of its usage, labelled by its name, else its id", () => {
   const p = draw();
   const rowAfter = (heading: string) => {
@@ -268,6 +271,7 @@ const CATALOGUE: CatalogueEntry[] = [
 const PLACES: PlaceDef[] = [
   { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
   { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], abilities: false, copies: false, states: [] },
+  NOVEMBER,
 ];
 const GEAR: SheetPage[] = [{ name: "Front", sections: [
   { name: "Life", kind: "values", values: ["vigor"] },
@@ -276,7 +280,7 @@ const GEAR: SheetPage[] = [{ name: "Front", sections: [
 
 function carrying(references: State["Actors"][string]["references"]): State {
   const st = table();
-  st.Actors["a1"]!.references = references;
+  st.Actors["a1"]!.references = { ...st.Actors["a1"]!.references, ...references };
   return st;
 }
 
@@ -313,7 +317,7 @@ test("a section of places with none of the character's references draws no headi
   expect(p.node().querySelector(".references")).toBeNull();
 });
 
-// VTT-1056
+// VTT-1124
 test("with no sheet declared the panel draws, after Abilities, a section per place holding a reference, named as the window names it", () => {
   const p = draw({ st: carrying(CARRIED), layout: { conditions: CONDS, catalogue: CATALOGUE, places: PLACES } });
   expect(p.node().querySelector(".tabs")).toBeNull();

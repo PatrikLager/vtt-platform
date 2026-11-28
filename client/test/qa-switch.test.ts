@@ -3,6 +3,7 @@ import "./support/dom";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { boot } from "../src/app";
 import { boardCamera, CELL } from "../src/view/spectator";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 // Independent QA of the switch buttons and the board click, driven through
 // boot() with a fake WebSocket. Each test names the requirement it pins.
@@ -106,7 +107,7 @@ const sessionStarted: Frame = { sessionStarted: { name: "Night" } };
 const scene = (tiles?: Record<string, Frame>): Frame => ({
   sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8, ...(tiles ? { tiles } : {}) },
 });
-const actor = (actorId: string, name: string): Frame => ({ actorAdded: { actor: { actorId, name, abilityIds: ["poke"] } } });
+const actor = (actorId: string, name: string): Frame => ({ actorAdded: { actor: { actorId, name, references: abilityRefs("poke") } } });
 const grant = (actorId: string, participantId: string, kind: string): Frame => ({
   actorControlGranted: { actorId, participantId, kind },
 });
@@ -180,7 +181,7 @@ async function open(o: Opening) {
   localStorage.setItem("vtt.token", "tok");
   stubMetadata({
     "/api/me": { participantId: o.participantId, name: "Me", role: o.role },
-    "/api/ruleset": { id: "r", name: "R", abilities: o.abilities ?? [], conditions: [], resources: [] },
+    "/api/ruleset": { id: "r", name: "R", abilities: o.abilities ?? [], conditions: [], resources: [], places: [NOVEMBER] },
     "/api/adventures": { adventures: [] },
   });
   useFakeSocket();

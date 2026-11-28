@@ -9,6 +9,7 @@ import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, Me } from "../src/metadata";
 import { renderDMConsole } from "../src/view/dm";
 import { renderPlayerPanel, type PlayerUIState } from "../src/view/player";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 /**
  * WHERE A HUMAN REACHES EACH COMMAND.
@@ -306,7 +307,9 @@ function playerFixture(): HTMLElement {
   const me: Me = { participantId: "p-me", name: "Hero's Player", role: "player" };
   const ability: Ability = { id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
   const ui: PlayerUIState = { selectedActorId: "a1", selectedAbilityId: "poke", doorsArmed: false };
-  return renderPlayerPanel(st, me, [ability], ui, async () => create(CommandResultSchema, { ok: true }), () => {});
+  st.Actors["a1"]!.references = { ...st.Actors["a1"]!.references, ...abilityRefs("poke") };
+  return renderPlayerPanel(st, me, [ability], ui, async () => create(CommandResultSchema, { ok: true }), () => {},
+    undefined, undefined, undefined, { places: [NOVEMBER] });
 }
 
 /**

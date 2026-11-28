@@ -10,6 +10,7 @@ import { newState, type State } from "../src/state";
 import { UNNAMED, namer } from "../src/view/naming";
 import type { Ability, Me } from "../src/metadata";
 import { ok } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const IDS = ["act-lera", "act-gob", "act-rat", "t-lera", "tok-gob", "tok-rat"];
 
@@ -21,7 +22,8 @@ function table(): State {
   const actor = (id: string, name: string, kind: ActorKind, controllers: string[] = []) => {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: controllers[0] ?? "", controllerIds: controllers, kind, abilityIds: ["longsword-strike", "reach"], references: {},
+      controllerId: controllers[0] ?? "", controllerIds: controllers, kind, abilityIds: [],
+      references: abilityRefs("longsword-strike", "reach"),
     };
   };
   actor("act-lera", "Lera", ActorKind.PARTY_MEMBER, ["p-me"]);
@@ -158,7 +160,8 @@ test("the target buttons are labelled by the window's naming, never by an id", (
     const me: Me = { participantId: "p-me", name: "Me", role };
     const ui = { selectedActorId: "act-lera", selectedAbilityId: "reach", doorsArmed: false };
     const sent: ClientCommand[] = [];
-    const node = renderPlayerPanel(table(), me, [reach], ui, async (c) => { sent.push(c); return ok(); }, () => {});
+    const node = renderPlayerPanel(table(), me, [reach], ui, async (c) => { sent.push(c); return ok(); }, () => {},
+      undefined, undefined, undefined, { places: [NOVEMBER] });
     return Array.from(node.querySelectorAll('[data-action="use-ability"]'), (b) => b.textContent);
   };
   expect(labels("player")).toEqual(["Lera", "a hunched goblin", UNNAMED]);

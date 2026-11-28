@@ -13,6 +13,7 @@ import {
   renderPlayerPanel, type PlayerUIState, type Switcher,
 } from "../src/view/player";
 import { held, ok, refused, settle } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 type Role = Me["role"];
 type Send = (c: ClientCommand) => Promise<CommandResult>;
@@ -28,7 +29,7 @@ function world(controller: string): State {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
       controllerId: controller, controllerIds: [controller],
-      kind: ActorKind.PARTY_MEMBER, abilityIds: ["strike"], references: {},
+      kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: abilityRefs("strike"),
     };
   }
   st.Scenes["s-1"] = { ID: "s-1", Name: "Hall", GridWidth: 5, GridHeight: 5 };
@@ -36,6 +37,8 @@ function world(controller: string): State {
   st.Tokens["t-2"] = { ID: "t-2", SceneID: "s-1", ActorID: "a-2", X: 2, Y: 1 };
   return st;
 }
+
+const LAYOUT = { places: [NOVEMBER] };
 
 function uiFor(actorId: string): PlayerUIState {
   return { selectedActorId: actorId, selectedAbilityId: "", doorsArmed: false };
@@ -61,8 +64,8 @@ function table(role: Role, send: Send, actorId = "a-1"): Table {
 function paint(t: Table): HTMLElement {
   const rerender = () => { t.repaints++; };
   return t.switcher
-    ? renderPlayerPanel(t.st, t.me, [STRIKE], t.ui, t.send, rerender, t.switcher)
-    : renderPlayerPanel(t.st, t.me, [STRIKE], t.ui, t.send, rerender);
+    ? renderPlayerPanel(t.st, t.me, [STRIKE], t.ui, t.send, rerender, t.switcher, undefined, undefined, LAYOUT)
+    : renderPlayerPanel(t.st, t.me, [STRIKE], t.ui, t.send, rerender, undefined, undefined, undefined, LAYOUT);
 }
 
 function recorder(answer: () => Promise<CommandResult> = async () => ok()) {
@@ -160,7 +163,7 @@ describe("a DM's and an agent's panel draw no trace of Say", () => {
     expectNoSay(paint(t));
   });
 
-  // VTT-695
+  // VTT-1120
   test("a DM's panel still draws its actors' chips and abilities", () => {
     const t = table("dm", recorder().send);
     const names = chipNames(paint(t));
@@ -169,7 +172,7 @@ describe("a DM's and an agent's panel draw no trace of Say", () => {
     expect(names).toContain("Strike");
   });
 
-  // VTT-695
+  // VTT-1120
   test("an agent's panel still draws its actors' chips and abilities", () => {
     const t = table("agent", recorder().send);
     const names = chipNames(paint(t));

@@ -400,9 +400,9 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       onCell: canAct
         ? (cell) => {
             const cmd = isPlayer
-              ? playerClickFor(session.state, me!, ui, watchable.map((a) => a.actorId), cell)
+              ? playerClickFor(session.state, me!, ui, watchable.map((a) => a.actorId), cell, abilities, layout)
               : doorCommandFor(session.state, ui.doorsArmed, cell) ??
-                (ui.doorsArmed ? null : moveCommandFor(session.state, me!, ui, cell));
+                (ui.doorsArmed ? null : moveCommandFor(session.state, me!, ui, cell, abilities, layout));
             if (cmd) act(cmd);
           }
         : undefined,

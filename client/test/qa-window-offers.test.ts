@@ -3,10 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import type { ClientCommand, CommandResult } from "../../contract/gen/ts/vtt/v1/commands_pb";
 import type { Ability, Me } from "../src/metadata";
-import { offered } from "../src/player";
+import { offersFor } from "../src/player";
 import { newState, type Actor, type State } from "../src/state";
 import { playerClickFor, renderPlayerPanel, type PlayerUIState } from "../src/view/player";
 import { ok, settle } from "./support/answers";
+import { NOVEMBER } from "./support/held";
 
 const qaWinList: Ability[] = [
   { id: "alpha", name: "Arc Bolt", range: 6, maxTargets: 1, usage: { kind: "resource", resource: "hp", cost: 1 } },
@@ -15,11 +16,19 @@ const qaWinList: Ability[] = [
   { id: "delta", name: "Dart", range: 6, maxTargets: 1, usage: { kind: "atWill" } },
 ];
 
-function qaWinActor(actorId: string, name: string, controllerIds: string[], abilityIds: string[], kind = ActorKind.PARTY_MEMBER): Actor {
+// The sheet holds each of holds by a reference of its own, in NOVEMBER.
+function qaWinActor(actorId: string, name: string, controllerIds: string[], holds: string[], kind = ActorKind.PARTY_MEMBER): Actor {
+  const references = Object.fromEntries(holds.map((id, i) => [`r-${i}`, { entryId: id, place: NOVEMBER.key, state: "" }]));
   return {
     actorId, name, moduleId: "qa", attributes: {}, resources: { hp: { current: 9, max: 9 } },
-    controllerId: "", controllerIds, kind, abilityIds, references: {},
+    controllerId: "", controllerIds, kind, abilityIds: [], references,
   };
+}
+
+const qaWinLayout = { places: [NOVEMBER] };
+
+function offered(list: Ability[], actor: Actor): Ability[] {
+  return offersFor(list, actor, qaWinLayout.places, undefined).map((o) => o.ability);
 }
 
 function qaWinState(actors: Actor[]): State {
@@ -48,7 +57,7 @@ function qaWinPanel(st: State, me: Me, ui: PlayerUIState, list: Ability[] = qaWi
     sent.push(c);
     return ok();
   };
-  const node = renderPlayerPanel(st, me, list, ui, send, () => {});
+  const node = renderPlayerPanel(st, me, list, ui, send, () => {}, undefined, undefined, undefined, qaWinLayout);
   return { node, sent };
 }
 
@@ -84,20 +93,20 @@ function qaWinActorFor(role: "player" | "dm" | "agent", abilityIds: string[]): A
   return qaWinActor("pc-1", "Ayla", [qaWinMe[role].participantId], abilityIds);
 }
 
-describe("offered", () => {
-  // VTT-695
-  test("lists the entries the sheet names in the list's order, not the sheet's", () => {
+describe("offersFor", () => {
+  // VTT-1120
+  test("lists the entries the sheet holds in the list's order, not the sheet's", () => {
     const actor = qaWinActor("pc-1", "Ayla", ["p1"], ["delta", "bravo"]);
     expect(offered(qaWinList, actor).map((a) => a.id)).toEqual(["bravo", "delta"]);
   });
 
-  // VTT-695
+  // VTT-1120
   test("hands back the list's own entries, whole", () => {
     const actor = qaWinActor("pc-1", "Ayla", ["p1"], ["delta", "alpha"]);
     expect(offered(qaWinList, actor)).toEqual([qaWinList[0]!, qaWinList[3]!]);
   });
 
-  // VTT-695
+  // VTT-1120
   test("ignores an id the list does not hold", () => {
     const actor = qaWinActor("pc-1", "Ayla", ["p1"], ["ghost", "charlie", "phantom"]);
     expect(offered(qaWinList, actor).map((a) => a.id)).toEqual(["charlie"]);
@@ -105,27 +114,27 @@ describe("offered", () => {
     expect(offered(qaWinList, onlyUnknown)).toEqual([]);
   });
 
-  // VTT-695
+  // VTT-1120
   test("offers nothing for an empty sheet", () => {
     expect(offered(qaWinList, qaWinActor("pc-1", "Ayla", ["p1"], []))).toEqual([]);
   });
 
-  // VTT-695
-  test("offers nothing from an empty list, whatever the sheet names", () => {
+  // VTT-1120
+  test("offers nothing from an empty list, whatever the sheet holds", () => {
     expect(offered([], qaWinActor("pc-1", "Ayla", ["p1"], ["alpha", "bravo"]))).toEqual([]);
   });
 
-  // VTT-695
-  test("offers each entry once when the sheet names it twice", () => {
+  // VTT-1120
+  test("offers each entry once when the sheet holds it twice", () => {
     const actor = qaWinActor("pc-1", "Ayla", ["p1"], ["delta", "bravo", "delta"]);
     expect(offered(qaWinList, actor).map((a) => a.id)).toEqual(["bravo", "delta"]);
   });
 });
 
-describe("the panel offers what the selected actor's sheet names", () => {
+describe("the panel offers what the selected actor's sheet holds by reference", () => {
   for (const role of ["player", "dm", "agent"] as const) {
-    // VTT-695
-    test(`a ${role}'s panel lists one button per named ability, in the list's order`, () => {
+    // VTT-1120
+    test(`a ${role}'s panel lists one button per held ability, in the list's order`, () => {
       const st = qaWinState([qaWinActorFor(role, ["delta", "ghost", "bravo"])]);
       const { node } = qaWinPanel(st, qaWinMe[role], qaWinUI("pc-1"));
       expect(qaWinAbilityNames(node)).toEqual(["Bash", "Dart"]);
@@ -135,7 +144,7 @@ describe("the panel offers what the selected actor's sheet names", () => {
       expect(all).not.toContain("ghost");
     });
 
-    // VTT-695
+    // VTT-1120
     test(`a ${role}'s panel offers no ability for an empty sheet or one the list names none of`, () => {
       for (const sheet of [[], ["ghost"]]) {
         const { node } = qaWinPanel(qaWinState([qaWinActorFor(role, sheet)]), qaWinMe[role], qaWinUI("pc-1"));
@@ -155,7 +164,7 @@ describe("the panel offers what the selected actor's sheet names", () => {
     });
 
     // Keep arming on what the panel offers: its target sends the armed ability.
-    test(`a ${role}'s click on a named ability arms it, and its target sends that ability`, async () => {
+    test(`a ${role}'s click on a held ability arms it, and its target sends that ability`, async () => {
       const gob = qaWinActor("gob", "Gob", [], [], ActorKind.NON_PARTY);
       const st = qaWinState([qaWinActorFor(role, ["delta", "bravo"]), gob]);
       const ui = qaWinUI("pc-1");
@@ -174,8 +183,8 @@ describe("the panel offers what the selected actor's sheet names", () => {
       expect(qaWinUses(armed.sent)).toEqual([{ actorId: "pc-1", abilityId: "delta", targetIds: ["gob"] }]);
     });
 
-    // Keep an armed ability the sheet does not name unarmed: no target, no send.
-    test(`a ${role}'s carried-over ability the sheet does not name arms nothing and sends nothing`, async () => {
+    // Keep an armed ability the sheet does not hold unarmed: no target, no send.
+    test(`a ${role}'s carried-over ability the sheet does not hold arms nothing and sends nothing`, async () => {
       const gob = qaWinActor("gob", "Gob", [], [], ActorKind.NON_PARTY);
       for (const stale of ["charlie", "alpha", "ghost"]) {
         const st = qaWinState([qaWinActorFor(role, ["bravo", "ghost"]), gob]);
@@ -193,7 +202,7 @@ describe("the panel offers what the selected actor's sheet names", () => {
     });
   }
 
-  // VTT-695
+  // VTT-1120
   test("a DM's panel lists the abilities of the chip selected, and only its", () => {
     const st = qaWinState([
       qaWinActor("a", "Ayla", ["dm1"], ["bravo"]),
@@ -209,23 +218,25 @@ describe("the panel offers what the selected actor's sheet names", () => {
     expect(qaWinAbilityNames(onB.node)).toEqual(["Arc Bolt", "Cleave"]);
   });
 
-  // VTT-695
+  // VTT-1120
   test("a player's panel lists the abilities of the actor it acts as, not another they control", () => {
     const st = qaWinState([
       qaWinActor("a", "Ayla", ["p1"], ["bravo"]),
       qaWinActor("b", "Bo", ["p1"], ["delta", "charlie"]),
     ]);
     const switcher = { actors: [{ actorId: "a", name: "Ayla" }, { actorId: "b", name: "Bo" }], onSwitch: () => {} };
-    const node = renderPlayerPanel(st, qaWinMe.player, qaWinList, qaWinUI("b"), async () => ok(), () => {}, switcher);
+    const node = renderPlayerPanel(st, qaWinMe.player, qaWinList, qaWinUI("b"), async () => ok(), () => {}, switcher,
+      undefined, undefined, qaWinLayout);
     expect(qaWinAbilityNames(node)).toEqual(["Cleave", "Dart"]);
   });
 
   // Keep a board click under an unoffered armed ability moving, as with none armed.
-  test("a player's board click with a carried-over ability the sheet does not name moves the watched token", () => {
+  test("a player's board click with a carried-over ability the sheet does not hold moves the watched token", () => {
     const st = qaWinState([qaWinActor("pc-1", "Ayla", ["p1"], ["bravo"])]);
-    const plain = playerClickFor(st, qaWinMe.player, qaWinUI("pc-1"), ["pc-1"], { x: 5, y: 5 });
+    const plain = playerClickFor(st, qaWinMe.player, qaWinUI("pc-1"), ["pc-1"], { x: 5, y: 5 }, qaWinList, qaWinLayout);
     expect(plain?.command.case).toBe("moveToken");
-    const stale = playerClickFor(st, qaWinMe.player, qaWinUI("pc-1", "charlie"), ["pc-1"], { x: 5, y: 5 });
+    const stale = playerClickFor(st, qaWinMe.player, qaWinUI("pc-1", "charlie"), ["pc-1"], { x: 5, y: 5 }, qaWinList,
+      qaWinLayout);
     expect(stale?.command.case).toBe("moveToken");
   });
 });

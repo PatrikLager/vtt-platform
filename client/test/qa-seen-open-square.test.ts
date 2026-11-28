@@ -7,11 +7,12 @@ import { ClientCommandSchema, type ClientCommand } from "../../contract/gen/ts/v
 import { fold } from "../src/fold";
 import { blocksMove } from "../src/view/terrain";
 import { playerClickFor, type PlayerUIState } from "../src/view/player";
-import type { Me } from "../src/metadata";
+import type { Ability, Me } from "../src/metadata";
 import type { State } from "../src/state";
 import { boardCamera, CELL } from "../src/view/spectator";
 import { boot } from "../src/app";
 import { settle } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 // Independent QA for VTT-935 to VTT-940, beside VTT-408, VTT-885 and
 // VTT-934. Every expected value is derived from those rows, the owner's
@@ -135,8 +136,8 @@ const SEEN = [
 ];
 const REMEMBERED = ["0,5", "8,5"];
 
-const party = (actorId: string, name: string, abilityIds: string[] = []) => ({
-  actorAdded: { actor: { actorId, name, kind: "ACTOR_KIND_PARTY_MEMBER", abilityIds } },
+const party = (actorId: string, name: string, holds: string[] = []) => ({
+  actorAdded: { actor: { actorId, name, kind: "ACTOR_KIND_PARTY_MEMBER", references: abilityRefs(...holds) } },
 });
 const grant = (actorId: string, participantId: string) => ({
   actorControlGranted: { actorId, participantId, kind: "ACTOR_KIND_PARTY_MEMBER" },
@@ -183,6 +184,9 @@ const BARROW_NO_VISIBLE = log(BARROW_PAYLOADS.filter((p) => !("sceneSeen" in p))
 
 const ME: Me = { participantId: "p-1", name: "Pia", role: "player" };
 const WATCHABLE = ["a-ann", "a-mo", "a-zed"];
+const at = (id: string): Ability => ({ id, name: id, range: 9, maxTargets: 1, usage: { kind: "atWill" } });
+const LIST = [at("ghost-step"), at("second-wind")];
+const LAYOUT = { places: [NOVEMBER] };
 
 function ui(over: Partial<PlayerUIState> = {}): PlayerUIState {
   return { selectedActorId: "a-mo", selectedAbilityId: "", doorsArmed: false, ...over };
@@ -435,7 +439,7 @@ test("the fold holds the barrow's Visible and Explored as its two sceneSeen entr
 test("a player's click on each square of a scene with a Visible answers by what is seen now and held there", () => {
   for (const [name, x, y, want] of CLICKS) {
     // VTT-935 VTT-936 VTT-939 VTT-940 VTT-408; SPEC-022 principle 14
-    expect({ click: name, sent: summary(playerClickFor(st, ME, ui(), WATCHABLE, { x, y })) })
+    expect({ click: name, sent: summary(playerClickFor(st, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
       .toEqual({ click: name, sent: want });
   }
 });
@@ -447,7 +451,7 @@ test("every square of the barrow answers a player's click as the rows derive it"
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       // VTT-935 VTT-936 VTT-939 VTT-940
-      expect({ x, y, sent: summary(playerClickFor(st, ME, ui(), WATCHABLE, { x, y })) })
+      expect({ x, y, sent: summary(playerClickFor(st, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
         .toEqual({ x, y, sent: derivedClick(BARROW, SEEN, x, y) });
     }
   }
@@ -456,13 +460,13 @@ test("every square of the barrow answers a player's click as the rows derive it"
 test("with doors armed a player's click answers as unarmed and works no door anywhere", () => {
   for (const [name, x, y, want] of CLICKS) {
     // VTT-938; SPEC-022 "whatever the window's arming bit holds"
-    expect({ click: name, sent: summary(playerClickFor(st, ME, ui({ doorsArmed: true }), WATCHABLE, { x, y })) })
+    expect({ click: name, sent: summary(playerClickFor(st, ME, ui({ doorsArmed: true }), WATCHABLE, { x, y }, LIST, LAYOUT)) })
       .toEqual({ click: name, sent: want });
   }
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       for (const s of [st, stNoVisible]) {
-        const c = summary(playerClickFor(s, ME, ui({ doorsArmed: true }), WATCHABLE, { x, y }));
+        const c = summary(playerClickFor(s, ME, ui({ doorsArmed: true }), WATCHABLE, { x, y }, LIST, LAYOUT));
         // VTT-938
         expect({ x, y, door: c !== null && (c.case === "openDoor" || c.case === "closeDoor") })
           .toEqual({ x, y, door: false });
@@ -471,11 +475,11 @@ test("with doors armed a player's click answers as unarmed and works no door any
   }
 });
 
-test("a selection the watched one's sheet does not name is not armed, so each click answers as with none", () => {
+test("a selection the watched one's sheet does not hold is not armed, so each click answers as with none", () => {
   for (const [name, x, y, want] of CLICKS) {
     // VTT-939; SPEC-022: "a selection the watched one's sheet does not name
     // is not armed"
-    expect({ click: name, sent: summary(playerClickFor(st, ME, ui({ selectedAbilityId: "ghost-step" }), WATCHABLE, { x, y })) })
+    expect({ click: name, sent: summary(playerClickFor(st, ME, ui({ selectedAbilityId: "ghost-step" }), WATCHABLE, { x, y }, LIST, LAYOUT)) })
       .toEqual({ click: name, sent: want });
   }
 });
@@ -496,12 +500,12 @@ test("a scene the window holds no Visible for reads every square as seen", () =>
   for (const [name, x, y, want] of table) {
     // VTT-939 VTT-940; the owner's ruling of 2026-11-21: a scene with no
     // Visible reads as every square seen
-    expect({ click: name, sent: summary(playerClickFor(stNoVisible, ME, ui(), WATCHABLE, { x, y })) })
+    expect({ click: name, sent: summary(playerClickFor(stNoVisible, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
       .toEqual({ click: name, sent: want });
   }
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      expect({ x, y, sent: summary(playerClickFor(stNoVisible, ME, ui(), WATCHABLE, { x, y })) })
+      expect({ x, y, sent: summary(playerClickFor(stNoVisible, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
         .toEqual({ x, y, sent: derivedClick(BARROW_NO_VISIBLE, null, x, y) });
     }
   }
@@ -512,7 +516,7 @@ test("a scene whose Visible names no square answers every click with nothing", (
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       // VTT-935
-      expect({ x, y, sent: summary(playerClickFor(blind, ME, ui(), WATCHABLE, { x, y })) })
+      expect({ x, y, sent: summary(playerClickFor(blind, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
         .toEqual({ x, y, sent: null });
     }
   }
@@ -522,9 +526,9 @@ test("a player watching a party member with no token moves no other token", () =
   const watchable = ["a-ann", "a-mo", "a-nil", "a-zed"];
   const watchNil = ui({ selectedActorId: "a-nil" });
   // VTT-408: a click that moves a token moves the watched one's
-  expect(summary(playerClickFor(st, ME, watchNil, watchable, { x: 2, y: 3 }))?.case ?? null).not.toBe("moveToken");
+  expect(summary(playerClickFor(st, ME, watchNil, watchable, { x: 2, y: 3 }, LIST, LAYOUT))?.case ?? null).not.toBe("moveToken");
   // VTT-940: a-mo is listed and not watched now
-  expect(summary(playerClickFor(st, ME, watchNil, watchable, { x: 1, y: 3 }))).toEqual(SWITCH("a-mo"));
+  expect(summary(playerClickFor(st, ME, watchNil, watchable, { x: 1, y: 3 }, LIST, LAYOUT))).toEqual(SWITCH("a-mo"));
 });
 
 // ---- Through the window -----------------------------------------------------

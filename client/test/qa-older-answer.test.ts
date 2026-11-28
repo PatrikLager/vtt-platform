@@ -5,6 +5,7 @@ import { boot } from "../src/app";
 import type { Session } from "../src/session";
 import { ServerFrameSchema } from "../../contract/gen/ts/vtt/v1/commands_pb";
 import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 // SPEC-022: a player's window with two /api/ruleset reads in flight.
 
@@ -92,6 +93,7 @@ function rulesetBody(abilities: Array<[string, string, string?]>, resources: Arr
     conditions: [],
     resources: resources.map(([key]) => key),
     properties: resources.map(([key, name]) => ({ key, type: "resource", name, description: "" })),
+    places: [NOVEMBER],
   });
 }
 
@@ -172,7 +174,7 @@ async function openTable(
   if (role === "player" || role === "spectator") ws.deliver({ case: "viewpointChanged", value: { actorId: watched } });
   for (const m of party) {
     seq += 1n;
-    event({ case: "event", value: { eventId: `add-${m.id}`, sequence: seq, payload: { case: "actorAdded", value: { actor: { actorId: m.id, name: m.name, abilityIds: m.abilityIds, resources: { vigor: { current: 5, max: 5 } } } } } } });
+    event({ case: "event", value: { eventId: `add-${m.id}`, sequence: seq, payload: { case: "actorAdded", value: { actor: { actorId: m.id, name: m.name, references: abilityRefs(...m.abilityIds), resources: { vigor: { current: 5, max: 5 } } } } } } });
     seq += 1n;
     event({ case: "event", value: { eventId: `grant-${m.id}`, sequence: seq, payload: { case: "actorControlGranted", value: { actorId: m.id, participantId: controller, kind: ActorKind.PARTY_MEMBER } } } });
   }
@@ -184,7 +186,8 @@ async function openTable(
     pending: () => reads.filter((r) => !r.settled),
     give(actorId, abilityId) {
       seq += 1n;
-      event({ case: "event", value: { eventId: `give-${actorId}-${abilityId}`, sequence: seq, payload: { case: "abilityGiven", value: { actorId, abilityId } } } });
+      const [[referenceId, reference]] = Object.entries(abilityRefs(abilityId)) as [[string, object]];
+      event({ case: "event", value: { eventId: `give-${actorId}-${abilityId}`, sequence: seq, payload: { case: "referenceAdded", value: { actorId, referenceId, reference } } } });
       seq += 1n;
       event({ case: "event", value: { eventId: `use-${actorId}-${abilityId}`, sequence: seq, payload: { case: "abilityUsed", value: { actorId, abilityId, targetIds: [actorId] } } } });
     },

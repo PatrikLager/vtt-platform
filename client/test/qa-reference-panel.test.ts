@@ -7,6 +7,7 @@ import { sheetFor } from "../src/player";
 import { renderPlayerPanel, type PanelLayout } from "../src/view/player";
 import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { ok } from "./support/answers";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 const CATALOGUE: CatalogueEntry[] = [
   { id: "echo", name: "Anvil bell", description: "Rings twice.", form: "kit", values: {} },
@@ -166,9 +167,8 @@ const JAB: Ability = { id: "jab", name: "Jab", range: 1, maxTargets: 1, usage: {
 
 // Keep a value, a condition and an ability, or the default page drops a section.
 function fullWorld(references: Record<string, Reference>): State {
-  const c = character("c1", "Ivo", references);
+  const c = character("c1", "Ivo", { ...references, ...abilityRefs("jab") });
   c.attributes = { grit: 2 };
-  c.abilityIds = ["jab"];
   const st = world(c);
   st.Conditions["c1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 1 }];
   return st;
@@ -177,9 +177,10 @@ function fullWorld(references: Record<string, Reference>): State {
 const WINDOW_ORDER: PlaceDef[] = [
   { key: "mike", name: "Rack", description: "", forms: [], abilities: false, copies: true, states: [] },
   { key: "kilo", name: "Pouch", description: "", forms: [], abilities: false, copies: true, states: [] },
+  NOVEMBER,
 ];
 
-// VTT-1056
+// VTT-1124
 test("with no sheet declared, a section per place holding a reference follows Abilities, in the window's order", () => {
   const st = fullWorld({ k1: ref("delta", "kilo"), m1: ref("echo", "mike") });
   const node = panel(st, { catalogue: CATALOGUE, places: WINDOW_ORDER }, { abilities: [JAB] });
@@ -187,31 +188,32 @@ test("with no sheet declared, a section per place holding a reference follows Ab
   expect(node.querySelectorAll(".tab").length).toBe(0);
 });
 
-// VTT-1056
+// VTT-1124
 test("with a sheet declared empty, the place sections follow Abilities as with none", () => {
   const st = fullWorld({ k1: ref("delta", "kilo"), m1: ref("echo", "mike") });
   const node = panel(st, { sheet: [], catalogue: CATALOGUE, places: WINDOW_ORDER }, { abilities: [JAB] });
   expect(headings(node)).toEqual(["Values", "Conditions", "Abilities", "Rack", "Pouch"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("with no sheet declared, a place the window lacks follows those it holds, named by its key", () => {
   const st = fullWorld({ k1: ref("delta", "kilo"), m1: ref("echo", "mike") });
-  const mikeOnly = WINDOW_ORDER.filter((p) => p.key === "mike");
+  const mikeOnly = WINDOW_ORDER.filter((p) => p.key !== "kilo");
   const node = panel(st, { catalogue: CATALOGUE, places: mikeOnly }, { abilities: [JAB] });
   expect(headings(node)).toEqual(["Values", "Conditions", "Abilities", "Rack", "kilo"]);
 });
 
-// VTT-1056
+// The window knows no place to hold abilities, so it offers none and draws november.
+// VTT-1124
 test("with no ruleset, each place holding a reference is a section by key, its references by entry id", () => {
   const st = fullWorld({ m2: ref("echo", "mike"), k1: ref("delta", "kilo", "lima") });
   const out = drawn(panel(st, undefined, { abilities: [JAB] }));
-  expect(out.map((s) => s.name)).toEqual(["Values", "Conditions", "Abilities", "kilo", "mike"]);
-  expect(out[3]?.refs.map((r) => r.text.startsWith("delta") && r.text.includes("lima"))).toEqual([true]);
-  expect(out[4]?.refs.map((r) => r.text)).toEqual(["echo"]);
+  expect(out.map((s) => s.name)).toEqual(["Values", "Conditions", "kilo", "mike", "november"]);
+  expect(out[2]?.refs.map((r) => r.text.startsWith("delta") && r.text.includes("lima"))).toEqual([true]);
+  expect(out[3]?.refs.map((r) => r.text)).toEqual(["echo"]);
 });
 
-// VTT-1055 VTT-1056 D17
+// VTT-1055 VTT-1124 D17
 test("with no sheet declared, a place's section holds its references by reference id, named and titled", () => {
   const st = fullWorld({ m3: ref("echo", "mike", "oscar"), m2: ref("delta", "mike"), m1: ref("echo", "mike", "lima") });
   const rack = drawn(panel(st, { catalogue: CATALOGUE, places: WINDOW_ORDER })).find((s) => s.name === "Rack");
@@ -222,13 +224,13 @@ test("with no sheet declared, a place's section holds its references by referenc
   expect(rack?.refs.map((r) => r.title)).toEqual(["Rings twice.", "Hums when struck.", "Rings twice."]);
 });
 
-// VTT-1056
+// VTT-1124
 test("with no sheet declared, a character holding no reference is drawn no place's section", () => {
   const node = panel(fullWorld({}), { catalogue: CATALOGUE, places: WINDOW_ORDER }, { abilities: [JAB] });
   expect(headings(node)).toEqual(["Values", "Conditions", "Abilities"]);
 });
 
-// VTT-1056
+// VTT-1124
 test("the sheet the panel draws with no sheet declared is one page ending in the places' sections", () => {
   const st = fullWorld({ k1: ref("delta", "kilo"), m1: ref("echo", "mike") });
   const pages = sheetFor(st.Actors["c1"] as Actor, st.Conditions["c1"] ?? [], [JAB], [], [], undefined, CATALOGUE,

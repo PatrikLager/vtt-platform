@@ -6,6 +6,7 @@ import { ActorKind, EnvelopeSchema } from "../../contract/gen/ts/vtt/v1/events_p
 import { boot } from "../src/app";
 import type { Ability } from "../src/metadata";
 import type { Session } from "../src/session";
+import { NOVEMBER, abilityRefs } from "./support/held";
 
 type Role = "player" | "dm" | "spectator";
 type FrameInit = NonNullable<MessageInitShape<typeof ServerFrameSchema>["frame"]>;
@@ -111,7 +112,7 @@ function openWindow(role: Role, meAnswered: Promise<void> = Promise.resolve()): 
     if (path === "/api/ruleset") {
       return new Promise<Response>((resolve) => {
         reads.push((abilities, status = 200) => resolve(json(
-          { id: "r", name: "R", abilities, conditions: [], resources: [], properties: [] }, status)));
+          { id: "r", name: "R", abilities, conditions: [], resources: [], properties: [], places: [NOVEMBER] }, status)));
       });
     }
     if (path === "/api/adventures") return Promise.resolve(json({ adventures: [] }));
@@ -157,7 +158,7 @@ function logOf(socket: NewsSocket, [id, name, abilityIds]: Member): void {
   socket.frame(entry({ case: "sceneCreated", value: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8 } }));
   socket.frame(entry({
     case: "actorAdded",
-    value: { actor: { actorId: id, name, moduleId: "m", kind: ActorKind.PARTY_MEMBER, abilityIds } },
+    value: { actor: { actorId: id, name, moduleId: "m", kind: ActorKind.PARTY_MEMBER, references: abilityRefs(...abilityIds) } },
   }));
   socket.frame(entry({ case: "actorControlGranted", value: { actorId: id, participantId: "p1", kind: ActorKind.PARTY_MEMBER } }));
   socket.frame(entry({
@@ -194,8 +195,13 @@ function offered(w: NewsWindow): string[] {
   return Array.from(heading?.nextElementSibling?.querySelectorAll("button") ?? []).map((b) => b.textContent ?? "");
 }
 
-const given = (actorId: string, abilityId: string): FrameInit => entry({ case: "abilityGiven", value: { actorId, abilityId } });
-const taken = (actorId: string, abilityId: string): FrameInit => entry({ case: "abilityTaken", value: { actorId, abilityId } });
+// A give and a take are a reference to the ability added and removed (SPEC-028).
+const given = (actorId: string, abilityId: string): FrameInit => {
+  const [[referenceId, reference]] = Object.entries(abilityRefs(abilityId)) as [[string, object]];
+  return entry({ case: "referenceAdded", value: { actorId, referenceId, reference } });
+};
+const taken = (actorId: string, abilityId: string): FrameInit =>
+  entry({ case: "referenceRemoved", value: { actorId, referenceId: Object.keys(abilityRefs(abilityId))[0]! } });
 
 // VTT-732
 test("a player's window reads /api/ruleset again when a set changes a party member's ability ids, and not for an equal set", async () => {
@@ -211,7 +217,7 @@ test("a player's window reads /api/ruleset again when a set changes a party memb
   expect(w.reads.length).toBe(3);
 });
 
-// VTT-732 VTT-695
+// VTT-732 VTT-1120
 test("a player's panel offers a given ability once the read answers, and stops offering a taken one", async () => {
   const w = await playerOn([["a", "Ayla", ["slash"]]], ["a", "Ayla", ["slash"]], [SLASH]);
   expect(offered(w)).toEqual(["Slash"]);
