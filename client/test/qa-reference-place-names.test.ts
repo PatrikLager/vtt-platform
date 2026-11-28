@@ -170,7 +170,7 @@ test("the shipped Equipment section draws each of the fighter's references with 
   for (const [id, r] of Object.entries<any>(fighter.references)) references[id] = ref(r.entry_id, r.place, r.state ?? "");
   const drawn = lines(panel(world(character(references)), { sheet, catalogue, places }, "Character"), "Equipment");
   expect(drawn.length).toBe(3);
-  const want = [["Longsword", "Wielded"], ["Chainmail", "Worn"], ["Crossbow", "Carried"]];
+  const want = [["Crossbow", "Wielded"], ["Longsword", "Wielded"], ["Chainmail", "Worn"]];
   drawn.forEach((line, i) => {
     const [entry, own] = want[i] as [string, string];
     expect(line.startsWith(entry)).toBe(true);

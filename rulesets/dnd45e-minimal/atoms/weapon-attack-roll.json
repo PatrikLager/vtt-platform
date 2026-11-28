@@ -2,7 +2,7 @@
   "id": "weapon-attack-roll",
   "params": [
     { "name": "attack_stat", "kind": "number" },
-    { "name": "prof", "kind": "int" },
+    { "name": "prof", "kind": "expr" },
     { "name": "defense", "kind": "number" }
   ],
   "provides": ["strike"],

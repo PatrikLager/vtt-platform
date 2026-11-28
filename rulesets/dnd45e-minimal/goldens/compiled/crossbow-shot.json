@@ -5,11 +5,16 @@
     "at_will": true
   },
   "targeting": {
-    "range": 15,
-    "max_targets": 1
+    "range": 0,
+    "max_targets": 1,
+    "range_from": "range"
+  },
+  "item": {
+    "place": "wielded",
+    "form": "ranged_weapon"
   },
   "resolution": {
-    "roll": "1d20 + @caster.dex + (2)",
+    "roll": "1d20 + @caster.dex + (@item.proficiency)",
     "vs": "@target.ac",
     "branches": [
       "hit",
@@ -21,7 +26,7 @@
       {
         "kind": "resource_change",
         "resource": "hp",
-        "delta_expr": "0 - (1d8)"
+        "delta_expr": "0 - ((@item.damage_dice)d(@item.damage_die))"
       }
     ],
     null

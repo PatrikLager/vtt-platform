@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -950,6 +951,9 @@ func newSightTable(t *testing.T) *sightTable {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rs := loadDnd45eMinimal(t)
+	refs := abilityRefs("powers", "crossbow-shot")
+	refs[sightItem] = itemReferenceFor(t, rs, "crossbow-shot")
 
 	tiles := map[string]*vttv1.TileRef{}
 	for y := int32(0); y < 3; y++ {
@@ -980,7 +984,7 @@ func newSightTable(t *testing.T) *sightTable {
 		&vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "archer", Name: "Archer", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 			Attributes: map[string]int32{"dex": 2},
-			References: abilityRefs("powers", "crossbow-shot"),
+			References: refs,
 		}}},
 		&vttv1.Envelope_ActorControlGranted{ActorControlGranted: &vttv1.ActorControlGranted{
 			ActorId: "archer", ParticipantId: playerID, Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
@@ -994,7 +998,7 @@ func newSightTable(t *testing.T) *sightTable {
 		mustAppend(t, c, fmt.Sprintf("sight-seed-%d", i), payload)
 	}
 
-	httpSrv := httptest.NewServer(gateway.New(c, ids).WithRuleset(loadDnd45eMinimal(t)).Handler())
+	httpSrv := httptest.NewServer(gateway.New(c, ids).WithRuleset(rs).Handler())
 	t.Cleanup(httpSrv.Close)
 	return &sightTable{
 		rulesetFixture: &rulesetFixture{t: t, srv: httpSrv, dmToken: dmToken},
@@ -1013,9 +1017,33 @@ func (tb *sightTable) shoot(t *testing.T, token, ability string, targets ...stri
 	t.Helper()
 	conn := tb.dial(token, 0)
 	sendCommand(t, conn, &vttv1.ClientCommand{Command: &vttv1.ClientCommand_UseAbility{
-		UseAbility: &vttv1.UseAbility{ActorId: "archer", AbilityId: ability, TargetIds: targets},
+		UseAbility: &vttv1.UseAbility{ActorId: "archer", AbilityId: ability, TargetIds: targets, ReferenceId: sightItem},
 	}})
 	return readResult(t, conn)
+}
+
+// Keep every shot through sightItem: a use of an ability that draws an item
+// naming no reference is refused (VTT-1090).
+const sightItem = "r-item"
+
+func itemReferenceFor(t *testing.T, rs *rules.Ruleset, ability string) *vttv1.Reference {
+	t.Helper()
+	cp := rs.Compiled[ability]
+	if cp == nil || cp.Item == nil {
+		t.Fatalf("ability %q draws no item", ability)
+	}
+	it := cp.Item
+	var ids []string
+	for id, e := range rs.Catalogue {
+		if e.Form == it.Form {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		t.Fatalf("no entry of form %q", it.Form)
+	}
+	slices.Sort(ids)
+	return &vttv1.Reference{EntryId: ids[0], Place: it.Place}
 }
 
 // VTT-472

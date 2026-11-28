@@ -320,7 +320,9 @@ test("a player's ability reaches the creature they aim it at", async ({ page, br
   const panel = page.locator(".player");
   await panel.locator("button.chip", { hasText: "Human Fighter" }).click();
   await expect(panel.locator("button.chip.sel", { hasText: "Human Fighter" })).toBeVisible({ timeout: 10_000 });
-  await panel.locator("button.chip", { hasText: "Longsword Strike" }).click();
+  const strike = panel.locator("button.chip", { hasText: "Longsword Strike" });
+  await expect(strike).toHaveText("Longsword Strike — Longsword");
+  await strike.click();
   await panel.locator('[data-action="use-ability"]', { hasText: "a hunched goblin" }).click();
 
   const used = page.locator(".feed .mechanical", {
@@ -328,7 +330,9 @@ test("a player's ability reaches the creature they aim it at", async ({ page, br
   });
   await expect(used.or(page.locator(".toast")).first()).toBeVisible({ timeout: 10_000 });
   await expectNoRefusal(page, "use ability");
-  expect(sent).toEqual([{ actorId: "act-fighter", abilityId: "longsword-strike", targetIds: ["act-cutter"] }]);
+  expect(sent).toEqual([
+    { actorId: "act-fighter", abilityId: "longsword-strike", referenceId: "longsword", targetIds: ["act-cutter"] },
+  ]);
   await expect(used).toHaveCount(1);
   await expect(page.locator(".feed .mechanical", { hasText: " vs " })).toHaveCount(0);
   expect(received.some((f) => JSON.parse(f).event?.abilityUsed !== undefined)).toBe(true);
@@ -369,7 +373,7 @@ test("a player's panel draws the pages the ruleset declares, and only the DM's b
   await panel.locator("button.chip", { hasText: "Human Fighter" }).click();
   await expect(panel.locator("h2")).toHaveText("Human Fighter", { timeout: 10_000 });
   await expect(panel.locator(".tabs .tab")).toHaveText(declared.sheet.map((p) => p.name));
-  await expect(panel.locator("button.chip", { hasText: "Longsword Strike" }))
+  await expect(panel.locator("button.chip", { hasText: "Longsword Strike — Longsword" }))
     .toHaveAttribute("title", `${strike.description}\n${declared.free_usage_name}`);
   await panel.locator(".tabs .tab", { hasText: declared.sheet[1]!.name }).click();
   await expect(panel.locator(".tabs .tab.sel")).toHaveText(declared.sheet[1]!.name);

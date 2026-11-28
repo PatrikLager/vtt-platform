@@ -1,11 +1,12 @@
 {
   "id": "goblin-scimitar",
   "name": "Goblin Scimitar",
-  "description": "Slash a creature within reach with a scimitar, rolling Dexterity against its Armor Class; a hit deals damage.",
+  "description": "Slash a creature within reach with a melee weapon it wields, such as a scimitar, rolling Dexterity against its Armor Class; a hit deals the weapon's damage plus a bonus of its own.",
   "usage": "at_will",
+  "item": { "place": "wielded", "form": "melee_weapon" },
   "compose": [
-    { "atom": "melee-delivery", "bind": { "reach": 1 } },
-    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "dex", "prof": 2, "defense": "ac" } },
-    { "atom": "weapon-damage", "bind": { "damage_expr": "1d6 + 2" } }
+    { "atom": "melee-delivery", "bind": { "reach": "@item.reach" } },
+    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "dex", "prof": "@item.proficiency", "defense": "ac" } },
+    { "atom": "weapon-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + 2" } }
   ]
 }

@@ -228,16 +228,23 @@ func qaRRCheckAbilities(t *testing.T, rs *rules.Ruleset, raw json.RawMessage) {
 	}
 	seen := map[string]bool{}
 	for _, entry := range got {
-		for _, f := range []string{"id", "name", "range", "maxTargets", "usage"} {
+		for _, f := range []string{"id", "name", "maxTargets", "usage"} {
 			if _, ok := entry[f]; !ok {
-				t.Errorf("ability entry %v lacks %q", entry, f)
+				t.Errorf("ability entry %s lacks %q", entry["id"], f)
 			}
 		}
-		var id, name string
+		// VTT-1100
+		_, hasRange := entry["range"]
+		_, hasFrom := entry["rangeFrom"]
+		if hasRange == hasFrom {
+			t.Errorf("ability entry %s answers range %t and rangeFrom %t, want exactly one", entry["id"], hasRange, hasFrom)
+		}
+		var id, name, rangeFrom string
 		var rng, maxTargets int
 		_ = json.Unmarshal(entry["id"], &id)
 		_ = json.Unmarshal(entry["name"], &name)
 		_ = json.Unmarshal(entry["range"], &rng)
+		_ = json.Unmarshal(entry["rangeFrom"], &rangeFrom)
 		_ = json.Unmarshal(entry["maxTargets"], &maxTargets)
 		cp, ok := rs.Compiled[id]
 		if !ok || seen[id] {
@@ -245,9 +252,9 @@ func qaRRCheckAbilities(t *testing.T, rs *rules.Ruleset, raw json.RawMessage) {
 			continue
 		}
 		seen[id] = true
-		if name != cp.Name || rng != cp.Targeting.Range || maxTargets != cp.Targeting.MaxTargets {
-			t.Errorf("ability %q = (%q, %d, %d), want (%q, %d, %d)",
-				id, name, rng, maxTargets, cp.Name, cp.Targeting.Range, cp.Targeting.MaxTargets)
+		if name != cp.Name || rng != cp.Targeting.Range || rangeFrom != cp.Targeting.RangeFrom || maxTargets != cp.Targeting.MaxTargets {
+			t.Errorf("ability %q = (%q, %d, %q, %d), want (%q, %d, %q, %d)", id, name, rng, rangeFrom, maxTargets,
+				cp.Name, cp.Targeting.Range, cp.Targeting.RangeFrom, cp.Targeting.MaxTargets)
 		}
 	}
 }

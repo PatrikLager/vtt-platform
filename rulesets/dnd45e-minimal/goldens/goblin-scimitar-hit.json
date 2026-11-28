@@ -3,10 +3,16 @@
   "ability_id": "goblin-scimitar",
   "scene": "goblin-fight",
   "actors": [
-    { "id": "goblin", "x": 0, "y": 0, "attributes": { "dex": 3 } },
+    {
+      "id": "goblin", "x": 0, "y": 0, "attributes": { "dex": 3 },
+      "references": {
+        "scimitar": { "entry_id": "scimitar", "place": "wielded" }
+      }
+    },
     { "id": "fighter", "x": 1, "y": 0, "attributes": { "ac": 17, "max_hp": 28 }, "resources": { "hp": { "current": 28, "max": 28 } } }
   ],
   "actor_id": "goblin",
+  "reference_id": "scimitar",
   "target_ids": ["fighter"],
   "rolls": [{ "results": [14] }, { "results": [3] }],
   "want_events": [
@@ -16,8 +22,8 @@
       "ability_id": "goblin-scimitar",
       "target_ids": ["fighter"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (2)", "results": [14], "total": 19 },
-        { "expression": "0 - (1d6 + 2)", "results": [3], "total": -5 }
+        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [14], "total": 19 },
+        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + 2)", "results": [3], "total": -5 }
       ],
       "outcome_summary": "Goblin Scimitar on fighter: hit (19 vs 17)"
     },

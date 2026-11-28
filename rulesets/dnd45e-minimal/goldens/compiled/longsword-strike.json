@@ -5,11 +5,16 @@
     "at_will": true
   },
   "targeting": {
-    "range": 1,
-    "max_targets": 1
+    "range": 0,
+    "max_targets": 1,
+    "range_from": "reach"
+  },
+  "item": {
+    "place": "wielded",
+    "form": "melee_weapon"
   },
   "resolution": {
-    "roll": "1d20 + @caster.str + (3)",
+    "roll": "1d20 + @caster.str + (@item.proficiency)",
     "vs": "@target.ac",
     "branches": [
       "hit",
@@ -21,7 +26,7 @@
       {
         "kind": "resource_change",
         "resource": "hp",
-        "delta_expr": "0 - (1d8 + @caster.str)"
+        "delta_expr": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)"
       }
     ],
     null

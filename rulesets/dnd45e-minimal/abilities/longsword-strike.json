@@ -1,11 +1,12 @@
 {
   "id": "longsword-strike",
   "name": "Longsword Strike",
-  "description": "Swing a longsword at a creature within reach, rolling Strength against its Armor Class; a hit deals damage plus your Strength.",
+  "description": "Swing a melee weapon you wield, such as a longsword, at a creature within its reach, rolling Strength against its Armor Class; a hit deals the weapon's damage plus your Strength.",
   "usage": "at_will",
+  "item": { "place": "wielded", "form": "melee_weapon" },
   "compose": [
-    { "atom": "melee-delivery", "bind": { "reach": 1 } },
-    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "str", "prof": 3, "defense": "ac" } },
-    { "atom": "weapon-damage", "bind": { "damage_expr": "1d8 + @caster.str" } }
+    { "atom": "melee-delivery", "bind": { "reach": "@item.reach" } },
+    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "str", "prof": "@item.proficiency", "defense": "ac" } },
+    { "atom": "weapon-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + @caster.str" } }
   ]
 }

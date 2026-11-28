@@ -3,7 +3,7 @@
   "name": "D&D 4.5e (Minimal)",
   "free_usage_name": "At will",
   "format_version": "3",
-  "version": "1",
+  "version": "2",
   "properties": [
     {
       "key": "str",
@@ -57,25 +57,31 @@
       "key": "proficiency",
       "type": "number",
       "name": "Proficiency bonus",
-      "description": "What a weapon adds to the attack rolls made with it. It is the weapon's, not a creature's, and no power reads it yet: each attack still rolls the bonus it names itself."
+      "description": "What a weapon adds to the attack rolls made with it. It is the weapon's, not a creature's: an attack adds the bonus of the weapon it is made with."
     },
     {
       "key": "damage_dice",
       "type": "number",
       "name": "Damage dice",
-      "description": "How many damage dice a weapon rolls on a hit. It is the weapon's, not a creature's, and no power reads it yet: each attack still rolls the damage it names itself."
+      "description": "How many damage dice a weapon rolls on a hit. It is the weapon's, not a creature's: an attack rolls the dice of the weapon it is made with."
     },
     {
       "key": "damage_die",
       "type": "number",
       "name": "Damage die",
-      "description": "How many sides each of a weapon's damage dice has. It is the weapon's, not a creature's, and no power reads it yet: each attack still rolls the damage it names itself."
+      "description": "How many sides each of a weapon's damage dice has. It is the weapon's, not a creature's: an attack rolls the die of the weapon it is made with."
+    },
+    {
+      "key": "reach",
+      "type": "number",
+      "name": "Reach",
+      "description": "How many squares away a melee weapon can strike a creature. It is the weapon's, not a creature's: a melee attack reaches as far as the weapon it is made with."
     },
     {
       "key": "range",
       "type": "number",
       "name": "Range",
-      "description": "How many squares away a ranged weapon can strike a creature. It is the weapon's, not a creature's, and no power reads it yet: each still names its own range."
+      "description": "How many squares away a ranged weapon can strike a creature. It is the weapon's, not a creature's: a ranged attack reaches as far as the weapon it is made with."
     },
     {
       "key": "armor_bonus",
@@ -111,9 +117,20 @@
   ],
   "forms": [
     {
-      "key": "weapon",
-      "name": "Weapon",
-      "description": "Something a creature attacks with: the bonus it is meant to add to the attack roll, the damage dice it rolls on a hit and, for a ranged weapon, how far it reaches.",
+      "key": "melee_weapon",
+      "name": "Melee weapon",
+      "description": "Something a creature swings or thrusts at a creature within reach: the bonus it adds to the attack rolls made with it, the damage dice it rolls on a hit and how far it reaches.",
+      "properties": [
+        "proficiency",
+        "damage_dice",
+        "damage_die",
+        "reach"
+      ]
+    },
+    {
+      "key": "ranged_weapon",
+      "name": "Ranged weapon",
+      "description": "Something a creature shoots at a creature at range: the bonus it adds to the attack rolls made with it, the damage dice it rolls on a hit and how far it reaches.",
       "properties": [
         "proficiency",
         "damage_dice",
@@ -136,7 +153,8 @@
       "name": "Wielded",
       "description": "The weapons a creature holds ready to attack with, two of one kind if it has them.",
       "forms": [
-        "weapon"
+        "melee_weapon",
+        "ranged_weapon"
       ],
       "copies": true
     },
@@ -153,7 +171,8 @@
       "name": "Carried",
       "description": "The weapons and armor a creature has with it but is not wielding or wearing: slung, sheathed or packed away.",
       "forms": [
-        "weapon",
+        "melee_weapon",
+        "ranged_weapon",
         "armor"
       ],
       "copies": true

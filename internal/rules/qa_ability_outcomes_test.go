@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -135,6 +136,7 @@ type qaasFigure struct {
 	x     int32
 	attrs map[string]int32
 	pools map[string]*vttv1.Resource
+	refs  map[string]*vttv1.Reference
 }
 
 func qaasState(t *testing.T, figures ...qaasFigure) *engine.State {
@@ -160,6 +162,7 @@ func qaasState(t *testing.T, figures ...qaasFigure) *engine.State {
 				Name:       f.id,
 				Attributes: f.attrs,
 				Resources:  f.pools,
+				References: f.refs,
 				Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 			}},
 		}})
@@ -360,11 +363,14 @@ func TestQAASTheShippedRulesetsOutcomesSpeakTheirOwnBranchWords(t *testing.T) {
 			if err != nil {
 				t.Fatalf("load: %v", err)
 			}
-			st := qaasState(t, qaasFigure{id: "caster", x: 0, attrs: c.caster}, c.target)
-			envs, err := rules.Resolve(rs, st, &vttv1.UseAbility{
-				ActorId: "caster", AbilityId: c.ability,
-				TargetIds: []string{c.target.id},
-			}, &qaasRoller{faces: c.faces})
+			caster := qaasFigure{id: "caster", x: 0, attrs: c.caster}
+			use := &vttv1.UseAbility{ActorId: "caster", AbilityId: c.ability, TargetIds: []string{c.target.id}}
+			if it := rs.Compiled[c.ability].Item; it != nil {
+				caster.refs = map[string]*vttv1.Reference{"qaas-item": {EntryId: qaasFirstEntry(t, rs, it.Form), Place: it.Place}}
+				use.ReferenceId = "qaas-item"
+			}
+			st := qaasState(t, caster, c.target)
+			envs, err := rules.Resolve(rs, st, use, &qaasRoller{faces: c.faces})
 			if err != nil {
 				t.Fatalf("resolve: %v", err)
 			}
@@ -376,6 +382,21 @@ func TestQAASTheShippedRulesetsOutcomesSpeakTheirOwnBranchWords(t *testing.T) {
 			}
 		})
 	}
+}
+
+func qaasFirstEntry(t *testing.T, rs *rules.Ruleset, form string) string {
+	t.Helper()
+	var ids []string
+	for id, e := range rs.Catalogue {
+		if e.Form == form {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		t.Fatalf("no entry of form %q", form)
+	}
+	slices.Sort(ids)
+	return ids[0]
 }
 
 // VTT-472

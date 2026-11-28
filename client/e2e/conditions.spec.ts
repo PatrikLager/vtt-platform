@@ -41,7 +41,10 @@ test("a DM's window names a condition a hit applies on its dot, its Story, its E
     { addActor: { actor: {
       actorId: "act-striker", name: "Striker", kind: npc, attributes: attributes(10),
       resources: { hp: { current: 20, max: 20 } },
-      references: { "staggering-blow": { entryId: "staggering-blow", place: "powers" } },
+      references: {
+        "staggering-blow": { entryId: "staggering-blow", place: "powers" },
+        longsword: { entryId: "longsword", place: "wielded" },
+      },
     } } },
     { addActor: { actor: {
       actorId: "act-dummy", name: "Dummy", kind: npc, attributes: attributes(1),
@@ -49,7 +52,7 @@ test("a DM's window names a condition a hit applies on its dot, its Story, its E
     } } },
     { placeToken: { tokenId: "tok-striker", sceneId: "ravine", actorId: "act-striker", position: { x: 10, y: 10 } } },
     { placeToken: { tokenId: "tok-dummy", sceneId: "ravine", actorId: "act-dummy", position: { x: 11, y: 10 } } },
-    { useAbility: { actorId: "act-striker", abilityId: "staggering-blow", targetIds: ["act-dummy"] } },
+    { useAbility: { actorId: "act-striker", abilityId: "staggering-blow", referenceId: "longsword", targetIds: ["act-dummy"] } },
   ]);
 
   const dot = page.locator('.token[data-token-id="tok-dummy"] .dot');

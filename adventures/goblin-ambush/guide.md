@@ -37,8 +37,8 @@ anything.
    `goblin-shortbow`.
 3. The fighter answers however the player chooses — `longsword-strike` or
    `staggering-blow` on the cutter (adjacent), `crossbow-shot` on the
-   archer, or `hunters-flurry` once the goblins are close enough together
-   to both be in range.
+   archer, or `hunters-flurry` at both goblins at once, since both start
+   within the range of the crossbow the fighter wields.
 4. Keep narrating `bloodied`/`dying` as they fire automatically off `hp` —
    you never apply or remove either one yourself.
 5. Watch the archer's `hp`. See "The secret" below the instant it crosses

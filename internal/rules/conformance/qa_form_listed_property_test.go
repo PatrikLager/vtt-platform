@@ -275,9 +275,13 @@ func qaivRefs(cp *rules.CompiledPower) []string {
 	}
 	var keys []string
 	for _, e := range exprs {
-		if e != nil {
-			attrs, _ := e.Refs()
-			keys = append(keys, attrs...)
+		if e == nil {
+			continue
+		}
+		for _, r := range e.ScopedRefs() {
+			if r.Sigil == '@' && r.Scope != rules.ScopeItem {
+				keys = append(keys, r.Name)
+			}
 		}
 	}
 	return keys

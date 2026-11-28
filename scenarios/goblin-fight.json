@@ -16,6 +16,8 @@
       "attributes": {"str": 4, "dex": 2, "con": 3, "max_hp": 28, "ac": 17, "fort": 15, "ref": 13, "will": 12},
       "resources": {"hp": {"current": 28, "max": 28}, "flurry_uses": {"current": 1, "max": 1}},
       "references": {
+        "crossbow": {"entryId": "crossbow", "place": "wielded"},
+        "longsword": {"entryId": "longsword", "place": "wielded"},
         "crossbow-shot": {"entryId": "crossbow-shot", "place": "powers"},
         "hunters-flurry": {"entryId": "hunters-flurry", "place": "powers"},
         "longsword-strike": {"entryId": "longsword-strike", "place": "powers"},
@@ -28,7 +30,10 @@
       "actorId": "act-cutter", "name": "Goblin Cutter", "kind": "ACTOR_KIND_NON_PARTY",
       "attributes": {"str": 1, "dex": 3, "con": 1, "max_hp": 8, "ac": 15, "fort": 12, "ref": 14, "will": 11},
       "resources": {"hp": {"current": 8, "max": 8}},
-      "references": {"goblin-scimitar": {"entryId": "goblin-scimitar", "place": "powers"}}
+      "references": {
+        "scimitar": {"entryId": "scimitar", "place": "wielded"},
+        "goblin-scimitar": {"entryId": "goblin-scimitar", "place": "powers"}
+      }
     }}}, "expect": {"ok": true}},
 
     {"by": "dm", "command": {"addActor": {"actor": {
@@ -36,6 +41,8 @@
       "attributes": {"str": 0, "dex": 4, "con": 1, "max_hp": 6, "ac": 14, "fort": 11, "ref": 15, "will": 11},
       "resources": {"hp": {"current": 6, "max": 6}},
       "references": {
+        "scimitar": {"entryId": "scimitar", "place": "wielded"},
+        "shortbow": {"entryId": "shortbow", "place": "wielded"},
         "goblin-scimitar": {"entryId": "goblin-scimitar", "place": "powers"},
         "goblin-shortbow": {"entryId": "goblin-shortbow", "place": "powers"}
       }
@@ -47,25 +54,25 @@
     {"by": "dm", "command": {"placeToken": {"tokenId": "tok-cutter", "sceneId": "scn-goblin-fight", "actorId": "act-cutter", "position": {"x": 1, "y": 0}}}, "expect": {"ok": true}},
     {"by": "dm", "command": {"placeToken": {"tokenId": "tok-archer", "sceneId": "scn-goblin-fight", "actorId": "act-archer", "position": {"x": 5, "y": 0}}}, "expect": {"ok": true}},
 
-    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "longsword-strike", "targetIds": ["act-cutter"]}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "longsword-strike", "referenceId": "longsword", "targetIds": ["act-cutter"]}}, "expect": {"ok": true}},
 
-    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "staggering-blow", "targetIds": ["act-cutter"]}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "staggering-blow", "referenceId": "longsword", "targetIds": ["act-cutter"]}}, "expect": {"ok": true}},
 
-    {"by": "dm", "command": {"useAbility": {"actorId": "act-archer", "abilityId": "goblin-shortbow", "targetIds": ["act-fighter"]}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"useAbility": {"actorId": "act-archer", "abilityId": "goblin-shortbow", "referenceId": "shortbow", "targetIds": ["act-fighter"]}}, "expect": {"ok": true}},
 
     {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "rally", "targetIds": ["act-fighter"]}}, "expect": {"ok": true}},
     {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "rally", "targetIds": ["act-fighter"]}}, "expect": {"ok": true}},
 
-    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "hunters-flurry", "targetIds": ["act-cutter", "act-archer"]}}, "expect": {"ok": true}},
-    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "hunters-flurry", "targetIds": ["act-cutter", "act-archer"]}}, "expect": {"deniedContaining": "insufficient"}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "hunters-flurry", "referenceId": "crossbow", "targetIds": ["act-cutter", "act-archer"]}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "hunters-flurry", "referenceId": "crossbow", "targetIds": ["act-cutter", "act-archer"]}}, "expect": {"deniedContaining": "insufficient"}},
 
     {"by": "dm", "command": {"removeCondition": {"actorId": "act-archer", "conditionId": "dazed"}}, "expect": {"deniedContaining": "not present"}},
 
-    {"by": "fighter", "command": {"useAbility": {"actorId": "act-cutter", "abilityId": "goblin-scimitar", "targetIds": ["act-fighter"]}}, "expect": {"deniedContaining": "not authorized"}},
-    {"by": "Kalle", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "longsword-strike", "targetIds": ["act-cutter"]}}, "expect": {"deniedContaining": "not authorized"}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-cutter", "abilityId": "goblin-scimitar", "referenceId": "scimitar", "targetIds": ["act-fighter"]}}, "expect": {"deniedContaining": "not authorized"}},
+    {"by": "Kalle", "command": {"useAbility": {"actorId": "act-fighter", "abilityId": "longsword-strike", "referenceId": "longsword", "targetIds": ["act-cutter"]}}, "expect": {"deniedContaining": "not authorized"}},
 
     {"by": "dm", "command": {"moveToken": {"tokenId": "tok-archer", "to": {"x": 30, "y": 0}}}, "expect": {"ok": true}},
-    {"by": "dm", "command": {"useAbility": {"actorId": "act-archer", "abilityId": "goblin-shortbow", "targetIds": ["act-fighter"]}}, "expect": {"deniedContaining": "out of range"}},
+    {"by": "dm", "command": {"useAbility": {"actorId": "act-archer", "abilityId": "goblin-shortbow", "referenceId": "shortbow", "targetIds": ["act-fighter"]}}, "expect": {"deniedContaining": "out of range"}},
 
     {"by": "dm", "command": {"endSession": {}}, "expect": {"ok": true}}
   ],

@@ -326,17 +326,11 @@ func TestQASCWitnessEntryDescriptions(t *testing.T) {
 		qascWantSome(t, qascEntryDescriptionFaults(qascMustLoadRoot(t, root)))
 	})
 	t.Run("every catalogue removed", func(t *testing.T) {
-		root := copyRoot(t)
-		dirs, err := filepath.Glob(filepath.Join(root, "*", "catalogue"))
-		if err != nil || len(dirs) == 0 {
-			t.Fatalf("no catalogue to remove: %v", err)
+		shipped := qascMustLoadRoot(t, src)
+		for _, s := range shipped {
+			s.rs.Catalogue = nil
 		}
-		for _, d := range dirs {
-			if err := os.RemoveAll(d); err != nil {
-				t.Fatal(err)
-			}
-		}
-		qascWantSome(t, qascEntryDescriptionFaults(qascMustLoadRoot(t, root)))
+		qascWantSome(t, qascEntryDescriptionFaults(shipped))
 	})
 	t.Run("an empty or non-ASCII digit description in memory", func(t *testing.T) {
 		for _, d := range []string{"", "Weighs ٣."} {
@@ -394,7 +388,7 @@ func TestQASCWitnessAsWritten(t *testing.T) {
 		if err := os.RemoveAll(filepath.Join(dir, "catalogue")); err != nil {
 			t.Fatal(err)
 		}
-		rs := qascReload(t, dir)
+		rs := qascReload(t, s.dir)
 		rs.Catalogue = map[string]*rules.Entry{"qasc": {ID: "qasc"}}
 		qascWantSome(t, qascAsWrittenFaults(qascShipped{dir: dir, rs: rs}))
 	})

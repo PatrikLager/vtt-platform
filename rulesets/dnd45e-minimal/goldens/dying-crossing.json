@@ -3,11 +3,18 @@
   "ability_id": "crossbow-shot",
   "scene": "goblin-fight",
   "actors": [
-    { "id": "fighter", "x": 0, "y": 0, "attributes": { "dex": 2 } },
+    {
+      "id": "fighter", "x": 0, "y": 0, "attributes": { "dex": 2 },
+      "references": {
+        "crossbow": { "entry_id": "crossbow", "place": "wielded" },
+        "longsword": { "entry_id": "longsword", "place": "wielded" }
+      }
+    },
     { "id": "goblin-archer", "x": 6, "y": 0, "attributes": { "ac": 14, "max_hp": 6 }, "resources": { "hp": { "current": 3, "max": 6 } } }
   ],
   "conditions": [{ "actor_id": "goblin-archer", "condition_id": "bloodied" }],
   "actor_id": "fighter",
+  "reference_id": "crossbow",
   "target_ids": ["goblin-archer"],
   "rolls": [{ "results": [11] }, { "results": [3] }],
   "want_events": [
@@ -17,8 +24,8 @@
       "ability_id": "crossbow-shot",
       "target_ids": ["goblin-archer"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (2)", "results": [11], "total": 15 },
-        { "expression": "0 - (1d8)", "results": [3], "total": -3 }
+        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [11], "total": 15 },
+        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die))", "results": [3], "total": -3 }
       ],
       "outcome_summary": "Crossbow Shot on goblin-archer: hit (15 vs 14)"
     },

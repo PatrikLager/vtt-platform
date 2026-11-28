@@ -29,7 +29,7 @@
     },
     "scimitar": {
       "entry_id": "scimitar",
-      "place": "carried"
+      "place": "wielded"
     },
     "goblin-scimitar": {
       "entry_id": "goblin-scimitar",

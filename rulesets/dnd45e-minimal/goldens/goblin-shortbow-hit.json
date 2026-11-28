@@ -3,10 +3,17 @@
   "ability_id": "goblin-shortbow",
   "scene": "goblin-fight",
   "actors": [
-    { "id": "goblin-archer", "x": 0, "y": 0, "attributes": { "dex": 4 } },
+    {
+      "id": "goblin-archer", "x": 0, "y": 0, "attributes": { "dex": 4 },
+      "references": {
+        "scimitar": { "entry_id": "scimitar", "place": "wielded" },
+        "shortbow": { "entry_id": "shortbow", "place": "wielded" }
+      }
+    },
     { "id": "fighter", "x": 6, "y": 0, "attributes": { "ac": 17, "max_hp": 28 }, "resources": { "hp": { "current": 28, "max": 28 } } }
   ],
   "actor_id": "goblin-archer",
+  "reference_id": "shortbow",
   "target_ids": ["fighter"],
   "rolls": [{ "results": [13] }, { "results": [5] }],
   "want_events": [
@@ -16,8 +23,8 @@
       "ability_id": "goblin-shortbow",
       "target_ids": ["fighter"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (2)", "results": [13], "total": 19 },
-        { "expression": "0 - (1d8)", "results": [5], "total": -5 }
+        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [13], "total": 19 },
+        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die))", "results": [5], "total": -5 }
       ],
       "outcome_summary": "Goblin Shortbow on fighter: hit (19 vs 17)"
     },

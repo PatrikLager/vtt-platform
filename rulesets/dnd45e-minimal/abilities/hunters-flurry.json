@@ -1,12 +1,13 @@
 {
   "id": "hunters-flurry",
   "name": "Hunter's Flurry",
-  "description": "Loose a volley at range that can strike more than one creature, rolling Dexterity against each one's Armor Class; a hit deals damage plus your Dexterity, and even a miss grazes for part of it.",
+  "description": "Loose a volley from a ranged weapon you wield that can strike more than one creature within its range, rolling Dexterity against each one's Armor Class; a hit deals the weapon's damage plus your Dexterity, and even a miss grazes for part of it.",
   "usage": { "limited": { "resource": "flurry_uses", "cost": 1 } },
+  "item": { "place": "wielded", "form": "ranged_weapon" },
   "compose": [
-    { "atom": "ranged-delivery", "bind": { "distance": 10, "targets": 2 } },
-    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "dex", "prof": 2, "defense": "ac" } },
-    { "atom": "weapon-damage", "bind": { "damage_expr": "1d8 + @caster.dex" } },
-    { "atom": "graze-damage", "bind": { "damage_expr": "1d8 + @caster.dex" } }
+    { "atom": "ranged-delivery", "bind": { "distance": "@item.range", "targets": 2 } },
+    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "dex", "prof": "@item.proficiency", "defense": "ac" } },
+    { "atom": "weapon-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + @caster.dex" } },
+    { "atom": "graze-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + @caster.dex" } }
   ]
 }

@@ -35,7 +35,7 @@
         },
         "scimitar": {
           "entry_id": "scimitar",
-          "place": "carried"
+          "place": "wielded"
         },
         "shortbow": {
           "entry_id": "shortbow",
@@ -113,7 +113,7 @@
         },
         "crossbow": {
           "entry_id": "crossbow",
-          "place": "carried"
+          "place": "wielded"
         },
         "crossbow-shot": {
           "entry_id": "crossbow-shot",
@@ -153,7 +153,7 @@
   },
   "RulesetID": "dnd45e-minimal",
   "RulesetName": "D\u0026D 4.5e (Minimal)",
-  "RulesetVersion": "1",
+  "RulesetVersion": "2",
   "Scenes": {
     "ravine": {
       "ID": "ravine",

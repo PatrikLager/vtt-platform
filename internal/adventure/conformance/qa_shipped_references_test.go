@@ -32,9 +32,9 @@ const qasrScenario = "adventure-night"
 
 // Derive this sha256 by hand, never from the files it is held against: D21 of
 // docs/superpowers/plans/2026-11-25-a-sheet-refers-to-the-catalogue.md, then
-// D14's place holding abilities and the adventure's references to them, in
+// D14's place holding abilities, its forms and the adventure's references, in
 // docs/superpowers/plans/2026-11-27-a-sheets-actions-come-through-its-references.md.
-const qasrD21Digest = "777be8cb683259dd74942d8b5453d9dbd1fabb92890d0acf0548f1147500363e"
+const qasrD21Digest = "03b6b15676cf80a372a8954697b58323dfc151fe59b15bbad5499097d88410d6"
 
 type qasrWorld struct {
 	root, rulesetsRoot, rulesetDir, advDir, goldensDir string
@@ -266,8 +266,8 @@ func qasrPlaceFaults(rs *rules.Ruleset, manifest []byte) []string {
 	for _, f := range rs.Forms {
 		formKeys = append(formKeys, f.Key)
 	}
-	if len(formKeys) != 2 {
-		faults = append(faults, fmt.Sprintf("the ruleset declares forms %v, D21's places hold two", formKeys))
+	if len(formKeys) != 3 {
+		faults = append(faults, fmt.Sprintf("the ruleset declares forms %v, D14's places hold three", formKeys))
 	}
 	shape := map[string][]string{}
 	for _, p := range entries {
@@ -277,15 +277,15 @@ func qasrPlaceFaults(rs *rules.Ruleset, manifest []byte) []string {
 		k := fmt.Sprintf("%d forms, copies %t", len(p.Forms), p.Copies)
 		shape[k] = append(shape[k], strings.Join(qasrSorted(p.Forms), ","))
 	}
-	one, once, both := shape["1 forms, copies true"], shape["1 forms, copies false"], shape["2 forms, copies true"]
+	once, rest, all := shape["1 forms, copies false"], shape["2 forms, copies true"], shape["3 forms, copies true"]
 	switch {
-	case len(one) != 1 || len(once) != 1 || len(both) != 1 || len(shape) != 3:
-		faults = append(faults, fmt.Sprintf("the places' shapes are %v, D21 one of each of a form with copies, "+
-			"a form once and both forms with copies", shape))
-	case one[0] == once[0]:
-		faults = append(faults, fmt.Sprintf("both single-form places hold %q, D21 one form each", one[0]))
-	case both[0] != strings.Join(qasrSorted(formKeys), ","):
-		faults = append(faults, fmt.Sprintf("the two-form place holds %q, D21 both forms %v", both[0], formKeys))
+	case len(once) != 1 || len(rest) != 1 || len(all) != 1 || len(shape) != 3:
+		faults = append(faults, fmt.Sprintf("the places' shapes are %v, D14 one of a form once, one of the "+
+			"other two forms with copies and one of all three with copies", shape))
+	case all[0] != strings.Join(qasrSorted(formKeys), ","):
+		faults = append(faults, fmt.Sprintf("the three-form place holds %q, D14 every form %v", all[0], formKeys))
+	case rest[0] != strings.Join(qasrSorted(slices.DeleteFunc(slices.Clone(formKeys), func(k string) bool { return k == once[0] })), ","):
+		faults = append(faults, fmt.Sprintf("the two-form place holds %q, D14 every form but %q", rest[0], once[0]))
 	}
 	return faults
 }
@@ -741,7 +741,7 @@ func TestQASRTheRulesetDeclaresD21sThreePlaces(t *testing.T) {
 	t.Run("a place's copies dropped", func(t *testing.T) {
 		faulted(t, func(v any) any {
 			for i := range 3 {
-				if p := qasrPlaceAt(v, i); len(p["forms"].([]any)) == 1 && p["copies"] == true {
+				if p := qasrPlaceAt(v, i); len(p["forms"].([]any)) == 2 && p["copies"] == true {
 					delete(p, "copies")
 				}
 			}
@@ -751,27 +751,29 @@ func TestQASRTheRulesetDeclaresD21sThreePlaces(t *testing.T) {
 	t.Run("a place given a state", func(t *testing.T) {
 		faulted(t, func(v any) any { qasrPlaceAt(v, 0)["states"] = []any{"qasr-state"}; return v }, "names states")
 	})
-	t.Run("the two-form place loses a form", func(t *testing.T) {
+	t.Run("the three-form place loses a form", func(t *testing.T) {
 		faulted(t, func(v any) any {
 			for i := range 3 {
-				if p := qasrPlaceAt(v, i); len(p["forms"].([]any)) == 2 {
-					p["forms"] = p["forms"].([]any)[:1]
+				if p := qasrPlaceAt(v, i); len(p["forms"].([]any)) == 3 {
+					p["forms"] = p["forms"].([]any)[:2]
 				}
 			}
 			return v
 		}, "the places' shapes are")
 	})
-	t.Run("both single-form places hold one form", func(t *testing.T) {
+	t.Run("the single-form place holds a form the two-form place holds", func(t *testing.T) {
 		faulted(t, func(v any) any {
-			var single []map[string]any
+			var single, pair map[string]any
 			for i := range 3 {
 				if p := qasrPlaceAt(v, i); len(p["forms"].([]any)) == 1 {
-					single = append(single, p)
+					single = p
+				} else if len(p["forms"].([]any)) == 2 {
+					pair = p
 				}
 			}
-			single[1]["forms"] = slices.Clone(single[0]["forms"].([]any))
+			single["forms"] = slices.Clone(pair["forms"].([]any))[:1]
 			return v
-		}, "both single-form places hold")
+		}, "D14 every form but")
 	})
 	t.Run("a fourth place shown", func(t *testing.T) {
 		faulted(t, func(v any) any {
@@ -1007,26 +1009,33 @@ func TestQASRTheContentIsD21sAsWritten(t *testing.T) {
 		rs, adv := qasrLoad(t, c)
 		qasrSome(t, qasrD21Faults(rs, adv), "is not D21's")
 	}
-	t.Run("an actor's two copies-holding references swap places", func(t *testing.T) {
+	t.Run("an actor's copies-holding reference moves to the other place holding copies", func(t *testing.T) {
 		faulted(t, func(c qasrWorld) {
 			rs := qasrLoadRuleset(t, c)
 			path := qasrActorFile(t, c, func(refs map[string]any) bool {
-				n := 0
 				for _, r := range refs {
 					if p := rs.Place(r.(map[string]any)["place"].(string)); p != nil && p.Copies {
-						n++
+						return true
 					}
 				}
-				return n == 2
+				return false
 			})
 			qasrEditJSON(t, path, func(v any) any {
-				var held []map[string]any
-				for _, r := range qasrObj(v, "references") {
-					if rs.Place(r.(map[string]any)["place"].(string)).Copies {
-						held = append(held, r.(map[string]any))
+				refs := qasrObj(v, "references")
+				for _, id := range slices.Sorted(maps.Keys(refs)) {
+					r := refs[id].(map[string]any)
+					from := rs.Place(r["place"].(string))
+					if from == nil || !from.Copies {
+						continue
+					}
+					form := rs.Catalogue[r["entry_id"].(string)].Form
+					for _, to := range qasrEntryPlaces(rs) {
+						if to.Key != from.Key && to.Copies && slices.Contains(to.Forms, form) {
+							r["place"] = to.Key
+							return v
+						}
 					}
 				}
-				held[0]["place"], held[1]["place"] = held[1]["place"], held[0]["place"]
 				return v
 			})
 		})

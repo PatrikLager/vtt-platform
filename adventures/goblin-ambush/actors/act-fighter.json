@@ -33,7 +33,7 @@
     },
     "crossbow": {
       "entry_id": "crossbow",
-      "place": "carried"
+      "place": "wielded"
     },
     "crossbow-shot": {
       "entry_id": "crossbow-shot",

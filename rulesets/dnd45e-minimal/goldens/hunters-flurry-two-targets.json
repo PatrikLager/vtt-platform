@@ -3,11 +3,18 @@
   "ability_id": "hunters-flurry",
   "scene": "goblin-fight",
   "actors": [
-    { "id": "fighter", "x": 0, "y": 0, "attributes": { "dex": 2 }, "resources": { "flurry_uses": { "current": 1, "max": 1 } } },
+    {
+      "id": "fighter", "x": 0, "y": 0, "attributes": { "dex": 2 }, "resources": { "flurry_uses": { "current": 1, "max": 1 } },
+      "references": {
+        "crossbow": { "entry_id": "crossbow", "place": "wielded" },
+        "longsword": { "entry_id": "longsword", "place": "wielded" }
+      }
+    },
     { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "ac": 15, "max_hp": 8 }, "resources": { "hp": { "current": 8, "max": 8 } } },
     { "id": "goblin-archer", "x": 2, "y": 0, "attributes": { "ac": 14, "max_hp": 6 }, "resources": { "hp": { "current": 6, "max": 6 } } }
   ],
   "actor_id": "fighter",
+  "reference_id": "crossbow",
   "target_ids": ["goblin-cutter", "goblin-archer"],
   "rolls": [{ "results": [13] }, { "results": [5] }, { "results": [3] }, { "results": [6] }],
   "want_events": [
@@ -17,10 +24,10 @@
       "ability_id": "hunters-flurry",
       "target_ids": ["goblin-cutter", "goblin-archer"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (2)", "results": [13], "total": 17 },
-        { "expression": "0 - (1d8 + @caster.dex)", "results": [5], "total": -7 },
-        { "expression": "1d20 + @caster.dex + (2)", "results": [3], "total": 7 },
-        { "expression": "0 - half((1d8 + @caster.dex))", "results": [6], "total": -4 }
+        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [13], "total": 17 },
+        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.dex)", "results": [5], "total": -7 },
+        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [3], "total": 7 },
+        { "expression": "0 - half(((@item.damage_dice)d(@item.damage_die) + @caster.dex))", "results": [6], "total": -4 }
       ],
       "outcome_summary": "Hunter's Flurry on goblin-cutter: hit (17 vs 15); Hunter's Flurry on goblin-archer: miss (7 vs 14)"
     },

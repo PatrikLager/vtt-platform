@@ -63,10 +63,10 @@ test("the shipped Equipment section names each of the fighter's references with 
   const layout = { sheet: SHIPPED_SHEET, catalogue: SHIPPED_CATALOGUE, places: SHIPPED_PLACES };
   const node = panel(st, f.actorId, layout, "Character");
   expect(Array.from(node.querySelectorAll(".sheet h3"), (h) => h.textContent)).toContain("Equipment");
-  expect(lines(node)).toEqual(["Longsword (Wielded)", "Chainmail (Worn)", "Crossbow (Carried)"]);
+  expect(lines(node)).toEqual(["Crossbow (Wielded)", "Longsword (Wielded)", "Chainmail (Worn)"]);
   const character = sheetFor(f, [], [], [], [], SHIPPED_SHEET, SHIPPED_CATALOGUE, SHIPPED_PLACES).find((p) => p.name === "Character");
   expect(placesOf(character?.sections.find((s) => s.name === "Equipment"))).toEqual([
-    ["longsword", "Longsword", "Wielded"], ["chainmail", "Chainmail", "Worn"], ["crossbow", "Crossbow", "Carried"],
+    ["crossbow", "Crossbow", "Wielded"], ["longsword", "Longsword", "Wielded"], ["chainmail", "Chainmail", "Worn"],
   ]);
 });
 
