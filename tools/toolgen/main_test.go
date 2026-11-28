@@ -947,7 +947,7 @@ func TestAReferenceRequiresItsEntryAndItsPlaceAndNotItsState(t *testing.T) {
 	}
 }
 
-// VTT-1051
+// VTT-1136
 func TestAddActorSaysWhatAReferenceRefuses(t *testing.T) {
 	actor := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)
 	desc, _ := actor["properties"].(map[string]any)["references"].(map[string]any)["description"].(string)
@@ -965,18 +965,25 @@ func TestAddActorSaysWhatAReferenceRefuses(t *testing.T) {
 	}
 }
 
-// VTT-1051
+// VTT-1136
 func TestTheReferenceToolsSayWhatTheyChangeWhatTheyRefuseAndWhoMayUseThem(t *testing.T) {
-	told := "No player is sent a message of the change: whoever is sent the sheet sees it there."
+	told := "No player is sent a message of a change to a reference to a catalogue entry"
+	sees := "whoever is sent the sheet sees the change there."
 	for name, wants := range map[string][]string{
 		"add_reference": {"Add one reference to an actor's sheet", "under a reference id you give it",
+			"or an ability, by its id in the served ruleset, in a place that holds abilities",
 			"Only the sheet's references change", "Refused, appending nothing", "an actor the campaign does not hold",
 			"a reference id the sheet holds already", "an empty reference id", "a reference left out",
 			"with a ruleset served, an entry the catalogue does not hold", "a place the ruleset does not declare",
-			"an entry of a form its place does not hold", "no state in a place that names its states",
+			"an entry of a form its place does not hold",
+			"in a place that holds abilities, an ability the ruleset does not hold",
+			"no state in a place that names its states",
 			"a state its place does not name", "any state in a place that names none",
 			"an entry another of the sheet's references names in the same place, unless that place holds copies",
-			"with no ruleset served, nothing else: the entry, the place and the state are not read"},
+			"a resource under resources the referenced ability does not spend, any for an entry or for an ability " +
+				"that spends none", "a resource the sheet already holds",
+			"an ability added without the value of a resource it spends that the sheet does not hold",
+			"with no ruleset served, any resources, and nothing else: the entry, the place and the state are not read"},
 		"change_reference": {"Move a reference on an actor's sheet to a place, or set its state in the place it is in",
 			"send the place and the state whole", "the place even when it stays",
 			"The reference keeps its entry: to make it name another entry, remove it and add one",
@@ -986,13 +993,15 @@ func TestTheReferenceToolsSayWhatTheyChangeWhatTheyRefuseAndWhoMayUseThem(t *tes
 			"no state in a place that names its states", "a state its place does not name",
 			"any state in a place that names none",
 			"a place that holds an entry once and holds the reference's entry already under another reference id",
-			"with no ruleset served, nothing else: the place and the state are not read"},
+			"with no ruleset served, nothing else: the place and the state are not read",
+			"with a ruleset served a change cannot add or remove an ability",
+			"nor of any other change this tool makes"},
 		"remove_reference": {"Take one reference off an actor's sheet", "Only the sheet's references change",
 			"Refused, appending nothing, with a ruleset served or none", "an actor the campaign does not hold",
-			"a reference id the sheet does not hold", "nothing else is read"},
+			"a reference id the sheet does not hold", "nothing else is read for a refusal"},
 	} {
 		desc, _ := findTool(t, name)["description"].(string)
-		for _, want := range append(wants, told, "DM/agent only.") {
+		for _, want := range append(wants, told, sees, "DM/agent only.") {
 			if !strings.Contains(desc, want) {
 				t.Errorf("%s's description = %q, want it to say %q", name, desc, want)
 			}
@@ -1027,5 +1036,58 @@ func TestTheReferenceToolsRequireWhatTheyCannotDoWithout(t *testing.T) {
 	}
 	if desc, _ := ref["properties"].(map[string]any)["state"].(map[string]any)["description"].(string); !strings.HasPrefix(desc, "Optional") {
 		t.Errorf("add_reference's reference state description = %q, want it to begin %q", desc, "Optional")
+	}
+}
+
+// VTT-1136
+func TestAddAndRemoveReferenceSayHowAnAbilityComesAndGoesWithItsResource(t *testing.T) {
+	told := "With a ruleset served, each player who controls the actor while it is a party member is told when " +
+		"an ability is added or removed."
+	for name, wants := range map[string][]string{
+		"add_reference": {told, "nothing else about the actor changes",
+			"An ability that spends a resource the sheet does not hold is added with that resource's value under " +
+				"resources, its current required, 0 included, and its max optional: the sheet then holds that resource too",
+			"with a ruleset served, remove_reference takes it with the ability when no other ability the sheet " +
+				"holds by reference spends it"},
+		"remove_reference": {told, "nothing else about the actor changes",
+			"With a ruleset served, a reference to an ability takes with it the resource that ability spends, when " +
+				"the sheet holds it and no ability the sheet still holds by reference spends it",
+			"no other resource leaves, and with no ruleset served none does",
+			"add_reference adds the ability again with that resource's value under resources"},
+	} {
+		desc, _ := findTool(t, name)["description"].(string)
+		for _, want := range wants {
+			if !strings.Contains(desc, want) {
+				t.Errorf("%s's description = %q, want it to say %q", name, desc, want)
+			}
+		}
+	}
+	if desc, _ := findTool(t, "change_reference")["description"].(string); strings.Contains(desc, "is told") {
+		t.Errorf("change_reference's description = %q, which tells a player of a change it cannot make", desc)
+	}
+}
+
+// VTT-1138
+func TestAddReferenceDocumentsItsResourcesAndDoesNotRequireThem(t *testing.T) {
+	schema := findTool(t, "add_reference")["inputSchema"].(map[string]any)
+	if got, want := schema["required"], []any{"actorId", "referenceId", "reference"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("add_reference required = %v, want %v", got, want)
+	}
+	res, ok := schema["properties"].(map[string]any)["resources"].(map[string]any)
+	if !ok {
+		t.Fatal("add_reference's schema holds no resources")
+	}
+	desc, _ := res["description"].(string)
+	for _, want := range []string{"Optional. Only for a reference to an ability that spends a resource the sheet " +
+		"does not hold, and then required", "with its current, 0 included, and its max if it has one",
+		"Any other resource refuses the whole command", "so does any with no ruleset served",
+		"a current null or left out"} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("add_reference's resources description = %q, want it to say %q", desc, want)
+		}
+	}
+	value, _ := res["additionalProperties"].(map[string]any)
+	if got, want := value["required"], []any{"current"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("add_reference's resource requires %v, want %v", got, want)
 	}
 }

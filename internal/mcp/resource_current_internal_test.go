@@ -66,3 +66,37 @@ func TestAddActorArgumentsPassACurrentOfZero(t *testing.T) {
 		})
 	}
 }
+
+// VTT-1137
+func TestAddReferenceArgumentsRefuseACurrentWithNoValueNamingTheActor(t *testing.T) {
+	fd := (&vttv1.ClientCommand{}).ProtoReflect().Descriptor().Fields().ByName("add_reference")
+	if fd == nil {
+		t.Fatal("ClientCommand has no add_reference arm")
+	}
+	ref := `"referenceId":"r-india","reference":{"entryId":"india","place":"november"}`
+	for name, args := range map[string]string{
+		"a current written null":   `{"actorId":"a1",` + ref + `,"resources":{"tango":{"current":null,"max":2}}}`,
+		"a current left out":       `{"actor_id":"a1",` + ref + `,"resources":{"tango":{"max":2}}}`,
+		"a resource written empty": `{"actorId":"a1",` + ref + `,"resources":{"tango":{}}}`,
+		"the first resource in byte order of the keys": `{"actorId":"a1",` + ref +
+			`,"resources":{"zulu":{"max":1},"tango":{"max":1},"uniform":{"current":1}}}`,
+	} {
+		cmd, err := commandFromArgs(fd, []byte(args))
+		if err == nil {
+			t.Fatalf("%s: commandFromArgs accepted %s as %v", name, args, cmd)
+		}
+		if want := `actor "a1": resources.tango.current`; !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error = %q, want it to contain %q", name, err.Error(), want)
+		}
+	}
+	cmd, err := commandFromArgs(fd, []byte(`{"actorId":"a1",`+ref+`,"resources":{"tango":{"current":0,"max":2}}}`))
+	if err != nil {
+		t.Fatalf("a current of 0 was refused: %v", err)
+	}
+	if r := cmd.GetAddReference().GetResources()["tango"]; r == nil || r.GetCurrent() != 0 || r.GetMax() != 2 {
+		t.Errorf("command = %v, want tango carried at 0 of 2", cmd)
+	}
+	if _, err := commandFromArgs(fd, []byte(`{"actorId":"a1",`+ref+`}`)); err != nil {
+		t.Errorf("an addition carrying no resources was refused: %v", err)
+	}
+}

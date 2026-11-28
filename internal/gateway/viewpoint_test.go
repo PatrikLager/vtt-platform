@@ -77,6 +77,8 @@ func envelope(seq int64, payload proto.Message) *vttv1.Envelope {
 		env.Payload = &vttv1.Envelope_ReferenceChanged{ReferenceChanged: p}
 	case *vttv1.ReferenceRemoved:
 		env.Payload = &vttv1.Envelope_ReferenceRemoved{ReferenceRemoved: p}
+	case *vttv1.RulesetNamed:
+		env.Payload = &vttv1.Envelope_RulesetNamed{RulesetNamed: p}
 	default:
 		panic(fmt.Sprintf("envelope: no oneof arm wired for %T", payload))
 	}

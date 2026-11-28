@@ -573,11 +573,13 @@ func runCommandStep(ctx context.Context, idx int, st Step, conns map[string]Conn
 
 // Add a command here when its handler appends a batch: the result names only
 // the batch's first sequence, and nothing on the wire marks one. Held by
-// TestRunScenarioLoadMapWithAPlacementObservesTheWholeBatch.
+// TestRunScenarioLoadMapWithAPlacementObservesTheWholeBatch and
+// TestRunScenarioAnAdditionOrARemovalOfAReferenceObservesTheWholeBatch.
 func isBatchCommand(cmd *vttv1.ClientCommand) bool {
 	switch cmd.GetCommand().(type) {
 	case *vttv1.ClientCommand_UseAbility, *vttv1.ClientCommand_LoadAdventure,
-		*vttv1.ClientCommand_LoadMap:
+		*vttv1.ClientCommand_LoadMap, *vttv1.ClientCommand_AddReference,
+		*vttv1.ClientCommand_RemoveReference:
 		return true
 	default:
 		return false

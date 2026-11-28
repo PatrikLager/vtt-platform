@@ -404,7 +404,7 @@ func qarc2SameState(t *testing.T, want, got *engine.State) {
 	}
 }
 
-// VTT-1046, VTT-1047, VTT-1048 and VTT-1050: one envelope, stamped (SPEC-013).
+// VTT-1131, VTT-1047, VTT-1134 and VTT-1135: one envelope, stamped (SPEC-013).
 func qarc2Accepted(
 	t *testing.T, tb *qarc2Table, k *qarc2Conn, who string,
 	cmd *vttv1.ClientCommand,
@@ -508,7 +508,7 @@ func qarc2NoRulesetNamed(t *testing.T, log []*vttv1.Envelope, after int64) {
 	}
 }
 
-// VTT-1046, VTT-1050.
+// VTT-1131, VTT-1135.
 func TestQARC2AnAddFromTheDMOrTheAgentAppendsOneReferenceAdded(t *testing.T) {
 	tb := qarc2Setup(t)
 	cases := []struct {
@@ -535,7 +535,7 @@ func TestQARC2AnAddFromTheDMOrTheAgentAppendsOneReferenceAdded(t *testing.T) {
 	qarc2NoRulesetNamed(t, qarc2Log(t, tb.c), 0)
 }
 
-// VTT-1047, VTT-1050, D8, D9 and D14.
+// VTT-1047, VTT-1135, D8, D9 and D14.
 func TestQARC2AChangeFromTheDMOrTheAgentAppendsOneReferenceChanged(
 	t *testing.T,
 ) {
@@ -567,7 +567,7 @@ func TestQARC2AChangeFromTheDMOrTheAgentAppendsOneReferenceChanged(
 	qarc2NoRulesetNamed(t, qarc2Log(t, tb.c), 0)
 }
 
-// VTT-1048, VTT-1050 and D14.
+// VTT-1134, VTT-1135 and D14.
 func TestQARC2ARemoveFromTheDMOrTheAgentAppendsOneReferenceRemoved(
 	t *testing.T,
 ) {
@@ -629,7 +629,7 @@ func qarc2AddFaults() []struct {
 	}
 }
 
-// VTT-1046, VTT-1061 and D14.
+// VTT-1131, VTT-1061 and D14.
 func TestQARC2EachFitFaultRefusesAnAddAndNoneIsReadWithNoRuleset(
 	t *testing.T,
 ) {
@@ -688,7 +688,7 @@ func TestQARC2EachFitFaultRefusesAChange(t *testing.T) {
 	}
 }
 
-// VTT-1046.
+// VTT-1131.
 func TestQARC2TheCopiesRuleRefusesAnAddNamingAnEntryItsPlaceHoldsOnce(
 	t *testing.T,
 ) {
@@ -724,7 +724,7 @@ func TestQARC2TheCopiesRuleRefusesAChangeIntoAPlaceHoldingItsEntry(
 	qarc2Accepted(t, tb, k, "agent", qarc2Change("pc", "ref-z", "mike", "oscar"))
 }
 
-// VTT-1046 and VTT-1047.
+// VTT-1131 and VTT-1047.
 func TestQARC2ASheetOutOfFitRefusesNoOtherReference(t *testing.T) {
 	tb := qarc2Setup(t)
 	k := tb.dial(t, "rs", "dm")
@@ -749,7 +749,7 @@ func TestQARC2AChangeOfAReferenceWhoseEntryTheCatalogueLacksIsRefused(
 	qarc2Contains(t, got, fault.Reason, "entry from the sheet")
 }
 
-// VTT-1046, VTT-1047, VTT-1048, VTT-1061 and D14.
+// VTT-1131, VTT-1047, VTT-1134, VTT-1061 and D14.
 func TestQARC2TheFoldsRefusalsReachTheIssuerAndAppendNothing(t *testing.T) {
 	tb := qarc2Setup(t)
 	fit := qarc2Ref("echo", "mike", "oscar")
@@ -830,7 +830,7 @@ func TestQARC2AnEmptyReferenceIdRefusesAnAddWithOrWithoutARuleset(
 	}
 }
 
-// VTT-1046.
+// VTT-1131.
 func TestQARC2TwoSheetsMayUseOneReferenceId(t *testing.T) {
 	tb := qarc2Setup(t)
 	k := tb.dial(t, "rs", "agent")
@@ -923,13 +923,15 @@ func TestQARC2NoReferenceCommandSendsAnyoneANewWatchableSet(t *testing.T) {
 			}
 		}
 	}
-	qarc2Accepted(t, tb, dm, "dm", qarc2Remove("pc", "ref-stay"))
+	if res := dm.send(t, qarc2Remove("pc", "ref-stay")); !res.GetOk() {
+		t.Fatalf("remove ref-stay: %s", res.GetError())
+	}
 	q.waitFor(t, "the control's set", func(f *vttv1.ServerFrame) bool {
 		return f.GetWatchableChanged() != nil
 	})
 }
 
-// VTT-1050 and SPEC-026.
+// VTT-1135 and SPEC-026.
 func TestQARC2NoReferenceCommandAppendsARulesetNamedAfterASwitch(
 	t *testing.T,
 ) {
@@ -999,14 +1001,15 @@ func qarc2Tools(t *testing.T) map[string]qarc2Tool {
 	return out
 }
 
-// VTT-1051 and D15, read from cmd/vtt/tools.json.
+// VTT-1136 and D15, read from cmd/vtt/tools.json.
 func TestQARC2TheReferenceToolsSayWhatTheyChangeRefuseAndTell(
 	t *testing.T,
 ) {
 	tools := qarc2Tools(t)
 	common := []string{
-		"No player is sent a message of the change",
-		"whoever is sent the sheet sees it there",
+		"No player is sent a message of a change to a reference to a " +
+			"catalogue entry",
+		"whoever is sent the sheet sees the change there",
 		"DM/agent only",
 		"Refused, appending nothing",
 		"an actor the campaign does not hold",
@@ -1055,8 +1058,10 @@ func TestQARC2TheReferenceToolsSayWhatTheyChangeRefuseAndTell(
 				t.Errorf("%s's description lacks %q", name, p)
 			}
 		}
-		if strings.Contains(tl.Description, "is told") {
-			t.Errorf("%s's description says a player is told", name)
+		told := strings.Contains(tl.Description, "is told when an ability "+
+			"is added or removed")
+		if told != (name != "change_reference") {
+			t.Errorf("%s's description says a player is told: %v", name, told)
 		}
 	}
 	var actor struct {

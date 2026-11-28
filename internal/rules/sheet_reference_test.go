@@ -142,7 +142,7 @@ func TestSheetReferenceFaultRefusesASecondReferenceToOneEntryInAPlaceHoldingItOn
 
 // Keep k the holder and b and z either side of it: the fault names the id
 // asked about, never the one that sorts first.
-// VTT-1046 VTT-1047
+// VTT-1131 VTT-1047
 func TestCopyFaultNamesTheReferenceAskedAboutAgainstTheOthersAlone(t *testing.T) {
 	held := map[string]*vttv1.Reference{"k": ref("delta", "kilo", ""), "k2": ref("delta", "kilo", ""),
 		"m": ref("delta", "mike", "lima"), "p": ref("plain-crate", "hook", ""), "w": ref("delta", "whiskey", "")}

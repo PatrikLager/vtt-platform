@@ -13,14 +13,15 @@ import (
 // Keep these keyed by message name, never by tool: handlerFor has no
 // per-command switch.
 const (
-	actorMessage    protoreflect.FullName = "vtt.v1.Actor"
-	resourceMessage protoreflect.FullName = "vtt.v1.Resource"
-	currentField    protoreflect.Name     = "current"
+	actorMessage        protoreflect.FullName = "vtt.v1.Actor"
+	addReferenceMessage protoreflect.FullName = "vtt.v1.AddReference"
+	resourceMessage     protoreflect.FullName = "vtt.v1.Resource"
+	currentField        protoreflect.Name     = "current"
 )
 
 // refuseValuelessCurrent refuses a vtt.v1.Resource whose current is null or
-// left out, naming the actor and the key (VTT-671). Run it only on arguments
-// protojson accepted: it trusts the shapes protojson checked.
+// left out, naming the actor and the key (VTT-671, VTT-1137). Run it only on
+// arguments protojson accepted: it trusts the shapes protojson checked.
 func refuseValuelessCurrent(md protoreflect.MessageDescriptor, args []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.UseNumber()
@@ -37,7 +38,7 @@ func walkForCurrent(md protoreflect.MessageDescriptor, obj map[string]any, actor
 		return nil
 	}
 	switch md.FullName() {
-	case actorMessage:
+	case actorMessage, addReferenceMessage:
 		actorID, path = stringOf(obj, md, "actor_id"), ""
 	case resourceMessage:
 		if cur, ok := valueOf(obj, md.Fields().ByName(currentField)); !ok || cur == nil {

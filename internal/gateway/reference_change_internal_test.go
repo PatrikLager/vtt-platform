@@ -127,7 +127,7 @@ func sameStateButReferences(t *testing.T, before, after *engine.State, want map[
 
 // Keep mike's additions naming one entry twice: a place that holds copies
 // holds any number of references.
-// VTT-1046
+// VTT-1131
 func TestAnAddReferenceAppendsOneReferenceAddedAndChangesOnlyTheSheet(t *testing.T) {
 	adds := []struct {
 		id string
@@ -157,7 +157,7 @@ func TestAnAddReferenceAppendsOneReferenceAddedAndChangesOnlyTheSheet(t *testing
 
 // Keep b and z either side of k: the refusal names the reference added and the
 // one it meets, whichever sorts first.
-// VTT-1046
+// VTT-1131
 func TestWithARulesetAnAddReferenceThatDoesNotFitIsRefusedAndAppendsNothing(t *testing.T) {
 	cases := []struct {
 		name, actor, id string
@@ -195,7 +195,7 @@ func TestWithARulesetAnAddReferenceThatDoesNotFitIsRefusedAndAppendsNothing(t *t
 
 // Keep fit's sheet holding a reference that does not fit and two copies in a
 // place that holds an entry once: an addition is read alone against the others.
-// VTT-1046
+// VTT-1131
 func TestAnAddReferenceIsReadAgainstTheSheetsOthersAndNotForTheirFaults(t *testing.T) {
 	sheet := map[string]*vttv1.Reference{"k": reference("delta", "kilo", ""), "k2": reference("delta", "kilo", ""),
 		"x": reference("victor", "whiskey", "papa")}
@@ -207,7 +207,7 @@ func TestAnAddReferenceIsReadAgainstTheSheetsOthersAndNotForTheirFaults(t *testi
 
 // Keep reference a's addition as delta in kilo, which k holds: an id the sheet
 // holds is the fold's to refuse, before the copies rule.
-// VTT-1046
+// VTT-1131
 func TestAnAddReferenceTheFoldRefusesReachesTheIssuerAndAppendsNothing(t *testing.T) {
 	for name, rs := range referenceRulesets(t) {
 		t.Run(name, func(t *testing.T) {
@@ -233,7 +233,7 @@ func TestAnAddReferenceTheFoldRefusesReachesTheIssuerAndAppendsNothing(t *testin
 	}
 }
 
-// VTT-1046
+// VTT-1131
 func TestAnAddReferenceWithAnEmptyIdIsRefusedWithOrWithoutARuleset(t *testing.T) {
 	want := `gateway: add_reference: actor "fit": reference_id: must not be empty`
 	for name, rs := range referenceRulesets(t) {
@@ -377,7 +377,7 @@ func TestAChangeReferenceTheFoldRefusesReachesTheIssuerAndAppendsNothing(t *test
 }
 
 // Keep x a reference that fits no ruleset: a removal is read against none.
-// VTT-1048
+// VTT-1134
 func TestARemoveReferenceAppendsOneReferenceRemovedAndChangesOnlyTheSheet(t *testing.T) {
 	for name, rs := range referenceRulesets(t) {
 		for _, who := range []string{"dm", "agent"} {
@@ -394,7 +394,7 @@ func TestARemoveReferenceAppendsOneReferenceRemovedAndChangesOnlyTheSheet(t *tes
 	}
 }
 
-// VTT-1048
+// VTT-1134
 func TestARemoveReferenceTheFoldRefusesReachesTheIssuerAndAppendsNothing(t *testing.T) {
 	for name, rs := range referenceRulesets(t) {
 		t.Run(name, func(t *testing.T) {
@@ -413,7 +413,7 @@ func TestARemoveReferenceTheFoldRefusesReachesTheIssuerAndAppendsNothing(t *test
 	}
 }
 
-// VTT-1050
+// VTT-1135
 func TestNoReferenceCommandAppendsARulesetNamed(t *testing.T) {
 	s, camp, dm := referenceSheet(t, referenceRuleset(t), fitSheet(nil))
 	if s.rulesetNamed(camp.State()) == nil {

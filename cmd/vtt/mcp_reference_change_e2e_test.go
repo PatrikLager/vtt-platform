@@ -56,7 +56,7 @@ func (s *mcpAbilitySession) appended(tool string, args map[string]any) int64 {
 	return seq
 }
 
-// VTT-1046 VTT-1047 VTT-1048
+// VTT-1131 VTT-1047 VTT-1134
 func TestMCPAReferenceIsAddedChangedAndRemovedAndARefusedOneAppendsNothing(t *testing.T) {
 	s := mcpReferenceFixture(t)
 	var seqs []int64

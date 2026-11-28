@@ -936,10 +936,12 @@ func (x *RemoveCondition) GetConditionId() string {
 
 // AddReference adds one reference to an actor's sheet (SPEC-028).
 type AddReference struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ActorId       string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	ReferenceId   string                 `protobuf:"bytes,2,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
-	Reference     *Reference             `protobuf:"bytes,3,opt,name=reference,proto3" json:"reference,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ActorId     string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ReferenceId string                 `protobuf:"bytes,2,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
+	Reference   *Reference             `protobuf:"bytes,3,opt,name=reference,proto3" json:"reference,omitempty"`
+	// The resources an ability added brings, keyed as Actor.resources is (SPEC-028).
+	Resources     map[string]*Resource `protobuf:"bytes,4,rep,name=resources,proto3" json:"resources,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -991,6 +993,13 @@ func (x *AddReference) GetReferenceId() string {
 func (x *AddReference) GetReference() *Reference {
 	if x != nil {
 		return x.Reference
+	}
+	return nil
+}
+
+func (x *AddReference) GetResources() map[string]*Resource {
+	if x != nil {
+		return x.Resources
 	}
 	return nil
 }
@@ -3087,11 +3096,15 @@ const file_vtt_v1_commands_proto_rawDesc = "" +
 	"\freference_id\x18\x04 \x01(\tR\vreferenceId\"O\n" +
 	"\x0fRemoveCondition\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
-	"\fcondition_id\x18\x02 \x01(\tR\vconditionId\"}\n" +
+	"\fcondition_id\x18\x02 \x01(\tR\vconditionId\"\x90\x02\n" +
 	"\fAddReference\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\freference_id\x18\x02 \x01(\tR\vreferenceId\x12/\n" +
-	"\treference\x18\x03 \x01(\v2\x11.vtt.v1.ReferenceR\treference\"O\n" +
+	"\treference\x18\x03 \x01(\v2\x11.vtt.v1.ReferenceR\treference\x12A\n" +
+	"\tresources\x18\x04 \x03(\v2#.vtt.v1.AddReference.ResourcesEntryR\tresources\x1aN\n" +
+	"\x0eResourcesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12&\n" +
+	"\x05value\x18\x02 \x01(\v2\x10.vtt.v1.ResourceR\x05value:\x028\x01\"O\n" +
 	"\x0fRemoveReference\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\freference_id\x18\x02 \x01(\tR\vreferenceId\"{\n" +
@@ -3244,7 +3257,7 @@ func file_vtt_v1_commands_proto_rawDescGZIP() []byte {
 }
 
 var file_vtt_v1_commands_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_vtt_v1_commands_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_vtt_v1_commands_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_vtt_v1_commands_proto_goTypes = []any{
 	(JoinDoor)(0),              // 0: vtt.v1.JoinDoor
 	(PresenceState)(0),         // 1: vtt.v1.PresenceState
@@ -3286,68 +3299,72 @@ var file_vtt_v1_commands_proto_goTypes = []any{
 	(*ServerFrame)(nil),        // 37: vtt.v1.ServerFrame
 	(*PresenceChanged)(nil),    // 38: vtt.v1.PresenceChanged
 	(*PresenceSnapshot)(nil),   // 39: vtt.v1.PresenceSnapshot
-	(*GridPosition)(nil),       // 40: vtt.v1.GridPosition
-	(*TokenMoved)(nil),         // 41: vtt.v1.TokenMoved
-	(*Actor)(nil),              // 42: vtt.v1.Actor
-	(*Reference)(nil),          // 43: vtt.v1.Reference
-	(NoteVisibility)(0),        // 44: vtt.v1.NoteVisibility
-	(ActorKind)(0),             // 45: vtt.v1.ActorKind
-	(*Envelope)(nil),           // 46: vtt.v1.Envelope
+	nil,                        // 40: vtt.v1.AddReference.ResourcesEntry
+	(*GridPosition)(nil),       // 41: vtt.v1.GridPosition
+	(*TokenMoved)(nil),         // 42: vtt.v1.TokenMoved
+	(*Actor)(nil),              // 43: vtt.v1.Actor
+	(*Reference)(nil),          // 44: vtt.v1.Reference
+	(NoteVisibility)(0),        // 45: vtt.v1.NoteVisibility
+	(ActorKind)(0),             // 46: vtt.v1.ActorKind
+	(*Envelope)(nil),           // 47: vtt.v1.Envelope
+	(*Resource)(nil),           // 48: vtt.v1.Resource
 }
 var file_vtt_v1_commands_proto_depIdxs = []int32{
-	40, // 0: vtt.v1.MoveTokenRequest.to:type_name -> vtt.v1.GridPosition
-	41, // 1: vtt.v1.MoveTokenResponse.event:type_name -> vtt.v1.TokenMoved
-	40, // 2: vtt.v1.OpenDoor.at:type_name -> vtt.v1.GridPosition
-	40, // 3: vtt.v1.CloseDoor.at:type_name -> vtt.v1.GridPosition
-	42, // 4: vtt.v1.AddActor.actor:type_name -> vtt.v1.Actor
-	40, // 5: vtt.v1.PlaceToken.position:type_name -> vtt.v1.GridPosition
-	43, // 6: vtt.v1.AddReference.reference:type_name -> vtt.v1.Reference
-	44, // 7: vtt.v1.UpsertNote.visibility:type_name -> vtt.v1.NoteVisibility
-	2,  // 8: vtt.v1.ClientCommand.move_token:type_name -> vtt.v1.MoveTokenRequest
-	6,  // 9: vtt.v1.ClientCommand.add_actor:type_name -> vtt.v1.AddActor
-	7,  // 10: vtt.v1.ClientCommand.place_token:type_name -> vtt.v1.PlaceToken
-	11, // 11: vtt.v1.ClientCommand.start_session:type_name -> vtt.v1.StartSession
-	12, // 12: vtt.v1.ClientCommand.end_session:type_name -> vtt.v1.EndSession
-	13, // 13: vtt.v1.ClientCommand.use_ability:type_name -> vtt.v1.UseAbility
-	14, // 14: vtt.v1.ClientCommand.remove_condition:type_name -> vtt.v1.RemoveCondition
-	18, // 15: vtt.v1.ClientCommand.add_narration:type_name -> vtt.v1.AddNarration
-	20, // 16: vtt.v1.ClientCommand.upsert_note:type_name -> vtt.v1.UpsertNote
-	21, // 17: vtt.v1.ClientCommand.delete_note:type_name -> vtt.v1.DeleteNote
-	22, // 18: vtt.v1.ClientCommand.load_adventure:type_name -> vtt.v1.LoadAdventure
-	28, // 19: vtt.v1.ClientCommand.grant_actor_control:type_name -> vtt.v1.GrantActorControl
-	29, // 20: vtt.v1.ClientCommand.revoke_actor_control:type_name -> vtt.v1.RevokeActorControl
-	30, // 21: vtt.v1.ClientCommand.promote_participant:type_name -> vtt.v1.PromoteParticipant
-	26, // 22: vtt.v1.ClientCommand.set_join_door:type_name -> vtt.v1.SetJoinDoor
-	27, // 23: vtt.v1.ClientCommand.rotate_join_link:type_name -> vtt.v1.RotateJoinLink
-	4,  // 24: vtt.v1.ClientCommand.open_door:type_name -> vtt.v1.OpenDoor
-	5,  // 25: vtt.v1.ClientCommand.close_door:type_name -> vtt.v1.CloseDoor
-	23, // 26: vtt.v1.ClientCommand.load_map:type_name -> vtt.v1.LoadMap
-	24, // 27: vtt.v1.ClientCommand.set_viewpoint:type_name -> vtt.v1.SetViewpoint
-	9,  // 28: vtt.v1.ClientCommand.remove_token:type_name -> vtt.v1.RemoveToken
-	10, // 29: vtt.v1.ClientCommand.remove_actor:type_name -> vtt.v1.RemoveActor
-	8,  // 30: vtt.v1.ClientCommand.describe_token:type_name -> vtt.v1.DescribeToken
-	31, // 31: vtt.v1.ClientCommand.remove_participant:type_name -> vtt.v1.RemoveParticipant
-	19, // 32: vtt.v1.ClientCommand.add_whisper:type_name -> vtt.v1.AddWhisper
-	15, // 33: vtt.v1.ClientCommand.add_reference:type_name -> vtt.v1.AddReference
-	16, // 34: vtt.v1.ClientCommand.remove_reference:type_name -> vtt.v1.RemoveReference
-	17, // 35: vtt.v1.ClientCommand.change_reference:type_name -> vtt.v1.ChangeReference
-	0,  // 36: vtt.v1.SetJoinDoor.door:type_name -> vtt.v1.JoinDoor
-	45, // 37: vtt.v1.GrantActorControl.kind:type_name -> vtt.v1.ActorKind
-	36, // 38: vtt.v1.WatchableChanged.actors:type_name -> vtt.v1.WatchableActor
-	32, // 39: vtt.v1.ServerFrame.result:type_name -> vtt.v1.CommandResult
-	46, // 40: vtt.v1.ServerFrame.event:type_name -> vtt.v1.Envelope
-	33, // 41: vtt.v1.ServerFrame.catch_up_head:type_name -> vtt.v1.CatchUpHead
-	39, // 42: vtt.v1.ServerFrame.presence_snapshot:type_name -> vtt.v1.PresenceSnapshot
-	38, // 43: vtt.v1.ServerFrame.presence_changed:type_name -> vtt.v1.PresenceChanged
-	34, // 44: vtt.v1.ServerFrame.viewpoint_changed:type_name -> vtt.v1.ViewpointChanged
-	35, // 45: vtt.v1.ServerFrame.watchable_changed:type_name -> vtt.v1.WatchableChanged
-	1,  // 46: vtt.v1.PresenceChanged.state:type_name -> vtt.v1.PresenceState
-	38, // 47: vtt.v1.PresenceSnapshot.present:type_name -> vtt.v1.PresenceChanged
-	48, // [48:48] is the sub-list for method output_type
-	48, // [48:48] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	41, // 0: vtt.v1.MoveTokenRequest.to:type_name -> vtt.v1.GridPosition
+	42, // 1: vtt.v1.MoveTokenResponse.event:type_name -> vtt.v1.TokenMoved
+	41, // 2: vtt.v1.OpenDoor.at:type_name -> vtt.v1.GridPosition
+	41, // 3: vtt.v1.CloseDoor.at:type_name -> vtt.v1.GridPosition
+	43, // 4: vtt.v1.AddActor.actor:type_name -> vtt.v1.Actor
+	41, // 5: vtt.v1.PlaceToken.position:type_name -> vtt.v1.GridPosition
+	44, // 6: vtt.v1.AddReference.reference:type_name -> vtt.v1.Reference
+	40, // 7: vtt.v1.AddReference.resources:type_name -> vtt.v1.AddReference.ResourcesEntry
+	45, // 8: vtt.v1.UpsertNote.visibility:type_name -> vtt.v1.NoteVisibility
+	2,  // 9: vtt.v1.ClientCommand.move_token:type_name -> vtt.v1.MoveTokenRequest
+	6,  // 10: vtt.v1.ClientCommand.add_actor:type_name -> vtt.v1.AddActor
+	7,  // 11: vtt.v1.ClientCommand.place_token:type_name -> vtt.v1.PlaceToken
+	11, // 12: vtt.v1.ClientCommand.start_session:type_name -> vtt.v1.StartSession
+	12, // 13: vtt.v1.ClientCommand.end_session:type_name -> vtt.v1.EndSession
+	13, // 14: vtt.v1.ClientCommand.use_ability:type_name -> vtt.v1.UseAbility
+	14, // 15: vtt.v1.ClientCommand.remove_condition:type_name -> vtt.v1.RemoveCondition
+	18, // 16: vtt.v1.ClientCommand.add_narration:type_name -> vtt.v1.AddNarration
+	20, // 17: vtt.v1.ClientCommand.upsert_note:type_name -> vtt.v1.UpsertNote
+	21, // 18: vtt.v1.ClientCommand.delete_note:type_name -> vtt.v1.DeleteNote
+	22, // 19: vtt.v1.ClientCommand.load_adventure:type_name -> vtt.v1.LoadAdventure
+	28, // 20: vtt.v1.ClientCommand.grant_actor_control:type_name -> vtt.v1.GrantActorControl
+	29, // 21: vtt.v1.ClientCommand.revoke_actor_control:type_name -> vtt.v1.RevokeActorControl
+	30, // 22: vtt.v1.ClientCommand.promote_participant:type_name -> vtt.v1.PromoteParticipant
+	26, // 23: vtt.v1.ClientCommand.set_join_door:type_name -> vtt.v1.SetJoinDoor
+	27, // 24: vtt.v1.ClientCommand.rotate_join_link:type_name -> vtt.v1.RotateJoinLink
+	4,  // 25: vtt.v1.ClientCommand.open_door:type_name -> vtt.v1.OpenDoor
+	5,  // 26: vtt.v1.ClientCommand.close_door:type_name -> vtt.v1.CloseDoor
+	23, // 27: vtt.v1.ClientCommand.load_map:type_name -> vtt.v1.LoadMap
+	24, // 28: vtt.v1.ClientCommand.set_viewpoint:type_name -> vtt.v1.SetViewpoint
+	9,  // 29: vtt.v1.ClientCommand.remove_token:type_name -> vtt.v1.RemoveToken
+	10, // 30: vtt.v1.ClientCommand.remove_actor:type_name -> vtt.v1.RemoveActor
+	8,  // 31: vtt.v1.ClientCommand.describe_token:type_name -> vtt.v1.DescribeToken
+	31, // 32: vtt.v1.ClientCommand.remove_participant:type_name -> vtt.v1.RemoveParticipant
+	19, // 33: vtt.v1.ClientCommand.add_whisper:type_name -> vtt.v1.AddWhisper
+	15, // 34: vtt.v1.ClientCommand.add_reference:type_name -> vtt.v1.AddReference
+	16, // 35: vtt.v1.ClientCommand.remove_reference:type_name -> vtt.v1.RemoveReference
+	17, // 36: vtt.v1.ClientCommand.change_reference:type_name -> vtt.v1.ChangeReference
+	0,  // 37: vtt.v1.SetJoinDoor.door:type_name -> vtt.v1.JoinDoor
+	46, // 38: vtt.v1.GrantActorControl.kind:type_name -> vtt.v1.ActorKind
+	36, // 39: vtt.v1.WatchableChanged.actors:type_name -> vtt.v1.WatchableActor
+	32, // 40: vtt.v1.ServerFrame.result:type_name -> vtt.v1.CommandResult
+	47, // 41: vtt.v1.ServerFrame.event:type_name -> vtt.v1.Envelope
+	33, // 42: vtt.v1.ServerFrame.catch_up_head:type_name -> vtt.v1.CatchUpHead
+	39, // 43: vtt.v1.ServerFrame.presence_snapshot:type_name -> vtt.v1.PresenceSnapshot
+	38, // 44: vtt.v1.ServerFrame.presence_changed:type_name -> vtt.v1.PresenceChanged
+	34, // 45: vtt.v1.ServerFrame.viewpoint_changed:type_name -> vtt.v1.ViewpointChanged
+	35, // 46: vtt.v1.ServerFrame.watchable_changed:type_name -> vtt.v1.WatchableChanged
+	1,  // 47: vtt.v1.PresenceChanged.state:type_name -> vtt.v1.PresenceState
+	38, // 48: vtt.v1.PresenceSnapshot.present:type_name -> vtt.v1.PresenceChanged
+	48, // 49: vtt.v1.AddReference.ResourcesEntry.value:type_name -> vtt.v1.Resource
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_commands_proto_init() }
@@ -3402,7 +3419,7 @@ func file_vtt_v1_commands_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_commands_proto_rawDesc), len(file_vtt_v1_commands_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   38,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

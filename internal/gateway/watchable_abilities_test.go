@@ -131,11 +131,13 @@ func TestASpectatorGrantedAPartyMemberIsSentItsAbilities(t *testing.T) {
 }
 
 // Keep a2 without a token: a1's log must be sent nothing of a2's change, so
-// a1's seat is told by the set alone.
+// a1's seat is told by the set alone. Keep the log naming the served ruleset:
+// a removal's batch is then its own entry alone (VTT-1148).
 // VTT-1106
 func TestAChangeToAControlledPartyMembersAbilitiesSendsEachOfTheirSeatsANewSetBeforeItsEntry(t *testing.T) {
 	f := newGWFixtureServing(t, byRefRuleset(t))
 	appendEvents(t, f.campaign,
+		&vttv1.RulesetNamed{RulesetId: "by-reference", Version: "1", Name: "By Reference"},
 		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", References: map[string]*vttv1.Reference{
 			"r-hotel": byRefAbility("hotel")}}},
 		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
@@ -170,6 +172,33 @@ func TestAChangeToAControlledPartyMembersAbilitiesSendsEachOfTheirSeatsANewSetBe
 		onA1.quietAll(300 * time.Millisecond)
 		onA2.quietAll(100 * time.Millisecond)
 	}
+}
+
+// VTT-1106 VTT-1133
+func TestARemovalWhoseBatchOpensWithARulesetNamedSendsTheSetBeforeBothEntries(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
+	appendEvents(t, f.campaign,
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", References: map[string]*vttv1.Reference{
+			"r-hotel": byRefAbility("hotel"), "r-golf": byRefAbility("golf")}}},
+		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
+			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER})
+	if f.campaign.State().RulesetID != "" {
+		t.Fatal("the log names a ruleset, so the removal's batch would not open with one")
+	}
+	onA2 := f.watch(f.playerToken, 0, "a2")
+	onA2.openWithAbilities("a1: a2:golf,hotel", "a2")
+	onA2.requireEntries(f, "a2's log at the opening", "a2", 0)
+	dm := f.watch(f.dmToken, 0, "")
+
+	held := len(logOf(t, f, "a2"))
+	changeAbility(t, dm, removeReferenceCmd("a2", "r-hotel"))
+	requireAbilities(t, "the seat on a2, after the removal", onA2.mustAny(), "a1: a2:golf")
+	log := logOf(t, f, "a2")
+	if len(log) != held+2 || log[held].GetRulesetNamed() == nil || log[held+1].GetReferenceRemoved().GetReferenceId() != "r-hotel" {
+		t.Fatalf("a2's log grew from %d entries by %v, want the RulesetNamed and then the removal", held, log[held:])
+	}
+	onA2.requireEntries(f, "a2's log after its set", "a2", held)
+	onA2.quietAll(100 * time.Millisecond)
 }
 
 // VTT-1106

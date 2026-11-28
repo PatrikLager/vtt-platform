@@ -803,6 +803,9 @@ func (s *Server) handleSheetChange(requestID string, cmd *vttv1.ClientCommand, s
 	if _, ok := cmd.GetCommand().(*vttv1.ClientCommand_ChangeReference); ok {
 		return s.handleReferenceChange(requestID, cmd, st, p), true
 	}
+	if _, ok := cmd.GetCommand().(*vttv1.ClientCommand_RemoveReference); ok {
+		return s.handleRemoveReference(requestID, cmd, st, p), true
+	}
 	return nil, false
 }
 

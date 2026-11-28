@@ -162,7 +162,7 @@ func (rs *Ruleset) copiesFault(ids []string, refs map[string]*vttv1.Reference) *
 }
 
 // CopyFault answers the first of refs but id, in byte order, naming r's entry or
-// ability in r's place when it holds each once, or nil (VTT-1046, VTT-1047,
+// ability in r's place when it holds each once, or nil (VTT-1131, VTT-1047,
 // VTT-1155). Never ask SheetReferenceFault of refs and r for this: it blames the
 // first id.
 func (rs *Ruleset) CopyFault(refs map[string]*vttv1.Reference, id string, r *vttv1.Reference) *SheetFault {

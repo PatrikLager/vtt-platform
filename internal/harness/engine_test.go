@@ -1109,6 +1109,98 @@ func TestRunScenarioLoadMapWithAPlacementObservesTheWholeBatch(t *testing.T) {
 	})
 }
 
+// referenceBatchWorld scripts one dm connection: add_actor appends actor as
+// one envelope, the reference command appends batch from sequence 2 and is
+// answered with that first sequence alone, and start_session appends one more.
+func referenceBatchWorld(actor *vttv1.Actor, batch ...*vttv1.Envelope) map[string]*fakeConn {
+	dm := newFakeConn("dm")
+	world := map[string]*fakeConn{"dm": dm}
+	call := 0
+	dm.send = func(cmd *vttv1.ClientCommand) (*vttv1.CommandResult, error) {
+		call++
+		switch call {
+		case 1:
+			broadcast(world, &vttv1.Envelope{EventId: "e1", Sequence: 1,
+				Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: actor}}}, "dm")
+			return &vttv1.CommandResult{RequestId: cmd.GetRequestId(), Ok: true, Sequence: 1}, nil
+		case 2:
+			for i, env := range batch {
+				env.EventId, env.Sequence = fmt.Sprintf("e%d", i+2), int64(i+2)
+				broadcast(world, env, "dm")
+			}
+			return &vttv1.CommandResult{RequestId: cmd.GetRequestId(), Ok: true, Sequence: 2}, nil
+		case 3:
+			seq := int64(len(batch) + 2)
+			broadcast(world, &vttv1.Envelope{EventId: "e-last", Sequence: seq, SessionId: "sess-1",
+				Payload: &vttv1.Envelope_SessionStarted{SessionStarted: &vttv1.SessionStarted{Name: "s1"}}}, "dm")
+			return &vttv1.CommandResult{RequestId: cmd.GetRequestId(), Ok: true, Sequence: seq}, nil
+		}
+		return nil, fmt.Errorf("referenceBatchWorld: no scripted result for call %d", call)
+	}
+	return world
+}
+
+// Keep each batch longer than one event and the step after it: an unread
+// envelope of the batch is read by that step, which then fails on the wrong
+// sequence.
+func TestRunScenarioAnAdditionOrARemovalOfAReferenceObservesTheWholeBatch(t *testing.T) {
+	ability := &vttv1.Reference{EntryId: "india", Place: "november"}
+	cases := []struct {
+		name, command string
+		actor         *vttv1.Actor
+		batch         []*vttv1.Envelope
+		value         int32
+	}{
+		{"add_reference", `{"addReference":{"actorId":"a1","referenceId":"r-india",` +
+			`"reference":{"entryId":"india","place":"november"},"resources":{"tango":{"current":1,"max":2}}}}`,
+			&vttv1.Actor{ActorId: "a1", Name: "A1"},
+			[]*vttv1.Envelope{
+				{Payload: &vttv1.Envelope_ReferenceAdded{ReferenceAdded: &vttv1.ReferenceAdded{
+					ActorId: "a1", ReferenceId: "r-india", Reference: ability}}},
+				{Payload: &vttv1.Envelope_ResourceAdded{ResourceAdded: &vttv1.ResourceAdded{
+					ActorId: "a1", Resource: "tango", Value: &vttv1.Resource{Current: 1, Max: 2}}}},
+			}, 1},
+		{"remove_reference", `{"removeReference":{"actorId":"a1","referenceId":"r-india"}}`,
+			&vttv1.Actor{ActorId: "a1", Name: "A1", References: map[string]*vttv1.Reference{"r-india": ability},
+				Resources: map[string]*vttv1.Resource{"tango": {Current: 1, Max: 2}}},
+			[]*vttv1.Envelope{
+				{Payload: &vttv1.Envelope_RulesetNamed{RulesetNamed: &vttv1.RulesetNamed{RulesetId: "r", Version: "1", Name: "R"}}},
+				{Payload: &vttv1.Envelope_ReferenceRemoved{ReferenceRemoved: &vttv1.ReferenceRemoved{
+					ActorId: "a1", ReferenceId: "r-india"}}},
+				{Payload: &vttv1.Envelope_ResourceRemoved{ResourceRemoved: &vttv1.ResourceRemoved{
+					ActorId: "a1", Resource: "tango"}}},
+			}, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				world := referenceBatchWorld(c.actor, c.batch...)
+				sc := &harness.Scenario{
+					Participants: []harness.Participant{{Name: "dm"}},
+					Steps: []harness.Step{
+						{By: "dm", Command: rawCmd(t, `{"addActor":{"actor":{"actorId":"a1","name":"A1"}}}`),
+							Expect: &harness.Expect{OK: true}},
+						{By: "dm", Command: rawCmd(t, c.command), Expect: &harness.Expect{OK: true}},
+						{By: "dm", Command: rawCmd(t, `{"startSession":{"name":"s1"}}`), Expect: &harness.Expect{OK: true}},
+					},
+				}
+				if c.value > 0 {
+					sc.Probes = []harness.Probe{{ResourceAt: &harness.ResourceAtProbe{ActorId: "a1", Resource: "tango",
+						Value: c.value}}}
+				}
+				rep, err := harness.RunScenario(context.Background(), sc, fixedDialer(world), nil, io.Discard)
+				if err != nil {
+					t.Fatalf("RunScenario: %v", err)
+				}
+				if !rep.Pass || !rep.Steps[2].Pass {
+					t.Fatalf("Report.Pass = %v, steps = %+v, probes = %+v: want each step to read its own events",
+						rep.Pass, rep.Steps, rep.Probes)
+				}
+			})
+		})
+	}
+}
+
 // logStepSend accepts each call as world sequence n, sending dm that event and
 // player the log entries logs[n-1] names by sequence.
 func logStepSend(world map[string]*fakeConn, logs [][]int64) func(*vttv1.ClientCommand) (*vttv1.CommandResult, error) {
