@@ -72,37 +72,41 @@
   reach comes from the bow, he answered "som med alla utrusting, så ska
   utrustingen hålla sina värden …" (quoted in full under OD-3), read as B
   and told to him so. D21 carries it, with R41 to R43.
-- **Ids:** Allocated at Task 0 with `requirement-id`, after sign-off, VTT-1076 to
-  VTT-1154. The `R` labels below are this plan's, and each task's citations
-  read through them: R1 VTT-1076, VTT-1077 (succeeds VTT-1017); R2 VTT-1078,
-  VTT-1079 (succeeds VTT-1020); R3 VTT-1080 (succeeds VTT-1037); R5
-  VTT-1081; R7 VTT-1082; R8 VTT-1083, VTT-1084; R9 VTT-1085 (succeeds
-  VTT-626), VTT-1086; R10 VTT-1087, VTT-1088; R11 VTT-1089; R12 VTT-1090;
-  R14 VTT-1091, VTT-1092; R41 VTT-1093, VTT-1094; R42 VTT-1095; R15
-  VTT-1096, VTT-1097; R16 VTT-1098, VTT-1099; R43 VTT-1100, VTT-1125
-  (succeeds VTT-439); R17 VTT-1101; R18 VTT-1102; R19 VTT-1103 (succeeds
-  VTT-690); R20 VTT-1104; R21 VTT-1105 (succeeds VTT-691); R22 VTT-1106
-  (succeeds VTT-731), VTT-1107 (succeeds VTT-1031); R23 VTT-1108 (succeeds
-  VTT-701), VTT-1109 (succeeds VTT-694); D6 VTT-1110 (succeeds VTT-804); R24
-  VTT-1111 (succeeds VTT-1040), VTT-1112 (succeeds VTT-1039), VTT-1113
-  (succeeds VTT-1070), VTT-1114 (succeeds VTT-775); R25 VTT-1115 (succeeds
-  VTT-1043), VTT-1116 (succeeds VTT-1072), VTT-1117 (succeeds VTT-776); R26
-  VTT-1118 (succeeds VTT-777); R27 VTT-1119 (succeeds VTT-700), VTT-1145
-  (succeeds VTT-729), VTT-1146 (succeeds VTT-786); R29 VTT-1120 (succeeds
-  VTT-695), VTT-1121 (succeeds VTT-843), VTT-1122 (succeeds VTT-846); R30
-  VTT-1123 (succeeds VTT-441); R31 VTT-1124 (succeeds VTT-1056); R32
-  VTT-1126 (succeeds VTT-760), VTT-1127 (succeeds VTT-761), VTT-1131
-  (succeeds VTT-1046); R33 VTT-1128 (succeeds VTT-762), VTT-1129 (succeeds
-  VTT-763), VTT-1130 (succeeds VTT-765), VTT-1147 (succeeds VTT-801); R34
-  VTT-1132 (succeeds VTT-991), VTT-1133 (succeeds VTT-988), VTT-1134
-  (succeeds VTT-1048), VTT-1135 (succeeds VTT-1050), VTT-1148 (succeeds
-  VTT-989), VTT-1149 (succeeds VTT-799), VTT-1150 (succeeds VTT-992); R35
-  VTT-1136 (succeeds VTT-1051, VTT-785, VTT-735), VTT-1137 (succeeds
-  VTT-787), VTT-1138; R36 VTT-1139 (succeeds VTT-788), VTT-1140 (succeeds
-  VTT-730); R37 VTT-1141, VTT-1142, VTT-1151 (succeeds VTT-783), VTT-1152
-  (succeeds VTT-784), VTT-1153 (succeeds VTT-1067), VTT-1154 (succeeds
-  VTT-1029); R38 VTT-1143; R39 VTT-1144. D6's VTT-1110 succeeds VTT-804,
-  which Task 6 withdraws.
+- **Ids:** Allocated at Task 0 with `requirement-id`, after sign-off,
+  VTT-1076 to VTT-1154. The `R` labels below are this plan's, and each
+  task's citations read through them: R1 VTT-1076, VTT-1077 (succeeds
+  VTT-1017); R2 VTT-1078, VTT-1079 (succeeds VTT-1020); R3 VTT-1080
+  (succeeds VTT-1037); R5 VTT-1081; R7 VTT-1082; R8 VTT-1083, VTT-1084; R9
+  VTT-1085 (succeeds VTT-626), VTT-1086; R10 VTT-1087, VTT-1088; R11
+  VTT-1089; R12 VTT-1090; R14 VTT-1091, VTT-1092; R41 VTT-1093, VTT-1094;
+  R42 VTT-1095; R15 VTT-1096, VTT-1097; R16 VTT-1098, VTT-1099; R43
+  VTT-1100, VTT-1125 (succeeds VTT-439); R17 VTT-1101; R18 VTT-1102; R19
+  VTT-1103 (succeeds VTT-690); R20 VTT-1104; R21 VTT-1105 (succeeds
+  VTT-691); R22 VTT-1106 (succeeds VTT-731), VTT-1107 (succeeds VTT-1031);
+  R23 VTT-1108 (succeeds VTT-701), VTT-1109 (succeeds VTT-694); D6 VTT-1110
+  (succeeds VTT-804); R24 VTT-1111 (succeeds VTT-1040), VTT-1112 (succeeds
+  VTT-1039), VTT-1113 (succeeds VTT-1070), VTT-1114 (succeeds VTT-775); R25
+  VTT-1115 (succeeds VTT-1043), VTT-1116 (succeeds VTT-1072), VTT-1117
+  (succeeds VTT-776); R26 VTT-1118 (succeeds VTT-777); R27 VTT-1119
+  (succeeds VTT-700), VTT-1145 (succeeds VTT-729), VTT-1146 (succeeds
+  VTT-786); R29 VTT-1120 (succeeds VTT-695), VTT-1121 (succeeds VTT-843),
+  VTT-1122 (succeeds VTT-846); R30 VTT-1123 (succeeds VTT-441); R31 VTT-1124
+  (succeeds VTT-1056); R32 VTT-1126 (succeeds VTT-760), VTT-1127 (succeeds
+  VTT-761), VTT-1131 (succeeds VTT-1046); R33 VTT-1128 (succeeds VTT-762),
+  VTT-1129 (succeeds VTT-763), VTT-1130 (succeeds VTT-765), VTT-1147
+  (succeeds VTT-801); R34 VTT-1132 (succeeds VTT-991), VTT-1133 (succeeds
+  VTT-988), VTT-1134 (succeeds VTT-1048), VTT-1135 (succeeds VTT-1050),
+  VTT-1148 (succeeds VTT-989), VTT-1149 (succeeds VTT-799), VTT-1150
+  (succeeds VTT-992); R35 VTT-1136 (succeeds VTT-1051, VTT-785, VTT-735),
+  VTT-1137 (succeeds VTT-787), VTT-1138; R36 VTT-1139 (succeeds VTT-788),
+  VTT-1140 (succeeds VTT-730); R37 VTT-1141, VTT-1142, VTT-1151 (succeeds
+  VTT-783), VTT-1152 (succeeds VTT-784), VTT-1153 (succeeds VTT-1067),
+  VTT-1154 (succeeds VTT-1029); R38 VTT-1143; R39 VTT-1144. D6's VTT-1110
+  succeeds VTT-804, which Task 6 withdraws. Allocated during the tasks:
+  VTT-1155 (Task 1, the copies rule in a place that holds abilities, R3),
+  VTT-1156 (Task 3, the walk of a branch the smoke use does not take, R15),
+  and VTT-1157 to VTT-1161 (Task 5, the console's value fields for Task 10,
+  R36).
 
 ## The verdict, check by check
 
@@ -864,7 +868,7 @@ cites its tests, and every test uses invented keys (For Phase 4a).
 | R33 | 5 | D10's refusals of `resources` (succeeds VTT-762, VTT-763, VTT-765, VTT-801) | appended |
 | R34 | 5 | `remove_reference` of an ability appends D10's batch and keeps a shared resource (succeeds VTT-988, VTT-991, VTT-1048, VTT-1050, VTT-989, VTT-799, VTT-992) | a resource kept, or a shared one taken |
 | R35 | 7 | `add_reference`'s and `remove_reference`'s descriptions say how an ability is added and removed. `resources` is not required, and the MCP tool refuses a null or absent current (succeeds VTT-785, VTT-787, VTT-1051, VTT-735) | sentence gone, or required |
-| R36 | 6 | The console adds an ability with D16's fields and removes one, asking first (succeeds VTT-730, VTT-788) | sent without the fields, or unasked |
+| R36 | 6 | The console adds an ability with D16's fields and removes one, asking first (succeeds VTT-730, VTT-788; and, ruled at Task 5, VTT-789 and VTT-805 to VTT-808 by VTT-1157 to VTT-1161) | sent without the fields, or unasked |
 | R37 | OD-2 A | The contract holds no `Actor.ability_ids`, `AbilityGiven` or `AbilityTaken` and reserves their numbers. A log holding them opens, each such event skipped; VTT-783, VTT-784, VTT-1029 and VTT-1067 succeeded without their ability ids | a log refused, or a number reused |
 | R38 | 8 | Every dnd45e ability that attacks with a weapon names its item and reads its bonus and dice from it | a number bound |
 | R39 | 7 | Each guide says how a sheet holds an ability and, in dnd45e-minimal, how a use names its weapon | sentence gone |
@@ -908,10 +912,15 @@ than its tests …" or "False as worded …", "Succeeded by").
   - withdrawn, each pointing at the successor named in the table:
     VTT-735, VTT-799, VTT-801, VTT-989, VTT-992, VTT-760 to VTT-763,
     VTT-765, VTT-785, VTT-787, VTT-788, VTT-730,
-    VTT-988 and VTT-991.
+    VTT-988 and VTT-991;
+  - ruled at Task 5, beyond the list above: VTT-729 (add_actor's abilityIds
+    sentence named give and take), succeeded by VTT-1145; and VTT-789,
+    VTT-805, VTT-806, VTT-807 and VTT-808 (the console give's value fields,
+    which this list had missed), succeeded by VTT-1157 to VTT-1161, which
+    Task 10 holds.
 - **Task 6:** VTT-690, VTT-691, VTT-694, VTT-701, VTT-731 and VTT-1031;
   VTT-804 is succeeded by VTT-1110.
-- **Task 7:** VTT-684, VTT-688, VTT-700, VTT-729, VTT-748, VTT-750,
+- **Task 7:** VTT-684, VTT-688, VTT-700, VTT-748, VTT-750,
   VTT-751, VTT-775 to VTT-777, VTT-786, VTT-1039, VTT-1040, VTT-1043,
   VTT-1070 and VTT-1072.
 - **Task 8:**
@@ -1095,8 +1104,9 @@ what turned red.
   - `scenarios/toy-brawl.json` and its golden;
   - the tests and fixtures of the search;
   - `docs/requirements.md`.
-- **Kept:** `appendChange`, which stamps a batch's events, leaves
-  `ability_change.go` for the reference handlers' file, where Task 9 uses it.
+- **Deleted, not kept** (ruled at Task 5): `appendChange` had no caller once
+  give and take left, and lint refuses an unused function; Task 9 adds the
+  batch stamp `add_reference` and `remove_reference` need (VTT-1149).
 - **Order constraint:** the client's builders compile against the
   generated types, so the contract, the gateway and the client leave in one
   commit.
@@ -1206,7 +1216,7 @@ what turned red.
   - write no `RulesetNamed` after a switch;
   - require `resources`.
 
-### Task 10: the console (R36; D16; item 6)
+### Task 10: the console (R36 with VTT-1157 to VTT-1161; D16; item 6)
 
 - **Files:** `client/src/view/dm.ts` (the Catalogue group); client tests;
   `cmd/vtt/webdist`.

@@ -271,17 +271,17 @@
         {
           "expression": "1d20 + @caster.brawn",
           "results": [
-            11
+            19
           ],
-          "total": 14
+          "total": 22
         }
       ],
-      "outcomeSummary": "Fists on act-patron: hit (14 vs 0)",
+      "outcomeSummary": "Fists on act-patron: hit (22 vs 0)",
       "outcomes": [
         {
           "targetId": "act-patron",
           "result": "hit",
-          "total": 14
+          "total": 22
         }
       ]
     }
@@ -327,76 +327,6 @@
   {
     "eventId": "evt-14",
     "sequence": "14",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "abilityTaken": {
-      "actorId": "act-patron",
-      "abilityId": "sober-up"
-    }
-  },
-  {
-    "eventId": "evt-15",
-    "sequence": "15",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "abilityGiven": {
-      "actorId": "act-patron",
-      "abilityId": "sober-up"
-    }
-  },
-  {
-    "eventId": "evt-16",
-    "sequence": "16",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "abilityTaken": {
-      "actorId": "act-patron",
-      "abilityId": "chair-swing"
-    }
-  },
-  {
-    "eventId": "evt-17",
-    "sequence": "17",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "resourceRemoved": {
-      "actorId": "act-patron",
-      "resource": "stamina"
-    }
-  },
-  {
-    "eventId": "evt-18",
-    "sequence": "18",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "abilityGiven": {
-      "actorId": "act-patron",
-      "abilityId": "chair-swing"
-    }
-  },
-  {
-    "eventId": "evt-19",
-    "sequence": "19",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "resourceAdded": {
-      "actorId": "act-patron",
-      "resource": "stamina",
-      "value": {
-        "current": 1,
-        "max": 3
-      }
-    }
-  },
-  {
-    "eventId": "evt-20",
-    "sequence": "20",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",

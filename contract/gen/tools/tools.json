@@ -41,7 +41,7 @@
         "actor": {
           "properties": {
             "abilityIds": {
-              "description": "Optional. The abilities this actor has, each by its id in the served ruleset (get_ruleset lists them). use_ability refuses this actor any ability its sheet does not name, so an actor that names none can use none until give_ability gives it one; give_ability and take_ability change the list in play. With a ruleset served, an id the ruleset does not hold refuses the whole command, and an empty id refuses it with or without one. With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command: give the actor that resource too.",
+              "description": "Optional. The abilities this actor has, each by its id in the served ruleset (get_ruleset lists them). use_ability refuses this actor any ability its sheet does not name, so an actor that names none can use none. With a ruleset served, an id the ruleset does not hold refuses the whole command, and an empty id refuses it with or without one. With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command: give the actor that resource too.",
               "items": {
                 "type": "string"
               },
@@ -340,68 +340,6 @@
       "type": "object"
     },
     "name": "remove_condition"
-  },
-  {
-    "description": "Give an actor one ability of the served ruleset (get_ruleset lists them): afterwards its sheet names the ability and use_ability resolves it for that actor, while the resource it spends lasts. An ability that spends a resource the sheet does not hold is given with that resource's value under resources, its current required, 0 included, and its max optional: the sheet then holds that resource too. Only its ability list and that resource change: its tokens, controllers, conditions, attributes and other resources stay as they are, so use this, not remove_actor and add_actor, to change what a character can do. Refused, appending nothing: an actor the campaign does not hold, an ability its sheet already names, an empty ability id; with a ruleset served, an id the ruleset does not hold, an ability given without the value of a resource it spends that the sheet does not hold, a resource the sheet already holds, and a resource the ability does not spend; with no ruleset served, any resources. Each player who controls the actor while it is a party member is told. DM/agent only.",
-    "inputSchema": {
-      "properties": {
-        "abilityId": {
-          "description": "The ability's id in the served ruleset.",
-          "type": "string"
-        },
-        "actorId": {
-          "description": "The id of the actor whose sheet changes.",
-          "type": "string"
-        },
-        "resources": {
-          "additionalProperties": {
-            "properties": {
-              "current": {
-                "description": "REQUIRED; the resource's present value, 0 included.",
-                "type": "integer"
-              },
-              "max": {
-                "description": "Optional; the resource's maximum. Left out or 0, it has none.",
-                "type": "integer"
-              }
-            },
-            "required": [
-              "current"
-            ],
-            "type": "object"
-          },
-          "description": "Only for an ability that spends a resource the sheet does not hold, and then required: that resource, under its name, with its current, 0 included, and its max if it has one. Any other resource refuses the whole command, and so does a current null or left out.",
-          "type": "object"
-        }
-      },
-      "required": [
-        "actorId",
-        "abilityId"
-      ],
-      "type": "object"
-    },
-    "name": "give_ability"
-  },
-  {
-    "description": "Take one ability from an actor's sheet: afterwards its sheet does not name it and use_ability refuses that actor the ability, whoever asks. With a ruleset served, the resource the ability spends leaves the sheet with it when no ability left on the sheet spends it; no other resource leaves. Nothing else about the actor changes. Refused, appending nothing: an actor the campaign does not hold, and an ability its sheet does not name. Each player who controls the actor while it is a party member is told. DM/agent only.",
-    "inputSchema": {
-      "properties": {
-        "abilityId": {
-          "description": "The ability's id in the served ruleset.",
-          "type": "string"
-        },
-        "actorId": {
-          "description": "The id of the actor whose sheet changes.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "actorId",
-        "abilityId"
-      ],
-      "type": "object"
-    },
-    "name": "take_ability"
   },
   {
     "description": "Add one reference to an actor's sheet: a catalogue entry, by its id in the served ruleset's catalogue, in a place on the sheet and in a state there (get_ruleset lists the catalogue and the places), under a reference id you give it, which is the sheet's own. Only the sheet's references change: nothing else about the actor does. Refused, appending nothing: an actor the campaign does not hold, a reference id the sheet holds already, an empty reference id and a reference left out; with a ruleset served, an entry the catalogue does not hold, a place the ruleset does not declare, an entry of a form its place does not hold, no state in a place that names its states, a state its place does not name, any state in a place that names none, and an entry another of the sheet's references names in the same place, unless that place holds copies; with no ruleset served, nothing else: the entry, the place and the state are not read. No player is sent a message of the change: whoever is sent the sheet sees it there. DM/agent only.",

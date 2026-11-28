@@ -92,10 +92,6 @@ func commandFor(t *testing.T, name string) *vttv1.ClientCommand {
 		return useAbilityCmd("a1")
 	case "remove_condition":
 		return removeConditionCmd("a1")
-	case "give_ability":
-		return giveAbilityCmd("a1", "jab")
-	case "take_ability":
-		return takeAbilityCmd("a1", "jab")
 	case "add_reference":
 		return addReferenceCmd("a1", "r1", "echo", "mike", "lima")
 	case "change_reference":
@@ -394,16 +390,6 @@ var authzCases = []authzCase{
 	{"remove_condition", identity.RolePlayer, true},
 	{"remove_condition", identity.RoleSpectator, false},
 
-	{"give_ability", identity.RoleDM, true},
-	{"give_ability", identity.RoleAgent, true},
-	{"give_ability", identity.RolePlayer, false},
-	{"give_ability", identity.RoleSpectator, false},
-
-	{"take_ability", identity.RoleDM, true},
-	{"take_ability", identity.RoleAgent, true},
-	{"take_ability", identity.RolePlayer, false},
-	{"take_ability", identity.RoleSpectator, false},
-
 	{"add_reference", identity.RoleDM, true},
 	{"add_reference", identity.RoleAgent, true},
 	{"add_reference", identity.RolePlayer, false},
@@ -587,8 +573,8 @@ func authzCaseID(role identity.Role) string {
 
 // VTT-028 VTT-139 VTT-140 VTT-450 VTT-344 VTT-565 VTT-590
 func TestAuthorizeTableAllCommandsAllRoles(t *testing.T) {
-	if len(authzCases) != 120 {
-		t.Fatalf("authzCases has %d entries, want 120 (30 commands x 4 roles)", len(authzCases))
+	if len(authzCases) != 112 {
+		t.Fatalf("authzCases has %d entries, want 112 (28 commands x 4 roles)", len(authzCases))
 	}
 	st := ownershipFixture()
 	for _, tc := range authzCases {

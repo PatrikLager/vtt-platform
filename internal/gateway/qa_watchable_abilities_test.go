@@ -2,11 +2,8 @@ package gateway_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -214,16 +211,12 @@ func qaWAGrant(actor, participant string, kind vttv1.ActorKind) *vttv1.ClientCom
 	}}}
 }
 
-func qaWAGive(actor, ability string) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_GiveAbility{GiveAbility: &vttv1.GiveAbility{
-		ActorId: actor, AbilityId: ability,
-	}}}
+func qaWAGiven(actor, ability string) *vttv1.AbilityGiven {
+	return &vttv1.AbilityGiven{ActorId: actor, AbilityId: ability}
 }
 
-func qaWATake(actor, ability string) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_TakeAbility{TakeAbility: &vttv1.TakeAbility{
-		ActorId: actor, AbilityId: ability,
-	}}}
+func qaWATaken(actor, ability string) *vttv1.AbilityTaken {
+	return &vttv1.AbilityTaken{ActorId: actor, AbilityId: ability}
 }
 
 func qaWASet(none bool, actors ...*vttv1.WatchableActor) *vttv1.WatchableChanged {
@@ -260,6 +253,7 @@ func qaWAIsTaken(actor, ability string) func(*vttv1.Envelope) bool {
 // Q), a3 is Q's alone, a4 is nobody's; c1 is a creature the DM controls.
 type qaWATable struct {
 	base                   string
+	camp                   *campaign.Campaign
 	ids                    *identity.DB
 	dm                     *qaWAConn
 	pTok, qTok, rTok, sTok string
@@ -284,7 +278,7 @@ func qaWANewTable(t *testing.T) *qaWATable {
 		_ = ids.Close()
 		_ = camp.Close()
 	})
-	tb := &qaWATable{base: srv.URL, ids: ids}
+	tb := &qaWATable{base: srv.URL, camp: camp, ids: ids}
 	dmTok, dmID, err := ids.CreateInvite("Dee", identity.RoleDM)
 	if err != nil {
 		t.Fatal(err)
@@ -371,7 +365,7 @@ func TestQAWatchableAbilitiesAGiveAndATakeReachEveryConnectionBeforeTheEntry(t *
 	p1, _ := qaWAOpen(t, tb, "p1", tb.pTok, "a1")
 	p2, _ := qaWAOpen(t, tb, "p2", tb.pTok, "a2")
 
-	tb.dm.must(qaWAGive("a1", "parry"))
+	appendEvents(t, tb.camp, qaWAGiven("a1", "parry"))
 	afterGive := qaWASet(false,
 		qaWAActor("a1", "Alda", "slash", "dodge", "parry"),
 		qaWAActor("a2", "Bram", "ward", "heal"))
@@ -386,7 +380,7 @@ func TestQAWatchableAbilitiesAGiveAndATakeReachEveryConnectionBeforeTheEntry(t *
 	set, _ = p2.nextSet()
 	qaWAExpectSet(t, "p2 (watching a2) after the give", set, afterGive)
 
-	tb.dm.must(qaWATake("a1", "slash"))
+	appendEvents(t, tb.camp, qaWATaken("a1", "slash"))
 	afterTake := qaWASet(false,
 		qaWAActor("a1", "Alda", "dodge", "parry"),
 		qaWAActor("a2", "Bram", "ward", "heal"))
@@ -415,20 +409,20 @@ func TestQAWatchableAbilitiesAGiveReachesOnlyThePlayersWhoControlThePartyMember(
 	r, _ := qaWAOpen(t, tb, "r", tb.rTok, "")
 	s, _ := qaWAOpen(t, tb, "s", tb.sTok, "")
 
-	tb.dm.must(qaWAGive("a3", "zip"))
+	appendEvents(t, tb.camp, qaWAGiven("a3", "zip"))
 	set, _ := q.nextSet()
 	qaWAExpectSet(t, "Q after a give to a3", set, qaWASet(false,
 		qaWAActor("a2", "Bram", "ward", "heal"),
 		qaWAActor("a3", "Cora", "zap", "zip")))
 	p.noSetWithin(500*time.Millisecond, "a give to a3, which only Q controls")
 
-	tb.dm.must(qaWAGive("a4", "jab"))
-	tb.dm.must(qaWAGive("c1", "claw"))
+	appendEvents(t, tb.camp, qaWAGiven("a4", "jab"))
+	appendEvents(t, tb.camp, qaWAGiven("c1", "claw"))
 	p.noSetWithin(500*time.Millisecond, "a give to a4 nobody controls and to c1, a creature")
 	q.noSetWithin(100*time.Millisecond, "a give to a4 nobody controls and to c1, a creature")
 
 	// The barrier: a give to the shared a2 is the next set both players get.
-	tb.dm.must(qaWAGive("a2", "mend"))
+	appendEvents(t, tb.camp, qaWAGiven("a2", "mend"))
 	set, _ = p.nextSet()
 	qaWAExpectSet(t, "P after a give to the shared a2 (its first set since the give to a3)", set,
 		qaWASet(false,
@@ -469,37 +463,4 @@ func TestQAWatchableAbilitiesAGrantedPartyMemberEntersTheSetWithItsIds(t *testin
 	set, _ = r.nextSet()
 	qaWAExpectSet(t, "R after its first party member", set, qaWASet(false,
 		qaWAActor("a3", "Cora", "zap")))
-}
-
-// VTT-735: both tools say each player who controls the actor while it is a
-// party member is told.
-func TestQAWatchableAbilitiesTheGiveAndTakeToolsSayTheControllingPlayerIsTold(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "contract", "gen", "tools", "tools.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tools []struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-	}
-	if err := json.Unmarshal(data, &tools); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"give_ability", "take_ability"} {
-		i := slices.IndexFunc(tools, func(x struct {
-			Name        string `json:"name"`
-			Description string `json:"description"`
-		}) bool {
-			return x.Name == name
-		})
-		if i < 0 {
-			t.Fatalf("no tool %s", name)
-		}
-		d := strings.ToLower(tools[i].Description)
-		for _, w := range []string{"player", "control", "party member", "told"} {
-			if !strings.Contains(d, w) {
-				t.Errorf("%s's description lacks %q: %s", name, w, tools[i].Description)
-			}
-		}
-	}
 }

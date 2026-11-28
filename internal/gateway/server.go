@@ -795,16 +795,8 @@ func (s *Server) handleCommand(p *identity.Participant, cmd *vttv1.ClientCommand
 	return &vttv1.CommandResult{RequestId: requestID, Ok: true, Sequence: seq}
 }
 
-// Dispatch give_ability, take_ability, add_reference and change_reference here:
-// each reads the actor's sheet before it appends (SPEC-013).
 func (s *Server) handleSheetChange(requestID string, cmd *vttv1.ClientCommand, st *engine.State,
 	p *identity.Participant) (*vttv1.CommandResult, bool) {
-	if ga, ok := cmd.GetCommand().(*vttv1.ClientCommand_GiveAbility); ok {
-		return s.handleGiveAbility(requestID, cmd, ga.GiveAbility, st, p), true
-	}
-	if ta, ok := cmd.GetCommand().(*vttv1.ClientCommand_TakeAbility); ok {
-		return s.handleTakeAbility(requestID, cmd, ta.TakeAbility, st, p), true
-	}
 	if _, ok := cmd.GetCommand().(*vttv1.ClientCommand_AddReference); ok {
 		return s.handleReferenceChange(requestID, cmd, st, p), true
 	}
@@ -831,8 +823,6 @@ func validateForm(cmd *vttv1.ClientCommand, rs *rules.Ruleset) error {
 		return validateGrantActorControl(c.GrantActorControl)
 	case *vttv1.ClientCommand_AddActor:
 		return validateAddActorWith(c.AddActor, rs)
-	case *vttv1.ClientCommand_GiveAbility:
-		return validateGiveAbility(c.GiveAbility, rs)
 	case *vttv1.ClientCommand_AddReference:
 		return validateAddReference(c.AddReference, rs)
 	case *vttv1.ClientCommand_UpsertNote:

@@ -213,24 +213,6 @@ export function removeCondition(actorId: string, conditionId: string): ClientCom
   });
 }
 
-/** Give an actor's sheet one ability, by its id in the ruleset, with the resources it brings (SPEC-025). */
-export function giveAbility(
-  actorId: string, abilityId: string, resources: Record<string, { current: number; max: number }> = {},
-): ClientCommand {
-  return create(ClientCommandSchema, {
-    requestId: requestId(),
-    command: { case: "giveAbility", value: { actorId, abilityId, resources } },
-  });
-}
-
-/** Take an ability off an actor's sheet (SPEC-025). */
-export function takeAbility(actorId: string, abilityId: string): ClientCommand {
-  return create(ClientCommandSchema, {
-    requestId: requestId(),
-    command: { case: "takeAbility", value: { actorId, abilityId } },
-  });
-}
-
 /** Add a reference to an entry, in a place and a state there, to an actor's sheet (SPEC-028). */
 export function addReference(
   actorId: string, referenceId: string, entryId: string, place: string, state: string,

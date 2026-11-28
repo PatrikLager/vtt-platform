@@ -1,7 +1,10 @@
 package gateway_test
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/coder/websocket"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 )
@@ -16,6 +19,47 @@ func spendSheet(id string, abilities []string, resources map[string]*vttv1.Resou
 }
 
 var stamina = map[string]*vttv1.Resource{"stamina": {Current: 2, Max: 2}}
+
+func (f *rulesetFixture) abilityHead(t *testing.T) int64 {
+	t.Helper()
+	c := f.dial(f.dmToken, 0)
+	defer c.Close(websocket.StatusNormalClosure, "")
+	return expectCatchUpHead(t, c)
+}
+
+func refusedAppendingNothing(t *testing.T, f *rulesetFixture, c *vttv1.ClientCommand, want ...string) {
+	t.Helper()
+	head := f.abilityHead(t)
+	conn := f.dial(f.dmToken, 0)
+	sendCommand(t, conn, c)
+	res := readResult(t, conn)
+	if res.GetOk() {
+		t.Fatalf("%v answered ok at %d, want a refusal", c.GetCommand(), res.GetSequence())
+	}
+	for _, w := range want {
+		if !strings.Contains(res.GetError(), w) {
+			t.Errorf("%v was refused with %q, which does not name %q", c.GetCommand(), res.GetError(), w)
+		}
+	}
+	if got := f.abilityHead(t); got != head {
+		t.Errorf("%v moved the log's head from %d to %d", c.GetCommand(), head, got)
+	}
+}
+
+func acceptedAppending(t *testing.T, f *rulesetFixture, c *vttv1.ClientCommand, n int64) int64 {
+	t.Helper()
+	head := f.abilityHead(t)
+	conn := f.dial(f.dmToken, 0)
+	sendCommand(t, conn, c)
+	res := readResult(t, conn)
+	if !res.GetOk() || res.GetSequence() != head+1 {
+		t.Fatalf("%v answered %+v, want ok at %d", c.GetCommand(), res, head+1)
+	}
+	if got := f.abilityHead(t); got != head+n {
+		t.Errorf("%v moved the log's head from %d to %d, want %d events", c.GetCommand(), head, got, n)
+	}
+	return res.GetSequence()
+}
 
 // VTT-775
 func TestAddActorRefusesASheetThatBreaksTheSpendRule(t *testing.T) {

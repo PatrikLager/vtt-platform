@@ -2378,7 +2378,6 @@ function tableForEveryForm(): State {
     st.Conditions[id] = [{ ID: "dazed", Source: "dm", AppliedSeq: 1 }];
   }
   st.Actors["act-r1"]!.references = { "r-1": { entryId: "echo", place: "mike", state: "lima" } };
-  st.Actors["act-r1"]!.abilityIds = ["ab-free"];
   return st;
 }
 
@@ -2389,12 +2388,6 @@ function everyForm(answer: CommandResult | "held" | Error = ok()) {
     places: [
       { key: "mike", name: "Mike", description: "", forms: ["zulu"], abilities: false, copies: true, states: ["lima", "oscar"] },
       { key: "kilo", name: "Kilo", description: "", forms: ["zulu"], abilities: false, copies: false, states: [] },
-    ],
-    // One ability at will and one spending a resource no actor holds, so a Give
-    // shows its value fields.
-    abilities: [
-      { id: "ab-free", name: "Free", range: 1, maxTargets: 1, usage: { kind: "atWill" } },
-      { id: "ab-res", name: "Costly", range: 1, maxTargets: 1, usage: { kind: "resource", resource: "grit", cost: 1 } },
     ],
     answer,
   });
@@ -2439,29 +2432,6 @@ function grantForm(actor: string): Form {
     typed: { [target]: "p-bo", [kind]: "ACTOR_KIND_NON_PARTY" },
     cleared: { [target]: "", [kind]: "" },
     press: click(`${grantRow(actor)} .grant`),
-  };
-}
-
-const abilityRow = (actor: string) => `.ability-actor[data-actor="${actor}"]`;
-
-/** A row's Give clears its choice and both its value fields, whether or not they fed it. */
-function giveForm(actor: string, ability: string): Form {
-  const pick = `${abilityRow(actor)} .give-ability`;
-  const current = box(`give-ability-current-${actor}`);
-  const max = box(`give-ability-max-${actor}`);
-  return {
-    name: `Give ${actor}`,
-    typed: { [pick]: ability, [current]: "3", [max]: "5" },
-    cleared: { [pick]: "", [current]: "", [max]: "" },
-    press: click(`${abilityRow(actor)} [data-action="give-ability"]`),
-  };
-}
-
-/** A take: no field feeds it, and it clears none. */
-function takeForm(actor: string): Form {
-  return {
-    name: `Take ${actor}`, typed: {}, cleared: {},
-    press: click(`${abilityRow(actor)} [data-action="take-ability"]`),
   };
 }
 
@@ -2575,9 +2545,6 @@ const FORMS: Form[] = [
   addReferenceForm("act-r1"),
   changeReferenceForm("act-r1", "r-1"),
   removeReferenceForm("act-r1", "r-1"),
-  giveForm("act-r1", "ab-res"),
-  giveForm("act-r2", "ab-free"),
-  takeForm("act-r1"),
   {
     // The Say's Send keeps `say-as` (VTT-522).
     name: "Say",
@@ -2743,7 +2710,7 @@ test("a press that sends changes nothing the next render draws until its answer"
 // VTT-523
 test("a press the console's own guard refuses holds nothing back", async () => {
   try {
-    for (const form of FORMS.filter((f) => !/^(Describe|Remove condition|Change reference|Remove reference|Take) |^Say$/.test(f.name))) {
+    for (const form of FORMS.filter((f) => !/^(Describe|Remove condition|Change reference|Remove reference) |^Say$/.test(f.name))) {
       forgetEveryForm();
       const h = everyForm(refused("not authorized"));
       form.press(h);

@@ -4,8 +4,32 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+type mcpAbilitySession struct {
+	t  *testing.T
+	cs *mcpsdk.ClientSession
+}
+
+func (s *mcpAbilitySession) mustSucceed(tool string, args map[string]any) {
+	s.t.Helper()
+	if res := mustCallTool(s.t, s.cs, tool, args); res.IsError || toolCommandResult(s.t, res)["ok"] != true {
+		s.t.Fatalf("%s %v answered isError=%v %s", tool, args, res.IsError, toolResultText(s.t, res))
+	}
+}
+
+// refused calls tool with args and wants a tool error holding want.
+func (s *mcpAbilitySession) refused(tool string, args map[string]any, want string) {
+	s.t.Helper()
+	res := mustCallTool(s.t, s.cs, tool, args)
+	if text := toolResultText(s.t, res); !res.IsError || !strings.Contains(text, want) {
+		s.t.Fatalf("%s %v answered isError=%v %s, want a tool error containing %s", tool, args, res.IsError, text, want)
+	}
+}
 
 // mcpReferenceFixture is the agent's MCP session against referenceRulesetDir,
 // with ada added holding k, delta in kilo, which holds an entry once.

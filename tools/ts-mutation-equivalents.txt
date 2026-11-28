@@ -252,36 +252,13 @@ client/src/view/dm.ts  StringLiteral  offset=27  span=13  nth=1  copies=1  ""
     code: button("Save", sending(d, "upsert-note", () => {
     Save note. `sending` uses this key only as the member `unanswered.has`, `.add` and `.delete` name, and `unanswered` is private to dm.ts, never iterated and never sized. `""` is no other call's key: the other literal keys are non-empty and differ from each other, and every template key opens with a non-empty prefix. So Save note still holds back itself (VTT-523) and no other control (VTT-541), as under the original. What the eight share, and the reflective distinguishers, are in the block at the head of this section's entries.
 
-# The full run of 2026-11-15 on 184d917 found the entries below, on the
-# console's Abilities group (VTT-730). The same run found the Give button's
-# label emptied surviving; an assertion in "each actor's row offers a give of
-# each listed ability its sheet does not name, in the list's order" in
-# client/test/dm-abilities.test.ts kills it, so it has no entry.
-
-client/src/view/dm.ts  EqualityOperator  offset=60  span=21  nth=1  copies=2  x.actorId <= y.actorId
-    code: for (const a of Object.values(d.st.Actors).sort((x, y) => (x.actorId < y.actorId ? -1 : 1))) {
-    Ordering the Abilities group by actorId. `<` -> `<=` differs ONLY when the two ids are equal, and they cannot be: actorId is the key of State.Actors (a Record), so two entries never carry the same one. That sort never compares an element with itself is no ECMAScript guarantee; the `ai <= bi` entry under the client/src/app.ts header records the probe that found no such comparison in bun or node. The premise of the entry on the control panel's copy of this code, nth=2, under that header.
-
-client/src/view/dm.ts  ArrayDeclaration  offset=46  span=2  nth=1  copies=1  ["Stryker was here"]
-    code: command: takeAbility(a.actorId, id), clears: [],
-    The draft fields a Take empties once the server accepts it, `[]` -> `["Stryker was here"]`. `sending` hands the list to clearDraft, whose only act is `delete draft[f]`, and `draft` is private to dm.ts. No control keys a draft "Stryker was here": every key the console reads or writes is a lower-case word followed by a hyphen and more, the literal keys (`say-as`, `actor-json`, `note-visibility` and the rest) as much as the built ones (`describe-name:`, `give-ability-`, `grant-`, `grant-kind-` and the like, each followed by an id), and the mutant's key opens with a capital and holds spaces. So the delete removes nothing, and every box and choice the console draws holds what it held under the original. A spy on the delete, or a Proxy around `draft`, sees the extra key; neither is an input to the console. WHOEVER ADDS OR RENAMES A DRAFT KEY IN dm.ts RE-JUDGES THIS ENTRY: its premise is the spelling of every key, and no gate asks.
-
-# The full run of 2026-11-16 on 09c55a9 found the entries below, on the value
-# fields a give shows when its ability spends a resource the actor's sheet
-# does not hold (VTT-788, VTT-789, VTT-806). The same run found the
-# placeholder those fields carry while hidden surviving, with its condition
-# forced false and with its empty text replaced; an assertion in "choosing an
-# ability that spends a resource the sheet lacks shows a current and a max
-# field, named as the window names it" in client/test/dm-abilities.test.ts
-# kills both, so they have no entry.
+# The full run of 2026-11-16 on 09c55a9 found the entry below, on the namer
+# the DM console builds. The run's other survivors there stood on the value
+# fields a give showed, which have left the console.
 
 client/src/view/dm.ts  BooleanLiteral  offset=31  span=4  nth=1  copies=1  false
     code: const names = namer(d.st, [], true, d.abilities, d.properties, d.conditions, d.catalogue, d.places);
-    The namer the console builds to name a resource in the Abilities group, a condition on a removal button, and an entry and a place in the Catalogue group, its `dm` argument `true` -> `false`. The console reads nothing of the namer but `resource`, `condition`, `entry` and `place` (`git grep -n 'names\.' client/src/view/dm.ts` finds those four, `resource` through `named`), and each reads its own list alone, `properties`, `conditions`, `catalogue` and `places`: `dm` reaches only the namer's token and actor names and its `dm` member, and the console reads none of them. Built with either value, the namer runs the same lookups over State.Tokens and over the log, which is `[]` here, and neither throws. So every value field and every refusal of a give names the resource, every removal button names the condition, and every Catalogue label, choice and question names the entry and the place, as under the original (VTT-806, VTT-864, VTT-1057, VTT-1058). WHOEVER MAKES namer's `resource`, `condition`, `entry` OR `place` DEPEND ON `dm`, DIRECTLY OR THROUGH ANYTHING THE NAMER BUILDS FROM IT, OR MAKES THE CONSOLE READ ANOTHER MEMBER OF ITS NAMER, RE-JUDGES THIS ENTRY: its premise is in client/src/view/naming.ts, and no gate asks.
-
-client/src/view/dm.ts  StringLiteral  offset=38  span=2  nth=1  copies=1  "Stryker was here!"
-    code: const now = int32((draft[current] ?? "").trim());
-    A give's current when the DM has typed none, the fallback `""` -> "Stryker was here!". int32 returns a number only for an optionally signed run of digits, and neither string is one, so under both the give stops at the same notice, that the resource needs a current value that is a whole number, and sends nothing (VTT-789). Where the draft holds the field's text the fallback is not read. The same fallback on the max's line is killed, because an empty max is sent as none (VTT-788). WHOEVER MAKES int32 ACCEPT TEXT THAT IS NOT DIGITS, OR GIVES AN EMPTY CURRENT A MEANING, RE-JUDGES THIS ENTRY: no gate asks.
+    The namer the console builds to name a condition on a removal button, and an entry and a place in the Catalogue group, its `dm` argument `true` -> `false`. The console reads nothing of the namer but `condition`, `entry` and `place` (`git grep -n 'names\.' client/src/view/dm.ts` finds those three), and each reads its own list alone, `conditions`, `catalogue` and `places`: `dm` reaches only the namer's token and actor names and its `dm` member, and the console reads none of them. Built with either value, the namer runs the same lookups over State.Tokens and over the log, which is `[]` here, and neither throws. So every removal button names the condition, and every Catalogue label, choice and question names the entry and the place, as under the original (VTT-864, VTT-1057, VTT-1058). WHOEVER MAKES namer's `condition`, `entry` OR `place` DEPEND ON `dm`, DIRECTLY OR THROUGH ANYTHING THE NAMER BUILDS FROM IT, OR MAKES THE CONSOLE READ ANOTHER MEMBER OF ITS NAMER, RE-JUDGES THIS ENTRY: its premise is in client/src/view/naming.ts, and no gate asks.
 
 # --- client/src/player.ts ----------------------------------------------------
 #
@@ -670,7 +647,7 @@ client/src/view/dm.ts  EqualityOperator  offset=43  span=15  nth=1  copies=1  a.
     code: a.name === b.name ? (ai < bi ? -1 : 1) : (a.name < b.name ? -1 : 1));
     Name comparison in the same comparator, reached ONLY on the else branch of `a.name === b.name`, so the two names differ strictly wherever it runs, and `<` and `<=` agree on two distinct strings. Exactly the shape adjudicated for session.ts's display-name comparison. TWO THINGS THIS ENTRY USED TO LEAVE IMPLICIT, both load-bearing. First, "the names differ" is sufficient only BECAUSE BOTH ARE STRINGS: the operators genuinely diverge on non-strings, and `a.name === undefined` against `b.name === "Ana"` would enter this arm with `<` false and `<=` TRUE, flipping the result. Unreachable — participantJSON.Name in internal/gateway/metadata.go is a plain string with no omitempty so `"name"` is always emitted, `""` included, and presence's displayName arrives decoded from protobuf — but unreachable for a reason worth writing down, since client/src/metadata.ts's getJSON casts with `as T` and validates nothing. Second, this claim needs NO premise about sort at all, which makes it the stronger of the two adjudications on this line rather than merely the same shape: were the comparator ever handed one element as both arguments, `a.name === b.name` would be TRUE and this arm would not be reached. Added 2026-09-07 (the roster/presence split, 2d428a6). Every other mutant on this line is killed — see the participant-id tie-break entry above for which tests do it.
 
-client/src/view/dm.ts  EqualityOperator  offset=60  span=21  nth=2  copies=2  x.actorId <= y.actorId
+client/src/view/dm.ts  EqualityOperator  offset=60  span=21  nth=1  copies=1  x.actorId <= y.actorId
     code: for (const a of Object.values(d.st.Actors).sort((x, y) => (x.actorId < y.actorId ? -1 : 1))) {
     Ordering the control panel by actorId. `<` -> `<=` differs ONLY when the two ids are equal, and they cannot be: actorId is the key of State.Actors (a Record), so two entries never carry the same one, and Array.prototype.sort never compares an element with itself. Same premise as the session.ts participant comparator, and for the same structural reason — the key and the field are the same value.
 client/src/view/dm.ts  StringLiteral  offset=32  span=2  nth=1  copies=1  "Stryker was here!"

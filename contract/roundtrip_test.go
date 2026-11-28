@@ -67,15 +67,6 @@ func TestRemoveParticipantCommandRoundTrip(t *testing.T) {
 func TestAddWhisperCommandRoundTrip(t *testing.T) {
 	roundTrip(t, "add_whisper_command.json", &vttv1.ClientCommand{})
 }
-func TestGiveAbilityCommandRoundTrip(t *testing.T) {
-	roundTrip(t, "give_ability_command.json", &vttv1.ClientCommand{})
-}
-func TestGiveAbilityWithAValueCommandRoundTrip(t *testing.T) {
-	roundTrip(t, "give_ability_with_value_command.json", &vttv1.ClientCommand{})
-}
-func TestTakeAbilityCommandRoundTrip(t *testing.T) {
-	roundTrip(t, "take_ability_command.json", &vttv1.ClientCommand{})
-}
 func TestAddReferenceCommandRoundTrip(t *testing.T) {
 	roundTrip(t, "add_reference_command.json", &vttv1.ClientCommand{})
 }

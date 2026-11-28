@@ -44,8 +44,6 @@ const cases = [
   ["add_narration_command.json", ClientCommandSchema],
   ["add_narration_out_of_character_command.json", ClientCommandSchema],
   ["narration_out_of_character_envelope.json", EnvelopeSchema],
-  ["give_ability_command.json", ClientCommandSchema],
-  ["take_ability_command.json", ClientCommandSchema],
   ["add_reference_command.json", ClientCommandSchema],
   ["change_reference_command.json", ClientCommandSchema],
   ["remove_reference_command.json", ClientCommandSchema],

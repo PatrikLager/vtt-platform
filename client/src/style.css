@@ -225,11 +225,11 @@ h3 { margin: 0 0 2px; font-size: 14px; }
 }
 .dm .chip:hover { border-color: var(--accent); }
 
-/* One actor per line. Without this each .control-actor, .ability-actor and
-   .reference-actor is a flex item in .row and several actors flow side by side
-   with nothing marking where one ends — unreadable exactly when a table has
-   enough characters to need the panel. A reference takes a line of its own. */
-.control-actor, .ability-actor, .reference-actor, .reference-row {
+/* One actor per line. Without this each .control-actor and .reference-actor
+   is a flex item in .row and several actors flow side by side with nothing
+   marking where one ends — unreadable exactly when a table has enough
+   characters to need the panel. A reference takes a line of its own. */
+.control-actor, .reference-actor, .reference-row {
   flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
 }
 .control-name { font-weight: 600; }

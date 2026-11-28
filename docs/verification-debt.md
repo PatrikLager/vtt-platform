@@ -720,6 +720,10 @@ and the gateway's handlers are two hand-kept halves of one fact. Labels: `test
 data missing`.
 
 **Closed by** the two arms in `isBatchCommand`, held by `toy-brawl`'s golden.
+Both arms and toy-brawl's give and take steps left with the two commands in
+Task 5 of
+`docs/superpowers/plans/2026-11-27-a-sheets-actions-come-through-its-references.md`;
+the next batch command `isBatchCommand` must name is Task 9's.
 
 ## 2026-11-25 — the browser's dump ordered some keys otherwise than Go's
 
@@ -1328,6 +1332,12 @@ row that a batch's events carry the time its command was appended, and a
 test that reads it on a give, a take and a take's entry. Recorded 2026-11-24
 by the reading review of Task 4b of
 `docs/superpowers/plans/2026-11-23-the-log-names-its-ruleset.md`.
+
+**Closed by** the removal of `give_ability` and `take_ability`, whose batches
+these were, in Task 5 of
+`docs/superpowers/plans/2026-11-27-a-sheets-actions-come-through-its-references.md`.
+The gap returns with the batch stamp Task 9 adds for `add_reference` and
+`remove_reference`; its rows should name the time those events carry.
 
 **Nothing checks the bound `ruleset.schema.json` states for a ruleset's
 `name`.** The schema's `name` description states the bound `loadManifest`

@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 )
@@ -119,5 +121,23 @@ func TestSceneCarriesTerrainAndDoorsExist(t *testing.T) {
 	}
 	if gotCloseDoor.GetCloseDoor().GetSceneId() != "s1" || gotCloseDoor.GetCloseDoor().GetAt().GetY() != 1 {
 		t.Fatal("CloseDoor lost its scene or position on the wire")
+	}
+}
+
+// VTT-1102
+func TestTheContractHoldsNoGiveOrTakeAndReservesTheirNumbers(t *testing.T) {
+	for _, name := range []protoreflect.FullName{"vtt.v1.GiveAbility", "vtt.v1.TakeAbility"} {
+		if _, err := protoregistry.GlobalFiles.FindDescriptorByName(name); err == nil {
+			t.Errorf("the contract holds %s", name)
+		}
+	}
+	cc := (&vttv1.ClientCommand{}).ProtoReflect().Descriptor()
+	for _, n := range []protoreflect.FieldNumber{37, 38} {
+		if fd := cc.Fields().ByNumber(n); fd != nil {
+			t.Errorf("ClientCommand field %d is %s, want it reserved", n, fd.Name())
+		}
+		if !cc.ReservedRanges().Has(n) {
+			t.Errorf("ClientCommand does not reserve field %d", n)
+		}
 	}
 }

@@ -12,7 +12,7 @@ import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/
 import {
   startSession, endSession, placeToken, describeToken, removeToken, loadAdventure, loadMap,
   upsertNote, deleteNote, removeCondition, parseActorJSON, addActor, removeActor,
-  giveAbility, takeAbility, addReference, changeReference, removeReference,
+  addReference, changeReference, removeReference,
   grantActorControl, revokeActorControl, addNarration, speakOutOfCharacter, addWhisper,
   setJoinDoor,
   rotateJoinLink,
@@ -201,15 +201,6 @@ function textarea(placeholder: string, field: string, presentText: string): HTML
   return t;
 }
 
-const WHOLE = "a whole number from -2147483648 to 2147483647";
-
-// Refuse what a Resource's int32 cannot hold: the server closes on a frame it
-// cannot decode (VTT-808).
-function int32(text: string): number | undefined {
-  const n = Number(text);
-  return /^[+-]?\d+$/.test(text) && n >= -2147483648 && n <= 2147483647 ? n : undefined;
-}
-
 function button(label: string, onClick: () => void, action?: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.className = "chip";
@@ -248,9 +239,7 @@ export interface DMDeps {
    * is a different and false story from "this table has none configured".
    */
   maps: MapMeta[];
-  /** The abilities the Abilities group offers to give (VTT-730). */
   abilities: readonly Ability[];
-  /** The ruleset's properties, naming a resource a give asks the value of (VTT-806). */
   properties?: readonly Property[] | undefined;
   /** The ruleset's conditions, naming a condition a removal button removes (VTT-864). */
   conditions?: readonly ConditionDef[] | undefined;
@@ -622,71 +611,6 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
     }
   }
   if (condRow.length > 0) wrap.appendChild(group("Remove condition", ...condRow));
-
-  // --- abilities: what each sheet names, given and taken (VTT-730) ---
-  const abilityRows: HTMLElement[] = [];
-  const named = names.resource;
-  for (const a of Object.values(d.st.Actors).sort((x, y) => (x.actorId < y.actorId ? -1 : 1))) {
-    const row = el("div", "ability-actor");
-    row.dataset["actor"] = a.actorId;
-    row.appendChild(el("span", "ability-name", a.name !== "" ? a.name : a.actorId));
-    for (const id of new Set(a.abilityIds)) {
-      const label = d.abilities.find((ab) => ab.id === id)?.name || id;
-      const take = button(`${label} ✕`, sending(d, `take-ability:${a.actorId}:${id}`, () => ({
-        command: takeAbility(a.actorId, id), clears: [],
-      })), "take-ability");
-      take.dataset["ability"] = id;
-      row.appendChild(take);
-    }
-    const offered = d.abilities.filter((ab) => !a.abilityIds.includes(ab.id));
-    if (offered.length > 0) {
-      const field = `give-ability-${a.actorId}`;
-      const pick = choiceSelect("give-ability", field,
-        [["", "choose an ability"], ...offered.map((ab) => [ab.id, ab.name || ab.id] as const)]);
-      row.appendChild(pick);
-      const current = `give-ability-current-${a.actorId}`;
-      const max = `give-ability-max-${a.actorId}`;
-      const lacking = (id: string) => {
-        const usage = d.abilities.find((ab) => ab.id === id)?.usage;
-        return usage?.kind === "resource" && usage.resource && a.resources[usage.resource] === undefined
-          ? usage.resource : undefined;
-      };
-      const fields = [input("", current, "give-resource"), input("", max, "give-resource")] as const;
-      // Show the fields on a choice without a repaint: a repaint per arrow key
-      // takes the select's focus (VTT-788).
-      const follow = () => {
-        const asked = lacking(pick.value);
-        fields.forEach((f, i) => {
-          f.hidden = asked === undefined;
-          f.placeholder = asked === undefined ? "" : `${named(asked)} ${i === 0 ? "now" : "max"}`;
-        });
-      };
-      follow();
-      pick.addEventListener("change", follow);
-      row.append(...fields);
-      row.appendChild(button("Give", () => {
-        const chosen = pick.value;
-        if (chosen === "") return void d.notify("Choose an ability to give first.");
-        const spent = lacking(chosen);
-        const resources: Record<string, { current: number; max: number }> = {};
-        if (spent !== undefined) {
-          const now = int32((draft[current] ?? "").trim());
-          const top = (draft[max] ?? "").trim();
-          const ceiling = top === "" ? 0 : int32(top);
-          if (now === undefined) return void d.notify(`Give ${named(spent)} a current value that is ${WHOLE}.`);
-          if (ceiling === undefined) {
-            return void d.notify(`Give ${named(spent)} a max that is ${WHOLE}, or leave it empty for none.`);
-          }
-          resources[spent] = { current: now, max: ceiling };
-        }
-        sending(d, `give-ability:${a.actorId}:${chosen}`, () => ({
-          command: giveAbility(a.actorId, chosen, resources), clears: [field, current, max],
-        }))();
-      }, "give-ability"));
-    }
-    abilityRows.push(row);
-  }
-  if (abilityRows.length > 0) wrap.appendChild(group("Abilities", ...abilityRows));
 
   // --- who controls what -------------------------------------------------
   //

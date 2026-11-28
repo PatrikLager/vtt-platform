@@ -326,9 +326,9 @@ func qarc2Grant(actor, pid string) *vttv1.ClientCommand {
 	}
 }
 
-func qarc2Take(actor, ability string) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_TakeAbility{
-		TakeAbility: &vttv1.TakeAbility{ActorId: actor, AbilityId: ability},
+func qarc2Stay(actor string) *vttv1.ClientCommand {
+	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_UseAbility{
+		UseAbility: &vttv1.UseAbility{ActorId: actor, AbilityId: "stay", TargetIds: []string{actor}},
 	}}
 }
 
@@ -919,8 +919,10 @@ func TestQARC2NoReferenceCommandSendsAnyoneANewWatchableSet(t *testing.T) {
 			}
 		}
 	}
-	if res := dm.send(t, qarc2Take("pc", "stay")); !res.GetOk() {
-		t.Fatalf("control take: %s", res.GetError())
+	taken := &vttv1.Envelope{EventId: "qarc2-control", Payload: &vttv1.Envelope_AbilityTaken{
+		AbilityTaken: &vttv1.AbilityTaken{ActorId: "pc", AbilityId: "stay"}}}
+	if _, err := tb.c.Append(taken); err != nil {
+		t.Fatalf("control AbilityTaken: %v", err)
 	}
 	q.waitFor(t, "the control's set", func(f *vttv1.ServerFrame) bool {
 		return f.GetWatchableChanged() != nil
@@ -935,14 +937,22 @@ func TestQARC2NoReferenceCommandAppendsARulesetNamedAfterASwitch(
 	tb.serve(t, "rs", qarc2Ruleset(t, "1"))
 	tb.serve(t, "rs2", qarc2Ruleset(t, "2"))
 	qarc2Cast(t, tb)
+	if _, err := tb.c.AppendBatch([]*vttv1.Envelope{
+		{EventId: "qarc2-room", Payload: &vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
+			SceneId: "qarc2-room", Name: "Room", GridWidth: 1, GridHeight: 1}}},
+		{EventId: "qarc2-tok-kin", Payload: &vttv1.Envelope_TokenPlaced{TokenPlaced: &vttv1.TokenPlaced{
+			TokenId: "tok-kin", SceneId: "qarc2-room", ActorId: "kin", Position: &vttv1.GridPosition{}}}},
+	}); err != nil {
+		t.Fatalf("place kin: %v", err)
+	}
 	dm1 := tb.dial(t, "rs", "dm")
-	if res := dm1.send(t, qarc2Take("kin", "stay")); !res.GetOk() {
-		t.Fatalf("take: %s", res.GetError())
+	if res := dm1.send(t, qarc2Stay("kin")); !res.GetOk() {
+		t.Fatalf("use: %s", res.GetError())
 	}
 	log := qarc2Log(t, tb.c)
 	first := log[len(log)-2]
 	if first.GetRulesetNamed().GetVersion() != "1" {
-		t.Fatalf("control: the take opened with %v", first)
+		t.Fatalf("control: the use opened with %v", first)
 	}
 	mark := log[len(log)-1].GetSequence()
 	dm2 := tb.dial(t, "rs2", "dm")
@@ -953,13 +963,13 @@ func TestQARC2NoReferenceCommandAppendsARulesetNamedAfterASwitch(
 		qarc2Change("pc", "ref-n", "mike", "oscar"))
 	qarc2Accepted(t, tb, dm2, "dm", qarc2Remove("pc", "ref-n"))
 	qarc2NoRulesetNamed(t, qarc2Log(t, tb.c), mark)
-	res := ag2.send(t, qarc2Take("pc", "stay"))
+	res := ag2.send(t, qarc2Stay("kin"))
 	if !res.GetOk() {
-		t.Fatalf("take: %s", res.GetError())
+		t.Fatalf("use: %s", res.GetError())
 	}
 	log = qarc2Log(t, tb.c)
 	if log[len(log)-2].GetRulesetNamed().GetVersion() != "2" {
-		t.Fatalf("control: the take after the switch opened with %v",
+		t.Fatalf("control: the use after the switch opened with %v",
 			log[len(log)-2])
 	}
 }

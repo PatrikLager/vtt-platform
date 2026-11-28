@@ -18,7 +18,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
-	"github.com/PatrikLager/vtt-platform/internal/adventure"
 	"github.com/PatrikLager/vtt-platform/internal/campaign"
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/gateway"
@@ -27,9 +26,8 @@ import (
 )
 
 const (
-	qaabRulesetDir   = "../../rulesets/dnd45e-minimal"
-	qaabAdventureDir = "../../adventures/goblin-ambush"
-	qaabToolsJSON    = "../../contract/gen/tools/tools.json"
+	qaabRulesetDir = "../../rulesets/dnd45e-minimal"
+	qaabToolsJSON  = "../../contract/gen/tools/tools.json"
 )
 
 type qaabConn struct {
@@ -66,7 +64,7 @@ func qaabRuleset(t *testing.T) *rules.Ruleset {
 	return rs
 }
 
-func qaabNewTable(t *testing.T, rs *rules.Ruleset, withAdventure bool) *qaabTable {
+func qaabNewTable(t *testing.T, rs *rules.Ruleset) *qaabTable {
 	t.Helper()
 	dir := t.TempDir()
 	if err := campaign.EnsureDir(dir); err != nil {
@@ -86,17 +84,6 @@ func qaabNewTable(t *testing.T, rs *rules.Ruleset, withAdventure bool) *qaabTabl
 	srv := gateway.New(c, ids)
 	if rs != nil {
 		srv = srv.WithRuleset(rs)
-		named := &vttv1.RulesetNamed{RulesetId: rs.ID, Version: rs.Version, Name: rs.Name} // VTT-988
-		if _, err := c.Append(&vttv1.Envelope{EventId: "qaab-ruleset", Payload: &vttv1.Envelope_RulesetNamed{RulesetNamed: named}}); err != nil {
-			t.Fatalf("seed RulesetNamed: %v", err)
-		}
-	}
-	if withAdventure {
-		adv, err := adventure.Load(qaabAdventureDir, rs)
-		if err != nil {
-			t.Fatalf("adventure.Load: %v", err)
-		}
-		srv = srv.WithAdventures(map[string]*adventure.Adventure{"goblin-ambush": adv})
 	}
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(hs.Close)
@@ -201,37 +188,6 @@ func (qc *qaabConn) send(cmd *vttv1.ClientCommand) *vttv1.CommandResult {
 	}
 }
 
-func (qc *qaabConn) eventCount() int {
-	qc.mu.Lock()
-	defer qc.mu.Unlock()
-	return len(qc.events)
-}
-
-func (qc *qaabConn) waitForSequence(seq int64) {
-	qc.t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		qc.mu.Lock()
-		n := len(qc.events)
-		var last int64
-		if n > 0 {
-			last = qc.events[n-1].GetSequence()
-		}
-		qc.mu.Unlock()
-		if last >= seq {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	qc.t.Fatalf("%s never sent sequence %d", qc.name, seq)
-}
-
-func (qc *qaabConn) eventsFrom(n int) []*vttv1.Envelope {
-	qc.mu.Lock()
-	defer qc.mu.Unlock()
-	return slices.Clone(qc.events[n:])
-}
-
 func (tb *qaabTable) log() []*vttv1.Envelope {
 	t := tb.t
 	t.Helper()
@@ -269,46 +225,12 @@ func (tb *qaabTable) actor(id string) *vttv1.Actor {
 	return st.Actors[id]
 }
 
-func (tb *qaabTable) mustOK(qc *qaabConn, cmd *vttv1.ClientCommand) *vttv1.CommandResult {
-	tb.t.Helper()
-	res := qc.send(cmd)
-	if !res.GetOk() {
-		tb.t.Fatalf("%s: command %v refused: %s", qc.name, cmd, res.GetError())
-	}
-	return res
-}
-
 func qaabAdd(id, name string, kind vttv1.ActorKind, abilities ...string) *vttv1.ClientCommand {
 	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind, AbilityIds: abilities},
 	}}}
 }
 
-func qaabGive(actor, ability string) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_GiveAbility{GiveAbility: &vttv1.GiveAbility{ActorId: actor, AbilityId: ability}}}
-}
-
-func qaabTake(actor, ability string) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_TakeAbility{TakeAbility: &vttv1.TakeAbility{ActorId: actor, AbilityId: ability}}}
-}
-
-func qaabGrant(actor, participant string, kind vttv1.ActorKind) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_GrantActorControl{GrantActorControl: &vttv1.GrantActorControl{
-		ActorId: actor, ParticipantId: participant, Kind: kind,
-	}}}
-}
-
-func qaabUse(actor, ability string, targets ...string) *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_UseAbility{UseAbility: &vttv1.UseAbility{
-		ActorId: actor, AbilityId: ability, TargetIds: targets,
-	}}}
-}
-
-func qaabLoadAdventure() *vttv1.ClientCommand {
-	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_LoadAdventure{LoadAdventure: &vttv1.LoadAdventure{AdventureId: "goblin-ambush"}}}
-}
-
-// snapshot is everything of the fold a give or a take must leave alone.
 type qaabSnapshot struct {
 	actors     map[string]*vttv1.Actor
 	tokens     map[string]engine.Token
@@ -420,148 +342,6 @@ func (tb *qaabTable) requireAppendsOne(qc *qaabConn, cmd *vttv1.ClientCommand) *
 	return last
 }
 
-// VTT-764 VTT-766
-func TestQAGiveAbilityFromTheDMAndTheAgentAppendsOneAbilityGivenAndEndsTheList(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally", "longsword-strike", "rally"))
-
-			for _, step := range []struct {
-				who     *qaabConn
-				ability string
-				id      string
-				role    string
-			}{{tb.dm, "crossbow-shot", tb.dmID, "dm"}, {tb.agent, "staggering-blow", tb.agentID, "agent"}} {
-				prior := slices.Clone(tb.actor("a1").GetAbilityIds())
-				env := tb.requireAppendsOne(step.who, qaabGive("a1", step.ability))
-				g := env.GetAbilityGiven()
-				if g == nil {
-					t.Fatalf("%s: appended %T, want AbilityGiven", step.who.name, env.GetPayload())
-				}
-				if g.GetActorId() != "a1" || g.GetAbilityId() != step.ability {
-					t.Fatalf("AbilityGiven = %v, want a1/%s", g, step.ability)
-				}
-				if env.GetParticipantId() != step.id || env.GetActorRole() != step.role {
-					t.Fatalf("AbilityGiven stamped %q/%q, want %q/%q", env.GetParticipantId(), env.GetActorRole(), step.id, step.role)
-				}
-				got := tb.actor("a1").GetAbilityIds()
-				want := append(prior, step.ability)
-				if !slices.Equal(got, want) {
-					t.Fatalf("after %s's give: ability_ids %v, want %v", step.who.name, got, want)
-				}
-			}
-		})
-	}
-}
-
-// VTT-991 VTT-768
-func TestQATakeAbilityFromTheDMAndTheAgentRemovesEveryOccurrenceAndKeepsTheOrder(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-				"rally", "longsword-strike", "rally", "crossbow-shot", "staggering-blow", "rally"))
-
-			env := tb.requireAppendsOne(tb.dm, qaabTake("a1", "rally"))
-			tk := env.GetAbilityTaken()
-			if tk == nil || tk.GetActorId() != "a1" || tk.GetAbilityId() != "rally" {
-				t.Fatalf("appended %v, want AbilityTaken a1/rally", env.GetPayload())
-			}
-			if got, want := tb.actor("a1").GetAbilityIds(), []string{"longsword-strike", "crossbow-shot", "staggering-blow"}; !slices.Equal(got, want) {
-				t.Fatalf("after DM's take: %v, want %v", got, want)
-			}
-
-			env = tb.requireAppendsOne(tb.agent, qaabTake("a1", "crossbow-shot"))
-			tk = env.GetAbilityTaken()
-			if tk == nil || tk.GetActorId() != "a1" || tk.GetAbilityId() != "crossbow-shot" {
-				t.Fatalf("appended %v, want AbilityTaken a1/crossbow-shot", env.GetPayload())
-			}
-			if got, want := tb.actor("a1").GetAbilityIds(), []string{"longsword-strike", "staggering-blow"}; !slices.Equal(got, want) {
-				t.Fatalf("after agent's take: %v, want %v", got, want)
-			}
-		})
-	}
-}
-
-// VTT-764, VTT-991: nothing else of the actor or of the world changes.
-func TestQAGiveAndTakeChangeNothingButTheActorsAbilityList(t *testing.T) {
-	rs := qaabRuleset(t)
-	tb := qaabNewTable(t, rs, true)
-	tb.mustOK(tb.dm, qaabLoadAdventure())
-	tb.mustOK(tb.dm, qaabGrant("act-fighter", tb.playerID, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER))
-	tb.mustOK(tb.dm, &vttv1.ClientCommand{Command: &vttv1.ClientCommand_StartSession{StartSession: &vttv1.StartSession{Name: "s1"}}})
-
-	before := tb.snapshot()
-	tb.requireAppendsOne(tb.dm, qaabGive("act-fighter", "goblin-scimitar"))
-	mid := tb.snapshot()
-	tb.requireOnlyAbilitiesChanged(before, mid, "act-fighter")
-	if !slices.Contains(mid.actors["act-fighter"].GetAbilityIds(), "goblin-scimitar") {
-		t.Fatalf("give did not reach the sheet: %v", mid.actors["act-fighter"].GetAbilityIds())
-	}
-
-	tb.requireAppendsOne(tb.agent, qaabTake("act-fighter", "rally"))
-	after := tb.snapshot()
-	tb.requireOnlyAbilitiesChanged(mid, after, "act-fighter")
-	if slices.Contains(after.actors["act-fighter"].GetAbilityIds(), "rally") {
-		t.Fatalf("take did not reach the sheet: %v", after.actors["act-fighter"].GetAbilityIds())
-	}
-}
-
-// VTT-716
-func TestQAGiveAndTakeFromAPlayerOrASpectatorAreRefusedAsNotAuthorized(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally"))
-			tb.mustOK(tb.dm, qaabAdd("a2", "Beta", vttv1.ActorKind_ACTOR_KIND_NON_PARTY, "rally"))
-			tb.mustOK(tb.dm, qaabGrant("a1", tb.playerID, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER))
-
-			for _, qc := range []*qaabConn{tb.player, tb.spect} {
-				for _, actor := range []string{"a1", "a2"} {
-					tb.requireRefusedAppendingNothing(qc, qaabGive(actor, "crossbow-shot"), "not authorized")
-					tb.requireRefusedAppendingNothing(qc, qaabTake(actor, "rally"), "not authorized")
-				}
-			}
-			if got := tb.actor("a1").GetAbilityIds(); !slices.Equal(got, []string{"rally"}) {
-				t.Fatalf("a1's sheet changed: %v", got)
-			}
-		})
-	}
-}
-
-// VTT-717
-func TestQAGiveAndTakeNamingAnActorTheCampaignDoesNotHoldAreRefused(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally"))
-			for _, qc := range []*qaabConn{tb.dm, tb.agent} {
-				tb.requireRefusedAppendingNothing(qc, qaabGive("nobody", "crossbow-shot"))
-				tb.requireRefusedAppendingNothing(qc, qaabTake("nobody", "rally"))
-				tb.requireRefusedAppendingNothing(qc, qaabGive("", "crossbow-shot"))
-				tb.requireRefusedAppendingNothing(qc, qaabTake("", "rally"))
-			}
-		})
-	}
-}
-
 // VTT-717
 func TestQAEngineApplyRefusesAbilityEventsForAnActorItDoesNotHold(t *testing.T) {
 	st := engine.NewState()
@@ -587,77 +367,6 @@ func TestQAEngineApplyRefusesAbilityEventsForAnActorItDoesNotHold(t *testing.T) 
 	}
 }
 
-// VTT-718
-func TestQAGiveOfAnIdTheServedRulesetDoesNotHoldIsRefusedNamingTheActorAndTheId(t *testing.T) {
-	tb := qaabNewTable(t, qaabRuleset(t), false)
-	tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally"))
-	for _, qc := range []*qaabConn{tb.dm, tb.agent} {
-		for _, id := range []string{"no-such-ability", "Rally", "rally ", "goblin-scimitar-x"} {
-			tb.requireRefusedAppendingNothing(qc, qaabGive("a1", id), `"a1"`, `"`+id+`"`)
-		}
-	}
-}
-
-// VTT-720
-func TestQAGiveOfAnIdTheSheetAlreadyNamesIsRefused(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally", "longsword-strike"))
-			for _, qc := range []*qaabConn{tb.dm, tb.agent} {
-				tb.requireRefusedAppendingNothing(qc, qaabGive("a1", "rally"))
-				tb.requireRefusedAppendingNothing(qc, qaabGive("a1", "longsword-strike"))
-			}
-			tb.requireAppendsOne(tb.dm, qaabGive("a1", "crossbow-shot"))
-			tb.requireRefusedAppendingNothing(tb.agent, qaabGive("a1", "crossbow-shot"))
-		})
-	}
-}
-
-// VTT-721
-func TestQATakeOfAnIdTheSheetDoesNotNameIsRefused(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally"))
-			tb.mustOK(tb.dm, qaabAdd("a2", "Beta", vttv1.ActorKind_ACTOR_KIND_NON_PARTY))
-			for _, qc := range []*qaabConn{tb.dm, tb.agent} {
-				tb.requireRefusedAppendingNothing(qc, qaabTake("a1", "crossbow-shot"))
-				tb.requireRefusedAppendingNothing(qc, qaabTake("a1", "no-such-ability"))
-				tb.requireRefusedAppendingNothing(qc, qaabTake("a1", ""))
-				tb.requireRefusedAppendingNothing(qc, qaabTake("a2", "rally"))
-			}
-			tb.requireAppendsOne(tb.dm, qaabTake("a1", "rally"))
-			tb.requireRefusedAppendingNothing(tb.agent, qaabTake("a1", "rally"))
-		})
-	}
-}
-
-// VTT-722
-func TestQAGiveOfAnEmptyIdIsRefusedWithOrWithoutARuleset(t *testing.T) {
-	for _, served := range []bool{true, false} {
-		t.Run(fmt.Sprintf("ruleset served %v", served), func(t *testing.T) {
-			var rs *rules.Ruleset
-			if served {
-				rs = qaabRuleset(t)
-			}
-			tb := qaabNewTable(t, rs, false)
-			tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally"))
-			for _, qc := range []*qaabConn{tb.dm, tb.agent} {
-				tb.requireRefusedAppendingNothing(qc, qaabGive("a1", ""))
-			}
-		})
-	}
-}
-
 // VTT-722
 func TestQAEngineApplyRefusesAnAbilityGivenWithAnEmptyId(t *testing.T) {
 	st := engine.NewState()
@@ -676,103 +385,9 @@ func TestQAEngineApplyRefusesAnAbilityGivenWithAnEmptyId(t *testing.T) {
 	}
 }
 
-// VTT-766
-func TestQAWithNoRulesetServedAGiveOfAnyNonEmptyIdIsAccepted(t *testing.T) {
-	tb := qaabNewTable(t, nil, false)
-	tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER))
-	want := []string{}
-	for i, id := range []string{"not-in-any-ruleset", " ", "ä", "Rally", strings.Repeat("z", 300), "\x00"} {
-		qc := tb.dm
-		if i%2 == 1 {
-			qc = tb.agent
-		}
-		env := tb.requireAppendsOne(qc, qaabGive("a1", id))
-		if g := env.GetAbilityGiven(); g == nil || g.GetAbilityId() != id {
-			t.Fatalf("give %q appended %v", id, env.GetPayload())
-		}
-		want = append(want, id)
-		if got := tb.actor("a1").GetAbilityIds(); !slices.Equal(got, want) {
-			t.Fatalf("after give %q: %q, want %q", id, got, want)
-		}
-	}
-}
-
-// VTT-764 VTT-718
-func TestQAAGiveRefusalReachesTheIssuerAndTheConnectionGoesOn(t *testing.T) {
-	tb := qaabNewTable(t, qaabRuleset(t), false)
-	added := tb.mustOK(tb.dm, qaabAdd("a1", "Alpha", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "rally"))
-	tb.agent.waitForSequence(added.GetSequence())
-	mark := tb.agent.eventCount()
-	tb.requireRefusedAppendingNothing(tb.dm, qaabGive("a1", "no-such-ability"), "no-such-ability")
-	env := tb.requireAppendsOne(tb.dm, qaabGive("a1", "crossbow-shot"))
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) && tb.agent.eventCount() < mark+1 {
-		time.Sleep(20 * time.Millisecond)
-	}
-	got := tb.agent.eventsFrom(mark)
-	if len(got) != 1 || got[0].GetAbilityGiven() == nil || got[0].GetSequence() != env.GetSequence() {
-		t.Fatalf("agent was sent %v after the refusal, want the one accepted AbilityGiven", got)
-	}
-}
-
-// VTT-764 VTT-991
-func TestQAAUseFollowsTheSheetAfterAGiveAndATake(t *testing.T) {
-	rs := qaabRuleset(t)
-	tb := qaabNewTable(t, rs, true)
-	tb.mustOK(tb.dm, qaabLoadAdventure())
-	tb.mustOK(tb.dm, qaabGrant("act-fighter", tb.playerID, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER))
-
-	if res := tb.dm.send(qaabUse("act-cutter", "rally", "act-fighter")); res.GetOk() {
-		t.Fatalf("fixture: act-cutter already uses rally")
-	}
-	tb.mustOK(tb.dm, qaabGive("act-cutter", "rally"))
-	tb.mustOK(tb.dm, qaabUse("act-cutter", "rally", "act-fighter"))
-
-	if res := tb.agent.send(qaabUse("act-cutter", "crossbow-shot", "act-fighter")); res.GetOk() {
-		t.Fatalf("fixture: act-cutter already uses crossbow-shot")
-	}
-	tb.mustOK(tb.agent, qaabGive("act-cutter", "crossbow-shot"))
-	tb.mustOK(tb.agent, qaabUse("act-cutter", "crossbow-shot", "act-fighter"))
-
-	tb.mustOK(tb.dm, qaabUse("act-fighter", "longsword-strike", "act-cutter"))
-	tb.mustOK(tb.dm, qaabTake("act-fighter", "longsword-strike"))
-	tb.requireRefusedAppendingNothing(tb.dm, qaabUse("act-fighter", "longsword-strike", "act-cutter"), "longsword-strike")
-	tb.requireRefusedAppendingNothing(tb.agent, qaabUse("act-fighter", "longsword-strike", "act-cutter"), "longsword-strike")
-	tb.requireRefusedAppendingNothing(tb.player, qaabUse("act-fighter", "longsword-strike", "act-cutter"), "longsword-strike")
-
-	tb.mustOK(tb.player, qaabUse("act-fighter", "rally", "act-cutter"))
-	tb.mustOK(tb.agent, qaabTake("act-fighter", "rally"))
-	tb.requireRefusedAppendingNothing(tb.player, qaabUse("act-fighter", "rally", "act-cutter"), "rally")
-	tb.requireRefusedAppendingNothing(tb.agent, qaabUse("act-fighter", "rally", "act-cutter"), "rally")
-
-	if res := tb.player.send(qaabUse("act-fighter", "goblin-scimitar", "act-cutter")); res.GetOk() {
-		t.Fatalf("fixture: act-fighter already uses goblin-scimitar")
-	}
-	tb.mustOK(tb.dm, qaabGive("act-fighter", "goblin-scimitar"))
-	tb.mustOK(tb.player, qaabUse("act-fighter", "goblin-scimitar", "act-cutter"))
-}
-
-// VTT-729: an actor that names none can use none until give_ability gives it one.
-func TestQAAnActorNamingNoAbilityUsesNoneUntilOneIsGiven(t *testing.T) {
-	rs := qaabRuleset(t)
-	tb := qaabNewTable(t, rs, true)
-	tb.mustOK(tb.dm, qaabLoadAdventure())
-	tb.mustOK(tb.dm, qaabAdd("bare", "Bare", vttv1.ActorKind_ACTOR_KIND_NON_PARTY))
-	tb.mustOK(tb.dm, &vttv1.ClientCommand{Command: &vttv1.ClientCommand_PlaceToken{PlaceToken: &vttv1.PlaceToken{
-		TokenId: "tok-bare", SceneId: "ravine", ActorId: "bare", Position: &vttv1.GridPosition{X: 0, Y: 1},
-	}}})
-	for _, qc := range []*qaabConn{tb.dm, tb.agent} {
-		tb.requireRefusedAppendingNothing(qc, qaabUse("bare", "rally", "act-fighter"), `"bare"`, "rally")
-	}
-	tb.mustOK(tb.agent, qaabGive("bare", "rally"))
-	tb.mustOK(tb.dm, qaabUse("bare", "rally", "act-fighter"))
-	tb.mustOK(tb.agent, qaabUse("bare", "rally", "act-fighter"))
-	tb.requireRefusedAppendingNothing(tb.dm, qaabUse("bare", "longsword-strike", "act-fighter"), "longsword-strike")
-}
-
 // VTT-746
 func TestQAWithNoRulesetServedAddActorRefusesNoNonEmptyAbilityIds(t *testing.T) {
-	tb := qaabNewTable(t, nil, false)
+	tb := qaabNewTable(t, nil)
 	cases := [][]string{
 		{"not-in-any-ruleset"},
 		{"dup", "dup", "Dup"},
@@ -796,7 +411,7 @@ func TestQAAddActorRefusesAnEmptyAbilityIdWithOrWithoutARuleset(t *testing.T) {
 			if served {
 				rs = qaabRuleset(t)
 			}
-			tb := qaabNewTable(t, rs, false)
+			tb := qaabNewTable(t, rs)
 			for i, ids := range [][]string{{""}, {"rally", ""}, {"", "rally"}, {"rally", "", "rally"}} {
 				id := fmt.Sprintf("e%d", i)
 				for _, qc := range []*qaabConn{tb.dm, tb.agent} {
@@ -819,7 +434,7 @@ func TestQAAddActorRefusesAnEmptyAbilityIdAfterItsControllerKindAndKeyRefusals(t
 			if served {
 				rs = qaabRuleset(t)
 			}
-			tb := qaabNewTable(t, rs, false)
+			tb := qaabNewTable(t, rs)
 
 			ctl := qaabAdd("o1", "O", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, "")
 			ctl.GetAddActor().GetActor().ControllerId = tb.playerID
@@ -901,49 +516,8 @@ func qaabRequireAll(t *testing.T, what, text string, phrases ...string) {
 	}
 }
 
-// VTT-785
-func TestQAGiveAndTakeToolsSayWhoMayWhatEachRefusesAndWhatChanges(t *testing.T) {
-	tools := qaabTools(t)
-	give, ok := tools["give_ability"]
-	if !ok {
-		t.Fatalf("no give_ability tool")
-	}
-	take, ok := tools["take_ability"]
-	if !ok {
-		t.Fatalf("no take_ability tool")
-	}
-	qaabRequireAll(t, "give_ability", give.Description,
-		"DM/agent only",
-		"Only its ability list and that resource change",
-		"tokens, controllers, conditions, attributes and other resources stay as they are",
-		"an actor the campaign does not hold",
-		"an ability its sheet already names",
-		"an empty ability id",
-		"with a ruleset served, an id the ruleset does not hold",
-		"Refused, appending nothing",
-	)
-	qaabRequireAll(t, "take_ability", take.Description,
-		"DM/agent only",
-		"no other resource leaves",
-		"an actor the campaign does not hold",
-		"an ability its sheet does not name",
-		"Refused, appending nothing",
-	)
-	for _, tl := range []qaabTool{give, take} {
-		var schema struct {
-			Required []string `json:"required"`
-		}
-		if err := json.Unmarshal(tl.InputSchema, &schema); err != nil {
-			t.Fatalf("%s schema: %v", tl.Name, err)
-		}
-		if !slices.Contains(schema.Required, "actorId") || !slices.Contains(schema.Required, "abilityId") {
-			t.Errorf("%s requires %v, want actorId and abilityId", tl.Name, schema.Required)
-		}
-	}
-}
-
-// VTT-729, VTT-749
-func TestQAAddActorSchemaSaysWhatAnAbilityListDoesInPlay(t *testing.T) {
+// VTT-749
+func TestQAAddActorSchemaSaysAnEmptyAbilityIdRefusesTheCommand(t *testing.T) {
 	tools := qaabTools(t)
 	add, ok := tools["add_actor"]
 	if !ok {
@@ -962,11 +536,6 @@ func TestQAAddActorSchemaSaysWhatAnAbilityListDoesInPlay(t *testing.T) {
 		t.Fatalf("add_actor schema: %v", err)
 	}
 	doc := schema.Properties.Actor.Properties["abilityIds"].Description
-	qaabRequireAll(t, "add_actor's abilityIds (VTT-729)", doc,
-		"use_ability refuses this actor any ability its sheet does not name",
-		"an actor that names none can use none until give_ability gives it one",
-		"give_ability and take_ability change the list in play",
-	)
 	qaabRequireAll(t, "add_actor's abilityIds (VTT-749)", doc,
 		"an empty id refuses it with or without one",
 	)

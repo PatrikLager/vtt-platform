@@ -340,7 +340,7 @@ test("an actor's Catalogue row is drawn while it holds a reference or an additio
   document.body.innerHTML = "";
   const bare = console_(stateWith({ "cat-row-only": { name: "Bare" } }), {});
   expect(Array.from(bare.node.querySelectorAll(".dmgroup h3"), (h) => h.textContent)).not.toContain("Catalogue");
-  expect(Array.from(bare.node.querySelectorAll(".dmgroup h3"), (h) => h.textContent)).toContain("Abilities");
+  expect(Array.from(bare.node.querySelectorAll(".dmgroup h3"), (h) => h.textContent)).toContain("Who controls what");
 });
 
 // VTT-1057 VTT-1058

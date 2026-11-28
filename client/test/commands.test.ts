@@ -7,7 +7,7 @@ import { join } from "node:path";
 import {
   moveToken, useAbility, addNarration, upsertNote,
   setJoinDoor, rotateJoinLink, promoteParticipant, removeParticipant, setViewpoint,
-  speakAs, speakOutOfCharacter, addWhisper, giveAbility, takeAbility,
+  speakAs, speakOutOfCharacter, addWhisper,
   addReference, changeReference, removeReference,
 } from "../src/commands";
 
@@ -54,20 +54,6 @@ test("addWhisper matches the committed add_whisper fixture", () => {
   sameShape(toJson(ClientCommandSchema, cmd) as Record<string, unknown>, f as never);
   const toDM = toJson(ClientCommandSchema, addWhisper("I saw it", [], "act-tobbe")) as Record<string, any>;
   expect(toDM["addWhisper"]).toEqual({ text: "I saw it", fromActorId: "act-tobbe" });
-});
-
-test("giveAbility and takeAbility match the committed give_ability and take_ability fixtures", () => {
-  sameShape(toJson(ClientCommandSchema, giveAbility("act-fighter", "rally")) as Record<string, unknown>,
-    fixture("give_ability_command.json"));
-  sameShape(toJson(ClientCommandSchema, takeAbility("act-fighter", "rally")) as Record<string, unknown>,
-    fixture("take_ability_command.json"));
-});
-
-// VTT-788
-test("giveAbility with a resource matches the committed give_ability_with_value fixture", () => {
-  sameShape(toJson(ClientCommandSchema, giveAbility("act-fighter", "hunters-flurry",
-    { flurry_uses: { current: 1, max: 1 } })) as Record<string, unknown>,
-  fixture("give_ability_with_value_command.json"));
 });
 
 test("addReference, changeReference and removeReference match the committed reference command fixtures", () => {

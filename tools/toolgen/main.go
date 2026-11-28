@@ -113,7 +113,7 @@ var manifest = []toolSpec{
 					"attributes":    "The actor's numbers, each under a key the served ruleset declares as a number property (get_ruleset lists them); a sheet holds only the properties this actor has. With a ruleset served, a key it does not declare, or one it declares as a resource, refuses the whole command, and so does a key a catalogue form lists (get_ruleset's forms), whose value is its entries' and never a sheet's. At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
 					"resources":     "The actor's resources, each under a key the served ruleset declares as a resource property (get_ruleset lists them), each giving its current, 0 included, and its max if it has one; a sheet holds only the properties this actor has. A resource whose current is null or left out refuses the whole command, and with a ruleset served so does a key it does not declare, or one it declares as a number; with a ruleset served, so does a resource some ability of the ruleset spends that no ability the actor names spends. At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
 					"moduleData":    "Optional; omit unless a rule module instructs otherwise — moduleData is opaque.",
-					"abilityIds":    "Optional. The abilities this actor has, each by its id in the served ruleset (get_ruleset lists them). use_ability refuses this actor any ability its sheet does not name, so an actor that names none can use none until give_ability gives it one; give_ability and take_ability change the list in play. With a ruleset served, an id the ruleset does not hold refuses the whole command, and an empty id refuses it with or without one. With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command: give the actor that resource too.",
+					"abilityIds":    "Optional. The abilities this actor has, each by its id in the served ruleset (get_ruleset lists them). use_ability refuses this actor any ability its sheet does not name, so an actor that names none can use none. With a ruleset served, an id the ruleset does not hold refuses the whole command, and an empty id refuses it with or without one. With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command: give the actor that resource too.",
 					"references":    "Optional. The sheet's references to catalogue entries, each under a reference id you give it, which is the sheet's own: two sheets may use one id. Each names its entry by the entry's id in the served ruleset's catalogue, the place on the sheet that holds it, and its state there (get_ruleset lists the catalogue and the places). With a ruleset served, a reference refuses the whole command when it names an entry the catalogue does not hold, a place the ruleset does not declare, or an entry of a form its place does not hold; when it gives no state in a place that names its states, a state its place does not name, or any state in a place that names none; or when it names an entry another reference names in the same place, unless that place holds copies. A reference whose id is empty refuses the whole command, with a ruleset served or none.",
 				},
 			},
@@ -209,37 +209,6 @@ var manifest = []toolSpec{
 		name:        "remove_condition",
 		description: "Remove a named condition from an actor (DM-ended durations).",
 		descriptor:  (&vttv1.RemoveCondition{}).ProtoReflect().Descriptor(),
-	},
-	{
-		message:     "vtt.v1.GiveAbility",
-		name:        "give_ability",
-		description: "Give an actor one ability of the served ruleset (get_ruleset lists them): afterwards its sheet names the ability and use_ability resolves it for that actor, while the resource it spends lasts. An ability that spends a resource the sheet does not hold is given with that resource's value under resources, its current required, 0 included, and its max optional: the sheet then holds that resource too. Only its ability list and that resource change: its tokens, controllers, conditions, attributes and other resources stay as they are, so use this, not remove_actor and add_actor, to change what a character can do. Refused, appending nothing: an actor the campaign does not hold, an ability its sheet already names, an empty ability id; with a ruleset served, an id the ruleset does not hold, an ability given without the value of a resource it spends that the sheet does not hold, a resource the sheet already holds, and a resource the ability does not spend; with no ruleset served, any resources. Each player who controls the actor while it is a party member is told. DM/agent only.",
-		descriptor:  (&vttv1.GiveAbility{}).ProtoReflect().Descriptor(),
-		overrides: map[protoreflect.FullName]fieldOverride{
-			"vtt.v1.GiveAbility": {
-				requiredOverride: []string{"actorId", "abilityId"},
-				fieldDocs: map[string]string{
-					"actorId":   "The id of the actor whose sheet changes.",
-					"abilityId": "The ability's id in the served ruleset.",
-					"resources": "Only for an ability that spends a resource the sheet does not hold, and then required: that resource, under its name, with its current, 0 included, and its max if it has one. Any other resource refuses the whole command, and so does a current null or left out.",
-				},
-			},
-			"vtt.v1.Resource": resourceOverride,
-		},
-	},
-	{
-		message:     "vtt.v1.TakeAbility",
-		name:        "take_ability",
-		description: "Take one ability from an actor's sheet: afterwards its sheet does not name it and use_ability refuses that actor the ability, whoever asks. With a ruleset served, the resource the ability spends leaves the sheet with it when no ability left on the sheet spends it; no other resource leaves. Nothing else about the actor changes. Refused, appending nothing: an actor the campaign does not hold, and an ability its sheet does not name. Each player who controls the actor while it is a party member is told. DM/agent only.",
-		descriptor:  (&vttv1.TakeAbility{}).ProtoReflect().Descriptor(),
-		overrides: map[protoreflect.FullName]fieldOverride{
-			"vtt.v1.TakeAbility": {
-				fieldDocs: map[string]string{
-					"actorId":   "The id of the actor whose sheet changes.",
-					"abilityId": "The ability's id in the served ruleset.",
-				},
-			},
-		},
 	},
 	{
 		message:     "vtt.v1.AddReference",

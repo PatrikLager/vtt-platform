@@ -131,20 +131,6 @@ message RemoveCondition {
   string condition_id = 2;
 }
 
-// GiveAbility gives an actor's sheet one ability (SPEC-025).
-message GiveAbility {
-  string actor_id = 1;
-  string ability_id = 2;
-  // The resources the give brings, keyed as Actor.resources is (SPEC-025).
-  map<string, Resource> resources = 3;
-}
-
-// TakeAbility takes an ability off an actor's sheet (SPEC-025).
-message TakeAbility {
-  string actor_id = 1;
-  string ability_id = 2;
-}
-
 // AddReference adds one reference to an actor's sheet (SPEC-028).
 message AddReference {
   string actor_id = 1;
@@ -217,6 +203,8 @@ message SetViewpoint {
 }
 
 message ClientCommand {
+  // Never reuse these (VTT-1102).
+  reserved 37, 38;
   string request_id = 1;
   oneof command {
     MoveTokenRequest move_token = 10;
@@ -250,9 +238,6 @@ message ClientCommand {
     DescribeToken describe_token = 34;
     RemoveParticipant remove_participant = 35;
     AddWhisper add_whisper = 36;
-    // A sheet's ability list changes in play (SPEC-007).
-    GiveAbility give_ability = 37;
-    TakeAbility take_ability = 38;
     // A sheet's references change in play (SPEC-028).
     AddReference add_reference = 39;
     RemoveReference remove_reference = 40;
