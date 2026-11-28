@@ -237,11 +237,6 @@ func qaRCCondition(actor, cond string) *vttv1.Envelope {
 		}}}
 }
 
-func qaRCGive(actor, ability string) *vttv1.Envelope {
-	return &vttv1.Envelope{Payload: &vttv1.Envelope_AbilityGiven{
-		AbilityGiven: &vttv1.AbilityGiven{ActorId: actor, AbilityId: ability}}}
-}
-
 func qaRCNarrate() *vttv1.Envelope {
 	return &vttv1.Envelope{Payload: &vttv1.Envelope_NarrationAdded{
 		NarrationAdded: &vttv1.NarrationAdded{Text: "the lamp gutters"}}}
@@ -267,10 +262,6 @@ func qaRCSubject(f *vttv1.Envelope) string {
 		return p.ConditionApplied.GetActorId()
 	case *vttv1.Envelope_ConditionRemoved:
 		return p.ConditionRemoved.GetActorId()
-	case *vttv1.Envelope_AbilityGiven:
-		return p.AbilityGiven.GetActorId()
-	case *vttv1.Envelope_AbilityTaken:
-		return p.AbilityTaken.GetActorId()
 	}
 	return ""
 }
@@ -303,9 +294,6 @@ func qaRCDescribe(f *vttv1.Envelope) string {
 		c := p.ConditionApplied
 		return fmt.Sprintf("ConditionApplied %s %s", c.GetActorId(),
 			c.GetConditionId())
-	case *vttv1.Envelope_AbilityGiven:
-		a := p.AbilityGiven
-		return fmt.Sprintf("AbilityGiven %s %s", a.GetActorId(), a.GetAbilityId())
 	case *vttv1.Envelope_TokenHidden:
 		return "TokenHidden " + p.TokenHidden.GetTokenId()
 	case *vttv1.Envelope_TokenPlaced:
@@ -537,7 +525,6 @@ func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 		qaRCResRemove(qaRCMate, "mist"),
 		qaRCResAdd(qaRCMate, "void", 0, 0),
 		qaRCCondition(qaRCMate, "dazed"),
-		qaRCGive(qaRCMate, "lunge"),
 	} {
 		frames := l.emit(env)
 		if len(qaRCAbout(frames, qaRCMate)) != 0 ||
@@ -559,7 +546,6 @@ func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 		"ResourceAdded act-qarc-mate pool 0/2",
 		"ResourceAdded act-qarc-mate void 0/0",
 		"ConditionApplied act-qarc-mate dazed",
-		"AbilityGiven act-qarc-mate lunge",
 	})
 	for _, f := range about {
 		qaRCCorrection(t, f, open.GetSequence())
@@ -568,7 +554,7 @@ func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 	qaRCNoReintro(t, l.sent[start:], qaRCMate)
 }
 
-// VTT-781, VTT-784, VTT-780, VTT-793, VTT-658.
+// VTT-781, VTT-1152, VTT-780, VTT-793, VTT-658.
 func TestQARCHeldUnseenDifferingOnlyInResourcesIsCorrected(t *testing.T) {
 	l := qaRCTable(t, false)
 	start := len(l.sent)
@@ -602,7 +588,7 @@ func TestQARCHeldUnseenDifferingOnlyInResourcesIsCorrected(t *testing.T) {
 	qaRCNoReintro(t, qaRCAbout(l.sent[start:], qaRCMate)[1:], qaRCMate)
 }
 
-// VTT-784, VTT-664, VTT-793.
+// VTT-1152, VTT-664, VTT-793.
 func TestQARCHeldUnseenWithASheetIsWithdrawnOnlyAtFirstSight(t *testing.T) {
 	mood, err := structpb.NewStruct(map[string]any{"mood": "calm"})
 	if err != nil {
@@ -655,7 +641,7 @@ func TestQARCHeldUnseenWithASheetIsWithdrawnOnlyAtFirstSight(t *testing.T) {
 	}
 }
 
-// VTT-783, VTT-781, VTT-780, VTT-793.
+// VTT-1151, VTT-781, VTT-780, VTT-793.
 func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	t *testing.T) {
 	sheet := func(res map[string]*vttv1.Resource) *vttv1.Actor {
@@ -704,7 +690,7 @@ func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	}
 }
 
-// VTT-783, VTT-658: another name is another actor, introduced at its add.
+// VTT-1151, VTT-658: another name is another actor, introduced at its add.
 func TestQARCPartyMemberAddedAgainUnderAnotherNameIsIntroduced(
 	t *testing.T) {
 	l := qaRCTable(t, true)
@@ -724,7 +710,7 @@ func TestQARCPartyMemberAddedAgainUnderAnotherNameIsIntroduced(
 	}
 }
 
-// VTT-784: held with resources and no attributes, re-added with attributes.
+// VTT-1152: held with resources and no attributes, re-added with attributes.
 func TestQARCHeldWithResourcesOnlyIsWithdrawnAtItsFirstSight(t *testing.T) {
 	for _, c := range []struct {
 		name, newName, module string
@@ -984,7 +970,7 @@ func TestQARCResumeComparesThePartyInSightByResources(t *testing.T) {
 	}
 }
 
-// VTT-658, VTT-781, VTT-784, VTT-793: a log opened as the fan-out opens one.
+// VTT-658, VTT-781, VTT-1152, VTT-793: a log opened as the fan-out opens one.
 func TestQARCAnOpenedLogIsBroughtItsResourcesByCorrection(t *testing.T) {
 	l := qaRCTable(t, true)
 	l.enter(qaRCMember(qaRCMate, "Mate", nil, map[string]*vttv1.Resource{

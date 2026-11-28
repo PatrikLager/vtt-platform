@@ -2,13 +2,37 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/encoding/protojson"
+
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/harness"
 )
+
+func readEnvelopes(t *testing.T, path string) []*vttv1.Envelope {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		t.Fatal(err)
+	}
+	envs := make([]*vttv1.Envelope, 0, len(items))
+	for _, it := range items {
+		env := &vttv1.Envelope{}
+		if err := protojson.Unmarshal(it, env); err != nil {
+			t.Fatal(err)
+		}
+		envs = append(envs, env)
+	}
+	return envs
+}
 
 func foldedDump(t *testing.T, envs []*vttv1.Envelope) string {
 	t.Helper()

@@ -47,7 +47,7 @@ function stateWith(actors: Record<string, Sheet>): State {
   for (const [actorId, a] of Object.entries(actors)) {
     st.Actors[actorId] = {
       actorId, name: a.name, moduleId: "", attributes: {}, resources: a.resources ?? {},
-      controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: a.references ?? {},
+      controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references: a.references ?? {},
     };
   }
   return st;

@@ -57,7 +57,6 @@ func qaReadMCPOpen(t *testing.T) *qaReadMCPTable {
 	for i, env := range []*vttv1.Envelope{
 		{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "qa-hero", Name: "QA Hero", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-			AbilityIds: []string{"rally", "crossbow-shot"},
 			References: map[string]*vttv1.Reference{
 				"rally":         {EntryId: "rally", Place: "powers"},
 				"crossbow-shot": {EntryId: "crossbow-shot", Place: "powers"},

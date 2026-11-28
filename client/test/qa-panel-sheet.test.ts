@@ -21,7 +21,7 @@ function actor(id: string, name: string, { holds = [], ...o }: Partial<Actor> & 
     controllerId: "p1",
     controllerIds: ["p1"],
     kind: ActorKind.PARTY_MEMBER,
-    abilityIds: [], references: abilityRefs(...holds),
+    references: abilityRefs(...holds),
     ...o,
   };
 }
@@ -605,7 +605,7 @@ async function newestReadWins(answerOrder: "newestFirst" | "oldestFirst") {
     ws.deliver(
       env(1, {
         actorAdded: {
-          actor: { actorId: "a1", name: "Ann", resources: {}, attributes: {}, abilityIds: [], kind: "ACTOR_KIND_PARTY_MEMBER" },
+          actor: { actorId: "a1", name: "Ann", resources: {}, attributes: {}, kind: "ACTOR_KIND_PARTY_MEMBER" },
         },
       }),
     );

@@ -322,9 +322,6 @@ func TestQASBLoadAcceptsAnActorThatFitsAndCompileCarriesItsReferences(t *testing
 			continue
 		}
 		seen++
-		if len(a.GetAbilityIds()) != 0 {
-			t.Errorf("Compile wrote ability_ids %v for actor %q", a.GetAbilityIds(), a.GetActorId())
-		}
 		if a.GetActorId() != "qa-actor" {
 			continue
 		}

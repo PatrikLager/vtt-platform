@@ -40,7 +40,7 @@ const SECRETS = [
 function actor(id: string, name: string, kind: ActorKind, ctl: string[] = []): Actor {
   return {
     actorId: id, name, moduleId: "mod-x", attributes: {}, resources: {},
-    controllerId: ctl[0] ?? "", controllerIds: ctl, kind, abilityIds: [], references: abilityRefs("ab-strike"),
+    controllerId: ctl[0] ?? "", controllerIds: ctl, kind, references: abilityRefs("ab-strike"),
   };
 }
 
@@ -638,10 +638,6 @@ function everyCase(): Record<PayloadCase, Envelope> {
       tokenId: "tok-c1b", name: "a hunched figure" } } }),
     whisperAdded: env({ payload: { case: "whisperAdded", value: {
       text: "An arrow from the dark.", toActorIds: ["act-p1"] } } }),
-    abilityGiven: env({ payload: { case: "abilityGiven", value: {
-      actorId: "act-p1", abilityId: "ab-strike" } } }),
-    abilityTaken: env({ payload: { case: "abilityTaken", value: {
-      actorId: "act-p1", abilityId: "ab-strike" } } }),
     resourceAdded: env({ payload: { case: "resourceAdded", value: {
       actorId: "act-c1", resource: "vigor", value: { current: 2, max: 3 } } } }),
     resourceRemoved: env({ payload: { case: "resourceRemoved", value: {

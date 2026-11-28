@@ -342,7 +342,6 @@ func qarc2Cast(t *testing.T, tb *qarc2Table) {
 	other := vttv1.ActorKind_ACTOR_KIND_NON_PARTY
 	cast := []*vttv1.Actor{
 		{ActorId: "pc", Name: "Pea", Kind: party,
-			AbilityIds: []string{"stay"},
 			References: map[string]*vttv1.Reference{
 				"ref-stay": qarc2Ref("stay", "november", ""),
 				"ref-m":    qarc2Ref("echo", "kilo", ""),
@@ -351,7 +350,6 @@ func qarc2Cast(t *testing.T, tb *qarc2Table) {
 			}},
 		{ActorId: "npc", Name: "Nil", Kind: other},
 		{ActorId: "kin", Name: "Kin", Kind: other,
-			AbilityIds: []string{"stay"},
 			References: map[string]*vttv1.Reference{
 				"ref-stay": qarc2Ref("stay", "november", ""),
 				"ref-k":    qarc2Ref("echo", "mike", "lima"),

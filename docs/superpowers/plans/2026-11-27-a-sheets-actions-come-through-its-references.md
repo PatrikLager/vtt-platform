@@ -99,14 +99,22 @@
   VTT-1148 (succeeds VTT-989), VTT-1149 (succeeds VTT-799), VTT-1150
   (succeeds VTT-992); R35 VTT-1136 (succeeds VTT-1051, VTT-785, VTT-735),
   VTT-1137 (succeeds VTT-787), VTT-1138; R36 VTT-1139 (succeeds VTT-788),
-  VTT-1140 (succeeds VTT-730); R37 VTT-1141, VTT-1142, VTT-1151 (succeeds
-  VTT-783), VTT-1152 (succeeds VTT-784), VTT-1153 (succeeds VTT-1067),
-  VTT-1154 (succeeds VTT-1029); R38 VTT-1143; R39 VTT-1144. D6's VTT-1110
-  succeeds VTT-804, which Task 6 withdraws. Allocated during the tasks:
-  VTT-1155 (Task 1, the copies rule in a place that holds abilities, R3),
-  VTT-1156 (Task 3, the walk of a branch the smoke use does not take, R15),
-  and VTT-1157 to VTT-1161 (Task 5, the console's value fields for Task 10,
-  R36).
+  VTT-1140 (succeeds VTT-730); R37 VTT-1141, VTT-1142 (withdrawn
+  2026-11-28), VTT-1151 (succeeds VTT-783), VTT-1152 (succeeds VTT-784),
+  VTT-1153 (succeeds VTT-1067), VTT-1154 (succeeds VTT-1029); R38
+  VTT-1143; R39 VTT-1144. D6's VTT-1110 succeeds VTT-804, which Task 6
+  withdraws. Allocated during the tasks:
+  - VTT-1155 (Task 1, the copies rule in a place that holds abilities, R3);
+  - VTT-1156 (Task 3, the walk of a branch the smoke use does not take,
+    R15);
+  - VTT-1157 to VTT-1161 (Task 5, the console's value fields for Task 10,
+    R36);
+  - VTT-1162 (Task 8, a board click with an armed pair sends no move);
+  - VTT-1163 (Task 11, succeeds VTT-778: with no ruleset, no actor is
+    refused for the abilities it holds by reference against its
+    resources);
+  - VTT-1164 (Task 11, succeeds VTT-1068: a correction's reference frames
+    after its condition frames, since no correction sends ability frames).
 
 ## The verdict, check by check
 
@@ -793,15 +801,18 @@ Read at RPTool `63862e4` (P7). MapTool's core has no item (5b's P15).
       change to the other character goes unnoticed until the switch.
 - **OD-2. Should a campaign played before this change keep its characters'
   abilities? Recommended: A. Answered A (2026-11-27).**
+  - **Ruled 2026-11-28:** the platform is not in production, has no users,
+    and keeps no backward compatibility before release. How a log written
+    before this change opens is therefore no rule, and VTT-1142 is
+    withdrawn.
   - The alpha campaign gave its two characters their abilities the old way
     (P2).
   - **A: no. The DM adds them again as references.**
     - The old list and its two events leave the contract, as retraction
       and `create_scene` did (P8).
-    - Such a log still opens: its old events are skipped with a warning,
-      and their numbers are reserved (D13).
-    - This breaks principle 5 by the owner's decision: the record opens,
-      but what those events said is lost.
+    - Their numbers are reserved (D13).
+    - This breaks principle 5 by the owner's decision: what those events
+      said is lost.
     - Cost: Lera and Tobbe start with no abilities until the DM adds them.
   - **B: yes. The platform reads the old list as well as references.**
     - Cost:
@@ -869,7 +880,7 @@ cites its tests, and every test uses invented keys (For Phase 4a).
 | R34 | 5 | `remove_reference` of an ability appends D10's batch and keeps a shared resource (succeeds VTT-988, VTT-991, VTT-1048, VTT-1050, VTT-989, VTT-799, VTT-992) | a resource kept, or a shared one taken |
 | R35 | 7 | `add_reference`'s and `remove_reference`'s descriptions say how an ability is added and removed. `resources` is not required, and the MCP tool refuses a null or absent current (succeeds VTT-785, VTT-787, VTT-1051, VTT-735) | sentence gone, or required |
 | R36 | 6 | The console adds an ability with D16's fields and removes one, asking first (succeeds VTT-730, VTT-788; and, ruled at Task 5, VTT-789 and VTT-805 to VTT-808 by VTT-1157 to VTT-1161) | sent without the fields, or unasked |
-| R37 | OD-2 A | The contract holds no `Actor.ability_ids`, `AbilityGiven` or `AbilityTaken` and reserves their numbers. A log holding them opens, each such event skipped; VTT-783, VTT-784, VTT-1029 and VTT-1067 succeeded without their ability ids | a log refused, or a number reused |
+| R37 | OD-2 A | The contract holds no `Actor.ability_ids`, `AbilityGiven` or `AbilityTaken` and reserves their numbers; VTT-783, VTT-784, VTT-1029 and VTT-1067 succeeded without their ability ids | a number reused |
 | R38 | 8 | Every dnd45e ability that attacks with a weapon names its item and reads its bonus and dice from it | a number bound |
 | R39 | 7 | Each guide says how a sheet holds an ability and, in dnd45e-minimal, how a use names its weapon | sentence gone |
 | R40 | OD-1 A | Refused at the sort (VTT-733 holds). The window's message is shown when a controlled party member's held abilities change, and not when only its items do (succeeds VTT-733) | no message, or one at an item's move |
@@ -928,11 +939,16 @@ than its tests …" or "False as worded …", "Succeeded by").
   - VTT-439 and VTT-441, succeeded by VTT-1125 and VTT-1123;
   - VTT-733 stays as worded (the sort refused R40).
 - **Task 9:** VTT-1046, VTT-1048, VTT-1050 and VTT-1051.
-- **Task 11:** VTT-683, VTT-698, VTT-704, VTT-705, VTT-715, VTT-717,
-  VTT-720 to VTT-722, VTT-724, VTT-727, VTT-737, VTT-738, VTT-741 to
-  VTT-744, VTT-689, VTT-746, VTT-747, VTT-749, VTT-778 and VTT-813; and VTT-783, VTT-784, VTT-1029 and
-  VTT-1067, each succeeded by the row the Ids bullet names, which keeps
-  what the old row held beyond ability ids.
+- **Task 11:**
+  - VTT-683, VTT-698, VTT-704, VTT-705, VTT-715, VTT-717, VTT-720 to
+    VTT-722, VTT-724, VTT-727, VTT-737, VTT-738, VTT-741 to VTT-744,
+    VTT-689, VTT-746, VTT-747, VTT-749 and VTT-813;
+  - VTT-783, VTT-784, VTT-1029 and VTT-1067, each succeeded by the row the
+    Ids bullet names, which keeps what the old row held beyond ability
+    ids;
+  - ruled at Task 11: VTT-778, succeeded by VTT-1163, and VTT-1068 (its
+    ability frames), succeeded by VTT-1164;
+  - VTT-1142, withdrawn by the owner's ruling of 2026-11-28.
 
 **Kept as worded:** VTT-732, VTT-733, VTT-734, VTT-752 and VTT-758 (OD-1 A),
 VTT-828, VTT-1021, VTT-1059 and VTT-1066.
@@ -1239,13 +1255,15 @@ what turned red.
     `view/spectator.ts`;
   - the tests and fixtures of the search, and `cmd/vtt/webdist`;
   - `docs/requirements.md`.
+- **Ruled 2026-11-28:** the platform is not in production, has no users,
+  and keeps no backward compatibility before release. The alpha log's item
+  and the copied log's break are struck, and VTT-1142 is withdrawn.
 - **True when:**
   - every Go and client test passes;
-  - the alpha log's copy opens under a test that folds it (P2's program
-    adapted), its gives skipped;
   - `task check:breaking` reports exactly the named deletions.
-- **Deliberate breaks:** reuse field 36 for a probe message; the copied log
-  then folds wrong.
+- **Deliberate breaks:** reuse field 36 for a probe message;
+  `TestTheContractHoldsNoAbilityListOrItsEventsAndReservesTheirNumbers`
+  then fails.
 
 ### Task 12: the content reads its items (R38, R39; D14; OD-3; item 8)
 

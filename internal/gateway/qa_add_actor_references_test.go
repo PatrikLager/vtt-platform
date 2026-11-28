@@ -234,7 +234,7 @@ func qaRF2RefErr(t *testing.T, rs *rules.Ruleset, actor string,
 	return `gateway: add_actor: actor "` + actor + `": references: ` + f.Reason
 }
 
-// VTT-1112, VTT-1113.
+// VTT-1112 VTT-1113
 func TestQARF2AddActorRefusesEachMisfit(t *testing.T) {
 	rs := qaRF2GwRuleset(t)
 	tb := qaRF2Open(t, rs)
@@ -278,7 +278,7 @@ func TestQARF2AddActorRefusesEachMisfit(t *testing.T) {
 	}
 }
 
-// VTT-1038, VTT-1112.
+// VTT-1038 VTT-1112
 func TestQARF2AddActorAcceptsFittingReferences(t *testing.T) {
 	tb := qaRF2Open(t, qaRF2GwRuleset(t))
 	tb.accept(t, qaRF2Actor("act-fit", map[string]*vttv1.Reference{
@@ -290,7 +290,7 @@ func TestQARF2AddActorAcceptsFittingReferences(t *testing.T) {
 	tb.accept(t, qaRF2Actor("act-none", nil))
 }
 
-// VTT-1111, VTT-1112, VTT-1114.
+// VTT-1111 VTT-1112 VTT-1114
 func TestQARF2AddActorReadsReferencesAfterItsKeysAndBeforeItsSpendRule(t *testing.T) {
 	tb := qaRF2Open(t, qaRF2GwRuleset(t))
 	bad := map[string]*vttv1.Reference{"whiskey": qaRF2GwRef("sierra", "mike", "lima")}
@@ -303,16 +303,6 @@ func TestQARF2AddActorReadsReferencesAfterItsKeysAndBeforeItsSpendRule(t *testin
 		a.Attributes = map[string]int32{"tango": 1}
 		return a
 	}
-	ability := func(refs map[string]*vttv1.Reference) *vttv1.Actor {
-		a := qaRF2Actor("act-ability", refs)
-		a.AbilityIds = []string{"uniform"}
-		return a
-	}
-	emptyAbility := func(refs map[string]*vttv1.Reference) *vttv1.Actor {
-		a := qaRF2Actor("act-empty-ability", refs)
-		a.AbilityIds = []string{""}
-		return a
-	}
 	spend := func(refs map[string]*vttv1.Reference) *vttv1.Actor {
 		a := qaRF2Actor("act-spend", refs)
 		a.Resources = map[string]*vttv1.Resource{"pool_a": {Current: 1}}
@@ -321,25 +311,18 @@ func TestQARF2AddActorReadsReferencesAfterItsKeysAndBeforeItsSpendRule(t *testin
 	for _, refs := range []map[string]*vttv1.Reference{bad, empty} {
 		tb.refuse(t, key(refs), `gateway: add_actor: actor "act-key": attributes: `+
 			`references undeclared property "tango"`, "whiskey", "sierra")
-		tb.refuse(t, ability(refs), "", "uniform", "ability_ids")
-		tb.refuse(t, emptyAbility(refs), "", "whiskey", "sierra", "references:")
 		tb.refuse(t, spend(refs), "", "pool_a", "resources:")
 	}
-	for _, a := range []*vttv1.Actor{ability(bad), emptyAbility(bad), spend(bad)} {
-		r := tb.add(t, a)
-		t.Logf("%s: %s", a.GetActorId(), r.GetError())
-		if !strings.Contains(r.GetError(), `actor "`+a.GetActorId()+`"`) {
-			t.Errorf("error %q does not name the actor", r.GetError())
-		}
+	r := tb.add(t, spend(bad))
+	if !strings.Contains(r.GetError(), `actor "act-spend"`) {
+		t.Errorf("error %q does not name the actor", r.GetError())
 	}
-	for _, a := range []*vttv1.Actor{ability(bad), spend(bad)} {
-		if r := tb.add(t, a); !strings.Contains(r.GetError(), `references: reference "whiskey"`) {
-			t.Errorf("error %q is not the reference's refusal", r.GetError())
-		}
+	if !strings.Contains(r.GetError(), `references: reference "whiskey"`) {
+		t.Errorf("error %q is not the reference's refusal", r.GetError())
 	}
 }
 
-// VTT-1111.
+// VTT-1111
 func TestQARF2AddActorRefusesAnEmptyReferenceId(t *testing.T) {
 	cases := []struct {
 		name string
@@ -370,14 +353,10 @@ func TestQARF2AddActorRefusesAnEmptyReferenceId(t *testing.T) {
 	}
 }
 
-// VTT-1111.
+// VTT-1111
 func TestQARF2AddActorNoRulesetEmptyIdOrder(t *testing.T) {
 	tb := qaRF2Open(t, nil)
 	refs := map[string]*vttv1.Reference{"": qaRF2GwRef("echo", "mike", "lima")}
-	a := qaRF2Actor("act-both", refs)
-	a.AbilityIds = []string{""}
-	tb.refuse(t, a, `gateway: add_actor: actor "act-both": ability_ids: `+
-		`must not hold an empty id`)
 	k := qaRF2Actor("act-keyed", refs)
 	k.Attributes = map[string]int32{"tango": 1}
 	r := tb.add(t, k)
@@ -386,7 +365,7 @@ func TestQARF2AddActorNoRulesetEmptyIdOrder(t *testing.T) {
 	}
 }
 
-// VTT-1041.
+// VTT-1041
 func TestQARF2AddActorNoRulesetReadsNoReference(t *testing.T) {
 	tb := qaRF2Open(t, nil)
 	tb.accept(t, qaRF2Actor("act-free", map[string]*vttv1.Reference{
@@ -400,6 +379,5 @@ func TestQARF2AddActorNoRulesetReadsNoReference(t *testing.T) {
 	k := qaRF2Actor("act-free-keys", map[string]*vttv1.Reference{
 		"a": qaRF2GwRef("sierra", "papa", "quebec")})
 	k.Attributes = map[string]int32{"tango": 1}
-	k.AbilityIds = []string{"uniform"}
 	tb.accept(t, k)
 }

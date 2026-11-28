@@ -347,7 +347,7 @@ func TestQASFServeOrderAndSharedResource(t *testing.T) {
 	qaSFServeStarts(t, "--campaign", fitting, "--addr", "127.0.0.1:0", "--ruleset", rsDir)
 }
 
-// TestQASFServeWithNoRulesetRefusesNeitherHalf pins VTT-778's vtt serve
+// TestQASFServeWithNoRulesetRefusesNeitherHalf pins VTT-1163's vtt serve
 // half, against a campaign the ruleset test above shows refused.
 func TestQASFServeWithNoRulesetRefusesNeitherHalf(t *testing.T) {
 	camp := qaSFCampaign(t, []qaSFSheet{

@@ -288,7 +288,7 @@ func qaRuleBoard(t *testing.T, dm *qaRuleConn, resources map[string]*vttv1.Resou
 	}
 	qaRuleOK(t, dm, qaRuleAdd("hero", &vttv1.Actor{
 		ActorId: qaRuleHero, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, Resources: resources,
-		AbilityIds: abilityIDs, References: qaRuleHeld(abilityIDs...),
+		References: qaRuleHeld(abilityIDs...),
 	}), 2)
 	qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "place", Command: &vttv1.ClientCommand_PlaceToken{
 		PlaceToken: &vttv1.PlaceToken{
@@ -297,7 +297,6 @@ func qaRuleBoard(t *testing.T, dm *qaRuleConn, resources map[string]*vttv1.Resou
 	}}, 3)
 }
 
-// VTT-747
 func qaRuleBoardWritten(t *testing.T, tb *qaRuleTable, dm *qaRuleConn, abilityIDs ...string) {
 	t.Helper()
 	res := qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "board", Command: &vttv1.ClientCommand_LoadMap{
@@ -306,7 +305,7 @@ func qaRuleBoardWritten(t *testing.T, tb *qaRuleTable, dm *qaRuleConn, abilityID
 	scene := dm.event(res.GetSequence()).GetSceneCreated()
 	if _, err := tb.camp.Append(&vttv1.Envelope{EventId: "qa-hero", Payload: &vttv1.Envelope_ActorAdded{
 		ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
-			ActorId: qaRuleHero, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, AbilityIds: abilityIDs,
+			ActorId: qaRuleHero, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 			References: qaRuleHeld(abilityIDs...),
 		}},
 	}}); err != nil {

@@ -211,13 +211,9 @@ func TestQASBAbilitiesOfAnswersTheAbilityPlacesInByteOrderOnce(t *testing.T) {
 }
 
 // VTT-1145.
-func TestQASBUseFaultRefusesAnAbilityNamedOnlyInAbilityIds(t *testing.T) {
+func TestQASBUseFaultReadsOnlyAReferenceInAPlaceThatHoldsAbilities(t *testing.T) {
 	rs := qasbRuleset(t)
 	cmd := &vttv1.UseAbility{ActorId: "u1", AbilityId: "hotel", TargetIds: []string{"u1"}}
-	byIds := &vttv1.Actor{ActorId: "u1", AbilityIds: []string{"hotel"}}
-	if rs.UseFault(byIds, cmd) == nil {
-		t.Fatal("UseFault accepted an ability named only in ability_ids")
-	}
 	inEntries := &vttv1.Actor{ActorId: "u1",
 		References: map[string]*vttv1.Reference{"h": qasbRef("hotel", "mike")}}
 	if rs.UseFault(inEntries, cmd) == nil {

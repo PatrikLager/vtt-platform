@@ -66,7 +66,6 @@ function prefix(): Envelope[] {
           kind: ActorKind.PARTY_MEMBER,
           attributes: { k1: 3 },
           resources: { r1: create(ResourceSchema, { current: 2, max: 4 }) },
-          abilityIds: ["ab-1"],
         }),
       }),
     }),

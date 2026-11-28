@@ -979,7 +979,7 @@ func newSightTable(t *testing.T) *sightTable {
 		}},
 		&vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "archer", Name: "Archer", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-			Attributes: map[string]int32{"dex": 2}, AbilityIds: []string{"crossbow-shot"},
+			Attributes: map[string]int32{"dex": 2},
 			References: abilityRefs("powers", "crossbow-shot"),
 		}}},
 		&vttv1.Envelope_ActorControlGranted{ActorControlGranted: &vttv1.ActorControlGranted{

@@ -356,9 +356,6 @@ func TestQASFAddActorEarlierRefusalsComeFirst(t *testing.T) {
 	rs := qaSFRuleset(t, qaSFTavernDir)
 	s := qaSFServe(t, rs)
 	spendReason := rs.SheetSpendFault(abilityRefs("moves", "chair-swing"), nil).Reason
-	emptyAbilityID := qaSFActor("qa-emptyid", []string{"chair-swing"}, nil)
-	emptyAbilityID.AbilityIds = []string{""}
-
 	withController := qaSFActor("qa-ctl", []string{"chair-swing"}, nil)
 	withController.ControllerIds = []string{"someone"}
 	noKind := qaSFActor("qa-kindless", []string{"chair-swing"}, nil)
@@ -379,8 +376,6 @@ func TestQASFAddActorEarlierRefusalsComeFirst(t *testing.T) {
 			`gateway: add_actor: actor "qa-unheld": references: reference "no-such-ability" names ability "no-such-ability", which the ruleset does not hold`},
 		{"an empty reference id (VTT-1111)", qaSFActor("qa-emptyref", []string{"chair-swing", ""}, nil),
 			`gateway: add_actor: actor "qa-emptyref": references: must not hold an empty id`},
-		{"an empty ability id (VTT-747)", emptyAbilityID,
-			`gateway: add_actor: actor "qa-emptyid": ability_ids: must not hold an empty id`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -403,7 +398,7 @@ func TestQASFAddActorEarlierRefusalsComeFirst(t *testing.T) {
 	}
 }
 
-// TestQASFAddActorWithNoRulesetRefusesNeitherHalf pins VTT-778's add_actor
+// TestQASFAddActorWithNoRulesetRefusesNeitherHalf pins VTT-1163's add_actor
 // half: with no ruleset served, add_actor is refused for nothing this rule
 // adds.
 func TestQASFAddActorWithNoRulesetRefusesNeitherHalf(t *testing.T) {

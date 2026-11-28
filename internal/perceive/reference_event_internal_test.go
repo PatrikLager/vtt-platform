@@ -23,9 +23,9 @@ func refChange(seq int64, actor, id, place, state string) *vttv1.Envelope {
 		ActorId: actor, ReferenceId: id, Place: place, State: state}}})[0]
 }
 
-// referenceLog is abilityLog with r1 on the rogue's sheet and on the goblin's.
+// referenceLog is sheetLog with r1 on the rogue's sheet and on the goblin's.
 func referenceLog() []*vttv1.Envelope {
-	return append(abilityLog(),
+	return append(sheetLog(),
 		refAdd(13, "rogue", "r1", &vttv1.Reference{EntryId: "echo", Place: "mike", State: "lima"}),
 		refAdd(14, "goblin", "r1", &vttv1.Reference{EntryId: "delta", Place: "kilo"}))
 }

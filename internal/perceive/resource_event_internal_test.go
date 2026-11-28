@@ -30,8 +30,8 @@ func resourceChangesOf(seq int64, actor, held string) map[string]*vttv1.Envelope
 // VTT-779
 func TestAPartyMembersOwnLogIsSentItsResourceAddedAndRemoved(t *testing.T) {
 	for _, log := range map[string][]*vttv1.Envelope{
-		"beside the hero": abilityLog(),
-		"alone, far away": append(abilityLog(), rogueGoesFar(13)...),
+		"beside the hero": sheetLog(),
+		"alone, far away": append(sheetLog(), rogueGoesFar(13)...),
 	} {
 		for name, change := range resourceChangesOf(20, "rogue", "pool") {
 			if v := verdictAt(t, Eyes{Shoulder: "rogue"}, log, change); v != forwarded {
@@ -45,7 +45,7 @@ func TestAPartyMembersOwnLogIsSentItsResourceAddedAndRemoved(t *testing.T) {
 func TestALogWhoseEyesSawAPartyMemberIsSentItsResourceAddedAndRemoved(t *testing.T) {
 	for _, eyes := range []Eyes{{Shoulder: "hero"}, {Controller: "p-1"}} {
 		for name, change := range resourceChangesOf(20, "rogue", "pool") {
-			if v := verdictAt(t, eyes, abilityLog(), change); v != forwarded {
+			if v := verdictAt(t, eyes, sheetLog(), change); v != forwarded {
 				t.Errorf("%s of the rogue's resource in sight is %v for %+v, want forwarded", name, v, eyes)
 			}
 		}
@@ -54,7 +54,7 @@ func TestALogWhoseEyesSawAPartyMemberIsSentItsResourceAddedAndRemoved(t *testing
 
 // VTT-779
 func TestALogWhoseEyesDidNotSeeAPartyMemberIsSentNoResourceAddedOrRemoved(t *testing.T) {
-	log := append(abilityLog(), rogueGoesFar(13)...)
+	log := append(sheetLog(), rogueGoesFar(13)...)
 	for _, eyes := range []Eyes{{Shoulder: "hero"}, {Controller: "p-1"}} {
 		for name, change := range resourceChangesOf(20, "rogue", "pool") {
 			if v := verdictAt(t, eyes, log, change); v != withheld {
@@ -66,7 +66,7 @@ func TestALogWhoseEyesDidNotSeeAPartyMemberIsSentNoResourceAddedOrRemoved(t *tes
 
 // VTT-779
 func TestNoLogIsSentACreaturesResourceAddedOrRemoved(t *testing.T) {
-	log := append(abilityLog(), addTo(13, "goblin", "pool", &vttv1.Resource{Current: 2}))
+	log := append(sheetLog(), addTo(13, "goblin", "pool", &vttv1.Resource{Current: 2}))
 	for _, eyes := range []Eyes{{Shoulder: "hero"}, {Shoulder: "rogue"}, {Controller: "p-1"}} {
 		for name, change := range resourceChangesOf(20, "goblin", "pool") {
 			if v := verdictAt(t, eyes, log, change); v != withheld {

@@ -80,7 +80,7 @@ func TestAddActorAcceptsASheetThatKeepsTheSpendRule(t *testing.T) {
 	acceptedAppending(t, f, addActorCmd(spendSheet("drinker", nil, map[string]*vttv1.Resource{"drink": {Current: 1, Max: 4}})), 1)
 }
 
-// VTT-778
+// VTT-1163
 func TestWithNoRulesetAddActorAcceptsASheetThatBreaksTheSpendRule(t *testing.T) {
 	f := newRulesetFixture(t, false)
 	acceptedAppending(t, f, addActorCmd(spendSheet("swinger", []string{"chair-swing"}, nil)), 1)

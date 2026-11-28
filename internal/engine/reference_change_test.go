@@ -62,7 +62,7 @@ func refusedAsBefore(t *testing.T, st *engine.State, env *vttv1.Envelope, msg st
 
 // VTT-1023
 func TestAnActorAddedKeepsItsReferencesWhole(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	refs := map[string]*vttv1.Reference{
 		"r1": {EntryId: "echo", Place: "mike", State: "oscar"},
@@ -87,7 +87,7 @@ func TestAnActorAddedKeepsItsReferencesWhole(t *testing.T) {
 
 // VTT-1023
 func TestAnActorAddedHoldingAReferenceWithAnEmptyIdIsRefusedAfterItsAttributeNames(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	empty := map[string]*vttv1.Reference{"r1": {EntryId: "echo", Place: "mike"}, "": {EntryId: "delta", Place: "kilo"}}
 	refusedAsBefore(t, st, env(9, &vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a3", References: empty}}),
 		`engine: actor_added: actor "a3" holds a reference with an empty id`)
@@ -100,7 +100,7 @@ func TestAnActorAddedHoldingAReferenceWithAnEmptyIdIsRefusedAfterItsAttributeNam
 
 // VTT-1024
 func TestAReferenceAddedGivesTheSheetTheReferenceAndChangesNothingElse(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	held := st.Actors["a1"].GetReferences()
 	ref := &vttv1.Reference{EntryId: "echo", Place: "mike", State: "oscar"}
@@ -120,7 +120,7 @@ func TestAReferenceAddedGivesTheSheetTheReferenceAndChangesNothingElse(t *testin
 
 // VTT-1024
 func TestAReferenceAddedToASheetHoldingNoneHoldsIt(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	must(t, engine.Apply(st, referenceAdded(9, "a2", "r1", &vttv1.Reference{EntryId: "delta", Place: "kilo"})))
 	sameReferences(t, "a2", st.Actors["a2"].GetReferences(),
 		map[string]*vttv1.Reference{"r1": {EntryId: "delta", Place: "kilo"}})
@@ -128,7 +128,7 @@ func TestAReferenceAddedToASheetHoldingNoneHoldsIt(t *testing.T) {
 
 // VTT-1024
 func TestAReferenceAddedWithAnEmptyIdIsRefusedFirst(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	refusedAsBefore(t, st, referenceAdded(9, "ghost", "", nil), "engine: reference_added requires a reference id")
 	refusedAsBefore(t, st, referenceAdded(9, "a1", "", &vttv1.Reference{EntryId: "echo", Place: "mike"}),
 		"engine: reference_added requires a reference id")
@@ -136,14 +136,14 @@ func TestAReferenceAddedWithAnEmptyIdIsRefusedFirst(t *testing.T) {
 
 // VTT-1024
 func TestAReferenceAddedWithNoReferenceIsRefusedBeforeItsActor(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	refusedAsBefore(t, st, referenceAdded(9, "ghost", "r1", nil), "engine: reference_added requires a reference")
 	refusedAsBefore(t, st, referenceAdded(9, "a2", "r1", nil), "engine: reference_added requires a reference")
 }
 
 // VTT-1024
 func TestAReferenceAddedNamingNoActorOrAnIdTheSheetHoldsIsRefused(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	ref := &vttv1.Reference{EntryId: "delta", Place: "kilo"}
 	refusedAsBefore(t, st, referenceAdded(9, "ghost", "r1", ref), `engine: reference_added names unknown actor "ghost"`)
 	refusedAsBefore(t, st, referenceAdded(9, "a1", "r2", ref), `engine: actor "a1" already holds reference "r2"`)
@@ -152,7 +152,7 @@ func TestAReferenceAddedNamingNoActorOrAnIdTheSheetHoldsIsRefused(t *testing.T) 
 
 // VTT-1025
 func TestAReferenceRemovedTakesTheReferenceOffTheSheetAndChangesNothingElse(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	held := st.Actors["a1"].GetReferences()
 	must(t, engine.Apply(st, referenceRemoved(9, "a1", "r1")))
@@ -166,7 +166,7 @@ func TestAReferenceRemovedTakesTheReferenceOffTheSheetAndChangesNothingElse(t *t
 
 // VTT-1024 VTT-1025
 func TestAReferenceRemovedThenAddedAgainHoldsTheNewReference(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	must(t, engine.Apply(st, referenceRemoved(9, "a1", "r1")))
 	must(t, engine.Apply(st, referenceAdded(10, "a1", "r1", &vttv1.Reference{EntryId: "delta", Place: "mike", State: "oscar"})))
@@ -178,7 +178,7 @@ func TestAReferenceRemovedThenAddedAgainHoldsTheNewReference(t *testing.T) {
 
 // VTT-1025
 func TestAReferenceRemovedNamingNoActorOrAnIdTheSheetDoesNotHoldIsRefused(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	refusedAsBefore(t, st, referenceRemoved(9, "ghost", "r1"), `engine: reference_removed names unknown actor "ghost"`)
 	refusedAsBefore(t, st, referenceRemoved(9, "a2", "r1"), `engine: actor "a2" does not hold reference "r1"`)
 	refusedAsBefore(t, st, referenceRemoved(9, "a1", "r9"), `engine: actor "a1" does not hold reference "r9"`)
@@ -188,7 +188,7 @@ func TestAReferenceRemovedNamingNoActorOrAnIdTheSheetDoesNotHoldIsRefused(t *tes
 
 // VTT-1026
 func TestAReferenceChangedSetsItsPlaceAndStateAndKeepsItsEntry(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	held := st.Actors["a1"].GetReferences()
 	must(t, engine.Apply(st, referenceChanged(9, "a1", "r1", "kilo", "")))
@@ -208,7 +208,7 @@ func TestAReferenceChangedSetsItsPlaceAndStateAndKeepsItsEntry(t *testing.T) {
 
 // VTT-1026
 func TestAReferenceChangedNamingNoActorOrAnIdTheSheetDoesNotHoldIsRefused(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	refusedAsBefore(t, st, referenceChanged(9, "ghost", "r1", "kilo", ""), `engine: reference_changed names unknown actor "ghost"`)
 	refusedAsBefore(t, st, referenceChanged(9, "a2", "r1", "kilo", ""), `engine: actor "a2" does not hold reference "r1"`)
 	refusedAsBefore(t, st, referenceChanged(9, "a1", "r9", "kilo", ""), `engine: actor "a1" does not hold reference "r9"`)

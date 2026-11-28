@@ -11,10 +11,10 @@ import (
 func TestACampaignReopenedAfterResourcesAddedAndRemovedResumesEveryLog(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "campaign")
 	c := openAt(t, dir)
-	ally := listedMember("ally")
+	ally := partyMember("ally")
 	ally.Actor.Resources = map[string]*vttv1.Resource{"pool": {Current: 5, Max: 9}}
 	must(t, c, cenv(nextID(), twoRooms()))
-	must(t, c, cenv(nextID(), listedMember("hero")))
+	must(t, c, cenv(nextID(), partyMember("hero")))
 	must(t, c, cenv(nextID(), ally))
 	must(t, c, cenv(nextID(), &vttv1.TokenPlaced{TokenId: "t-hero", SceneId: "s", ActorId: "hero", Position: at(1, 1)}))
 	must(t, c, cenv(nextID(), &vttv1.TokenPlaced{TokenId: "t-ally", SceneId: "s", ActorId: "ally", Position: at(2, 1)}))

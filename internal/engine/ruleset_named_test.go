@@ -27,7 +27,7 @@ func namesTheRuleset(t *testing.T, before, after *engine.State, id, version, nam
 
 // VTT-979
 func TestARulesetNamedNamesItsRulesetAndChangesNothingElse(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	must(t, engine.Apply(st, rulesetNamed(9, "qa-rules", "1", "Plain Rules")))
 	namesTheRuleset(t, before, st.Snapshot(), "qa-rules", "1", "Plain Rules")
@@ -35,7 +35,7 @@ func TestARulesetNamedNamesItsRulesetAndChangesNothingElse(t *testing.T) {
 
 // VTT-979
 func TestALaterRulesetNamedReplacesTheRulesetTheStateNames(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	must(t, engine.Apply(st, rulesetNamed(9, "qa-rules", "1", "Plain Rules")))
 	before := st.Snapshot()
 	must(t, engine.Apply(st, rulesetNamed(10, "qa-rules", "2", "Plain Rules")))
@@ -72,7 +72,7 @@ func TestARulesetNamedWhoseIDVersionOrNameIsEmptyOrPastItsBoundIsRefusedNamingTh
 		{"", "", "", badID + "0"},
 		{id, version + "v", "", badVersion + "129"},
 	} {
-		st := abilityTable(t)
+		st := sheetTable(t)
 		must(t, engine.Apply(st, rulesetNamed(9, "qa-rules", "1", "Plain Rules")))
 		before := st.Snapshot()
 		err := engine.Apply(st, rulesetNamed(10, c.id, c.version, c.name))
@@ -87,7 +87,7 @@ func TestARulesetNamedWhoseIDVersionOrNameIsEmptyOrPastItsBoundIsRefusedNamingTh
 // VTT-974
 func TestARulesetNamedWhoseIDVersionAndNameAreAtTheirBoundsIsFolded(t *testing.T) {
 	id, version, name := strings.Repeat("é", 64), strings.Repeat("ü", 64), strings.Repeat("é", 128)
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	must(t, engine.Apply(st, rulesetNamed(9, id, version, name)))
 	namesTheRuleset(t, before, st.Snapshot(), id, version, name)

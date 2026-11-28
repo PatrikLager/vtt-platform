@@ -158,8 +158,8 @@ message Actor {
   // pregenerated character waiting to be assigned, which the party is right to
   // know about — a grant later restates the standing if it changes.
   ActorKind kind = 9;
-  // The ruleset's abilities this actor has, by id; SPEC-025.
-  repeated string ability_ids = 10;
+  // Never reuse this (VTT-1141).
+  reserved 10;
   // The sheet's references to catalogue entries and abilities, keyed by the
   // reference's id; SPEC-028.
   map<string, Reference> references = 11;
@@ -570,18 +570,6 @@ message WhisperAdded {
   string from_actor_id = 3;
 }
 
-// AbilityGiven adds one ability to an actor's sheet (SPEC-025).
-message AbilityGiven {
-  string actor_id = 1;
-  string ability_id = 2;
-}
-
-// AbilityTaken takes an ability off an actor's sheet (SPEC-025).
-message AbilityTaken {
-  string actor_id = 1;
-  string ability_id = 2;
-}
-
 // ResourceAdded adds one resource to an actor's sheet (SPEC-025).
 message ResourceAdded {
   string actor_id = 1;
@@ -654,6 +642,8 @@ message AdventureLoaded {
 }
 
 message Envelope {
+  // Never reuse these (VTT-1141).
+  reserved 36, 37;
   string event_id = 1;
   int64 sequence = 2;
   google.protobuf.Timestamp occurred_at = 3;
@@ -701,9 +691,6 @@ message Envelope {
     ActorRemoved actor_removed = 33;
     TokenDescribed token_described = 34;
     WhisperAdded whisper_added = 35;
-    // A sheet's ability list changes in play (SPEC-007).
-    AbilityGiven ability_given = 36;
-    AbilityTaken ability_taken = 37;
     // A sheet's resources change in play (SPEC-007).
     ResourceAdded resource_added = 38;
     ResourceRemoved resource_removed = 39;

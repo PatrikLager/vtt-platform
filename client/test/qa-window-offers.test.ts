@@ -21,7 +21,7 @@ function qaWinActor(actorId: string, name: string, controllerIds: string[], hold
   const references = Object.fromEntries(holds.map((id, i) => [`r-${i}`, { entryId: id, place: NOVEMBER.key, state: "" }]));
   return {
     actorId, name, moduleId: "qa", attributes: {}, resources: { hp: { current: 9, max: 9 } },
-    controllerId: "", controllerIds, kind, abilityIds: [], references,
+    controllerId: "", controllerIds, kind, references,
   };
 }
 
@@ -89,8 +89,8 @@ function qaWinUses(sent: ClientCommand[]): { actorId: string; abilityId: string;
     : []));
 }
 
-function qaWinActorFor(role: "player" | "dm" | "agent", abilityIds: string[]): Actor {
-  return qaWinActor("pc-1", "Ayla", [qaWinMe[role].participantId], abilityIds);
+function qaWinActorFor(role: "player" | "dm" | "agent", holds: string[]): Actor {
+  return qaWinActor("pc-1", "Ayla", [qaWinMe[role].participantId], holds);
 }
 
 describe("offersFor", () => {

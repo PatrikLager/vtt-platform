@@ -30,7 +30,6 @@ func qaAbSheet(id string, abilities ...string) *vttv1.Actor {
 		Name:       "Qa " + id,
 		Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 		Attributes: map[string]int32{"brawn": 1, "footing": 2},
-		AbilityIds: abilities,
 		References: map[string]*vttv1.Reference{},
 	}
 	for _, ab := range abilities {
@@ -163,15 +162,6 @@ func TestQAAbServeStartsACampaignWhoseActorsNameOnlyHeldIds(t *testing.T) {
 	qaAbMustBoot(t, dir, qaAbTavernDir)
 }
 
-// VTT-689
-func TestQAAbServeWithNoRulesetRefusesNoCampaignForItsAbilityIds(t *testing.T) {
-	dir := qaAbCampaign(t,
-		qaAbSheet("a-free", "zz-unheld", "Zed-unheld", ""),
-		qaAbSheet("b-free", "fists", "not-a-thing"),
-	)
-	qaAbMustBoot(t, dir, "")
-}
-
 type qaAbMCPTable struct {
 	c  *campaign.Campaign
 	cs *mcpsdk.ClientSession
@@ -255,37 +245,6 @@ func qaAbText(res *mcpsdk.CallToolResult) string {
 	return b.String()
 }
 
-// VTT-683
-func TestQAAbTheMCPToolAppendsAnActorNamingItsAbilityIdsInTheirOrder(t *testing.T) {
-	m := qaAbMCP(t)
-	for _, tc := range []struct {
-		id   string
-		want []string
-	}{
-		{"qa-mcp-ordered", []string{"sober-up", "fists", "splash-of-water", "chair-swing"}},
-		{"qa-mcp-repeat", []string{"fists", "chair-swing", "fists"}},
-	} {
-		res := m.addActor(t, map[string]any{
-			"actorId":    tc.id,
-			"kind":       "ACTOR_KIND_PARTY_MEMBER",
-			"attributes": map[string]any{"brawn": 2},
-			"resources":  map[string]any{"stamina": map[string]any{"current": 2, "max": 2}},
-			"abilityIds": tc.want,
-			"references": map[string]any{"chair-swing": map[string]any{"entryId": "chair-swing", "place": "moves"}},
-		})
-		if res.IsError {
-			t.Fatalf("add_actor %q refused: %s", tc.id, qaAbText(res))
-		}
-		folded := m.c.State().Actors[tc.id]
-		if folded == nil {
-			t.Fatalf("fold holds no actor %q after the tool answered", tc.id)
-		}
-		if got := folded.GetAbilityIds(); !slices.Equal(got, tc.want) {
-			t.Fatalf("folded ability_ids = %q, want %q", got, tc.want)
-		}
-	}
-}
-
 // VTT-1112
 func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 	m := qaAbMCP(t)
@@ -321,7 +280,7 @@ func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 }
 
 // VTT-1119
-func TestQAAbTheServedAddActorSchemaDocumentsAbilityIds(t *testing.T) {
+func TestQAAbTheServedAddActorSchemaSaysASheetHoldsAnAbilityByReference(t *testing.T) {
 	m := qaAbMCP(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -355,17 +314,15 @@ func TestQAAbTheServedAddActorSchemaDocumentsAbilityIds(t *testing.T) {
 	if err := json.Unmarshal(raw, &s); err != nil {
 		t.Fatalf("decode schema: %v", err)
 	}
-	p, ok := s.Properties.Actor.Properties["abilityIds"]
+	p, ok := s.Properties.Actor.Properties["references"]
 	if !ok {
-		t.Fatalf("served add_actor schema has no actor.abilityIds: %s", raw)
+		t.Fatalf("served add_actor schema has no actor.references: %s", raw)
 	}
-	if p.Type != "array" || p.Items.Type != "string" {
-		t.Fatalf("abilityIds is %q of %q, want an array of strings", p.Type, p.Items.Type)
-	}
-	t.Logf("abilityIds: %s", p.Description)
-	for _, phrase := range []string{"grants nothing", "no ruleset reads its ids", "abilities its sheet holds by reference", "refuses"} {
-		if !strings.Contains(strings.ToLower(p.Description), phrase) {
-			t.Errorf("served abilityIds description %q does not say %q", p.Description, phrase)
+	t.Logf("references: %s", p.Description)
+	for _, phrase := range []string{"holds an ability as a reference in a place that holds abilities",
+		"an ability the ruleset does not hold", "refuses the whole command"} {
+		if !strings.Contains(p.Description, phrase) {
+			t.Errorf("served references description %q does not say %q", p.Description, phrase)
 		}
 	}
 }

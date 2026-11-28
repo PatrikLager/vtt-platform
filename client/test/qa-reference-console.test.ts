@@ -24,7 +24,7 @@ const ref = (entryId: string, place: string, state = ""): Reference => ({ entryI
 
 const actor = (actorId: string, name: string, references: Record<string, Reference>): Actor => ({
   actorId, name, moduleId: "", controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER,
-  attributes: {}, resources: {}, abilityIds: [], references,
+  attributes: {}, resources: {}, references,
 });
 
 // Drafts outlive a test: give each test's actors ids no other test uses.

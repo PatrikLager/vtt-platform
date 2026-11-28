@@ -32,7 +32,7 @@ const table: Envelope[] = [
     actorAdded: {
       actor: {
         actorId: "a1", name: "Ada", moduleId: "m", kind: "ACTOR_KIND_PARTY_MEMBER",
-        attributes: { brawn: 2 }, resources: { stamina: { current: 3, max: 5 } }, abilityIds: ["rally"],
+        attributes: { brawn: 2 }, resources: { stamina: { current: 3, max: 5 } },
       },
     },
   }),

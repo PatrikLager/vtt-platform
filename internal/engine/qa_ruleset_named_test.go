@@ -42,7 +42,6 @@ func qarnPrefix() []*vttv1.Envelope {
 			ActorId: "a-1", Name: "Ada", Kind: party,
 			Attributes: map[string]int32{"k1": 3},
 			Resources:  map[string]*vttv1.Resource{"r1": {Current: 2, Max: 4}},
-			AbilityIds: []string{"ab-1"},
 		}}}},
 		{EventId: "ev-4", Sequence: 4, SessionId: "s-1", Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "b-1", Name: "Bram", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,

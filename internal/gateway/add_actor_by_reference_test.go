@@ -41,13 +41,10 @@ func TestAddActorRefusesAnActorHoldingByReferenceALimitedAbilityWithoutItsResour
 
 // VTT-1114
 func TestAddActorRefusesAnActorHoldingAResourceNoAbilityItHoldsByReferenceSpends(t *testing.T) {
-	namedOnly := byRefAddActor(nil, true, map[string]*vttv1.Reference{"r-hotel": byRefAbility("hotel")})
-	namedOnly.GetAddActor().GetActor().AbilityIds = []string{"india"}
 	for name, cmd := range map[string]*vttv1.ClientCommand{
-		"an ability that spends nothing":      byRefAddActor(nil, true, map[string]*vttv1.Reference{"r-hotel": byRefAbility("hotel")}),
-		"an entry":                            byRefAddActor(nil, true, map[string]*vttv1.Reference{"r-delta": {EntryId: "delta", Place: "kilo", State: "lima"}}),
-		"nothing":                             byRefAddActor(nil, true, nil),
-		"an ability named only in abilityIds": namedOnly,
+		"an ability that spends nothing": byRefAddActor(nil, true, map[string]*vttv1.Reference{"r-hotel": byRefAbility("hotel")}),
+		"an entry":                       byRefAddActor(nil, true, map[string]*vttv1.Reference{"r-delta": {EntryId: "delta", Place: "kilo", State: "lima"}}),
+		"nothing":                        byRefAddActor(nil, true, nil),
 	} {
 		t.Run(name, func(t *testing.T) {
 			requireAddActorRefused(t, cmd,

@@ -98,7 +98,7 @@ func (l *qarcLog) take(t *testing.T, name string, frames []*vttv1.Envelope) {
 	}
 }
 
-// VTT-1033, VTT-1068.
+// VTT-1033, VTT-1164.
 func qarcHolds(t *testing.T, name string, l *qarcLog, world *engine.State) {
 	t.Helper()
 	for _, id := range qarcSorted(world.Actors) {
@@ -236,16 +236,6 @@ func qarcGranted(actor, participant string, kind vttv1.ActorKind) *vttv1.Envelop
 		ActorId: actor, ParticipantId: participant, Kind: kind}}}
 }
 
-func qarcGiven(actor, ability string) *vttv1.Envelope {
-	return &vttv1.Envelope{Payload: &vttv1.Envelope_AbilityGiven{AbilityGiven: &vttv1.AbilityGiven{
-		ActorId: actor, AbilityId: ability}}}
-}
-
-func qarcTaken(actor, ability string) *vttv1.Envelope {
-	return &vttv1.Envelope{Payload: &vttv1.Envelope_AbilityTaken{AbilityTaken: &vttv1.AbilityTaken{
-		ActorId: actor, AbilityId: ability}}}
-}
-
 func qarcResourceAdded(actor, name string, current, maxValue int32) *vttv1.Envelope {
 	return &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceAdded{ResourceAdded: &vttv1.ResourceAdded{
 		ActorId: actor, Resource: name, Value: &vttv1.Resource{Current: current, Max: maxValue}}}}
@@ -267,10 +257,6 @@ func qarcSubject(f *vttv1.Envelope) (string, string) {
 		return "ReferenceRemoved", p.ReferenceRemoved.GetActorId()
 	case *vttv1.Envelope_ReferenceChanged:
 		return "ReferenceChanged", p.ReferenceChanged.GetActorId()
-	case *vttv1.Envelope_AbilityGiven:
-		return "AbilityGiven", p.AbilityGiven.GetActorId()
-	case *vttv1.Envelope_AbilityTaken:
-		return "AbilityTaken", p.AbilityTaken.GetActorId()
 	case *vttv1.Envelope_ResourceAdded:
 		return "ResourceAdded", p.ResourceAdded.GetActorId()
 	case *vttv1.Envelope_ResourceRemoved:
@@ -464,7 +450,7 @@ func TestQARCACreatureIsIntroducedWithNoReferences(t *testing.T) {
 	}
 }
 
-// VTT-1068, VTT-1069.
+// VTT-1164, VTT-1069.
 func TestQARCReferencesChangedUnseenAreCorrectedAtSight(t *testing.T) {
 	tb := qarcStage(t, &vttv1.Actor{ActorId: "b", Name: "bravo", Kind: qarcParty,
 		Attributes: map[string]int32{"tango": 3},
@@ -515,7 +501,7 @@ func TestQARCReferencesChangedUnseenAreCorrectedAtSight(t *testing.T) {
 	qarcBare(t, fr, "b", env)
 }
 
-// VTT-1068, VTT-1069.
+// VTT-1164, VTT-1069.
 func TestQARCAPartyMemberNeverSeenIsBroughtItsReferencesAtFirstSight(t *testing.T) {
 	tb := qarcStage(t, &vttv1.Actor{ActorId: "b", Name: "bravo", Kind: qarcParty,
 		References: qarcRefs("r1=echo/mike/lima", "r2=echo/mike/lima", "r3=delta/kilo/oscar")})
@@ -538,7 +524,7 @@ func TestQARCAPartyMemberNeverSeenIsBroughtItsReferencesAtFirstSight(t *testing.
 }
 
 // D12.
-func TestQARCReferenceFramesFollowTheAbilityFramesInByteOrderOfTheirIds(t *testing.T) {
+func TestQARCReferenceFramesFollowTheResourceFramesInByteOrderOfTheirIds(t *testing.T) {
 	ids := []string{"r9", "r10", "Zed", "_u", "a-1", "b", "B", "~", "0", "r1"}
 	initial := []string{}
 	for _, id := range ids {
@@ -546,11 +532,9 @@ func TestQARCReferenceFramesFollowTheAbilityFramesInByteOrderOfTheirIds(t *testi
 	}
 	for round := 0; round < 25; round++ {
 		tb := qarcStage(t, &vttv1.Actor{ActorId: "b", Name: "bravo", Kind: qarcParty,
-			AbilityIds: []string{"xray"}, References: qarcRefs(initial...)})
+			References: qarcRefs(initial...)})
 		qarcSee(tb, "b")
 		qarcHide(tb, "b")
-		tb.do(qarcTaken("b", "xray"))
-		tb.do(qarcGiven("b", "papa"))
 		tb.do(qarcResourceAdded("b", "quebec", 3, 5))
 		for i, id := range ids {
 			switch i % 3 {
@@ -571,7 +555,7 @@ func TestQARCReferenceFramesFollowTheAbilityFramesInByteOrderOfTheirIds(t *testi
 
 func qarcOrdered(t *testing.T, fr []*vttv1.Envelope, actor string) {
 	t.Helper()
-	lastAbility, firstRef, lastRef, placed := -1, -1, -1, -1
+	lastResource, firstRef, lastRef, placed := -1, -1, -1, -1
 	var prev qarcRefFrame
 	for i, f := range fr {
 		k, a := qarcSubject(f)
@@ -579,8 +563,8 @@ func qarcOrdered(t *testing.T, fr []*vttv1.Envelope, actor string) {
 			continue
 		}
 		switch {
-		case strings.HasPrefix(k, "Ability"):
-			lastAbility = i
+		case strings.HasPrefix(k, "Resource"):
+			lastResource = i
 		case k == "TokenPlaced":
 			placed = i
 		case strings.HasPrefix(k, "Reference"):
@@ -595,11 +579,11 @@ func qarcOrdered(t *testing.T, fr []*vttv1.Envelope, actor string) {
 			prev = cur
 		}
 	}
-	if lastAbility < 0 || firstRef < 0 || placed < 0 {
-		t.Fatalf("the sight sends no ability, reference or token frame:\n%s", qarcTexts(fr))
+	if lastResource < 0 || firstRef < 0 || placed < 0 {
+		t.Fatalf("the sight sends no resource, reference or token frame:\n%s", qarcTexts(fr))
 	}
-	if lastAbility > firstRef || lastRef > placed {
-		t.Fatalf("the reference frames do not stand between the ability frames and the token:\n%s",
+	if lastResource > firstRef || lastRef > placed {
+		t.Fatalf("the reference frames do not stand between the resource frames and the token:\n%s",
 			qarcTexts(fr))
 	}
 }
@@ -760,7 +744,7 @@ func TestQARCResumeStartsAfreshFromAFoldLaggingTheWorldsReferences(t *testing.T)
 	}
 }
 
-// VTT-1033, VTT-1068, VTT-1069, SPEC-021.
+// VTT-1033, VTT-1164, VTT-1069, SPEC-021.
 func TestQARCALogOpenedThroughNoEyesIsBroughtTheReferencesAtItsFirstEvent(t *testing.T) {
 	tb := qarcNewTable(t)
 	tb.do(qarcScene("near", 2))
@@ -787,7 +771,7 @@ func TestQARCALogOpenedThroughNoEyesIsBroughtTheReferencesAtItsFirstEvent(t *tes
 	qarcNoReintroduction(t, fr, "b")
 }
 
-// VTT-1068, VTT-1069.
+// VTT-1164, VTT-1069.
 func TestQARCAReferenceTheWorldHoldsWithNoValueIsBroughtByAFoldableFrame(t *testing.T) {
 	tb := qarcStage(t, &vttv1.Actor{ActorId: "b", Name: "bravo", Kind: qarcParty,
 		References: map[string]*vttv1.Reference{"r1": nil, "r2": {}}})
@@ -811,7 +795,7 @@ func qarcIntroducedBare(t *testing.T, frames []*vttv1.Envelope, actor string) {
 	}
 }
 
-// VTT-1068, VTT-1069, VTT-783.
+// VTT-1164, VTT-1069, VTT-1151.
 func TestQARCAPartyMemberAddedAgainWithOtherReferencesIsCorrected(t *testing.T) {
 	p := &vttv1.Actor{ActorId: "p", Name: "papa", Kind: qarcParty,
 		Attributes: map[string]int32{"tango": 3}, References: qarcRefs("r1=echo/mike/lima", "r2=echo/mike/lima")}

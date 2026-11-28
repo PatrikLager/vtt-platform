@@ -37,8 +37,8 @@ func validateAddActor(cmd *vttv1.AddActor) error {
 	return nil
 }
 
-// validateAddActorWith answers validateAddActor's refusals, then the sheet's
-// (VTT-675, VTT-677, VTT-746, VTT-747, VTT-1041, VTT-1111 to VTT-1114).
+// validateAddActorWith answers validateAddActor's refusals, then the sheet's.
+// VTT-675 VTT-677 VTT-1041 VTT-1111 VTT-1112 VTT-1113 VTT-1114
 func validateAddActorWith(cmd *vttv1.AddActor, rs *rules.Ruleset) error {
 	if err := validateAddActor(cmd); err != nil {
 		return err
@@ -58,16 +58,13 @@ func validateAddActorSheet(cmd *vttv1.AddActor, rs *rules.Ruleset) error {
 	return fmt.Errorf("gateway: add_actor: actor %q: %s: %s", a.GetActorId(), f.Field, f.Reason)
 }
 
-// Refuse empty ids with or without rs, spend last (VTT-747, VTT-1111, VTT-1114).
+// Refuse an empty reference id with or without rs, spend last (VTT-1111, VTT-1114).
 func sheetFault(a *vttv1.Actor, rs *rules.Ruleset) *rules.SheetFault {
 	resources := slices.Collect(maps.Keys(a.GetResources()))
 	if rs != nil {
 		if f := rs.SheetKeyFault(slices.Collect(maps.Keys(a.GetAttributes())), resources); f != nil {
 			return f
 		}
-	}
-	if slices.Contains(a.GetAbilityIds(), "") {
-		return &rules.SheetFault{Field: "ability_ids", Reason: "must not hold an empty id"}
 	}
 	if _, empty := a.GetReferences()[""]; empty {
 		return &rules.SheetFault{Field: "references", Reason: "must not hold an empty id"}

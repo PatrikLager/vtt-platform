@@ -94,8 +94,6 @@ func itemRouteRuleset(t *testing.T) *rules.Ruleset {
 	return rs
 }
 
-// Keep the player's character holding each ability both ways: VTT-1105 moves
-// the player's read from ability_ids to references.
 func itemRouteServe(t *testing.T) *qacrTable {
 	t.Helper()
 	dir := t.TempDir()
@@ -135,7 +133,7 @@ func itemRouteServe(t *testing.T) *qacrTable {
 	if _, err := c.AppendBatch([]*vttv1.Envelope{
 		stamp(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
 			Actor: &vttv1.Actor{ActorId: "item-route-piece", Name: "Piece", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-				AbilityIds: itemRouteAbilities, References: references},
+				References: references},
 		}}}),
 		stamp(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorControlGranted{ActorControlGranted: &vttv1.ActorControlGranted{
 			ActorId: "item-route-piece", ParticipantId: playerID, Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,

@@ -32,9 +32,9 @@ const PLACES: PlaceDef[] = [
 ];
 
 const actor = (actorId: string, name: string, resources: Record<string, Resource>,
-  references: Record<string, Reference> = {}, abilityIds: string[] = []): Actor => ({
+  references: Record<string, Reference> = {}): Actor => ({
   actorId, name, moduleId: "", attributes: {}, resources, controllerId: "", controllerIds: [],
-  kind: ActorKind.PARTY_MEMBER, abilityIds, references,
+  kind: ActorKind.PARTY_MEMBER, references,
 });
 
 // Warning: drafts and locks outlive a test; give each test's actors unused ids.
@@ -211,10 +211,10 @@ test("qaCA: a place that holds abilities offers them in the window's list order,
 });
 
 // VTT-1140
-test("qaCA: every ability of the list is offered, one the sheet already holds by reference or by id included", () => {
+test("qaCA: every ability of the list is offered, one the sheet already holds by reference included", () => {
   const t = table();
   const held = actor(t.a, "Wren", { romeo: { current: 2, max: 4 } },
-    { "n-golf": { entryId: "golf", place: "november", state: "" } }, ["hotel"]);
+    { "n-golf": { entryId: "golf", place: "november", state: "" } });
   t.st.Actors[t.a] = held;
   const c = consoleOver(t.st);
   choose(adder(c, t.a).place, "november");

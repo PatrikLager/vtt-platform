@@ -141,3 +141,35 @@ func TestTheContractHoldsNoGiveOrTakeAndReservesTheirNumbers(t *testing.T) {
 		}
 	}
 }
+
+// VTT-1141
+func TestTheContractHoldsNoAbilityListOrItsEventsAndReservesTheirNumbers(t *testing.T) {
+	for _, name := range []protoreflect.FullName{"vtt.v1.AbilityGiven", "vtt.v1.AbilityTaken"} {
+		if _, err := protoregistry.GlobalFiles.FindDescriptorByName(name); err == nil {
+			t.Errorf("the contract holds %s", name)
+		}
+	}
+	actor := (&vttv1.Actor{}).ProtoReflect().Descriptor()
+	if fd := actor.Fields().ByName("ability_ids"); fd != nil {
+		t.Errorf("Actor holds ability_ids as field %d", fd.Number())
+	}
+	for _, c := range []struct {
+		msg     protoreflect.MessageDescriptor
+		numbers []protoreflect.FieldNumber
+	}{
+		{actor, []protoreflect.FieldNumber{10}},
+		{(&vttv1.Envelope{}).ProtoReflect().Descriptor(), []protoreflect.FieldNumber{36, 37}},
+	} {
+		for _, n := range c.numbers {
+			if fd := c.msg.Fields().ByNumber(n); fd != nil {
+				t.Errorf("%s field %d is %s, want it reserved", c.msg.Name(), n, fd.Name())
+			}
+			if !c.msg.ReservedRanges().Has(n) {
+				t.Errorf("%s does not reserve field %d", c.msg.Name(), n)
+			}
+		}
+		if names := c.msg.ReservedNames(); names.Len() > 0 {
+			t.Errorf("%s reserves %d names, want its numbers reserved with no name", c.msg.Name(), names.Len())
+		}
+	}
+}

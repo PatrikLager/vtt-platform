@@ -39,7 +39,6 @@ func qaUseMCPActor(id string, kind vttv1.ActorKind, abilities ...string) *vttv1.
 		Kind:       kind,
 		Attributes: map[string]int32{"brawn": 3, "grit": 1, "footing": 10},
 		Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 100}},
-		AbilityIds: abilities,
 		References: map[string]*vttv1.Reference{},
 	}
 	for _, id := range abilities {
@@ -238,7 +237,7 @@ func qaUseServedTools(t *testing.T, cs *mcpsdk.ClientSession) map[string]*mcpsdk
 	return out
 }
 
-func qaUseAbilityIdsDoc(t *testing.T, schema any) string {
+func qaUseReferencesDoc(t *testing.T, schema any) string {
 	t.Helper()
 	raw, err := json.Marshal(schema)
 	if err != nil {
@@ -261,16 +260,16 @@ func qaUseAbilityIdsDoc(t *testing.T, schema any) string {
 	if err := json.Unmarshal(raw, &s); err != nil {
 		t.Fatalf("schema decode: %v", err)
 	}
-	p, ok := s.Properties.Actor.Properties["abilityIds"]
+	p, ok := s.Properties.Actor.Properties["references"]
 	if !ok {
-		t.Fatalf("add_actor's actor has no abilityIds property: %s", raw)
+		t.Fatalf("add_actor's actor has no references property: %s", raw)
 	}
-	if p.Type != "array" || p.Items.Type != "string" {
-		t.Errorf("abilityIds is %q of %q, want array of string", p.Type, p.Items.Type)
+	if p.Type != "object" {
+		t.Errorf("references is %q, want object", p.Type)
 	}
 	for _, r := range s.Properties.Actor.Required {
-		if r == "abilityIds" {
-			t.Errorf("abilityIds is required; a sheet naming none must be accepted")
+		if r == "references" {
+			t.Errorf("references is required; a sheet holding none must be accepted")
 		}
 	}
 	return p.Description
@@ -367,8 +366,8 @@ func TestQAUseTheCommittedToolTextsAreTheServedOnes(t *testing.T) {
 			}
 		case "add_actor":
 			seen++
-			if got, want := qaUseAbilityIdsDoc(t, served[c.Name].InputSchema), qaUseAbilityIdsDoc(t, c.InputSchema); got != want {
-				t.Errorf("abilityIds served %q, committed %q", got, want)
+			if got, want := qaUseReferencesDoc(t, served[c.Name].InputSchema), qaUseReferencesDoc(t, c.InputSchema); got != want {
+				t.Errorf("references served %q, committed %q", got, want)
 			}
 		}
 	}

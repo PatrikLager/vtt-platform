@@ -59,7 +59,6 @@ func qaUseActor(id string, kind vttv1.ActorKind, abilities ...string) *vttv1.Act
 			"drink":   {Current: 0, Max: 100},
 			"stamina": {Current: 2, Max: 2},
 		},
-		AbilityIds: abilities,
 		References: abilityRefs("moves", abilities...),
 	}
 }

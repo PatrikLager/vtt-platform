@@ -64,10 +64,9 @@ func writeReferenceJSON(t *testing.T, path string, v any) {
 	}
 }
 
-func referenceAddActor(refs map[string]*vttv1.Reference, abilityIDs ...string) *vttv1.ClientCommand {
+func referenceAddActor(refs map[string]*vttv1.Reference) *vttv1.ClientCommand {
 	cmd := fitAddActor("fit", nil, nil)
 	cmd.GetAddActor().GetActor().References = refs
-	cmd.GetAddActor().GetActor().AbilityIds = abilityIDs
 	return cmd
 }
 
@@ -185,12 +184,6 @@ func TestAddActorRefusesAnEmptyReferenceIdBeforeReadingAReferenceAgainstTheRules
 	refusedWith(t, referenceRuleset(t), referenceAddActor(map[string]*vttv1.Reference{
 		"": reference("echo", "mike", "lima"), "a": reference("victor", "kilo", "")}),
 		`gateway: add_actor: actor "fit": references: must not hold an empty id`)
-}
-
-// VTT-1111 VTT-747
-func TestAddActorWithNoRulesetRefusesAnEmptyAbilityIdBeforeAnEmptyReferenceId(t *testing.T) {
-	refusedWith(t, nil, referenceAddActor(map[string]*vttv1.Reference{"": reference("echo", "mike", "")}, ""),
-		`gateway: add_actor: actor "fit": ability_ids: must not hold an empty id`)
 }
 
 // VTT-1041

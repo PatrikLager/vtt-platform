@@ -40,7 +40,7 @@ func sameExceptResources(t *testing.T, before, after *engine.State, want map[str
 
 // VTT-769 VTT-773 VTT-792
 func TestAResourceAddedGivesTheActorTheResourceAtItsValueAndChangesNothingElse(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	held := st.Actors["a1"].GetResources()
 	must(t, engine.Apply(st, resourceAdded(9, "a1", "focus", &vttv1.Resource{Current: 0, Max: 2})))
@@ -53,7 +53,7 @@ func TestAResourceAddedGivesTheActorTheResourceAtItsValueAndChangesNothingElse(t
 
 // VTT-769
 func TestAResourceAddedWithNoMaxHoldsNone(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	must(t, engine.Apply(st, resourceAdded(9, "a2", "focus", &vttv1.Resource{Current: 4})))
 	if got := st.Actors["a2"].GetResources()["focus"]; !proto.Equal(got, &vttv1.Resource{Current: 4}) {
 		t.Errorf("a2's focus is %v, want current 4 and no max", got)
@@ -62,7 +62,7 @@ func TestAResourceAddedWithNoMaxHoldsNone(t *testing.T) {
 
 // VTT-771 VTT-773 VTT-792
 func TestAResourceRemovedTakesTheResourceFromTheActorAndChangesNothingElse(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	held := st.Actors["a1"].GetResources()
 	must(t, engine.Apply(st, resourceRemoved(9, "a1", "stamina")))
@@ -74,7 +74,7 @@ func TestAResourceRemovedTakesTheResourceFromTheActorAndChangesNothingElse(t *te
 
 // VTT-769 VTT-771
 func TestAResourceRemovedThenAddedAgainHoldsTheNewValue(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	before := st.Snapshot()
 	must(t, engine.Apply(st, resourceRemoved(9, "a1", "stamina")))
 	must(t, engine.Apply(st, resourceAdded(10, "a1", "stamina", &vttv1.Resource{Current: 1, Max: 1})))
@@ -94,7 +94,7 @@ func refusedAsItWas(t *testing.T, st *engine.State, env *vttv1.Envelope, msg str
 
 // VTT-770
 func TestAResourceAddedOfAnEmptyOrOverlongNameIsRefusedFirst(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	value := &vttv1.Resource{Current: 1}
 	refusedAsItWas(t, st, resourceAdded(9, "ghost", "", nil), "engine: resource name must be 1-128 bytes, got 0")
 	long := strings.Repeat("r", 129)
@@ -104,14 +104,14 @@ func TestAResourceAddedOfAnEmptyOrOverlongNameIsRefusedFirst(t *testing.T) {
 
 // VTT-770
 func TestAResourceAddedWithNoValueIsRefusedBeforeItsActor(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	refusedAsItWas(t, st, resourceAdded(9, "a1", "focus", nil), "engine: resource_added requires a value")
 	refusedAsItWas(t, st, resourceAdded(9, "ghost", "focus", nil), "engine: resource_added requires a value")
 }
 
 // VTT-770
 func TestAResourceAddedNamingNoActorOrAHeldResourceIsRefused(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	value := &vttv1.Resource{Current: 1, Max: 1}
 	refusedAsItWas(t, st, resourceAdded(9, "ghost", "focus", value), `engine: resource_added names unknown actor "ghost"`)
 	refusedAsItWas(t, st, resourceAdded(9, "a1", "stamina", value), `engine: actor "a1" already holds resource "stamina"`)
@@ -119,7 +119,7 @@ func TestAResourceAddedNamingNoActorOrAHeldResourceIsRefused(t *testing.T) {
 
 // VTT-772
 func TestAResourceRemovedNamingNoActorOrNoHeldResourceIsRefused(t *testing.T) {
-	st := abilityTable(t)
+	st := sheetTable(t)
 	refusedAsItWas(t, st, resourceRemoved(9, "ghost", "stamina"), `engine: resource_removed names unknown actor "ghost"`)
 	refusedAsItWas(t, st, resourceRemoved(9, "a2", "stamina"), `engine: actor "a2" does not hold resource "stamina"`)
 	must(t, engine.Apply(st, resourceRemoved(9, "a1", "stamina")))

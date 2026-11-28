@@ -65,7 +65,6 @@ func TestAPlayersSetCarriesTheAbilitiesEachControlledPartyMembersSheetHoldsByRef
 		heldAbility("a1", "r1", "india"), heldAbility("a1", "r2", "golf"),
 		&vttv1.ReferenceAdded{ActorId: "a1", ReferenceId: "r3", Reference: &vttv1.Reference{EntryId: "hotel", Place: "mike"}},
 		&vttv1.ReferenceAdded{ActorId: "a1", ReferenceId: "r4", Reference: &vttv1.Reference{EntryId: "echo", Place: "mike"}},
-		&vttv1.AbilityGiven{ActorId: "a1", AbilityId: "hotel"},
 		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", References: map[string]*vttv1.Reference{
 			"z": byRefAbility("golf"), "a": byRefAbility("hotel"), "m": byRefAbility("golf")}}},
 		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
@@ -82,7 +81,7 @@ func TestAPlayersSetCarriesTheAbilitiesEachControlledPartyMembersSheetHoldsByRef
 // VTT-1106
 func TestTheSetCarriesNoAbilitiesWhenNoRulesetIsServed(t *testing.T) {
 	f := newGWFixture(t)
-	appendEvents(t, f.campaign, heldAbility("a1", "r1", "golf"), &vttv1.AbilityGiven{ActorId: "a1", AbilityId: "golf"})
+	appendEvents(t, f.campaign, heldAbility("a1", "r1", "golf"))
 	lera := f.watch(f.playerToken, 0, "")
 	lera.openWithAbilities("a1:", "a1")
 	lera.requireEntries(f, "a1's log at the opening", "a1", 0)

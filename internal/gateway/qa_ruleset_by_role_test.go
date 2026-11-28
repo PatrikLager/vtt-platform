@@ -110,7 +110,7 @@ func (q *qaReadTable) qaReadAddActor(id string, kind vttv1.ActorKind, abilityIDs
 		refs[ref] = &vttv1.Reference{EntryId: ability, Place: "powers"}
 	}
 	q.qaReadAppend(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
-		Actor: &vttv1.Actor{ActorId: id, Name: "QA " + id, Kind: kind, AbilityIds: abilityIDs, References: refs},
+		Actor: &vttv1.Actor{ActorId: id, Name: "QA " + id, Kind: kind, References: refs},
 	}}})
 }
 

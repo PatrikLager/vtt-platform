@@ -4005,8 +4005,6 @@ const EVERY_KIND: [Frame, string, string | null][] = [
   [{ noteDeleted: { key: "k" } }, 'note "k" withdrawn', null],
   [{ adventureLoaded: { adventureId: "adv" } }, "adventure adv loaded", null],
   [{ resourceChanged: { actorId: "a1", resource: "hp", delta: -1, newValue: 4 } }, "Lera hp → 4", null],
-  [{ abilityGiven: { actorId: "a1", abilityId: "slash" } }, "Lera can now use slash", null],
-  [{ abilityTaken: { actorId: "a1", abilityId: "slash" } }, "Lera can no longer use slash", null],
   [{ resourceAdded: { actorId: "a1", resource: "vigor", value: { current: 1, max: 2 } } }, "Lera now has vigor at 1", null],
   [{ resourceRemoved: { actorId: "a1", resource: "vigor" } }, "Lera no longer has vigor", null],
   [{ referenceAdded: { actorId: "a1", referenceId: "r1", reference: { entryId: "echo", place: "mike", state: "lima" } } },
@@ -4031,8 +4029,6 @@ const EVERY_KIND: [Frame, string, string | null][] = [
 /** The same kinds with no event id, as a character log's projection writes its own entries. */
 const EVERY_KIND_BARE: [Frame, string][] = [
   [{ resourceChanged: { actorId: "a1", resource: "hp", delta: -1, newValue: 3 } }, "Lera hp → 3"],
-  [{ abilityGiven: { actorId: "a1", abilityId: "slash" } }, "Lera can now use slash"],
-  [{ abilityTaken: { actorId: "a1", abilityId: "slash" } }, "Lera can no longer use slash"],
   [{ resourceAdded: { actorId: "a1", resource: "vigor", value: { current: 2, max: 2 } } }, "Lera now has vigor at 2"],
   [{ resourceRemoved: { actorId: "a1", resource: "vigor" } }, "Lera no longer has vigor"],
   [{ referenceAdded: { actorId: "a1", referenceId: "r2", reference: { entryId: "delta", place: "kilo" } } },
@@ -4058,7 +4054,7 @@ const EVERY_KIND_BARE: [Frame, string][] = [
 
 const storyLines = (r: HTMLElement) => Array.from(r.querySelectorAll(".feed .beat p"), (n) => n.textContent);
 
-// VTT-1029 VTT-810 VTT-818 VTT-871 VTT-820 VTT-984 VTT-823 VTT-446 VTT-447 VTT-985
+// VTT-1154 VTT-810 VTT-818 VTT-871 VTT-820 VTT-984 VTT-823 VTT-446 VTT-447 VTT-985
 // VTT-1030
 test("every role's Story draws what happens in the game and no mechanical entry, and the DM's and the agent's Events panel draws each", async () => {
   for (const role of ["dm", "agent", "player", "spectator"]) {
@@ -4465,7 +4461,7 @@ test("after a removal the share link opens the join form, and a page under the d
   again?.close();
 });
 
-// VTT-815 VTT-1029
+// VTT-815 VTT-1154
 test("the ruleset's properties reach the chip and the cost, and the Story draws no resource change", async () => {
   localStorage.setItem("vtt.token", "tok");
   stubMetadata({

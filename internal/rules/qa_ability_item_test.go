@@ -699,7 +699,6 @@ func qaaiWorld(x, y int32) *engine.State {
 		GridHeight: 30, OpenDoors: map[string]bool{}}
 	st.Actors["alfa"] = &vttv1.Actor{ActorId: "alfa", Name: "Alfa",
 		Attributes: map[string]int32{"brawn": 0},
-		AbilityIds: []string{"fists", "whiskey", "xray", "tango", "victor"},
 		References: map[string]*vttv1.Reference{
 			"r1": {EntryId: "echo", Place: "mike"},
 			"r2": {EntryId: "foxtrot", Place: "mike"},

@@ -62,7 +62,6 @@ type Model struct {
 	openDoors  map[string]map[[2]int32]bool
 	grants     map[string][]string
 	conditions map[string][]string
-	abilities  map[string][]string
 	resources  map[string][]string
 	references map[string][]string
 
@@ -93,7 +92,6 @@ func New() *Model {
 		openDoors:  map[string]map[[2]int32]bool{},
 		grants:     map[string][]string{},
 		conditions: map[string][]string{},
-		abilities:  map[string][]string{},
 		resources:  map[string][]string{},
 		references: map[string][]string{},
 	}
@@ -155,10 +153,6 @@ func (m *Model) env(payload any) *vttv1.Envelope {
 		e.Payload = &vttv1.Envelope_ConditionApplied{ConditionApplied: p}
 	case *vttv1.ConditionRemoved:
 		e.Payload = &vttv1.Envelope_ConditionRemoved{ConditionRemoved: p}
-	case *vttv1.AbilityGiven:
-		e.Payload = &vttv1.Envelope_AbilityGiven{AbilityGiven: p}
-	case *vttv1.AbilityTaken:
-		e.Payload = &vttv1.Envelope_AbilityTaken{AbilityTaken: p}
 	case *vttv1.ResourceAdded:
 		e.Payload = &vttv1.Envelope_ResourceAdded{ResourceAdded: p}
 	case *vttv1.ResourceRemoved:
@@ -612,7 +606,6 @@ func (m *Model) removeActor(rng *rand.Rand) Action {
 		m.actors = slices.DeleteFunc(slices.Clone(m.actors), func(a string) bool { return a == id })
 		delete(m.grants, id)
 		delete(m.conditions, id)
-		delete(m.abilities, id)
 		delete(m.resources, id)
 		delete(m.references, id)
 	}
@@ -620,68 +613,14 @@ func (m *Model) removeActor(rng *rand.Rand) Action {
 		Kind: "removeActor", MustFail: blocked, Anchors: !blocked}
 }
 
-// Draw the list refusal each fold makes, a give of an id the actor names and a
-// take of one it does not, beside the legal draw (engine.Apply).
-func (m *Model) changeAbility(rng *rand.Rand, idx int, give bool) Action {
-	if give {
-		return m.giveAbility(rng)
-	}
-	return m.takeAbility(rng, idx)
-}
-
-func (m *Model) giveAbility(rng *rand.Rand) Action {
-	actor := m.actors[rng.Intn(len(m.actors))]
-	held := m.abilities[actor]
-	duplicate := len(held) > 0 && rng.Float64() < 0.2
-	id := fmt.Sprintf("prop-ability-%d", rng.Intn(5))
-	if duplicate {
-		id = held[rng.Intn(len(held))]
-	} else if slices.Contains(held, id) {
-		duplicate = true
-	}
-	if !duplicate {
-		m.abilities[actor] = append(slices.Clone(held), id)
-	}
-	return Action{Env: m.env(&vttv1.AbilityGiven{ActorId: actor, AbilityId: id}),
-		Kind: "giveAbility", MustFail: duplicate, Anchors: !duplicate}
-}
-
-func (m *Model) takeAbility(rng *rand.Rand, idx int) Action {
-	pool := make([]string, 0, len(m.abilities))
-	for a, named := range m.abilities {
-		if len(named) > 0 {
-			pool = append(pool, a)
-		}
-	}
-	slices.Sort(pool)
-	if len(pool) == 0 {
-		pool = m.actors
-	}
-	actor := pool[rng.Intn(len(pool))]
-	held := m.abilities[actor]
-	absent := len(held) == 0 || rng.Float64() < 0.25
-	id := fmt.Sprintf("prop-ability-absent-%d", idx)
-	if !absent {
-		pick := rng.Intn(len(held))
-		id = held[pick]
-		m.abilities[actor] = slices.Delete(slices.Clone(held), pick, pick+1)
-	}
-	return Action{Env: m.env(&vttv1.AbilityTaken{ActorId: actor, AbilityId: id}),
-		Kind: "takeAbility", MustFail: absent, Anchors: !absent}
-}
-
 func (m *Model) changeSheet(rng *rand.Rand, idx int, r float64) Action {
 	if r >= 0.37 && r < 0.42 {
 		return m.drawReference(rng, idx, r)
 	}
-	switch {
-	case r < 0.46:
-		return m.changeAbility(rng, idx, r < 0.44)
-	case r < 0.47:
+	if r < 0.45 {
 		return m.addResource(rng)
-	default:
-		return m.removeResource(rng, idx)
 	}
+	return m.removeResource(rng, idx)
 }
 
 // Draw the refusal each fold makes, an addition of a resource the actor holds

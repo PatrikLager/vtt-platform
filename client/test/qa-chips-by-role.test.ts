@@ -209,7 +209,6 @@ describe("renderSpectator seam: extras.dm", () => {
       controllerId: "",
       controllerIds: [],
       kind: "creature",
-      abilityIds: [],
     } as any;
     st.Tokens["t1"] = { ID: "t1", SceneID: "sc1", ActorID: "a1", X: 1, Y: 1 };
     st.Conditions["a1"] = [

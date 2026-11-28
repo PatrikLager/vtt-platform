@@ -53,12 +53,11 @@ const PLAYER: Me = { participantId: "p-1", name: "Pat", role: "player" };
 const DM: Me = { participantId: "p-dm", name: "Dee", role: "dm" };
 const AGENT: Me = { participantId: "p-agent", name: "Agent", role: "agent" };
 
-// abilityIds name india alone: an offer read from them is the wrong one.
 function sheet(references: Record<string, Reference> = HELD, controller = PLAYER.participantId, id = "a-1"): Actor {
   return {
     actorId: id, name: "Ayla", moduleId: "", attributes: {}, resources: { tango: { current: 2, max: 2 } },
     controllerId: controller, controllerIds: [controller], kind: ActorKind.PARTY_MEMBER,
-    abilityIds: ["india"], references,
+    references,
   };
 }
 
@@ -122,7 +121,7 @@ test("an ability held by reference is offered once, or once per reference to an 
 });
 
 // VTT-1120
-test("an ability its abilityIds name, or one held only in a place not holding abilities, is not offered", () => {
+test("an ability held only in a place not holding abilities is not offered", () => {
   const elsewhere: Record<string, Reference> = {
     ...without("n-hotel"),
     "m-hotel": { entryId: "hotel", place: "mike", state: "" },

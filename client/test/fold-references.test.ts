@@ -45,7 +45,7 @@ const table: Envelope[] = [
     actorAdded: {
       actor: {
         actorId: "a1", name: "Ada", moduleId: "m", kind: "ACTOR_KIND_PARTY_MEMBER",
-        attributes: { sierra: 2 }, resources: { stamina: { current: 3, max: 5 } }, abilityIds: ["rally"],
+        attributes: { sierra: 2 }, resources: { stamina: { current: 3, max: 5 } },
         references: { "r-echo": ECHO, "r-delta": DELTA },
       },
     },

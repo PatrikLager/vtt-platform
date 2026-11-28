@@ -3,7 +3,7 @@
     "sessionStarted": { "name": "Night" } },
   { "eventId": "evt-2", "sequence": "2", "sessionId": "sess-1", "actorRole": "dm", "participantId": "p-dm",
     "actorAdded": { "actor": { "actorId": "act-lera", "name": "Lera", "kind": "ACTOR_KIND_PARTY_MEMBER",
-      "attributes": { "sierra": 3 }, "abilityIds": ["rally"],
+      "attributes": { "sierra": 3 },
       "references": {
         "r-echo": { "entryId": "echo", "place": "mike", "state": "lima" },
         "r-delta": { "entryId": "delta", "place": "kilo" } } } } },

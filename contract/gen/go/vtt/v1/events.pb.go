@@ -618,8 +618,6 @@ type Actor struct {
 	// pregenerated character waiting to be assigned, which the party is right to
 	// know about — a grant later restates the standing if it changes.
 	Kind ActorKind `protobuf:"varint,9,opt,name=kind,proto3,enum=vtt.v1.ActorKind" json:"kind,omitempty"`
-	// The ruleset's abilities this actor has, by id; SPEC-025.
-	AbilityIds []string `protobuf:"bytes,10,rep,name=ability_ids,json=abilityIds,proto3" json:"ability_ids,omitempty"`
 	// The sheet's references to catalogue entries and abilities, keyed by the
 	// reference's id; SPEC-028.
 	References    map[string]*Reference `protobuf:"bytes,11,rep,name=references,proto3" json:"references,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -718,13 +716,6 @@ func (x *Actor) GetKind() ActorKind {
 		return x.Kind
 	}
 	return ActorKind_ACTOR_KIND_UNSPECIFIED
-}
-
-func (x *Actor) GetAbilityIds() []string {
-	if x != nil {
-		return x.AbilityIds
-	}
-	return nil
 }
 
 func (x *Actor) GetReferences() map[string]*Reference {
@@ -2441,112 +2432,6 @@ func (x *WhisperAdded) GetFromActorId() string {
 	return ""
 }
 
-// AbilityGiven adds one ability to an actor's sheet (SPEC-025).
-type AbilityGiven struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ActorId       string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	AbilityId     string                 `protobuf:"bytes,2,opt,name=ability_id,json=abilityId,proto3" json:"ability_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AbilityGiven) Reset() {
-	*x = AbilityGiven{}
-	mi := &file_vtt_v1_events_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AbilityGiven) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AbilityGiven) ProtoMessage() {}
-
-func (x *AbilityGiven) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AbilityGiven.ProtoReflect.Descriptor instead.
-func (*AbilityGiven) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *AbilityGiven) GetActorId() string {
-	if x != nil {
-		return x.ActorId
-	}
-	return ""
-}
-
-func (x *AbilityGiven) GetAbilityId() string {
-	if x != nil {
-		return x.AbilityId
-	}
-	return ""
-}
-
-// AbilityTaken takes an ability off an actor's sheet (SPEC-025).
-type AbilityTaken struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ActorId       string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	AbilityId     string                 `protobuf:"bytes,2,opt,name=ability_id,json=abilityId,proto3" json:"ability_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AbilityTaken) Reset() {
-	*x = AbilityTaken{}
-	mi := &file_vtt_v1_events_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AbilityTaken) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AbilityTaken) ProtoMessage() {}
-
-func (x *AbilityTaken) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AbilityTaken.ProtoReflect.Descriptor instead.
-func (*AbilityTaken) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *AbilityTaken) GetActorId() string {
-	if x != nil {
-		return x.ActorId
-	}
-	return ""
-}
-
-func (x *AbilityTaken) GetAbilityId() string {
-	if x != nil {
-		return x.AbilityId
-	}
-	return ""
-}
-
 // ResourceAdded adds one resource to an actor's sheet (SPEC-025).
 type ResourceAdded struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2559,7 +2444,7 @@ type ResourceAdded struct {
 
 func (x *ResourceAdded) Reset() {
 	*x = ResourceAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[32]
+	mi := &file_vtt_v1_events_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2571,7 +2456,7 @@ func (x *ResourceAdded) String() string {
 func (*ResourceAdded) ProtoMessage() {}
 
 func (x *ResourceAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[32]
+	mi := &file_vtt_v1_events_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2584,7 +2469,7 @@ func (x *ResourceAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceAdded.ProtoReflect.Descriptor instead.
 func (*ResourceAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{32}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ResourceAdded) GetActorId() string {
@@ -2619,7 +2504,7 @@ type ResourceRemoved struct {
 
 func (x *ResourceRemoved) Reset() {
 	*x = ResourceRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[33]
+	mi := &file_vtt_v1_events_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2631,7 +2516,7 @@ func (x *ResourceRemoved) String() string {
 func (*ResourceRemoved) ProtoMessage() {}
 
 func (x *ResourceRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[33]
+	mi := &file_vtt_v1_events_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2644,7 +2529,7 @@ func (x *ResourceRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceRemoved.ProtoReflect.Descriptor instead.
 func (*ResourceRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{33}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ResourceRemoved) GetActorId() string {
@@ -2673,7 +2558,7 @@ type ReferenceAdded struct {
 
 func (x *ReferenceAdded) Reset() {
 	*x = ReferenceAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[34]
+	mi := &file_vtt_v1_events_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2570,7 @@ func (x *ReferenceAdded) String() string {
 func (*ReferenceAdded) ProtoMessage() {}
 
 func (x *ReferenceAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[34]
+	mi := &file_vtt_v1_events_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2583,7 @@ func (x *ReferenceAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferenceAdded.ProtoReflect.Descriptor instead.
 func (*ReferenceAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{34}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ReferenceAdded) GetActorId() string {
@@ -2733,7 +2618,7 @@ type ReferenceRemoved struct {
 
 func (x *ReferenceRemoved) Reset() {
 	*x = ReferenceRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[35]
+	mi := &file_vtt_v1_events_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2745,7 +2630,7 @@ func (x *ReferenceRemoved) String() string {
 func (*ReferenceRemoved) ProtoMessage() {}
 
 func (x *ReferenceRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[35]
+	mi := &file_vtt_v1_events_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2758,7 +2643,7 @@ func (x *ReferenceRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferenceRemoved.ProtoReflect.Descriptor instead.
 func (*ReferenceRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{35}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ReferenceRemoved) GetActorId() string {
@@ -2789,7 +2674,7 @@ type ReferenceChanged struct {
 
 func (x *ReferenceChanged) Reset() {
 	*x = ReferenceChanged{}
-	mi := &file_vtt_v1_events_proto_msgTypes[36]
+	mi := &file_vtt_v1_events_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2801,7 +2686,7 @@ func (x *ReferenceChanged) String() string {
 func (*ReferenceChanged) ProtoMessage() {}
 
 func (x *ReferenceChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[36]
+	mi := &file_vtt_v1_events_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2814,7 +2699,7 @@ func (x *ReferenceChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferenceChanged.ProtoReflect.Descriptor instead.
 func (*ReferenceChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{36}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReferenceChanged) GetActorId() string {
@@ -2858,7 +2743,7 @@ type RulesetNamed struct {
 
 func (x *RulesetNamed) Reset() {
 	*x = RulesetNamed{}
-	mi := &file_vtt_v1_events_proto_msgTypes[37]
+	mi := &file_vtt_v1_events_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2870,7 +2755,7 @@ func (x *RulesetNamed) String() string {
 func (*RulesetNamed) ProtoMessage() {}
 
 func (x *RulesetNamed) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[37]
+	mi := &file_vtt_v1_events_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2883,7 +2768,7 @@ func (x *RulesetNamed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RulesetNamed.ProtoReflect.Descriptor instead.
 func (*RulesetNamed) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{37}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RulesetNamed) GetRulesetId() string {
@@ -2919,7 +2804,7 @@ type NoteUpserted struct {
 
 func (x *NoteUpserted) Reset() {
 	*x = NoteUpserted{}
-	mi := &file_vtt_v1_events_proto_msgTypes[38]
+	mi := &file_vtt_v1_events_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2931,7 +2816,7 @@ func (x *NoteUpserted) String() string {
 func (*NoteUpserted) ProtoMessage() {}
 
 func (x *NoteUpserted) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[38]
+	mi := &file_vtt_v1_events_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2944,7 +2829,7 @@ func (x *NoteUpserted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteUpserted.ProtoReflect.Descriptor instead.
 func (*NoteUpserted) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{38}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *NoteUpserted) GetKey() string {
@@ -2984,7 +2869,7 @@ type NoteDeleted struct {
 
 func (x *NoteDeleted) Reset() {
 	*x = NoteDeleted{}
-	mi := &file_vtt_v1_events_proto_msgTypes[39]
+	mi := &file_vtt_v1_events_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2996,7 +2881,7 @@ func (x *NoteDeleted) String() string {
 func (*NoteDeleted) ProtoMessage() {}
 
 func (x *NoteDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[39]
+	mi := &file_vtt_v1_events_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3009,7 +2894,7 @@ func (x *NoteDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteDeleted.ProtoReflect.Descriptor instead.
 func (*NoteDeleted) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{39}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *NoteDeleted) GetKey() string {
@@ -3033,7 +2918,7 @@ type AdventureLoaded struct {
 
 func (x *AdventureLoaded) Reset() {
 	*x = AdventureLoaded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[40]
+	mi := &file_vtt_v1_events_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3045,7 +2930,7 @@ func (x *AdventureLoaded) String() string {
 func (*AdventureLoaded) ProtoMessage() {}
 
 func (x *AdventureLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[40]
+	mi := &file_vtt_v1_events_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3058,7 +2943,7 @@ func (x *AdventureLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdventureLoaded.ProtoReflect.Descriptor instead.
 func (*AdventureLoaded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{40}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AdventureLoaded) GetAdventureId() string {
@@ -3115,8 +3000,6 @@ type Envelope struct {
 	//	*Envelope_ActorRemoved
 	//	*Envelope_TokenDescribed
 	//	*Envelope_WhisperAdded
-	//	*Envelope_AbilityGiven
-	//	*Envelope_AbilityTaken
 	//	*Envelope_ResourceAdded
 	//	*Envelope_ResourceRemoved
 	//	*Envelope_RulesetNamed
@@ -3130,7 +3013,7 @@ type Envelope struct {
 
 func (x *Envelope) Reset() {
 	*x = Envelope{}
-	mi := &file_vtt_v1_events_proto_msgTypes[41]
+	mi := &file_vtt_v1_events_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3142,7 +3025,7 @@ func (x *Envelope) String() string {
 func (*Envelope) ProtoMessage() {}
 
 func (x *Envelope) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[41]
+	mi := &file_vtt_v1_events_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3155,7 +3038,7 @@ func (x *Envelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Envelope.ProtoReflect.Descriptor instead.
 func (*Envelope) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{41}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Envelope) GetEventId() string {
@@ -3432,24 +3315,6 @@ func (x *Envelope) GetWhisperAdded() *WhisperAdded {
 	return nil
 }
 
-func (x *Envelope) GetAbilityGiven() *AbilityGiven {
-	if x != nil {
-		if x, ok := x.Payload.(*Envelope_AbilityGiven); ok {
-			return x.AbilityGiven
-		}
-	}
-	return nil
-}
-
-func (x *Envelope) GetAbilityTaken() *AbilityTaken {
-	if x != nil {
-		if x, ok := x.Payload.(*Envelope_AbilityTaken); ok {
-			return x.AbilityTaken
-		}
-	}
-	return nil
-}
-
 func (x *Envelope) GetResourceAdded() *ResourceAdded {
 	if x != nil {
 		if x, ok := x.Payload.(*Envelope_ResourceAdded); ok {
@@ -3618,15 +3483,6 @@ type Envelope_WhisperAdded struct {
 	WhisperAdded *WhisperAdded `protobuf:"bytes,35,opt,name=whisper_added,json=whisperAdded,proto3,oneof"`
 }
 
-type Envelope_AbilityGiven struct {
-	// A sheet's ability list changes in play (SPEC-007).
-	AbilityGiven *AbilityGiven `protobuf:"bytes,36,opt,name=ability_given,json=abilityGiven,proto3,oneof"`
-}
-
-type Envelope_AbilityTaken struct {
-	AbilityTaken *AbilityTaken `protobuf:"bytes,37,opt,name=ability_taken,json=abilityTaken,proto3,oneof"`
-}
-
 type Envelope_ResourceAdded struct {
 	// A sheet's resources change in play (SPEC-007).
 	ResourceAdded *ResourceAdded `protobuf:"bytes,38,opt,name=resource_added,json=resourceAdded,proto3,oneof"`
@@ -3704,10 +3560,6 @@ func (*Envelope_TokenDescribed) isEnvelope_Payload() {}
 
 func (*Envelope_WhisperAdded) isEnvelope_Payload() {}
 
-func (*Envelope_AbilityGiven) isEnvelope_Payload() {}
-
-func (*Envelope_AbilityTaken) isEnvelope_Payload() {}
-
 func (*Envelope_ResourceAdded) isEnvelope_Payload() {}
 
 func (*Envelope_ResourceRemoved) isEnvelope_Payload() {}
@@ -3731,7 +3583,7 @@ type AbilityUsed_Roll struct {
 
 func (x *AbilityUsed_Roll) Reset() {
 	*x = AbilityUsed_Roll{}
-	mi := &file_vtt_v1_events_proto_msgTypes[47]
+	mi := &file_vtt_v1_events_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3743,7 +3595,7 @@ func (x *AbilityUsed_Roll) String() string {
 func (*AbilityUsed_Roll) ProtoMessage() {}
 
 func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[47]
+	mi := &file_vtt_v1_events_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3794,7 +3646,7 @@ type AbilityUsed_Outcome struct {
 
 func (x *AbilityUsed_Outcome) Reset() {
 	*x = AbilityUsed_Outcome{}
-	mi := &file_vtt_v1_events_proto_msgTypes[48]
+	mi := &file_vtt_v1_events_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3806,7 +3658,7 @@ func (x *AbilityUsed_Outcome) String() string {
 func (*AbilityUsed_Outcome) ProtoMessage() {}
 
 func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[48]
+	mi := &file_vtt_v1_events_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3878,7 +3730,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\aoutcome\x18\b \x01(\tR\aoutcome\"6\n" +
 	"\bResource\x12\x18\n" +
 	"\acurrent\x18\x01 \x01(\x05R\acurrent\x12\x10\n" +
-	"\x03max\x18\x02 \x01(\x05R\x03max\"\xbc\x05\n" +
+	"\x03max\x18\x02 \x01(\x05R\x03max\"\xa1\x05\n" +
 	"\x05Actor\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -3891,10 +3743,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"moduleData\x12#\n" +
 	"\rcontroller_id\x18\a \x01(\tR\fcontrollerId\x12%\n" +
 	"\x0econtroller_ids\x18\b \x03(\tR\rcontrollerIds\x12%\n" +
-	"\x04kind\x18\t \x01(\x0e2\x11.vtt.v1.ActorKindR\x04kind\x12\x1f\n" +
-	"\vability_ids\x18\n" +
-	" \x03(\tR\n" +
-	"abilityIds\x12=\n" +
+	"\x04kind\x18\t \x01(\x0e2\x11.vtt.v1.ActorKindR\x04kind\x12=\n" +
 	"\n" +
 	"references\x18\v \x03(\v2\x1d.vtt.v1.Actor.ReferencesEntryR\n" +
 	"references\x1a=\n" +
@@ -3906,7 +3755,8 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x10.vtt.v1.ResourceR\x05value:\x028\x01\x1aP\n" +
 	"\x0fReferencesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12'\n" +
-	"\x05value\x18\x02 \x01(\v2\x11.vtt.v1.ReferenceR\x05value:\x028\x01\"R\n" +
+	"\x05value\x18\x02 \x01(\v2\x11.vtt.v1.ReferenceR\x05value:\x028\x01J\x04\b\n" +
+	"\x10\v\"R\n" +
 	"\tReference\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\tR\x05place\x12\x14\n" +
@@ -4035,15 +3885,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12 \n" +
 	"\fto_actor_ids\x18\x02 \x03(\tR\n" +
 	"toActorIds\x12\"\n" +
-	"\rfrom_actor_id\x18\x03 \x01(\tR\vfromActorId\"H\n" +
-	"\fAbilityGiven\x12\x19\n" +
-	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
-	"\n" +
-	"ability_id\x18\x02 \x01(\tR\tabilityId\"H\n" +
-	"\fAbilityTaken\x12\x19\n" +
-	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
-	"\n" +
-	"ability_id\x18\x02 \x01(\tR\tabilityId\"n\n" +
+	"\rfrom_actor_id\x18\x03 \x01(\tR\vfromActorId\"n\n" +
 	"\rResourceAdded\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1a\n" +
 	"\bresource\x18\x02 \x01(\tR\bresource\x12&\n" +
@@ -4079,7 +3921,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\"H\n" +
 	"\x0fAdventureLoaded\x12!\n" +
 	"\fadventure_id\x18\x01 \x01(\tR\vadventureId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xb0\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xc2\x11\n" +
 	"\bEnvelope\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12;\n" +
@@ -4120,16 +3962,14 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\rtoken_removed\x18  \x01(\v2\x14.vtt.v1.TokenRemovedH\x00R\ftokenRemoved\x12;\n" +
 	"\ractor_removed\x18! \x01(\v2\x14.vtt.v1.ActorRemovedH\x00R\factorRemoved\x12A\n" +
 	"\x0ftoken_described\x18\" \x01(\v2\x16.vtt.v1.TokenDescribedH\x00R\x0etokenDescribed\x12;\n" +
-	"\rwhisper_added\x18# \x01(\v2\x14.vtt.v1.WhisperAddedH\x00R\fwhisperAdded\x12;\n" +
-	"\rability_given\x18$ \x01(\v2\x14.vtt.v1.AbilityGivenH\x00R\fabilityGiven\x12;\n" +
-	"\rability_taken\x18% \x01(\v2\x14.vtt.v1.AbilityTakenH\x00R\fabilityTaken\x12>\n" +
+	"\rwhisper_added\x18# \x01(\v2\x14.vtt.v1.WhisperAddedH\x00R\fwhisperAdded\x12>\n" +
 	"\x0eresource_added\x18& \x01(\v2\x15.vtt.v1.ResourceAddedH\x00R\rresourceAdded\x12D\n" +
 	"\x10resource_removed\x18' \x01(\v2\x17.vtt.v1.ResourceRemovedH\x00R\x0fresourceRemoved\x12;\n" +
 	"\rruleset_named\x18( \x01(\v2\x14.vtt.v1.RulesetNamedH\x00R\frulesetNamed\x12A\n" +
 	"\x0freference_added\x18) \x01(\v2\x16.vtt.v1.ReferenceAddedH\x00R\x0ereferenceAdded\x12G\n" +
 	"\x11reference_removed\x18* \x01(\v2\x18.vtt.v1.ReferenceRemovedH\x00R\x10referenceRemoved\x12G\n" +
 	"\x11reference_changed\x18+ \x01(\v2\x18.vtt.v1.ReferenceChangedH\x00R\x10referenceChangedB\t\n" +
-	"\apayload*^\n" +
+	"\apayloadJ\x04\b$\x10%J\x04\b%\x10&*^\n" +
 	"\tActorKind\x12\x1a\n" +
 	"\x16ACTOR_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ACTOR_KIND_PARTY_MEMBER\x10\x01\x12\x18\n" +
@@ -4152,7 +3992,7 @@ func file_vtt_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_vtt_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_vtt_v1_events_proto_goTypes = []any{
 	(ActorKind)(0),                // 0: vtt.v1.ActorKind
 	(NoteVisibility)(0),           // 1: vtt.v1.NoteVisibility
@@ -4186,54 +4026,52 @@ var file_vtt_v1_events_proto_goTypes = []any{
 	(*ConditionRemoved)(nil),      // 29: vtt.v1.ConditionRemoved
 	(*NarrationAdded)(nil),        // 30: vtt.v1.NarrationAdded
 	(*WhisperAdded)(nil),          // 31: vtt.v1.WhisperAdded
-	(*AbilityGiven)(nil),          // 32: vtt.v1.AbilityGiven
-	(*AbilityTaken)(nil),          // 33: vtt.v1.AbilityTaken
-	(*ResourceAdded)(nil),         // 34: vtt.v1.ResourceAdded
-	(*ResourceRemoved)(nil),       // 35: vtt.v1.ResourceRemoved
-	(*ReferenceAdded)(nil),        // 36: vtt.v1.ReferenceAdded
-	(*ReferenceRemoved)(nil),      // 37: vtt.v1.ReferenceRemoved
-	(*ReferenceChanged)(nil),      // 38: vtt.v1.ReferenceChanged
-	(*RulesetNamed)(nil),          // 39: vtt.v1.RulesetNamed
-	(*NoteUpserted)(nil),          // 40: vtt.v1.NoteUpserted
-	(*NoteDeleted)(nil),           // 41: vtt.v1.NoteDeleted
-	(*AdventureLoaded)(nil),       // 42: vtt.v1.AdventureLoaded
-	(*Envelope)(nil),              // 43: vtt.v1.Envelope
-	nil,                           // 44: vtt.v1.Actor.AttributesEntry
-	nil,                           // 45: vtt.v1.Actor.ResourcesEntry
-	nil,                           // 46: vtt.v1.Actor.ReferencesEntry
-	nil,                           // 47: vtt.v1.SceneCreated.TilesEntry
-	nil,                           // 48: vtt.v1.SceneSeen.TilesEntry
-	(*AbilityUsed_Roll)(nil),      // 49: vtt.v1.AbilityUsed.Roll
-	(*AbilityUsed_Outcome)(nil),   // 50: vtt.v1.AbilityUsed.Outcome
-	(*structpb.Struct)(nil),       // 51: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 52: google.protobuf.Timestamp
+	(*ResourceAdded)(nil),         // 32: vtt.v1.ResourceAdded
+	(*ResourceRemoved)(nil),       // 33: vtt.v1.ResourceRemoved
+	(*ReferenceAdded)(nil),        // 34: vtt.v1.ReferenceAdded
+	(*ReferenceRemoved)(nil),      // 35: vtt.v1.ReferenceRemoved
+	(*ReferenceChanged)(nil),      // 36: vtt.v1.ReferenceChanged
+	(*RulesetNamed)(nil),          // 37: vtt.v1.RulesetNamed
+	(*NoteUpserted)(nil),          // 38: vtt.v1.NoteUpserted
+	(*NoteDeleted)(nil),           // 39: vtt.v1.NoteDeleted
+	(*AdventureLoaded)(nil),       // 40: vtt.v1.AdventureLoaded
+	(*Envelope)(nil),              // 41: vtt.v1.Envelope
+	nil,                           // 42: vtt.v1.Actor.AttributesEntry
+	nil,                           // 43: vtt.v1.Actor.ResourcesEntry
+	nil,                           // 44: vtt.v1.Actor.ReferencesEntry
+	nil,                           // 45: vtt.v1.SceneCreated.TilesEntry
+	nil,                           // 46: vtt.v1.SceneSeen.TilesEntry
+	(*AbilityUsed_Roll)(nil),      // 47: vtt.v1.AbilityUsed.Roll
+	(*AbilityUsed_Outcome)(nil),   // 48: vtt.v1.AbilityUsed.Outcome
+	(*structpb.Struct)(nil),       // 49: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 50: google.protobuf.Timestamp
 }
 var file_vtt_v1_events_proto_depIdxs = []int32{
 	2,  // 0: vtt.v1.TokenMoved.from:type_name -> vtt.v1.GridPosition
 	2,  // 1: vtt.v1.TokenMoved.to:type_name -> vtt.v1.GridPosition
 	4,  // 2: vtt.v1.AttackRolled.rolls:type_name -> vtt.v1.DieRoll
 	5,  // 3: vtt.v1.AttackRolled.modifiers:type_name -> vtt.v1.Modifier
-	44, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
-	45, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
-	51, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
+	42, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
+	43, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
+	49, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
 	0,  // 7: vtt.v1.Actor.kind:type_name -> vtt.v1.ActorKind
-	46, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
+	44, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
 	0,  // 9: vtt.v1.ActorControlGranted.kind:type_name -> vtt.v1.ActorKind
 	2,  // 10: vtt.v1.SceneObject.at:type_name -> vtt.v1.GridPosition
-	47, // 11: vtt.v1.SceneCreated.tiles:type_name -> vtt.v1.SceneCreated.TilesEntry
+	45, // 11: vtt.v1.SceneCreated.tiles:type_name -> vtt.v1.SceneCreated.TilesEntry
 	13, // 12: vtt.v1.SceneCreated.objects:type_name -> vtt.v1.SceneObject
-	48, // 13: vtt.v1.SceneSeen.tiles:type_name -> vtt.v1.SceneSeen.TilesEntry
+	46, // 13: vtt.v1.SceneSeen.tiles:type_name -> vtt.v1.SceneSeen.TilesEntry
 	13, // 14: vtt.v1.SceneSeen.objects:type_name -> vtt.v1.SceneObject
 	2,  // 15: vtt.v1.DoorOpened.at:type_name -> vtt.v1.GridPosition
 	2,  // 16: vtt.v1.DoorClosed.at:type_name -> vtt.v1.GridPosition
 	8,  // 17: vtt.v1.ActorAdded.actor:type_name -> vtt.v1.Actor
 	2,  // 18: vtt.v1.TokenPlaced.position:type_name -> vtt.v1.GridPosition
-	49, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
-	50, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
+	47, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
+	48, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
 	7,  // 21: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
 	9,  // 22: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
 	1,  // 23: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
-	52, // 24: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
+	50, // 24: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
 	3,  // 25: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
 	6,  // 26: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
 	14, // 27: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
@@ -4246,9 +4084,9 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	28, // 34: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
 	29, // 35: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
 	30, // 36: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
-	40, // 37: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
-	41, // 38: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
-	42, // 39: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
+	38, // 37: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
+	39, // 38: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
+	40, // 39: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
 	10, // 40: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
 	11, // 41: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
 	17, // 42: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
@@ -4259,23 +4097,21 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	23, // 47: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
 	21, // 48: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
 	31, // 49: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
-	32, // 50: vtt.v1.Envelope.ability_given:type_name -> vtt.v1.AbilityGiven
-	33, // 51: vtt.v1.Envelope.ability_taken:type_name -> vtt.v1.AbilityTaken
-	34, // 52: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
-	35, // 53: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
-	39, // 54: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
-	36, // 55: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
-	37, // 56: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
-	38, // 57: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
-	7,  // 58: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
-	9,  // 59: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
-	12, // 60: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
-	12, // 61: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
-	62, // [62:62] is the sub-list for method output_type
-	62, // [62:62] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	32, // 50: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
+	33, // 51: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
+	37, // 52: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
+	34, // 53: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
+	35, // 54: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
+	36, // 55: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
+	7,  // 56: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
+	9,  // 57: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
+	12, // 58: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
+	12, // 59: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
+	60, // [60:60] is the sub-list for method output_type
+	60, // [60:60] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_events_proto_init() }
@@ -4283,7 +4119,7 @@ func file_vtt_v1_events_proto_init() {
 	if File_vtt_v1_events_proto != nil {
 		return
 	}
-	file_vtt_v1_events_proto_msgTypes[41].OneofWrappers = []any{
+	file_vtt_v1_events_proto_msgTypes[39].OneofWrappers = []any{
 		(*Envelope_TokenMoved)(nil),
 		(*Envelope_AttackRolled)(nil),
 		(*Envelope_SceneCreated)(nil),
@@ -4309,8 +4145,6 @@ func file_vtt_v1_events_proto_init() {
 		(*Envelope_ActorRemoved)(nil),
 		(*Envelope_TokenDescribed)(nil),
 		(*Envelope_WhisperAdded)(nil),
-		(*Envelope_AbilityGiven)(nil),
-		(*Envelope_AbilityTaken)(nil),
 		(*Envelope_ResourceAdded)(nil),
 		(*Envelope_ResourceRemoved)(nil),
 		(*Envelope_RulesetNamed)(nil),
@@ -4324,7 +4158,7 @@ func file_vtt_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_events_proto_rawDesc), len(file_vtt_v1_events_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   49,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

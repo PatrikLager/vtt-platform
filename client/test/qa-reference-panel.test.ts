@@ -23,7 +23,7 @@ const ref = (entryId: string, place: string, state = ""): Reference => ({ entryI
 
 const character = (actorId: string, name: string, references: Record<string, Reference>): Actor => ({
   actorId, name, moduleId: "", controllerId: "p1", controllerIds: ["p1"], kind: ActorKind.PARTY_MEMBER,
-  attributes: {}, resources: {}, abilityIds: [], references,
+  attributes: {}, resources: {}, references,
 });
 
 const world = (...actors: Actor[]): State => {

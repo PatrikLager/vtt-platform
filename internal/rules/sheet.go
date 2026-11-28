@@ -11,7 +11,7 @@ import (
 // SheetFault names a sheet's first entry that does not fit its ruleset, and why
 // (SPEC-025, VTT-1010).
 type SheetFault struct {
-	// Field holds Key: "attributes", "resources", "ability_ids" or "references".
+	// Field holds Key: "attributes", "resources" or "references".
 	Field  string
 	Key    string
 	Reason string

@@ -7,10 +7,9 @@ import (
 )
 
 // useFaultActor is ada of itemState holding refs beside her own, a nil one
-// dropping hers, and naming every ability in ability_ids, which a use must not read.
+// dropping hers.
 func useFaultActor(refs map[string]*vttv1.Reference) *vttv1.Actor {
 	ada := itemState().Actors["ada"]
-	ada.AbilityIds = []string{"golf", "hotel", "india", "juliet"}
 	for id, r := range refs {
 		ada.References[id] = r
 		if r == nil {
@@ -28,7 +27,7 @@ func TestUseFaultRefusesAnAbilityTheSheetHoldsByNoReferenceInAPlaceThatHoldsAbil
 		refs map[string]*vttv1.Reference
 		cmd  *vttv1.UseAbility
 	}{
-		{"named only in ability_ids", nil, itemUse("golf", "r-echo")},
+		{"held by no reference", nil, itemUse("golf", "r-echo")},
 		{"referenced in a place of entries", map[string]*vttv1.Reference{"r-golf": {EntryId: "golf", Place: "mike"}},
 			itemUse("golf", "r-echo")},
 		{"referenced in an undeclared place", map[string]*vttv1.Reference{"r-golf": {EntryId: "golf", Place: "oscar"}},

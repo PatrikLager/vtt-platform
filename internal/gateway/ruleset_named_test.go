@@ -108,7 +108,7 @@ func newRNCampaign(t *testing.T) *rnCampaign {
 	}})
 	mustAppend(t, c, "rn-3", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 		ActorId: "brawler", Name: "Brawler", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-		Attributes: map[string]int32{"brawn": 3, "grit": 1}, AbilityIds: []string{"fists"},
+		Attributes: map[string]int32{"brawn": 3, "grit": 1},
 		References: abilityRefs("moves", "fists"),
 	}}})
 	mustAppend(t, c, "rn-4", &vttv1.Envelope_ActorControlGranted{ActorControlGranted: &vttv1.ActorControlGranted{

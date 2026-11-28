@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -9,7 +8,6 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// abilityFitRuleset is fitRuleset holding ids and a place november.
 func abilityFitRuleset(ids ...string) *rules.Ruleset {
 	rs := fitRuleset()
 	rs.Places = []rules.Place{{Key: "november", Abilities: true}}
@@ -20,12 +18,6 @@ func abilityFitRuleset(ids ...string) *rules.Ruleset {
 	return rs
 }
 
-func abilityAddActor(id string, attributes map[string]int32, abilityIDs ...string) *vttv1.ClientCommand {
-	cmd := fitAddActor(id, attributes, nil)
-	cmd.GetAddActor().GetActor().AbilityIds = abilityIDs
-	return cmd
-}
-
 func novemberAddActor(id string, attributes map[string]int32, abilityIDs ...string) *vttv1.ClientCommand {
 	cmd := fitAddActor(id, attributes, nil)
 	refs := map[string]*vttv1.Reference{}
@@ -34,18 +26,6 @@ func novemberAddActor(id string, attributes map[string]int32, abilityIDs ...stri
 	}
 	cmd.GetAddActor().GetActor().References = refs
 	return cmd
-}
-
-// VTT-683
-func TestAddActorAppendsTheAbilityIdsItNamesInTheirOrder(t *testing.T) {
-	s, camp, dm := fitServer(t, abilityFitRuleset("fists", "rally"))
-	r := s.handleCommand(dm, abilityAddActor("fit", nil, "rally", "fists", "rally"), nil)
-	if !r.GetOk() {
-		t.Fatalf("add_actor refused abilities the ruleset holds: %s", r.GetError())
-	}
-	if got, want := camp.State().Actors["fit"].GetAbilityIds(), []string{"rally", "fists", "rally"}; !slices.Equal(got, want) {
-		t.Errorf("the appended actor names %q, want %q", got, want)
-	}
 }
 
 // VTT-1112
@@ -87,17 +67,5 @@ func TestAddActorReadsAnActorsKeysBeforeItsAbilities(t *testing.T) {
 	if !strings.Contains(r.GetError(), `attributes: references undeclared property "nope"`) ||
 		strings.Contains(r.GetError(), "missing") {
 		t.Errorf("error = %q, want the key's refusal and not the ability's", r.GetError())
-	}
-}
-
-// VTT-746
-func TestAddActorWithNoRulesetReadsNoAbilityAgainstOne(t *testing.T) {
-	s, camp, dm := fitServer(t, nil)
-	r := s.handleCommand(dm, abilityAddActor("fit", nil, "nope", "fists"), nil)
-	if !r.GetOk() {
-		t.Fatalf("add_actor with no ruleset served refused an actor for its abilities: %s", r.GetError())
-	}
-	if got := camp.State().Actors["fit"].GetAbilityIds(); !slices.Equal(got, []string{"nope", "fists"}) {
-		t.Errorf("the appended actor names %q, want [nope fists]", got)
 	}
 }

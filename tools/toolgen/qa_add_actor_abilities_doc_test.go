@@ -10,9 +10,6 @@ import (
 type qaAbProperty struct {
 	Type        string `json:"type"`
 	Description string `json:"description"`
-	Items       struct {
-		Type string `json:"type"`
-	} `json:"items"`
 }
 
 type qaAbTool struct {
@@ -26,7 +23,7 @@ type qaAbTool struct {
 	} `json:"inputSchema"`
 }
 
-func qaAbAbilityIds(t *testing.T, path string) qaAbProperty {
+func qaAbReferences(t *testing.T, path string) qaAbProperty {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -40,9 +37,9 @@ func qaAbAbilityIds(t *testing.T, path string) qaAbProperty {
 		if tool.Name != "add_actor" {
 			continue
 		}
-		p, ok := tool.InputSchema.Properties.Actor.Properties["abilityIds"]
+		p, ok := tool.InputSchema.Properties.Actor.Properties["references"]
 		if !ok {
-			t.Fatalf("%s: add_actor's actor has no abilityIds property", path)
+			t.Fatalf("%s: add_actor's actor has no references property", path)
 		}
 		return p
 	}
@@ -51,17 +48,18 @@ func qaAbAbilityIds(t *testing.T, path string) qaAbProperty {
 }
 
 // VTT-1119
-func TestQAAbAddActorSchemaDocumentsAbilityIds(t *testing.T) {
+func TestQAAbAddActorSchemaDocumentsAnAbilityHeldByReference(t *testing.T) {
 	for _, path := range []string{"../../contract/gen/tools/tools.json", "../../cmd/vtt/tools.json"} {
 		t.Run(path, func(t *testing.T) {
-			p := qaAbAbilityIds(t, path)
-			if p.Type != "array" || p.Items.Type != "string" {
-				t.Fatalf("abilityIds is %q of %q, want an array of strings", p.Type, p.Items.Type)
+			p := qaAbReferences(t, path)
+			if p.Type != "object" {
+				t.Fatalf("references is %q, want an object", p.Type)
 			}
 			d := strings.ToLower(p.Description)
-			for _, phrase := range []string{"grants nothing", "no ruleset reads its ids", "abilities its sheet holds by reference", "refuses"} {
+			for _, phrase := range []string{"holds an ability as a reference in a place that holds abilities",
+				"an ability the ruleset does not hold", "refuses"} {
 				if !strings.Contains(d, phrase) {
-					t.Errorf("abilityIds description %q does not say %q", p.Description, phrase)
+					t.Errorf("references description %q does not say %q", p.Description, phrase)
 				}
 			}
 		})

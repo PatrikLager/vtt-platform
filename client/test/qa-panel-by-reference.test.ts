@@ -72,10 +72,10 @@ function sheetRefs(...held: string[]): Record<string, Reference> {
 }
 
 function actor(id: string, name: string, controllers: string[], references: Record<string, Reference>,
-  abilityIds: string[], kind: ActorKind = ActorKind.PARTY_MEMBER): Actor {
+  kind: ActorKind = ActorKind.PARTY_MEMBER): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: { romeo: 7 }, resources: { quebec: { current: 3, max: 5 } },
-    controllerId: controllers[0] ?? "", controllerIds: [...controllers], kind, abilityIds: [...abilityIds],
+    controllerId: controllers[0] ?? "", controllerIds: [...controllers], kind,
     references,
   };
 }
@@ -95,14 +95,13 @@ function world(ada: Actor, opts: { adaToken?: boolean } = {}): State {
   st.Actors[ada.actorId] = ada;
   if (opts.adaToken !== false) st.Tokens["t-ada"] = { ID: "t-ada", SceneID: "s1", ActorID: ada.actorId, X: 5, Y: 5 };
   for (const [b, x, y, scene] of AROUND) {
-    st.Actors[`act-${b}`] = actor(`act-${b}`, `Bee ${b}`, [], {}, [], ActorKind.NON_PARTY);
+    st.Actors[`act-${b}`] = actor(`act-${b}`, `Bee ${b}`, [], {}, ActorKind.NON_PARTY);
     st.Tokens[`t-${b}`] = { ID: `t-${b}`, SceneID: scene, ActorID: `act-${b}`, X: x, Y: y };
   }
   return st;
 }
 
-const adaHolding = (held: string[], abilityIds: string[]) => actor("act-ada", "Ada", ALL, sheetRefs(...held),
-  abilityIds);
+const adaHolding = (held: string[]) => actor("act-ada", "Ada", ALL, sheetRefs(...held));
 
 interface Setup {
   st: State;
@@ -231,20 +230,20 @@ const ALL_OFFERS = [`juliet${DASH}The Delta`, `juliet${DASH}The Delta`, "hotel",
 // VTT-1120
 test("qaPBR: each window offers an itemless ability once and an item ability once per fitting reference", () => {
   for (const me of WINDOWS) {
-    const p = open({ st: world(adaHolding(["hotel", "juliet", "golf"], [])), me });
+    const p = open({ st: world(adaHolding(["hotel", "juliet", "golf"])), me });
     expect([me.role, offered(p.node())]).toEqual([me.role, ALL_OFFERS]);
     document.body.innerHTML = "";
   }
 });
 
 // VTT-1120
-test("qaPBR: the sheet's ability ids grant nothing and its references grant, in every window", () => {
+test("qaPBR: each window offers what the sheet's references grant, and nothing they do not", () => {
   for (const me of WINDOWS) {
-    const a = open({ st: world(adaHolding(["golf", "hotel"], ["juliet"])), me });
+    const a = open({ st: world(adaHolding(["golf", "hotel"])), me });
     expect([me.role, offered(a.node())]).toEqual([me.role, ["hotel", `The Golf${DASH}foxtrot`,
       `The Golf${DASH}The Echo`]]);
     document.body.innerHTML = "";
-    const b = open({ st: world(adaHolding(["juliet", "golf"], ["hotel"])), me });
+    const b = open({ st: world(adaHolding(["juliet", "golf"])), me });
     expect([me.role, offered(b.node())]).toEqual([me.role, [`juliet${DASH}The Delta`, `juliet${DASH}The Delta`,
       `The Golf${DASH}foxtrot`, `The Golf${DASH}The Echo`]]);
     document.body.innerHTML = "";
@@ -256,7 +255,7 @@ test("qaPBR: an ability held twice is offered once per item, and one the list la
   const refs = sheetRefs("golf", "hotel", "juliet");
   refs["n-golf-2"] = ref("golf", "november");
   refs["n-hotel-2"] = ref("hotel", "november");
-  const st = world(actor("act-ada", "Ada", ALL, refs, []));
+  const st = world(actor("act-ada", "Ada", ALL, refs));
   for (const me of WINDOWS) {
     const p = open({ st, me, list: [HOTEL, GOLF] });
     expect([me.role, offered(p.node())]).toEqual([me.role, ["hotel", `The Golf${DASH}foxtrot`,
@@ -275,7 +274,7 @@ const SHEET: SheetPage[] = [{
 
 // VTT-1121
 test("qaPBR: a declared sheet draws each offer in the section naming its usage, by list then reference id", () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   const layout: PanelLayout = { ...WINDOW, sheet: SHEET };
   for (const me of WINDOWS) {
     const p = open({ st, me, layout });
@@ -295,7 +294,7 @@ test("qaPBR: a declared sheet draws each offer in the section naming its usage, 
 
 // VTT-1122
 test("qaPBR: a button reads the ability's name, else its id, and through a reference an em dash and its entry", () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   const named = [{ ...JULIET, name: "The Juliet" }, { ...HOTEL, name: "The Hotel" }, GOLF];
   for (const me of WINDOWS) {
     const p = open({ st, me, list: named });
@@ -316,7 +315,7 @@ const THROUGH: [string, string][] = [["juliet", "r-beta"], ["juliet", "r-mid"], 
 
 // VTT-1123
 test("qaPBR: a target press sends one use_ability through its button's reference, as the actor, and disarms", async () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
     for (const [i, [abilityId, referenceId]] of THROUGH.entries()) {
       const s = await shots(() => {
@@ -337,7 +336,7 @@ test("qaPBR: a target press sends one use_ability through its button's reference
 
 // VTT-1123
 test("qaPBR: an itemless ability armed after an item one sends no reference", async () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
     const s = await shots(() => {
       const p = open({ st, me, ui: { selectedReferenceId: "r-zed" } });
@@ -354,8 +353,8 @@ test("qaPBR: an itemless ability armed after an item one sends no reference", as
 
 // VTT-1123
 test("qaPBR: with none selected a DM's and an agent's use goes as the first chip's actor, else as the selected", async () => {
-  const st = world(adaHolding(["golf"], []));
-  const cy = actor("act-cy", "Cy", ALL, { "n-hotel": ref("hotel", "november") }, ["golf"]);
+  const st = world(adaHolding(["golf"]));
+  const cy = actor("act-cy", "Cy", ALL, { "n-hotel": ref("hotel", "november") });
   const both = newState();
   both.Scenes = st.Scenes;
   both.Actors["act-cy"] = cy;
@@ -397,7 +396,7 @@ const REACH: string[][] = [
 
 // VTT-1125
 test("qaPBR: targets reach as far as the ability's range, or the armed reference's entry's value", async () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
     for (const [i, want] of REACH.entries()) {
       const s = await shots(() => {
@@ -412,7 +411,7 @@ test("qaPBR: targets reach as far as the ability's range, or the armed reference
 
 // VTT-1125
 test("qaPBR: no target is offered while the acting actor has no token", async () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []), { adaToken: false });
+  const st = world(adaHolding(["hotel", "juliet", "golf"]), { adaToken: false });
   for (const me of WINDOWS) {
     for (const i of [2, 4]) {
       const s = await shots(() => {
@@ -440,7 +439,7 @@ function moved(c: ClientCommand | null) {
 
 // D15 VTT-1162
 test("qaPBR: a board click with an ability armed sends nothing, and moves once a target press disarms it", async () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
     for (const i of [2, 4]) {
       const p = open({ st, me });
@@ -461,8 +460,8 @@ test("qaPBR: a board click with an ability armed sends nothing, and moves once a
 });
 
 // VTT-1162
-test("qaPBR: an ability the sheet names only in its ability ids arms nothing: no target, and a click moves", async () => {
-  const st = world(adaHolding(["golf", "hotel"], ["juliet"]));
+test("qaPBR: an ability the sheet holds by no reference arms nothing: no target, and a click moves", async () => {
+  const st = world(adaHolding(["golf", "hotel"]));
   for (const me of WINDOWS) {
     const ui = { selectedAbilityId: "juliet", selectedReferenceId: "r-mid" };
     const s = await shots(() => open({ st, me, ui }));
@@ -475,7 +474,7 @@ test("qaPBR: an ability the sheet names only in its ability ids arms nothing: no
 
 // SPEC-022, "What the browser client holds, and what it offers".
 test("qaPBR: an item ability armed through a reference that does not fit it offers no target", async () => {
-  const st = world(adaHolding(["hotel", "juliet", "golf"], []));
+  const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
     for (const r of ["r-mid", "r-kilo", "r-odd"]) {
       const s = await shots(() => open({ st, me, ui: { selectedAbilityId: "golf", selectedReferenceId: r } }));
@@ -488,7 +487,7 @@ const CONDS: ConditionDef[] = [{ id: "quebec", name: "Quebec Mark", description:
 
 // VTT-1124
 test("qaPBR: with no sheet the page is Values, Conditions, Abilities, then each place not known to hold abilities", () => {
-  const ada = adaHolding(["hotel", "juliet", "golf"], []);
+  const ada = adaHolding(["hotel", "juliet", "golf"]);
   const st = world(ada);
   st.Conditions["act-ada"] = [{ ID: "quebec", Source: "dm", AppliedSeq: 1 }];
   for (const me of WINDOWS) {
@@ -517,7 +516,7 @@ test("qaPBR: with no ruleset the page draws each place holding a reference by ke
   refs["r-zed"] = ref("echo", "mike");
   refs["r-kilo"] = ref("delta", "kilo");
   refs["r-alpha"] = ref("foxtrot", "mike");
-  const ada = actor("act-ada", "Ada", ALL, refs, ["hotel"]);
+  const ada = actor("act-ada", "Ada", ALL, refs);
   ada.attributes = { romeo: 7, quebec: 2 };
   const st = world(ada);
   st.Conditions["act-ada"] = [{ ID: "quebec", Source: "dm", AppliedSeq: 1 }];

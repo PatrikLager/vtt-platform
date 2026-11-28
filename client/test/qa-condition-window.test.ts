@@ -77,10 +77,10 @@ function opensOn(sock: FakeSocket, viewpoint: string, actors: [string, string][]
   sock.deliver({ viewpointChanged: viewpoint === "" ? {} : { actorId: viewpoint } });
 }
 
-function seedTable(sock: FakeSocket, actorId = "a1", participantId = "p", abilityIds: string[] = []) {
+function seedTable(sock: FakeSocket, actorId = "a1", participantId = "p") {
   sock.deliver(envelope(1, { sessionStarted: { name: "Night" } }));
   sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8 } }));
-  sock.deliver(envelope(3, { actorAdded: { actor: { actorId, name: "Lera", abilityIds } } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId, name: "Lera" } } }));
   sock.deliver(
     envelope(4, {
       actorControlGranted: { actorId, participantId, kind: "ACTOR_KIND_PARTY_MEMBER" },

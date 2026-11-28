@@ -198,8 +198,6 @@ export interface Actor {
    * party" without asking who holds whom.
    */
   kind: ActorKind;
-  /** The ruleset's abilities this actor has, by id; SPEC-025. */
-  abilityIds: string[];
   /** The catalogue entries this actor's sheet refers to, by reference id; SPEC-028. */
   references: Record<string, Reference>;
 }

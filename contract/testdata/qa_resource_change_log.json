@@ -1,6 +1,6 @@
 [
   {"eventId": "qa-rc-1", "sequence": "1", "sessionId": "sess-qa", "actorRole": "dm", "participantId": "p-dm", "sessionStarted": {"name": "Evening"}},
-  {"eventId": "qa-rc-2", "sequence": "2", "sessionId": "sess-qa", "actorRole": "dm", "participantId": "p-dm", "actorAdded": {"actor": {"actorId": "act-lera", "name": "Lera", "kind": "ACTOR_KIND_PARTY_MEMBER", "attributes": {"nerve": 2, "focus": 7}, "resources": {"pool": {"current": 4, "max": 6}, "grit": {"current": 1, "max": 3}}, "abilityIds": ["rally"]}}},
+  {"eventId": "qa-rc-2", "sequence": "2", "sessionId": "sess-qa", "actorRole": "dm", "participantId": "p-dm", "actorAdded": {"actor": {"actorId": "act-lera", "name": "Lera", "kind": "ACTOR_KIND_PARTY_MEMBER", "attributes": {"nerve": 2, "focus": 7}, "resources": {"pool": {"current": 4, "max": 6}, "grit": {"current": 1, "max": 3}}}}},
   {"eventId": "qa-rc-3", "sequence": "3", "sessionId": "sess-qa", "actorRole": "dm", "participantId": "p-dm", "actorAdded": {"actor": {"actorId": "act-gob", "name": "Goblin", "kind": "ACTOR_KIND_NON_PARTY", "resources": {"pool": {"current": 2, "max": 2}, "focus": {"current": 5, "max": 8}}}}},
   {"eventId": "qa-rc-4", "sequence": "4", "sessionId": "sess-qa", "actorRole": "dm", "participantId": "p-dm", "resourceAdded": {"actorId": "act-lera", "resource": "focus", "value": {"current": 3, "max": 5}}},
   {"eventId": "qa-rc-5", "sequence": "5", "sessionId": "sess-qa", "actorRole": "dm", "participantId": "p-dm", "resourceAdded": {"actorId": "act-lera", "resource": "spark", "value": {"max": 2}}},

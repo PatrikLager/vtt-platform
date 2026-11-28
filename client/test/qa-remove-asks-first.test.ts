@@ -17,7 +17,6 @@ function actor(id: string, name: string): Actor {
     controllerId: "",
     controllerIds: [],
     kind: 0,
-    abilityIds: [],
     references: {},
   } as unknown as Actor;
 }

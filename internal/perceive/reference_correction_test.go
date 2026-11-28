@@ -99,7 +99,7 @@ func TestAnUnseenCompanionIsIntroducedWithoutItsReferences(t *testing.T) {
 	}
 }
 
-// VTT-1068 VTT-1069
+// VTT-1164 VTT-1069
 func TestACompanionFirstSeenIsBroughtToItsReferencesAndThenFoldsTheirEvents(t *testing.T) {
 	tb := newSheetTable(t, referencedAlly())
 	tb.step(&vttv1.NarrationAdded{Text: "look"})
@@ -123,10 +123,9 @@ func TestACompanionFirstSeenIsBroughtToItsReferencesAndThenFoldsTheirEvents(t *t
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
-// VTT-1068 VTT-1069
-func TestReferencesChangedOutOfSightAreCorrectedAtSightInByteOrderAfterTheAbilities(t *testing.T) {
+// VTT-1164 VTT-1069
+func TestReferencesChangedOutOfSightAreCorrectedAtSightInByteOrderAfterTheConditions(t *testing.T) {
 	ally := referencedAlly()
-	ally.AbilityIds = []string{"rally"}
 	ally.References["Z"] = &vttv1.Reference{EntryId: "echo", Place: "mike", State: "oscar"}
 	ally.References["a"] = &vttv1.Reference{EntryId: "delta", Place: "kilo"}
 	tb := newSheetTable(t, ally)
@@ -137,7 +136,7 @@ func TestReferencesChangedOutOfSightAreCorrectedAtSightInByteOrderAfterTheAbilit
 		&vttv1.ReferenceAdded{ActorId: "ally", ReferenceId: "b", Reference: &vttv1.Reference{EntryId: "echo", Place: "mike", State: "lima"}},
 		&vttv1.ReferenceRemoved{ActorId: "ally", ReferenceId: "r2"},
 		&vttv1.ReferenceChanged{ActorId: "ally", ReferenceId: "r1", Place: "mike", State: "oscar"},
-		&vttv1.AbilityGiven{ActorId: "ally", AbilityId: "dodge"},
+		&vttv1.ConditionApplied{ActorId: "ally", ConditionId: "dazed"},
 		&vttv1.ReferenceRemoved{ActorId: "ally", ReferenceId: "a"},
 		&vttv1.ReferenceChanged{ActorId: "ally", ReferenceId: "Z", Place: "mike", State: "lima"},
 		&vttv1.ReferenceAdded{ActorId: "ally", ReferenceId: "A", Reference: &vttv1.Reference{EntryId: "delta", Place: "kilo"}},
@@ -152,15 +151,15 @@ func TestReferencesChangedOutOfSightAreCorrectedAtSightInByteOrderAfterTheAbilit
 	}
 	var got []string
 	for _, e := range out {
-		if g := e.GetAbilityGiven(); g != nil {
-			got = append(got, "given "+g.GetAbilityId())
+		if c := e.GetConditionApplied(); c != nil && c.GetActorId() == "ally" {
+			got = append(got, "applied "+c.GetConditionId())
 		}
 		got = append(got, referenceLines([]*vttv1.Envelope{e}, "ally")...)
 		if g := e.GetActorControlGranted(); g != nil {
 			got = append(got, "granted "+g.GetParticipantId())
 		}
 	}
-	want := []string{"given dodge", "added A delta kilo/", "changed Z mike/lima", "removed a",
+	want := []string{"applied dazed", "added A delta kilo/", "changed Z mike/lima", "removed a",
 		"added b echo mike/lima", "changed r1 mike/oscar", "removed r2", "granted p-3"}
 	if !sameStrings(got, want) {
 		t.Errorf("the ally's return sent\n%q\nwant\n%q", got, want)
@@ -168,7 +167,7 @@ func TestReferencesChangedOutOfSightAreCorrectedAtSightInByteOrderAfterTheAbilit
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
-// VTT-1068 VTT-1069
+// VTT-1164 VTT-1069
 func TestAReferenceRemovedAndAddedBackAsAnotherEntryOutOfSightIsRemovedThenAddedAtSight(t *testing.T) {
 	tb := newSheetTable(t, referencedAlly())
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
@@ -185,7 +184,7 @@ func TestAReferenceRemovedAndAddedBackAsAnotherEntryOutOfSightIsRemovedThenAdded
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
-// VTT-1068
+// VTT-1164
 func TestAReferenceMovedOutOfSightIsChangedAtSightToItsPlaceAndState(t *testing.T) {
 	for name, c := range map[string]struct {
 		change *vttv1.ReferenceChanged
@@ -209,7 +208,7 @@ func TestAReferenceMovedOutOfSightIsChangedAtSightToItsPlaceAndState(t *testing.
 	}
 }
 
-// VTT-1068 VTT-1069
+// VTT-1164 VTT-1069
 func TestReferenceChangesUndoneOutOfSightSendNothingAtSight(t *testing.T) {
 	tb := newSheetTable(t, referencedAlly())
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})

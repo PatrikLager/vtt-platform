@@ -685,7 +685,7 @@ func TestAddActorSaysWhatItRefusesInASheet(t *testing.T) {
 }
 
 // VTT-1119
-func TestAddActorSaysASheetHoldsAnAbilityAsAReferenceAndAbilityIdsGrantsNothing(t *testing.T) {
+func TestAddActorSaysASheetHoldsAnAbilityAsAReference(t *testing.T) {
 	props := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)["properties"].(map[string]any)
 	refs, _ := props["references"].(map[string]any)["description"].(string)
 	for _, want := range []string{"references to catalogue entries and abilities",
@@ -693,18 +693,6 @@ func TestAddActorSaysASheetHoldsAnAbilityAsAReferenceAndAbilityIdsGrantsNothing(
 		"or, in a place that holds abilities, an ability the ruleset does not hold"} {
 		if !strings.Contains(refs, want) {
 			t.Errorf("add_actor's references description = %q, want it to say %q", refs, want)
-		}
-	}
-	ids, _ := props["abilityIds"].(map[string]any)["description"].(string)
-	for _, want := range []string{"Optional; leave it out", "It grants nothing, and no ruleset reads its ids",
-		"an actor uses only the abilities its sheet holds by reference (references)"} {
-		if !strings.Contains(ids, want) {
-			t.Errorf("add_actor's abilityIds description = %q, want it to say %q", ids, want)
-		}
-	}
-	for _, gone := range []string{"the ruleset does not hold", "spends a resource"} {
-		if strings.Contains(ids, gone) {
-			t.Errorf("add_actor's abilityIds description = %q, still saying %q", ids, gone)
 		}
 	}
 }
@@ -748,15 +736,6 @@ func TestUseAbilitySaysAUseTheSheetDoesNotHoldByReferenceIsRefusedAndWhatItsRefe
 	if want := "within the ability's range, which for an ability whose range is its item's is the value that " +
 		"item holds"; !strings.Contains(targets, want) {
 		t.Errorf("use_ability targetIds description = %q, want it to say %q", targets, want)
-	}
-}
-
-// VTT-749
-func TestAddActorSaysAnEmptyAbilityIdRefusesTheCommand(t *testing.T) {
-	actor := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)
-	desc, _ := actor["properties"].(map[string]any)["abilityIds"].(map[string]any)["description"].(string)
-	if want := "An empty id alone refuses the whole command, with a ruleset served or none"; !strings.Contains(desc, want) {
-		t.Errorf("add_actor's abilityIds description = %q, want it to say %q", desc, want)
 	}
 }
 

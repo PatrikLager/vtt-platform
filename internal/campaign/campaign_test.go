@@ -72,10 +72,6 @@ func cenv(id string, payload any) *vttv1.Envelope {
 		e.Payload = &vttv1.Envelope_TokenHidden{TokenHidden: p}
 	case *vttv1.WhisperAdded:
 		e.Payload = &vttv1.Envelope_WhisperAdded{WhisperAdded: p}
-	case *vttv1.AbilityGiven:
-		e.Payload = &vttv1.Envelope_AbilityGiven{AbilityGiven: p}
-	case *vttv1.AbilityTaken:
-		e.Payload = &vttv1.Envelope_AbilityTaken{AbilityTaken: p}
 	case *vttv1.ResourceAdded:
 		e.Payload = &vttv1.Envelope_ResourceAdded{ResourceAdded: p}
 	case *vttv1.ResourceRemoved:

@@ -65,10 +65,6 @@ func envelope(seq int64, payload proto.Message) *vttv1.Envelope {
 		env.Payload = &vttv1.Envelope_AttackRolled{AttackRolled: p}
 	case *vttv1.AbilityUsed:
 		env.Payload = &vttv1.Envelope_AbilityUsed{AbilityUsed: p}
-	case *vttv1.AbilityGiven:
-		env.Payload = &vttv1.Envelope_AbilityGiven{AbilityGiven: p}
-	case *vttv1.AbilityTaken:
-		env.Payload = &vttv1.Envelope_AbilityTaken{AbilityTaken: p}
 	case *vttv1.ResourceAdded:
 		env.Payload = &vttv1.Envelope_ResourceAdded{ResourceAdded: p}
 	case *vttv1.ReferenceAdded:

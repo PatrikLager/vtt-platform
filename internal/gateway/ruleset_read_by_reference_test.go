@@ -41,16 +41,15 @@ func (f *gwFixture) abilitiesRead(t *testing.T, token string) []string {
 	return ids
 }
 
-// Keep a1 holding no zulu or yankee entry, naming hotel in ability_ids and in a
-// place of entries, and b1 holding hotel: the player must read golf and india
-// for their references alone.
+// Keep a1 holding no zulu or yankee entry and naming hotel in a place of
+// entries, and b1 holding hotel: the player must read golf and india for their
+// references alone.
 // VTT-1105
 func TestAPlayerReadsTheAbilitiesTheirSheetsHoldByReferenceWhetherOrNotTheirItemIsThere(t *testing.T) {
 	f := byRefTable(t, map[string]*vttv1.Reference{
 		"r-golf": byRefAbility("golf"), "r-india": byRefAbility("india"),
 		"r-misplaced": {EntryId: "hotel", Place: "mike"},
 	}, true,
-		&vttv1.AbilityGiven{ActorId: "a1", AbilityId: "hotel"},
 		heldAbility("b1", "r-hotel", "hotel"))
 	want := []string{"golf", "india"}
 	if got := f.abilitiesRead(t, f.playerToken); !slices.Equal(got, want) {

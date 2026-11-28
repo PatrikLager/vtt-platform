@@ -6,10 +6,10 @@ import (
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 )
 
-// VTT-778
+// VTT-1163
 func TestWithNoRulesetACampaignWhoseActorsBreakTheSpendRuleIsServed(t *testing.T) {
 	dir := writeFitCampaign(t,
-		&vttv1.Actor{ActorId: "swinger", AbilityIds: []string{"chair-swing"}},
+		&vttv1.Actor{ActorId: "swinger", References: moves("chair-swing")},
 		&vttv1.Actor{ActorId: "hoarder", Resources: map[string]*vttv1.Resource{"stamina": {Current: 1}}},
 	)
 	_, closeFn, err := composeServer(dir, "127.0.0.1:0", "", "")

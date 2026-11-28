@@ -594,7 +594,7 @@ describe("qa sheet news: a player's window", () => {
     await settle();
     expect(toast(root)).toBe("Alda can now use Parry."); // VTT-733
     expect(offersAbility(root, "Parry")).toBe(true); // VTT-1120
-    expect(storyText(root)).not.toContain("can now use"); // VTT-1029
+    expect(storyText(root)).not.toContain("can now use"); // VTT-1154
 
     // A take: the answer no longer lists the taken ability; the window still
     // names it by what an earlier answer called it (VTT-734).
@@ -613,7 +613,7 @@ describe("qa sheet news: a player's window", () => {
     expect(toast(root)).toBe("Alda can no longer use Slash."); // VTT-733, VTT-734
     expect(offersAbility(root, "Slash")).toBe(false); // VTT-1120
     expect(offersAbility(root, "Parry")).toBe(true);
-    expect(storyText(root)).not.toContain("can no longer use"); // VTT-1029
+    expect(storyText(root)).not.toContain("can no longer use"); // VTT-1154
 
     // A give of an id no answer ever named, whose read fails: shown after the
     // failure, by its id.
@@ -626,7 +626,7 @@ describe("qa sheet news: a player's window", () => {
     server.fail(server.held.length - 1);
     await settle();
     expect(toast(root)).toBe("Alda can now use mystery."); // VTT-733, VTT-734
-    expect(storyText(root)).not.toContain("mystery"); // VTT-1029
+    expect(storyText(root)).not.toContain("mystery"); // VTT-1154
 
     // Two actors at once, one with a give and a take: per actor in the set's
     // order, the newest display name any answer gave.
@@ -650,7 +650,7 @@ describe("qa sheet news: a player's window", () => {
     expect(toast(root)).toBe(
       "Alda can now use Fang and Hook. Alda can no longer use Dodge Roll. Bram can now use Mend.",
     );
-    expect(storyText(root)).not.toContain("Dodge Roll"); // VTT-1029
+    expect(storyText(root)).not.toContain("Dodge Roll"); // VTT-1154
     expect(offersAbility(root, "Fang")).toBe(true);
     expect(offersAbility(root, "Dodge Roll")).toBe(false);
   });
@@ -674,7 +674,7 @@ describe("qa sheet news: a player's window", () => {
     expect(server.rulesetReads()).toBe(reads);
     expect(toast(root)).toBeNull();
     // A take and a give back of one id between two judgments reorders the
-    // list (VTT-715): no id is gained or lost, so nothing more is told.
+    // list: no id is gained or lost, so nothing more is told.
     ws.frame(setFrame(false, ["a1", "Alda the Bold", ["slash", "dodge"]]));
     ws.frame(given(3n, "a1", "dodge"));
     await settle();

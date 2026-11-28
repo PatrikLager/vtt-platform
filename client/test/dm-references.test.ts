@@ -30,7 +30,7 @@ function stateWith(actors: Record<string, { name: string; references?: Record<st
   for (const [actorId, a] of Object.entries(actors)) {
     st.Actors[actorId] = {
       actorId, name: a.name, moduleId: "", attributes: {}, resources: {},
-      controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: a.references ?? {},
+      controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references: a.references ?? {},
     };
   }
   return st;

@@ -397,7 +397,7 @@ func TestARemovalOutOfSightIsNotReported(t *testing.T) {
 	}
 }
 
-// VTT-252 VTT-783
+// VTT-252 VTT-1151
 func TestAnIdReusedAfterAnUnseenRemovalFoldsAgain(t *testing.T) {
 	frames := runTestimony(t, player(), testimonyLog(
 		rogueLeaves,

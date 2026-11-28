@@ -169,8 +169,7 @@ func (pr *Projection) recall(shown, st *engine.State) {
 	for id, a := range shown.Actors {
 		pr.actors[id] = true
 		pr.belief[id] = beliefOf(a, shown.Conditions[id])
-		// Mark gone only an actor matching neither the world's as its held kind shows
-		// it nor unseenAs: the world added it again as another (VTT-783, VTT-784).
+		// Mark gone only an actor the world added again as another (VTT-1151, VTT-1152).
 		if w, ok := st.Actors[id]; ok {
 			if !sameIncarnation(a, shownWith(w, engine.IsPartyMember(a))) && !sameIncarnation(a, unseenAs(w)) {
 				pr.gone[id] = true
@@ -198,8 +197,7 @@ func trueKeys(m map[string]bool) map[string]bool {
 	return out
 }
 
-// sameIncarnation reports whether a and b agree on every field only
-// ActorAdded writes, so that one may stand for the other (VTT-783).
+// VTT-1151
 func sameIncarnation(a, b *vttv1.Actor) bool {
 	if a.GetName() != b.GetName() || a.GetModuleId() != b.GetModuleId() ||
 		!proto.Equal(a.GetModuleData(), b.GetModuleData()) ||
@@ -217,8 +215,7 @@ func sameIncarnation(a, b *vttv1.Actor) bool {
 func kindMovesList(a, w *vttv1.Actor) bool {
 	shown := shownAs(w)
 	return engine.IsPartyMember(a) != engine.IsPartyMember(w) &&
-		len(a.GetAbilityIds())+len(shown.GetAbilityIds())+len(a.GetResources())+len(shown.GetResources())+
-			len(a.GetReferences())+len(shown.GetReferences()) > 0
+		len(a.GetResources())+len(shown.GetResources())+len(a.GetReferences())+len(shown.GetReferences()) > 0
 }
 
 // shownAs is what a log may hold of a once seen: a party member whole,
@@ -600,7 +597,7 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 		return passIf(saw(p.ActorControlRevoked.GetActorId()))
 
 	// Forward only a party member's: a log is written no creature's sheet (SPEC-016).
-	case *vttv1.Envelope_ResourceChanged, *vttv1.Envelope_AbilityGiven, *vttv1.Envelope_AbilityTaken,
+	case *vttv1.Envelope_ResourceChanged,
 		*vttv1.Envelope_ResourceAdded, *vttv1.Envelope_ResourceRemoved,
 		*vttv1.Envelope_ReferenceAdded, *vttv1.Envelope_ReferenceRemoved,
 		*vttv1.Envelope_ReferenceChanged:
@@ -624,12 +621,6 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 }
 
 func sheetActor(env *vttv1.Envelope) string {
-	if g := env.GetAbilityGiven(); g != nil {
-		return g.GetActorId()
-	}
-	if tk := env.GetAbilityTaken(); tk != nil {
-		return tk.GetActorId()
-	}
 	if ra := env.GetResourceAdded(); ra != nil {
 		return ra.GetActorId()
 	}
@@ -863,13 +854,9 @@ func (pr *Projection) withdraw(id string, seq int64) *vttv1.Envelope {
 		Payload: &vttv1.Envelope_ActorRemoved{ActorRemoved: &vttv1.ActorRemoved{ActorId: id}}}
 }
 
-// actorBelief is what the viewer's fold holds of an actor that an event can
-// change: its resources, its conditions, its ability ids, its references, its
-// controllers and its kind (SPEC-016).
 type actorBelief struct {
 	resources   map[string]heldResource
 	conditions  []string
-	abilities   []string
 	references  map[string]heldReference
 	controllers []string
 	kind        vttv1.ActorKind
@@ -893,7 +880,6 @@ func beliefOf(a *vttv1.Actor, conditions []engine.ActorCondition) actorBelief {
 	for _, c := range conditions {
 		b.conditions = append(b.conditions, c.ID)
 	}
-	b.abilities = append(b.abilities, a.GetAbilityIds()...)
 	for id, r := range a.GetReferences() {
 		b.references[id] = heldAs(r)
 	}
@@ -944,26 +930,6 @@ func statusFrames(id string, seq int64, b actorBelief, a *vttv1.Actor, condition
 		if !believed[c.ID] {
 			frame(&vttv1.Envelope{Payload: &vttv1.Envelope_ConditionApplied{ConditionApplied: &vttv1.ConditionApplied{
 				ActorId: id, ConditionId: c.ID}}})
-		}
-	}
-
-	sheet := map[string]bool{}
-	for _, ab := range a.GetAbilityIds() {
-		sheet[ab] = true
-	}
-	listed := map[string]bool{}
-	for _, ab := range b.abilities {
-		if !sheet[ab] && !listed[ab] {
-			frame(&vttv1.Envelope{Payload: &vttv1.Envelope_AbilityTaken{AbilityTaken: &vttv1.AbilityTaken{
-				ActorId: id, AbilityId: ab}}})
-		}
-		listed[ab] = true
-	}
-	for _, ab := range a.GetAbilityIds() {
-		if !listed[ab] {
-			frame(&vttv1.Envelope{Payload: &vttv1.Envelope_AbilityGiven{AbilityGiven: &vttv1.AbilityGiven{
-				ActorId: id, AbilityId: ab}}})
-			listed[ab] = true
 		}
 	}
 
@@ -1052,7 +1018,7 @@ func resourceFrames(id string, b actorBelief, a *vttv1.Actor) []*vttv1.Envelope 
 }
 
 // referenceFrames are the frames, in byte order of the ids, that bring the
-// references of belief b to actor a's (VTT-1068).
+// references of belief b to actor a's (VTT-1164).
 func referenceFrames(id string, b actorBelief, a *vttv1.Actor) []*vttv1.Envelope {
 	var out []*vttv1.Envelope
 	ids := map[string]bool{}

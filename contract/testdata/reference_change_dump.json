@@ -21,9 +21,6 @@
         "sierra": 3
       },
       "kind": 1,
-      "ability_ids": [
-        "rally"
-      ],
       "references": {
         "10": {
           "entry_id": "echo",

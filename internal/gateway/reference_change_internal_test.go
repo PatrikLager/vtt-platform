@@ -455,3 +455,16 @@ func TestAPlayerOrASpectatorIsRefusedEveryReferenceCommandAndAppendsNothing(t *t
 		}
 	}
 }
+
+func appendedAt(t *testing.T, camp *campaign.Campaign, seq int64) *vttv1.Envelope {
+	t.Helper()
+	events, unsubscribe, head, err := camp.Subscribe(seq-1, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unsubscribe()
+	if head != seq {
+		t.Fatalf("the log's head is %d, want %d: the command appended other than one event", head, seq)
+	}
+	return <-events
+}

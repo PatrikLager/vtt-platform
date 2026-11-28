@@ -141,7 +141,7 @@ func TestAnActorFileHoldingAbilityIdsIsRefusedAsAnUnknownField(t *testing.T) {
 }
 
 // VTT-1042
-func TestCompileGivesAnActorHoldingAbilitiesByReferenceNoAbilityIds(t *testing.T) {
+func TestCompileGivesAnActorHoldingAbilitiesByReferenceThoseReferences(t *testing.T) {
 	dir, _ := braceGuardHolding(t, braceGuardFits, true, holdsIndia, ``)
 	adv, err := adventure.Load(dir, abilityReferenceRuleset(t))
 	if err != nil {
@@ -155,9 +155,6 @@ func TestCompileGivesAnActorHoldingAbilitiesByReferenceNoAbilityIds(t *testing.T
 		a := e.GetActorAdded().GetActor()
 		if a == nil {
 			continue
-		}
-		if ids := a.GetAbilityIds(); len(ids) != 0 {
-			t.Errorf("%s's ActorAdded names ability ids %q, want none", a.GetActorId(), ids)
 		}
 		if a.GetActorId() == "brace-guard" && a.GetReferences()["r-india"].GetEntryId() != "india" {
 			t.Errorf("brace-guard's ActorAdded holds %v, want r-india naming india", a.GetReferences())

@@ -39,11 +39,7 @@ func TestACampaignWhoseActorsHoldByReferenceAbilitiesBreakingTheSpendRuleIsNotSe
 		&vttv1.Actor{ActorId: "swinger", References: moves("fists", "chair-swing")},
 		&vttv1.Actor{ActorId: "fit", References: moves("chair-swing"), Resources: stamina()},
 		&vttv1.Actor{ActorId: "hoarder", References: moves("fists"), Resources: stamina()},
-		&vttv1.Actor{ActorId: "lister", AbilityIds: []string{"chair-swing"}, Resources: stamina()},
 	))
-	if !strings.Contains(msg, `actor "lister": resources: holds resource "stamina", which no ability the sheet holds spends`) {
-		t.Errorf("error = %q, want lister's orphan: an ability named only in ability_ids spends nothing", msg)
-	}
 	hoarder := strings.Index(msg, `actor "hoarder": resources: holds resource "stamina", which no ability the sheet holds spends`)
 	swinger := strings.Index(msg, `actor "swinger": references: reference "r-chair-swing" names ability "chair-swing", `+
 		`which spends resource "stamina" the sheet does not hold`)

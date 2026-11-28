@@ -32,7 +32,6 @@ type qaAbTable struct {
 type qaAbConn struct {
 	t      *testing.T
 	frames chan *vttv1.ServerFrame
-	events map[int64]*vttv1.Envelope
 	conn   *websocket.Conn
 }
 
@@ -89,7 +88,7 @@ func (tb *qaAbTable) dial(t *testing.T, token string) *qaAbConn {
 		t.Fatalf("dial: %v", err)
 	}
 	conn.SetReadLimit(1 << 22)
-	qc := &qaAbConn{t: t, frames: make(chan *vttv1.ServerFrame, 256), events: map[int64]*vttv1.Envelope{}, conn: conn}
+	qc := &qaAbConn{t: t, frames: make(chan *vttv1.ServerFrame, 256), conn: conn}
 	go func() {
 		defer close(qc.frames)
 		for {
@@ -114,9 +113,6 @@ func (qc *qaAbConn) next() *vttv1.ServerFrame {
 	case f, ok := <-qc.frames:
 		if !ok {
 			qc.t.Fatal("connection closed while waiting for a frame")
-		}
-		if ev := f.GetEvent(); ev != nil {
-			qc.events[ev.GetSequence()] = ev
 		}
 		return f
 	case <-time.After(10 * time.Second):
@@ -145,16 +141,6 @@ func (qc *qaAbConn) addActor(actor *vttv1.Actor) *vttv1.CommandResult {
 	}
 }
 
-func (qc *qaAbConn) event(seq int64) *vttv1.Envelope {
-	qc.t.Helper()
-	for {
-		if ev, ok := qc.events[seq]; ok {
-			return ev
-		}
-		qc.next()
-	}
-}
-
 func qaAbPC(id string, abilities ...string) *vttv1.Actor {
 	a := &vttv1.Actor{
 		ActorId:    id,
@@ -162,7 +148,6 @@ func qaAbPC(id string, abilities ...string) *vttv1.Actor {
 		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 		Attributes: map[string]int32{"brawn": 2, "grit": 1},
 		Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 4}},
-		AbilityIds: abilities,
 		References: abilityRefs("moves", abilities...),
 	}
 	if slices.Contains(abilities, "chair-swing") {
@@ -185,25 +170,6 @@ func qaAbMustAccept(t *testing.T, qc *qaAbConn, actor *vttv1.Actor) int64 {
 	return r.GetSequence()
 }
 
-func qaAbWantAppended(t *testing.T, tb *qaAbTable, qc *qaAbConn, seq int64, id string, want []string) {
-	t.Helper()
-	ev := qc.event(seq)
-	added := ev.GetActorAdded()
-	if added == nil || added.GetActor().GetActorId() != id {
-		t.Fatalf("event %d = %v, want ActorAdded for %q", seq, ev, id)
-	}
-	if got := added.GetActor().GetAbilityIds(); !slices.Equal(got, want) {
-		t.Fatalf("appended ActorAdded ability_ids = %q, want %q", got, want)
-	}
-	folded := tb.c.State().Actors[id]
-	if folded == nil {
-		t.Fatalf("fold holds no actor %q", id)
-	}
-	if got := folded.GetAbilityIds(); !slices.Equal(got, want) {
-		t.Fatalf("folded actor ability_ids = %q, want %q", got, want)
-	}
-}
-
 func qaAbWantNothingAppended(t *testing.T, tb *qaAbTable, qc *qaAbConn, before int64, refusedID, probeID string) {
 	t.Helper()
 	if refusedID != "" {
@@ -215,29 +181,6 @@ func qaAbWantNothingAppended(t *testing.T, tb *qaAbTable, qc *qaAbConn, before i
 	if after != before+1 {
 		t.Fatalf("probe after the refusal got sequence %d, want %d: the refusal appended", after, before+1)
 	}
-}
-
-// VTT-683
-func TestQAAbAnAcceptedAddActorAppendsItsAbilityIdsInTheirOrder(t *testing.T) {
-	tb := qaAbNewTable(t, qaAbTavern(t))
-	for _, who := range []struct{ name, token string }{{"dm", tb.dm}, {"agent", tb.agent}} {
-		t.Run(who.name, func(t *testing.T) {
-			qc := tb.dial(t, who.token)
-			want := []string{"sober-up", "fists", "splash-of-water", "chair-swing"}
-			id := "qa-ordered-" + who.name
-			seq := qaAbMustAccept(t, qc, qaAbPC(id, want...))
-			qaAbWantAppended(t, tb, qc, seq, id, want)
-		})
-	}
-}
-
-// VTT-683
-func TestQAAbARepeatedHeldIdIsAcceptedAndAppendedAsSent(t *testing.T) {
-	tb := qaAbNewTable(t, qaAbTavern(t))
-	qc := tb.dial(t, tb.dm)
-	want := []string{"fists", "chair-swing", "fists"}
-	seq := qaAbMustAccept(t, qc, qaAbPC("qa-repeat", want...))
-	qaAbWantAppended(t, tb, qc, seq, "qa-repeat", want)
 }
 
 // VTT-1112
@@ -334,24 +277,8 @@ func TestQAAbAnActorWithNoIdIsNotReadForItsAbilities(t *testing.T) {
 		t.Fatal("add_actor with no id was accepted")
 	}
 	t.Logf("refusal: %s", r.GetError())
-	if strings.Contains(r.GetError(), "ability_ids") || strings.Contains(r.GetError(), "does not hold") {
+	if strings.Contains(r.GetError(), "does not hold") {
 		t.Fatalf("refusal of an actor with no id = %q, want it not read for its abilities", r.GetError())
 	}
 	qaAbWantNothingAppended(t, tb, qc, before, "", "qa-noid-probe")
-}
-
-// VTT-746
-func TestQAAbWithNoRulesetServedNoNonEmptyAbilityIdIsRefused(t *testing.T) {
-	tb := qaAbNewTable(t, nil)
-	for _, who := range []struct{ name, token string }{{"dm", tb.dm}, {"agent", tb.agent}} {
-		t.Run(who.name, func(t *testing.T) {
-			qc := tb.dial(t, who.token)
-			want := []string{"zz-unheld", "fists", "Zed-unheld", "zz-unheld"}
-			id := "qa-free-" + who.name
-			a := qaAbPC(id, want...)
-			a.Attributes["qa-undeclared"] = 7
-			seq := qaAbMustAccept(t, qc, a)
-			qaAbWantAppended(t, tb, qc, seq, id, want)
-		})
-	}
 }

@@ -13,12 +13,11 @@ const SPLASH: Ability = { id: "splash-of-water", name: "Splash of Water", range:
 const SOBER: Ability = { id: "sober-up", name: "Sober Up", range: 0, maxTargets: 1, usage: { kind: "atWill" } };
 const LIST = [FISTS, SOBER, SPLASH];
 
-// Its abilityIds name what it does not hold, so an offer read from them is wrong.
 function sheet(controller: string, holds: string[]): Actor {
   return {
     actorId: "act-mara", name: "Mara", moduleId: "", attributes: {}, resources: {},
     controllerId: controller, controllerIds: [controller], kind: ActorKind.PARTY_MEMBER,
-    abilityIds: LIST.map((a) => a.id).filter((id) => !holds.includes(id)), references: abilityRefs(...holds),
+    references: abilityRefs(...holds),
   };
 }
 

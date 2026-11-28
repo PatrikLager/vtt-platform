@@ -133,7 +133,6 @@ func newRulesetFixtureServing(t *testing.T, rs *rules.Ruleset) *rulesetFixture {
 		Actor: &vttv1.Actor{
 			ActorId: "brawler", Name: "Brawler",
 			Attributes: map[string]int32{"brawn": 3, "grit": 1},
-			AbilityIds: []string{"fists"},
 			References: abilityRefs("moves", "fists"),
 		},
 	}})
@@ -404,7 +403,7 @@ func TestAThresholdRefusalReachesTheIssuerWithoutItsExpression(t *testing.T) {
 	}})
 	mustAppend(t, c, "th-3", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 		ActorId: "a", Name: "A", Resources: map[string]*vttv1.Resource{"pool_a": {Current: 5, Max: 10}},
-		AbilityIds: []string{"guard-stance"}, References: abilityRefs("november", "guard-stance"),
+		References: abilityRefs("november", "guard-stance"),
 	}}})
 	mustAppend(t, c, "th-4", &vttv1.Envelope_TokenPlaced{TokenPlaced: &vttv1.TokenPlaced{
 		TokenId: "ta", SceneId: "s1", ActorId: "a", Position: &vttv1.GridPosition{X: 0, Y: 0},

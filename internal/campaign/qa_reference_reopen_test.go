@@ -310,7 +310,7 @@ func TestQARCACampaignReopenedAfterReferenceChangesResumesEveryLog(t *testing.T)
 	}
 }
 
-// VTT-1068, VTT-1069, VTT-1036.
+// VTT-1164, VTT-1069, VTT-1036.
 func TestQARCAfterAReopenAPartyMemberComingIntoSightIsCorrected(t *testing.T) {
 	k := qarcTable(t)
 	k.append(qarcRefAdded("d", "r2", "echo/kilo/lima"))
@@ -365,7 +365,7 @@ func (h *qarcErrors) WithAttrs([]slog.Attr) slog.Handler { return h }
 
 func (h *qarcErrors) WithGroup(string) slog.Handler { return h }
 
-// VTT-1068, VTT-1035, VTT-1036, VTT-320.
+// VTT-1164, VTT-1035, VTT-1036, VTT-320.
 func TestQARCGeneratedWalksKeepEveryLogAtTheWorldsReferences(t *testing.T) {
 	errs := &qarcErrors{}
 	prev := slog.Default()

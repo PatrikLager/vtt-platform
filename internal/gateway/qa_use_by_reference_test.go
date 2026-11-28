@@ -382,7 +382,7 @@ func quRef(entry, place, state string) *vttv1.Reference {
 	return &vttv1.Reference{EntryId: entry, Place: place, State: state}
 }
 
-func quActor(id string, kind vttv1.ActorKind, abilityIDs []string,
+func quActor(id string, kind vttv1.ActorKind,
 	refs map[string]*vttv1.Reference, res map[string]*vttv1.Resource) *vttv1.Actor {
 	if res == nil {
 		res = map[string]*vttv1.Resource{}
@@ -390,12 +390,12 @@ func quActor(id string, kind vttv1.ActorKind, abilityIDs []string,
 	if _, ok := res["pool"]; !ok {
 		res["pool"] = &vttv1.Resource{Current: 40, Max: 50}
 	}
-	return &vttv1.Actor{ActorId: id, Name: id, Kind: kind, AbilityIds: abilityIDs,
+	return &vttv1.Actor{ActorId: id, Name: id, Kind: kind,
 		References: refs, Resources: res}
 }
 
-func quPartyMember(id string, abilityIDs []string, refs map[string]*vttv1.Reference) *vttv1.Actor {
-	return quActor(id, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, abilityIDs, refs, nil)
+func quPartyMember(id string, refs map[string]*vttv1.Reference) *vttv1.Actor {
+	return quActor(id, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, refs, nil)
 }
 
 func quAddActor(a *vttv1.Actor) *vttv1.ClientCommand {
@@ -512,12 +512,12 @@ func quUsed(t *testing.T, tb *quTable, q *quConn, cmd *vttv1.ClientCommand, acto
 // VTT-1103.
 func TestQAURUseOfAnAbilityHeldByNoReferenceIsRefusedForEveryRole(t *testing.T) {
 	f := quSetUp(t, nil, []*vttv1.Actor{
-		quPartyMember("ac-alpha", []string{"ab-kappa", "ab-rho"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-alpha", map[string]*vttv1.Reference{
 			"r-n1": quRef("ab-lambda", "november", ""),
 			"r-n2": quRef("ab-papa", "november", ""),
 			"r-m1": quRef("echo", "mike", ""),
 		}),
-		quPartyMember("ac-bravo", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-bravo", map[string]*vttv1.Reference{
 			"r-n1": quRef("ab-kappa", "november", ""),
 			"r-n2": quRef("ab-rho", "november", ""),
 		}),
@@ -553,7 +553,7 @@ func TestQAURUseOfAnAbilityHeldByNoReferenceIsRefusedForEveryRole(t *testing.T) 
 // VTT-1103: a reference holds an ability only in a place that holds abilities.
 func TestQAURAReferenceOutsideAPlaceHoldingAbilitiesHoldsNoAbility(t *testing.T) {
 	f := quSetUp(t, []*vttv1.Actor{
-		quPartyMember("ac-india", []string{"ab-kappa", "ab-mu"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-india", map[string]*vttv1.Reference{
 			"q-1": quRef("ab-kappa", "mike", ""),
 			"q-2": quRef("ab-mu", "nowhere", ""),
 			"q-3": quRef("ab-lambda", "november", ""),
@@ -570,7 +570,7 @@ func TestQAURAReferenceOutsideAPlaceHoldingAbilitiesHoldsNoAbility(t *testing.T)
 // VTT-1104, VTT-1090.
 func TestQAURAnItemAbilityResolvesThroughEachFittingReference(t *testing.T) {
 	f := quSetUp(t, nil, []*vttv1.Actor{
-		quPartyMember("ac-alpha", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-alpha", map[string]*vttv1.Reference{
 			"n-p": quRef("ab-papa", "november", ""),
 		}),
 	}, nil)
@@ -601,18 +601,18 @@ func TestQAURAnItemAbilityResolvesThroughEachFittingReference(t *testing.T) {
 // VTT-1105, SPEC-012.
 func TestQAURAPlayerReadsTheAbilitiesTheirSheetsHoldByReference(t *testing.T) {
 	f := quSetUp(t, []*vttv1.Actor{
-		quPartyMember("ac-india", []string{"ab-rho"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-india", map[string]*vttv1.Reference{
 			"q-1": quRef("ab-sigma", "mike", ""),
 			"q-3": quRef("ab-mu", "november", ""),
 			"q-4": quRef("ab-ghost", "november", ""),
 		}),
 	}, []*vttv1.Actor{
-		quPartyMember("ac-alpha", []string{"ab-kappa"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-alpha", map[string]*vttv1.Reference{
 			"n-1": quRef("ab-lambda", "november", ""),
 			"n-2": quRef("ab-papa", "november", ""),
 			"m-1": quRef("delta", "mike", ""),
 		}),
-		quPartyMember("ac-bravo", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-bravo", map[string]*vttv1.Reference{
 			"n-1": quRef("ab-rho", "november", ""),
 		}),
 	}, []string{"ac-alpha", "ac-india"})
@@ -650,7 +650,7 @@ func quSameIDs(t *testing.T, who string, got []string, want ...string) {
 // SPEC-012: an ability's item and a place that holds abilities.
 func TestQAURTheReadSurfaceAnswersAnItemAndAPlaceHoldingAbilitiesToEveryRole(t *testing.T) {
 	f := quSetUp(t, nil, []*vttv1.Actor{
-		quPartyMember("ac-alpha", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-alpha", map[string]*vttv1.Reference{
 			"n-1": quRef("ab-lambda", "november", ""),
 			"n-2": quRef("ab-papa", "november", ""),
 		}),
@@ -712,24 +712,24 @@ func TestQAURTheReadSurfaceAnswersAnItemAndAPlaceHoldingAbilitiesToEveryRole(t *
 // VTT-1106.
 func TestQAURTheWatchableSetCarriesTheAbilitiesHeldByReference(t *testing.T) {
 	f := quSetUp(t, []*vttv1.Actor{
-		quPartyMember("ac-india", []string{"ab-mu"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-india", map[string]*vttv1.Reference{
 			"q-1": quRef("ab-kappa", "mike", ""),
 			"q-3": quRef("ab-lambda", "november", ""),
 		}),
 	}, []*vttv1.Actor{
-		quPartyMember("ac-alpha", []string{"ab-rho", "ab-papa"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-alpha", map[string]*vttv1.Reference{
 			"r-a": quRef("ab-mu", "november", ""),
 			"r-b": quRef("ab-kappa", "november", ""),
 			"r-c": quRef("ab-lambda", "november", ""),
 			"r-d": quRef("echo", "mike", ""),
 		}),
-		quPartyMember("ac-hotel", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-hotel", map[string]*vttv1.Reference{
 			"z": quRef("ab-papa", "november", ""),
 		}),
-		quPartyMember("ac-bravo", []string{"ab-kappa"}, map[string]*vttv1.Reference{
+		quPartyMember("ac-bravo", map[string]*vttv1.Reference{
 			"r": quRef("ab-lambda", "november", ""),
 		}),
-		quActor("ac-mono", vttv1.ActorKind_ACTOR_KIND_NON_PARTY, nil,
+		quActor("ac-mono", vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 			map[string]*vttv1.Reference{"r": quRef("ab-mu", "november", "")}, nil),
 	}, []string{"ac-alpha", "ac-hotel", "ac-india"})
 	player, spectator := f.tb.dial(f.plTok), f.tb.dial(f.spTok)
@@ -758,7 +758,7 @@ func TestQAURTheWatchableSetCarriesTheAbilitiesHeldByReference(t *testing.T) {
 
 	f.dm.ok(quAddRef("ac-bravo", "r-2", quRef("ab-mu", "november", "")))
 	f.dm.ok(quAddRef("ac-mono", "r-2", quRef("ab-kappa", "november", "")))
-	f.dm.ok(quAddActor(quPartyMember("ac-juliet", nil, map[string]*vttv1.Reference{
+	f.dm.ok(quAddActor(quPartyMember("ac-juliet", map[string]*vttv1.Reference{
 		"j": quRef("ab-kappa", "november", ""),
 	})))
 	f.dm.ok(quGrant("ac-juliet", f.plID))
@@ -791,7 +791,7 @@ func TestQAURTheWatchableSetCarriesNoAbilityWithNoRulesetServed(t *testing.T) {
 	dmTok, _ := tb.invite("Dana", identity.RoleDM)
 	plTok, plID := tb.invite("Pell", identity.RoleSpectator)
 	dm := tb.dial(dmTok)
-	dm.ok(quAddActor(quPartyMember("ac-alpha", []string{"ab-kappa"},
+	dm.ok(quAddActor(quPartyMember("ac-alpha",
 		map[string]*vttv1.Reference{"r-a": quRef("ab-mu", "november", "")})))
 	dm.ok(quGrant("ac-alpha", plID))
 	player := tb.dial(plTok)
@@ -799,7 +799,7 @@ func TestQAURTheWatchableSetCarriesNoAbilityWithNoRulesetServed(t *testing.T) {
 		map[string][]string{"ac-alpha": {}})
 
 	dm.ok(quAddRef("ac-alpha", "r-b", quRef("ab-lambda", "november", "")))
-	dm.ok(quAddActor(quPartyMember("ac-juliet", []string{"ab-mu"},
+	dm.ok(quAddActor(quPartyMember("ac-juliet",
 		map[string]*vttv1.Reference{"j": quRef("ab-kappa", "november", "")})))
 	dm.ok(quGrant("ac-juliet", plID))
 	sets := player.watchUntil(quHolds("ac-juliet"))
@@ -813,11 +813,11 @@ func TestQAURTheWatchableSetCarriesNoAbilityWithNoRulesetServed(t *testing.T) {
 // VTT-1107.
 func TestQAURACatalogueReferenceCommandSendsNoWatchableSet(t *testing.T) {
 	f := quSetUp(t, nil, []*vttv1.Actor{
-		quPartyMember("ac-alpha", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-alpha", map[string]*vttv1.Reference{
 			"r-a": quRef("ab-mu", "november", ""),
 			"i-1": quRef("echo", "mike", ""),
 		}),
-		quPartyMember("ac-bravo", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-bravo", map[string]*vttv1.Reference{
 			"i-1": quRef("delta", "mike", ""),
 		}),
 	}, []string{"ac-alpha"})
@@ -834,7 +834,7 @@ func TestQAURACatalogueReferenceCommandSendsNoWatchableSet(t *testing.T) {
 	dm.ok(quChangeRef("ac-bravo", "i-1", "kilo", "lima"))
 	dm.ok(quRemoveRef("ac-bravo", "i-2"))
 
-	dm.ok(quAddActor(quPartyMember("ac-juliet", nil, nil)))
+	dm.ok(quAddActor(quPartyMember("ac-juliet", nil)))
 	dm.ok(quGrant("ac-juliet", f.plID))
 	sets := player.watchUntil(quHolds("ac-juliet"))
 	if len(sets) != 1 {
@@ -851,10 +851,10 @@ func TestQAURACatalogueReferenceCommandSendsNoWatchableSet(t *testing.T) {
 // VTT-1110.
 func TestQAURALimitedAbilityHeldWithoutItsResourceIsRefused(t *testing.T) {
 	f := quSetUp(t, []*vttv1.Actor{
-		quPartyMember("ac-kilo", nil, map[string]*vttv1.Reference{
+		quPartyMember("ac-kilo", map[string]*vttv1.Reference{
 			"n": quRef("ab-sigma", "november", ""),
 		}),
-		quActor("ac-lima", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, nil,
+		quActor("ac-lima", vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 			map[string]*vttv1.Reference{"n": quRef("ab-sigma", "november", "")},
 			map[string]*vttv1.Resource{"tango": {Current: 2, Max: 2}}),
 	}, nil, []string{"ac-kilo"})

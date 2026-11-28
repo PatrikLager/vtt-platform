@@ -7,8 +7,8 @@ import type { Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
 
 type Kind = NonNullable<Envelope["payload"]["case"]>;
 
-// Decide here whether the Story draws each kind the contract adds
-// (VTT-1029, VTT-810, VTT-818, VTT-984, VTT-823).
+// Decide here whether the Story draws each kind the contract adds.
+// VTT-1154 VTT-810 VTT-818 VTT-984 VTT-823
 const STORY: Record<Kind, boolean> = {
   sessionStarted: true,
   sessionEnded: true,
@@ -24,8 +24,6 @@ const STORY: Record<Kind, boolean> = {
   doorOpened: true,
   doorClosed: true,
   resourceChanged: false,
-  abilityGiven: false,
-  abilityTaken: false,
   resourceAdded: false,
   resourceRemoved: false,
   referenceAdded: false,

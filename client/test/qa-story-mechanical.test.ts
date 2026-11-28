@@ -25,7 +25,7 @@ function env(seq: number, eid: boolean, payload: Payload): Envelope {
 }
 
 const SHEET: Kind[] = [
-  "resourceChanged", "abilityGiven", "abilityTaken", "resourceAdded", "resourceRemoved",
+  "resourceChanged", "resourceAdded", "resourceRemoved",
   "referenceAdded", "referenceChanged", "referenceRemoved",
 ];
 const CONTROL: Kind[] = ["actorControlGranted", "actorControlRevoked"];
@@ -40,7 +40,7 @@ const KEPT = new Set<Kind>([
   "conditionRemoved", "abilityUsed", "attackRolled", "narrationAdded", "whisperAdded", "rulesetNamed",
 ]);
 const LEFT_OUT: { kind: Kind; id: string }[] = [
-  ...SHEET.map((kind) => ({ kind, id: "VTT-1029" })),
+  ...SHEET.map((kind) => ({ kind, id: "VTT-1154" })),
   ...CONTROL.map((kind) => ({ kind, id: "VTT-810" })),
   ...BOARD.map((kind) => ({ kind, id: "VTT-818" })),
   ...HIDDEN.map((kind) => ({ kind, id: "VTT-823" })),
@@ -58,13 +58,13 @@ const SCENE: Payload = {
 };
 const SESSION: Payload = { case: "sessionStarted", value: { name: "Night one" } };
 
-/** One of every kind; the narration (index 29) is anchored to 27..28, both left out. */
+/** One of every kind; the narration (index 27) is anchored to 25..26, both left out. */
 const SCRIPT: Payload[] = [
   SESSION,
   { case: "adventureLoaded", value: { adventureId: "two-rooms", name: "Two Rooms" } },
   SCENE,
   { case: "sceneSeen", value: { sceneId: "s1", visible: [] } },
-  { case: "actorAdded", value: { actor: { actorId: "a1", name: "Tobbe", kind: ActorKind.PARTY_MEMBER, resources: { stamina: { current: 5, max: 8 } }, abilityIds: ["hunters-flurry"] } } },
+  { case: "actorAdded", value: { actor: { actorId: "a1", name: "Tobbe", kind: ActorKind.PARTY_MEMBER, resources: { stamina: { current: 5, max: 8 } }} } },
   { case: "actorControlGranted", value: { actorId: "a1", participantId: "p1", kind: ActorKind.PARTY_MEMBER } },
   { case: "actorAdded", value: { actor: { actorId: "a2", name: "Goblin", kind: ActorKind.NON_PARTY, resources: { stamina: { current: 3, max: 3 } } } } },
   { case: "tokenPlaced", value: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 1, y: 1 }, name: "Tobbe" } },
@@ -75,10 +75,8 @@ const SCRIPT: Payload[] = [
   { case: "resourceChanged", value: { actorId: "a2", resource: "stamina", delta: -2, newValue: 1 } },
   { case: "attackRolled", value: { attackerId: "a2", targetId: "a1", expression: "1d20+2", total: 9, outcome: "miss" } },
   { case: "conditionApplied", value: { actorId: "a2", conditionId: "prone", source: "flurry" } },
-  { case: "abilityGiven", value: { actorId: "a1", abilityId: "shield-bash" } },
   { case: "resourceAdded", value: { actorId: "a1", resource: "flurry_uses", value: { current: 2, max: 2 } } },
   { case: "resourceRemoved", value: { actorId: "a1", resource: "flurry_uses" } },
-  { case: "abilityTaken", value: { actorId: "a1", abilityId: "shield-bash" } },
   { case: "conditionRemoved", value: { actorId: "a2", conditionId: "prone" } },
   { case: "doorOpened", value: { sceneId: "s1", at: { x: 4, y: 5 } } },
   { case: "doorClosed", value: { sceneId: "s1", at: { x: 4, y: 5 } } },
@@ -89,7 +87,7 @@ const SCRIPT: Payload[] = [
   { case: "tokenRemoved", value: { tokenId: "t1" } },
   { case: "actorControlRevoked", value: { actorId: "a1", participantId: "p1" } },
   { case: "actorRemoved", value: { actorId: "a2" } },
-  { case: "narrationAdded", value: { text: "The cellar falls quiet", anchorFromSeq: 27n, anchorToSeq: 28n } },
+  { case: "narrationAdded", value: { text: "The cellar falls quiet", anchorFromSeq: 25n, anchorToSeq: 26n } },
   { case: "referenceAdded", value: { actorId: "a1", referenceId: "r-delta", reference: { entryId: "delta", place: "mike", state: "lima" } } },
   { case: "referenceChanged", value: { actorId: "a1", referenceId: "r-delta", place: "kilo" } },
   { case: "referenceRemoved", value: { actorId: "a1", referenceId: "r-delta" } },
@@ -175,7 +173,7 @@ for (const role of ROLES) {
       expect(d.story.length).toBeGreaterThan(5);
     });
 
-    // VTT-1029 VTT-810 VTT-818 VTT-823
+    // VTT-1154 VTT-810 VTT-818 VTT-823
     test(`${role.name}, ${v}: no Story line carries a fragment of a sheet, control, board, scene, note or adventure entry`, () => {
       const d = draw(log, role);
       const hits = d.story.flatMap((line) => MECHANICAL_FRAGMENTS.filter((f) => line.includes(f)).map((f) => `${line} ⊃ ${f}`));
@@ -184,7 +182,7 @@ for (const role of ROLES) {
 
     for (const { kind, id } of LEFT_OUT) {
       const entries = log.filter((e) => e.payload.case === kind);
-      // VTT-1029 VTT-810 VTT-818 VTT-823 (the row this kind belongs to)
+      // VTT-1154 VTT-810 VTT-818 VTT-823 (the row this kind belongs to)
       test(`${id}: ${role.name}, ${v}: the Story draws no line for a ${kind}`, () => {
         const d = draw(log, role);
         const kept = expectedStory(log, d.names);
@@ -257,13 +255,6 @@ for (const role of ROLES.filter((r) => r.dm)) {
       expect(d.ticker).toContain("Tobbe moved to 2,1 — sneaks along the wall");
     });
 
-    // VTT-813
-    test(`${role.name}, ${v}: the Events panel words a give and a take, the ability by its display name`, () => {
-      const d = draw(worldLog(v), role);
-      expect(d.ticker).toContain("Tobbe can now use Shield Bash");
-      expect(d.ticker).toContain("Tobbe can no longer use Shield Bash");
-    });
-
     // VTT-814
     test(`${role.name}, ${v}: the Events panel words a resource added and a resource removed`, () => {
       const d = draw(worldLog(v), role);
@@ -271,13 +262,6 @@ for (const role of ROLES.filter((r) => r.dm)) {
       expect(d.ticker).toContain("Tobbe no longer has flurry_uses");
     });
   }
-
-  // VTT-813
-  test(`${role.name}: with no ability answered the Events panel names a give's and a take's ability by its id`, () => {
-    const d = draw(worldLog("every entry carries an event id"), role, []);
-    expect(d.ticker).toContain("Tobbe can now use shield-bash");
-    expect(d.ticker).toContain("Tobbe can no longer use shield-bash");
-  });
 
   // VTT-815
   test(`${role.name}: the Events panel names a declared resource of a change by its display name`, () => {
@@ -362,7 +346,7 @@ function firstSightLog(): Envelope[] {
     env(6, false, { case: "tokenPlaced", value: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 1, y: 1 }, name: "Tobbe" } }),
     env(7, true, { case: "tokenMoved", value: { tokenId: "t1", sceneId: "s1", from: { x: 1, y: 1 }, to: { x: 5, y: 1 } } }),
     env(8, false, { case: "resourceAdded", value: { actorId: "a3", resource: "flurry_uses", value: { current: 2, max: 2 } } }),
-    env(9, false, { case: "abilityGiven", value: { actorId: "a3", abilityId: "hunters-flurry" } }),
+    env(9, false, { case: "referenceAdded", value: { actorId: "a3", referenceId: "r-hf", reference: { entryId: "hunters-flurry", place: "powers" } } }),
     env(10, false, { case: "tokenPlaced", value: { tokenId: "t3", sceneId: "s1", actorId: "a3", position: { x: 6, y: 1 }, name: "Mira" } }),
   ];
 }
@@ -381,15 +365,15 @@ function runLog(between: [boolean, Payload][]): Envelope[] {
 }
 
 for (const role of ROLES) {
-  // VTT-1029 VTT-810 VTT-818 VTT-984
-  test(`${role.name}: a party member corrected at its first sight draws no "now has", "can now use" or "is at" line`, () => {
+  // VTT-1154 VTT-810 VTT-818 VTT-984
+  test(`${role.name}: a party member corrected at its first sight draws no "now has", "now holds" or "is at" line`, () => {
     const d = draw(firstSightLog(), role);
     expect(d.story).toEqual(["session started — Night one", "Tobbe is in the party", "Mira is in the party"]);
     if (role.dm) expect(d.ticker).toContain("Mira now has flurry_uses at 2");
-    if (role.dm) expect(d.ticker).toContain("Mira can now use hunters-flurry");
+    if (role.dm) expect(d.ticker.some((l) => l.startsWith("Mira now holds"))).toBe(true);
   });
 
-  // VTT-984 VTT-1029
+  // VTT-984 VTT-1154
   test(`${role.name}: a bare condition behind a run with a correction's sheet frame between is drawn`, () => {
     const d = draw(runLog([
       [false, { case: "actorControlGranted", value: { actorId: "a3", participantId: "p2", kind: ActorKind.PARTY_MEMBER } }],
@@ -418,7 +402,7 @@ for (const role of ROLES) {
 // ---- buildFeed directly ----
 
 for (const v of Object.keys(VARIANTS) as Variant[]) {
-  // VTT-1029 VTT-810 VTT-818 VTT-820 VTT-984 VTT-823
+  // VTT-1154 VTT-810 VTT-818 VTT-820 VTT-984 VTT-823
   test(`buildFeed, ${v}: its entries hold every kept event once and no left-out one`, () => {
     const log = worldLog(v);
     const feed = buildFeed(log);
@@ -450,7 +434,7 @@ for (const eid of [true, false]) {
   });
 }
 
-// VTT-1029 VTT-818
+// VTT-1154 VTT-818
 test("buildFeed: a party member corrected at its first sight leaves no sheet or board entry", () => {
   const kinds = buildFeed(firstSightLog()).flatMap((f) => f.events.map((e) => e.payload.case));
   expect(kinds).toEqual(["sessionStarted", "actorAdded", "actorAdded"]);

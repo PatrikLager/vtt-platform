@@ -13,7 +13,7 @@ function stateWith(holds: string[], resources: Record<string, { current: number;
   const st = newState();
   st.Actors["a1"] = {
     actorId: "a1", name: "Lera", moduleId: "", attributes: {}, resources,
-    controllerId: "p", controllerIds: ["p"], kind: "ACTOR_KIND_PARTY_MEMBER" as never, abilityIds: [], references: abilityRefs(...holds),
+    controllerId: "p", controllerIds: ["p"], kind: "ACTOR_KIND_PARTY_MEMBER" as never, references: abilityRefs(...holds),
   };
   return st;
 }

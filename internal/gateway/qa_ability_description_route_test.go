@@ -119,11 +119,11 @@ func qaDescServe(t *testing.T, rsDir string) *qaDescTable {
 	party := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 	if rsDir != "" {
 		for _, a := range []*vttv1.Actor{
-			{ActorId: "ca", Name: "A", Kind: party, AbilityIds: tb.ids[0:2],
+			{ActorId: "ca", Name: "A", Kind: party,
 				References: abilityRefs("powers", tb.ids[0:2]...)},
 			{ActorId: "cb", Name: "B", Kind: party},
 			{ActorId: "cz", Name: "Z", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
-				AbilityIds: tb.ids[2:3], References: abilityRefs("powers", tb.ids[2:3]...)},
+				References: abilityRefs("powers", tb.ids[2:3]...)},
 		} {
 			app(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{
 				ActorAdded: &vttv1.ActorAdded{Actor: a}}})

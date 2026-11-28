@@ -398,54 +398,6 @@ func TestQASBAddActorAcceptsASheetThatFits(t *testing.T) {
 	q.accepted(c)
 }
 
-// D9, VTT-1114.
-func TestQASBAddActorAbilityIdsGrantNothing(t *testing.T) {
-	q := qasbOpen(t, qasbGatewayRules(t), nil)
-	onlyIds := qasbActor("qa-ids-limited")
-	onlyIds.AbilityIds = []string{"golf"}
-	q.accepted(onlyIds)
-	idsAndResource := qasbActor("qa-ids-limited-quebec")
-	idsAndResource.AbilityIds = []string{"golf"}
-	idsAndResource.Resources["quebec"] = &vttv1.Resource{Current: 1}
-	msg := q.refused(idsAndResource)
-	if !strings.Contains(msg, "quebec") || !strings.Contains(msg, "resources") {
-		t.Fatalf("refusal %q does not name resources and quebec", msg)
-	}
-	byRef := qasbActor("qa-ref-limited")
-	byRef.References["g1"] = qasbRef("golf", "november")
-	msg = q.refused(byRef)
-	if !strings.Contains(msg, "g1") || !strings.Contains(msg, "references") {
-		t.Fatalf("refusal %q does not name references and g1", msg)
-	}
-	byRefAndResource := qasbActor("qa-ref-limited-quebec")
-	byRefAndResource.References["g1"] = qasbRef("golf", "november")
-	byRefAndResource.Resources["quebec"] = &vttv1.Resource{Current: 1}
-	q.accepted(byRefAndResource)
-	unknown := qasbActor("qa-ids-unknown")
-	unknown.AbilityIds = []string{"no-such-ability", "golf", "golf"}
-	q.accepted(unknown)
-	disagree := qasbActor("qa-ids-disagree")
-	disagree.AbilityIds = []string{"juliet"}
-	disagree.References["g1"] = qasbRef("golf", "november")
-	disagree.Resources["quebec"] = &vttv1.Resource{Current: 1}
-	q.accepted(disagree)
-}
-
-// VTT-747, VTT-749.
-func TestQASBAddActorRefusesAnEmptyAbilityIdWithOrWithoutARuleset(t *testing.T) {
-	for _, rs := range []*rules.Ruleset{qasbGatewayRules(t), nil} {
-		q := qasbOpen(t, rs, nil)
-		a := qasbActor("qa-empty-ability-id")
-		a.AbilityIds = []string{"golf", ""}
-		a.References["g1"] = qasbRef("golf", "november")
-		a.Resources["quebec"] = &vttv1.Resource{Current: 1}
-		msg := q.refused(a)
-		if !strings.Contains(msg, "ability_ids") {
-			t.Fatalf("refusal %q does not name ability_ids", msg)
-		}
-	}
-}
-
 // VTT-1111, VTT-1114.
 func TestQASBAddActorWithNoRulesetServed(t *testing.T) {
 	q := qasbOpen(t, nil, nil)
@@ -467,7 +419,6 @@ func TestQASBAddActorWithNoRulesetServed(t *testing.T) {
 	b.References["g-typo"] = qasbRef("golff", "november")
 	b.References["p1"] = qasbRef("echo", "no-such-place")
 	b.Resources["quebec"] = &vttv1.Resource{Current: 1}
-	b.AbilityIds = []string{"no-such-ability"}
 	q.accepted(b)
 }
 
@@ -520,7 +471,6 @@ func TestQASBEveryRefusalTheSchemaNamesIsMade(t *testing.T) {
 		{"empty reference id", "references", func(a *vttv1.Actor) {
 			a.References[""] = qasbRef("echo", "mike")
 		}},
-		{"empty ability id", "ability_ids", func(a *vttv1.Actor) { a.AbilityIds = []string{""} }},
 		{"controller id", "controller", func(a *vttv1.Actor) { a.ControllerId = "someone" }},
 		{"controller ids", "controller", func(a *vttv1.Actor) {
 			a.ControllerIds = []string{"someone"}
@@ -557,7 +507,6 @@ func TestQASBEveryRefusalTheSchemaNamesIsMade(t *testing.T) {
 		{"empty reference id", "references", func(a *vttv1.Actor) {
 			a.References[""] = qasbRef("x", "y")
 		}},
-		{"empty ability id", "ability_ids", func(a *vttv1.Actor) { a.AbilityIds = []string{""} }},
 		{"long attribute name", "attribute", func(a *vttv1.Actor) { a.Attributes[long(129)] = 1 }},
 		{"empty attribute name", "attribute", func(a *vttv1.Actor) { a.Attributes[""] = 1 }},
 		{"long resource name", "resource", resource(long(129))},
@@ -615,17 +564,5 @@ func TestQASBUseAbilityRefusesAnAbilityHeldByNoReference(t *testing.T) {
 	}
 	if r := qasbUse(q, "uu-user", "hotel"); r.GetOk() {
 		t.Fatal("use_ability after remove_reference was accepted")
-	}
-	ids := qasbActor("aa-ids")
-	ids.AbilityIds = []string{"hotel"}
-	q.accepted(ids)
-	place := q.send(&vttv1.ClientCommand{Command: &vttv1.ClientCommand_PlaceToken{
-		PlaceToken: &vttv1.PlaceToken{TokenId: "tok-aa", SceneId: "plaza", ActorId: "aa-ids",
-			Position: &vttv1.GridPosition{X: 1, Y: 1}}}})
-	if !place.GetOk() {
-		t.Fatalf("place_token: %s", place.GetError())
-	}
-	if r := qasbUse(q, "aa-ids", "hotel"); r.GetOk() {
-		t.Fatal("use_ability of an ability named only in ability_ids was accepted")
 	}
 }

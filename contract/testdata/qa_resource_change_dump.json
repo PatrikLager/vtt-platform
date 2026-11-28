@@ -43,10 +43,7 @@
           "max": 2
         }
       },
-      "kind": 1,
-      "ability_ids": [
-        "rally"
-      ]
+      "kind": 1
     }
   },
   "Conditions": {},

@@ -34,15 +34,15 @@ func sentAt(t *testing.T, eyes Eyes, log []*vttv1.Envelope, change *vttv1.Envelo
 
 // VTT-980 VTT-272
 func TestEveryLogIsSentARulesetNamedWhateverItsEyesSee(t *testing.T) {
-	far := append(abilityLog(), rogueGoesFar(13)...)
+	far := append(sheetLog(), rogueGoesFar(13)...)
 	for name, c := range map[string]struct {
 		eyes Eyes
 		log  []*vttv1.Envelope
 	}{
-		"eyes that see nothing":        {Eyes{}, abilityLog()},
-		"a controller of no actor":     {Eyes{Controller: "p-9"}, abilityLog()},
+		"eyes that see nothing":        {Eyes{}, sheetLog()},
+		"a controller of no actor":     {Eyes{Controller: "p-9"}, sheetLog()},
 		"a party member alone, far":    {Eyes{Shoulder: "rogue"}, far},
-		"a party member beside others": {Eyes{Shoulder: "hero"}, abilityLog()},
+		"a party member beside others": {Eyes{Shoulder: "hero"}, sheetLog()},
 	} {
 		change := stamped(20, &vttv1.Envelope{Payload: &vttv1.Envelope_RulesetNamed{RulesetNamed: &vttv1.RulesetNamed{
 			RulesetId: "qa-rules", Version: "1", Name: "Plain Rules"}}})[0]

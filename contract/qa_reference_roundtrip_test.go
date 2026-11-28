@@ -28,7 +28,6 @@ func qarfActor() *vttv1.Actor {
 		ActorId: "a-1", Name: "First", ModuleId: "mod-q",
 		Attributes: map[string]int32{"kilo": 3},
 		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-		AbilityIds: []string{"echo-ab"},
 		References: map[string]*vttv1.Reference{
 			"r-1": {EntryId: "echo", Place: "mike", State: "lima"},
 			"r-2": {EntryId: "echo", Place: "kilo", State: "oscar"},

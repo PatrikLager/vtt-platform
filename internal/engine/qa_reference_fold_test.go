@@ -67,7 +67,6 @@ func qarfSheetA(t *testing.T) *vttv1.Actor {
 		},
 		ModuleData: md,
 		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-		AbilityIds: []string{"echo-ab", "delta-ab"},
 		References: map[string]*vttv1.Reference{
 			"r-1": qarfRef("echo", "mike", "lima"),
 			"r-2": qarfRef("echo", "kilo", "oscar"),

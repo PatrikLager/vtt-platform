@@ -10,7 +10,7 @@ import {
   AttackRolledSchema, AdventureLoadedSchema, SceneSeenSchema,
   TokenRemovedSchema, ActorRemovedSchema, TokenHiddenSchema, TokenDescribedSchema,
   ActorControlGrantedSchema, ActorControlRevokedSchema, DoorOpenedSchema, DoorClosedSchema,
-  WhisperAddedSchema, AbilityGivenSchema, AbilityTakenSchema, ResourceAddedSchema, ResourceRemovedSchema,
+  WhisperAddedSchema, ResourceAddedSchema, ResourceRemovedSchema,
   RulesetNamedSchema, ReferenceAddedSchema, ReferenceRemovedSchema, ReferenceChangedSchema, type Envelope,
 } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { renderSpectator, describe as describeEvent, CELL, boardCamera, paneSize,
@@ -46,7 +46,7 @@ function world(): State {
   st.Scenes["s1"] = { ID: "s1", Name: "The Hall", GridWidth: 6, GridHeight: 4 };
   st.Actors["a1"] = {
     actorId: "a1", name: "Lera", moduleId: "", attributes: {},
-    resources: { vigor: { current: 3, max: 10 } }, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: abilityRefs("jab", "poke", "m", "swing", "surge"),
+    resources: { vigor: { current: 3, max: 10 } }, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "s1", ActorID: "a1", X: 2, Y: 1 };
   st.Conditions["a1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 4 }];
@@ -191,11 +191,11 @@ function storyWorld(): State {
   const st = newState();
   st.Actors["act-ama"] = {
     actorId: "act-ama", name: "Ama", moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: {},
+    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references: {},
   };
   st.Actors["act-gob"] = {
     actorId: "act-gob", name: "Goblin Cutter", moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.NON_PARTY, abilityIds: [], references: {},
+    controllerId: "", controllerIds: [], kind: ActorKind.NON_PARTY, references: {},
   };
   st.Tokens["tok-ama"] = { ID: "tok-ama", SceneID: "s", ActorID: "act-ama", X: 0, Y: 0 };
   st.Tokens["tok-gob"] = { ID: "tok-gob", SceneID: "s", ActorID: "act-gob", X: 1, Y: 0, Name: "a hunched goblin" };
@@ -203,7 +203,7 @@ function storyWorld(): State {
 }
 const STORY = namer(storyWorld(), [], false, [{ id: "cleave", name: "Cleave" }]);
 
-// VTT-476 VTT-475 VTT-477 VTT-816 VTT-813 VTT-814 VTT-821 VTT-985
+// VTT-476 VTT-475 VTT-477 VTT-816 VTT-814 VTT-821 VTT-985
 test("describe renders a real label for every event kind, not the fallback", () => {
   const gob = { actorId: "act-gob" };
   const cases: [Envelope, string][] = [
@@ -275,10 +275,6 @@ test("describe renders a real label for every event kind, not the fallback", () 
       "The DM whispers to Ama: psst"],
     [env(31, { case: "whisperAdded", value: create(WhisperAddedSchema, { text: "I saw it", fromActorId: "act-ama" }) }),
       "Ama whispers to the DM: I saw it"],
-    [env(32, { case: "abilityGiven", value: create(AbilityGivenSchema, { actorId: "act-ama", abilityId: "cleave" }) }),
-      "Ama can now use Cleave"],
-    [env(33, { case: "abilityTaken", value: create(AbilityTakenSchema, { actorId: "act-gob", abilityId: "rally" }) }),
-      "a hunched goblin can no longer use rally"],
     [env(34, { case: "resourceAdded", value: create(ResourceAddedSchema, {
       actorId: "act-ama", resource: "vigor", value: { current: 0, max: 3 } }) }),
       "Ama now has vigor at 0"],
@@ -961,7 +957,7 @@ test("a token's screen position and size scale with the camera, not just its gri
   const st = bigSceneState(32, 32);
   st.Actors["a1"] = {
     actorId: "a1", name: "Scout", moduleId: "", attributes: {},
-    resources: {}, controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: {},
+    resources: {}, controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "big", ActorID: "a1", X: 5, Y: 3 };
 
@@ -1001,7 +997,7 @@ test("a token's INNER content shrinks with the camera too, not just its outer bo
   const st = bigSceneState(32, 32);
   st.Actors["a1"] = {
     actorId: "a1", name: "Scout", moduleId: "", attributes: { vigor: 1 },
-    resources: { vigor: { current: 3, max: 10 } }, controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: {},
+    resources: { vigor: { current: 3, max: 10 } }, controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "big", ActorID: "a1", X: 5, Y: 3 };
   st.Conditions["a1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 1 }];
@@ -1596,7 +1592,7 @@ test("at a companion's first sight the Story draws no line for its run, its cont
   expect(root.querySelector('[data-token-id="t2"]')).not.toBeNull();
 });
 
-// VTT-1029 VTT-810 VTT-984
+// VTT-1154 VTT-810 VTT-984
 test("a party member corrected at its first sight draws no line of its sheet or its control, and the Events panel draws each", () => {
   // The log's own entries carry no event id; what it forwards from the world does.
   const own = (seq: number, payload: Envelope["payload"]): Envelope =>
@@ -1607,14 +1603,15 @@ test("a party member corrected at its first sight draws no line of its sheet or 
     own(4, { case: "actorControlGranted", value: create(ActorControlGrantedSchema, {
       actorId: "a2", participantId: "p-friend", kind: ActorKind.PARTY_MEMBER }) }),
     own(5, { case: "resourceAdded", value: create(ResourceAddedSchema, { actorId: "a2", resource: "vigor", value: { current: 3, max: 10 } }) }),
-    own(6, { case: "abilityGiven", value: create(AbilityGivenSchema, { actorId: "a2", abilityId: "slash" }) }),
+    own(6, { case: "referenceAdded", value: create(ReferenceAddedSchema, {
+      actorId: "a2", referenceId: "r-slash", reference: { entryId: "slash", place: "powers" } }) }),
     own(7, { case: "tokenPlaced", value: create(TokenPlacedSchema, { tokenId: "t2", sceneId: "s1", actorId: "a2", position: { x: 4, y: 1 } }) }),
   ];
   const root = render(fold(log), log, { ticker: true, dm: true });
   expect(Array.from(root.querySelectorAll(".feed .beat p"), (n) => n.textContent))
     .toEqual(["Bram is in the party"]);
   expect(Array.from(root.querySelectorAll(".ticker .tick"), (n) => n.textContent)).toEqual([
-    "Bram is at 4,1", "Bram can now use slash", "Bram now has vigor at 3", "control of Bram given",
+    "Bram is at 4,1", "Bram now holds slash in powers", "Bram now has vigor at 3", "control of Bram given",
     "Bram is in the party", 'scene "The Hall"',
   ]);
   expect(root.querySelector('[data-token-id="t2"]')).not.toBeNull();
@@ -1735,7 +1732,7 @@ test("omitted extras leave no trace, not the word 'undefined'", () => {
 test("the selected actor's chip is marked, and the others are not", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: abilityRefs("jab", "poke", "m", "swing", "surge"),
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   const p = panel(st, [atWill], { selectedActorId: "a2", selectedAbilityId: "" });
   expect(p.button("Bran").className).toBe("chip sel");
@@ -1745,7 +1742,7 @@ test("the selected actor's chip is marked, and the others are not", () => {
 test("clicking an actor selects it, drops any armed ability, and repaints", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: abilityRefs("jab", "poke", "m", "swing", "surge"),
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   const p = panel(st, [atWill], { selectedActorId: "a1", selectedAbilityId: "swing" });
   p.button("Bran").click();
@@ -1857,7 +1854,7 @@ test("with no token there is no move hint either", () => {
 test("a target button sends the ability at that token's actor, then disarms", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-them", controllerIds: ["p-them"], kind: ActorKind.UNSPECIFIED, abilityIds: [], references: {},
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-them", controllerIds: ["p-them"], kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t2"] = { ID: "t2", SceneID: "s1", ActorID: "a2", X: 3, Y: 1, Name: "a tall stranger" };
   const p = panel(st, [atWill], { selectedActorId: "a1", selectedAbilityId: "swing" });
@@ -2156,11 +2153,11 @@ function party(): State {
   st.Actors["a1"]!.kind = ActorKind.PARTY_MEMBER;
   st.Actors["a2"] = {
     actorId: "a2", name: "Armak", moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: {},
+    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references: {},
   };
   st.Actors["g1"] = {
     actorId: "g1", name: "Goblin Archer", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-dm", controllerIds: ["p-dm"], kind: ActorKind.NON_PARTY, abilityIds: [], references: {},
+    controllerId: "p-dm", controllerIds: ["p-dm"], kind: ActorKind.NON_PARTY, references: {},
   };
   return st;
 }

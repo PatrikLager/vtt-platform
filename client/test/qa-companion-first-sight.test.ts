@@ -124,9 +124,9 @@ function toldSequences(log: Envelope[]): bigint[] {
 }
 
 // The kinds the Story draws no line for, in a run or out of one
-// (VTT-1029, VTT-810, VTT-818, VTT-823).
+// (VTT-1154, VTT-810, VTT-818, VTT-823).
 const MECHANICAL = new Set([
-  "resourceChanged", "abilityGiven", "abilityTaken", "resourceAdded", "resourceRemoved",
+  "resourceChanged", "resourceAdded", "resourceRemoved",
   "referenceAdded", "referenceRemoved", "referenceChanged",
   "actorControlGranted", "actorControlRevoked", "tokenPlaced", "tokenMoved", "tokenHidden",
   "tokenRemoved", "tokenDescribed", "sceneCreated", "sceneSeen", "noteUpserted", "noteDeleted",

@@ -65,16 +65,6 @@ func TestARemovalWithEveryActorOnTheBoardDrawsNothingOrARefusal(t *testing.T) {
 	}
 }
 
-func TestATakeWhenNoActorNamesAnAbilityDrawsARefusedTakeFromAKnownActor(t *testing.T) {
-	m := New()
-	m.actors = []string{"a1", "a2"}
-	a := m.takeAbility(rand.New(rand.NewSource(1)), 7)
-	tk := a.Env.GetAbilityTaken()
-	if !a.MustFail || a.Anchors || !slices.Contains(m.actors, tk.GetActorId()) || tk.GetAbilityId() != "prop-ability-absent-7" {
-		t.Fatalf("drew %v MustFail %t Anchors %t, want a refused take of an absent id from a1 or a2", tk, a.MustFail, a.Anchors)
-	}
-}
-
 func TestAReferenceDrawAfterARemovalNamesNoRemovedActor(t *testing.T) {
 	m := New()
 	m.actors = []string{"a1"}

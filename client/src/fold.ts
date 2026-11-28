@@ -208,27 +208,6 @@ function apply(st: State, env: Envelope): void {
       Object.assign(a, mirrorControl(a.controllerIds.filter((id) => id !== v.participantId)));
       return;
     }
-    case "abilityGiven": {
-      const v = p.value;
-      if (v.abilityId === "") throw new FoldError("ability given with an empty ability id");
-      const a = st.Actors[v.actorId];
-      if (!a) throw new FoldError(`ability given to unknown actor "${v.actorId}"`);
-      if (a.abilityIds.includes(v.abilityId)) {
-        throw new FoldError(`ability "${v.abilityId}" already named on actor "${v.actorId}"`);
-      }
-      a.abilityIds = [...a.abilityIds, v.abilityId];
-      return;
-    }
-    case "abilityTaken": {
-      const v = p.value;
-      const a = st.Actors[v.actorId];
-      if (!a) throw new FoldError(`ability taken from unknown actor "${v.actorId}"`);
-      if (!a.abilityIds.includes(v.abilityId)) {
-        throw new FoldError(`ability "${v.abilityId}" not named on actor "${v.actorId}"`);
-      }
-      a.abilityIds = a.abilityIds.filter((id) => id !== v.abilityId);
-      return;
-    }
     case "resourceAdded": {
       const v = p.value;
       checkLen("resource name", v.resource, 1, 128);
@@ -644,7 +623,6 @@ function copyActor(a: {
   controllerId: string;
   controllerIds: string[];
   kind: ActorKind;
-  abilityIds: string[];
   references: Record<string, Reference>;
 }): Actor {
   const resources = emptyMap<Resource>();
@@ -661,7 +639,6 @@ function copyActor(a: {
     moduleId: a.moduleId,
     attributes: Object.assign(emptyMap<number>(), a.attributes),
     resources,
-    abilityIds: [...a.abilityIds],
     references,
     // VERBATIM, and no migration here — the strict mirror of internal/engine's
     // Apply, which gets this for free from proto.Clone. "Absent + a controller
@@ -844,12 +821,10 @@ function actorJSON(a: Actor): Record<string, unknown> {
   }
   if (a.controllerId !== "") out["controller_id"] = a.controllerId;
   if (a.controllerIds.length > 0) out["controller_ids"] = a.controllerIds;
-  // Kind, then ability_ids: fields 9 and 10, in Go's DECLARED field order.
   // Kind is a NUMBER, not the enum name: `vtt state dump` marshals the
   // protobuf-generated Actor with encoding/json, which prints an int32 enum
   // as its integer. Each is omitted when zero or empty, as `omitempty` does.
   if (a.kind !== 0) out["kind"] = a.kind;
-  if (a.abilityIds.length > 0) out["ability_ids"] = a.abilityIds;
   if (Object.keys(a.references).length > 0) {
     out["references"] = sortedMap(a.references, (r) => {
       const o: Record<string, string> = {};

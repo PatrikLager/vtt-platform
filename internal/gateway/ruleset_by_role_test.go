@@ -52,11 +52,11 @@ func newByRoleTable(t *testing.T) *byRoleTable {
 	}
 	party := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 	for _, a := range []*vttv1.Actor{
-		{ActorId: "fighter", Name: "Fighter", Kind: party, AbilityIds: []string{"rally", "longsword-strike"},
+		{ActorId: "fighter", Name: "Fighter", Kind: party,
 			References: abilityRefs("powers", "rally", "longsword-strike")},
-		{ActorId: "scout", Name: "Scout", Kind: party, AbilityIds: []string{"crossbow-shot", "rally"},
+		{ActorId: "scout", Name: "Scout", Kind: party,
 			References: abilityRefs("powers", "crossbow-shot", "rally")},
-		{ActorId: "goblin", Name: "Goblin", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, AbilityIds: []string{"goblin-scimitar"},
+		{ActorId: "goblin", Name: "Goblin", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 			References: abilityRefs("powers", "goblin-scimitar")},
 		{ActorId: "bare", Name: "Bare", Kind: party},
 	} {

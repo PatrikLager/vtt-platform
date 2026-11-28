@@ -194,7 +194,6 @@ func TestEachRoleIsRefusedAUseOfAnAbilityTheSheetHoldsByNoReference(t *testing.T
 		refs  map[string]*vttv1.Reference
 		extra []proto.Message
 	}{
-		{"named only in ability_ids", without("r-golf"), []proto.Message{&vttv1.AbilityGiven{ActorId: "a1", AbilityId: "golf"}}},
 		{"referenced in a place of entries", misplaced, nil},
 		{"held nowhere", without("r-golf"), nil},
 	} {

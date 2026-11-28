@@ -18,16 +18,6 @@ func referenceMisfitCampaign(t *testing.T) string {
 	)
 }
 
-func abilityMisfitCampaign(t *testing.T) string {
-	t.Helper()
-	return writeFitCampaign(t,
-		&vttv1.Actor{ActorId: "zed", AbilityIds: []string{"fists", "nope", "Bad"}},
-		&vttv1.Actor{ActorId: "fit", AbilityIds: []string{"fists", "chair-swing"},
-			Resources: map[string]*vttv1.Resource{"stamina": {Current: 2, Max: 2}}},
-		&vttv1.Actor{ActorId: "abe", Attributes: map[string]int32{"zz": 1}, AbilityIds: []string{"missing"}},
-	)
-}
-
 // VTT-1044
 func TestACampaignWhoseActorsNameAbilitiesTheRulesetDoesNotHoldIsNotServed(t *testing.T) {
 	dir := referenceMisfitCampaign(t)
@@ -63,17 +53,6 @@ func TestACampaignWhoseActorsNameHeldAbilitiesIsServed(t *testing.T) {
 	_, closeFn, err := composeServer(dir, "127.0.0.1:0", fitRulesetDir, "")
 	if err != nil {
 		t.Fatalf("a campaign whose actors name held abilities was refused: %v", err)
-	}
-	if err := closeFn(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// VTT-689
-func TestACampaignIsServedWithNoRulesetWhateverAbilitiesItsActorsName(t *testing.T) {
-	_, closeFn, err := composeServer(abilityMisfitCampaign(t), "127.0.0.1:0", "", "")
-	if err != nil {
-		t.Fatalf("with no ruleset, a campaign was refused for its actors' abilities: %v", err)
 	}
 	if err := closeFn(); err != nil {
 		t.Fatal(err)

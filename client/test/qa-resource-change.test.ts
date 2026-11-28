@@ -48,7 +48,6 @@ function base(): Envelope[] {
           attributes: { nerve: 2, focus: 7 },
           resources: { pool: { current: 4, max: 6 }, grit: { current: 1, max: 3 } },
           moduleData: { mood: "wary" },
-          abilityIds: ["rally", "lunge"],
         },
       },
     }),

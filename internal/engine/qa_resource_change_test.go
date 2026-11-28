@@ -98,7 +98,6 @@ func qaRCWorld(t *testing.T) (*engine.State, *qaRCLog) {
 				"grit": {Current: 1, Max: 3},
 			},
 			ModuleData: md,
-			AbilityIds: []string{"rally", "lunge"},
 		}}),
 		l.env(&vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId:    "act-gob",

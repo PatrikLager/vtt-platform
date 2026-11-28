@@ -226,10 +226,9 @@ func qaIRServe(t *testing.T, rs *rules.Ruleset) qaIRTable {
 		return &vttv1.Reference{EntryId: entry, Place: place, State: state}
 	}
 	held := &vttv1.Actor{
-		ActorId:    "whiskey",
-		Name:       "Whiskey",
-		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-		AbilityIds: slices.Clone(qaIRPlayers),
+		ActorId: "whiskey",
+		Name:    "Whiskey",
+		Kind:    vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 		References: map[string]*vttv1.Reference{
 			"r-echo":    ref("echo", "mike", ""),
 			"r-delta":   ref("delta", "mike", ""),
@@ -240,10 +239,9 @@ func qaIRServe(t *testing.T, rs *rules.Ruleset) qaIRTable {
 		},
 	}
 	other := &vttv1.Actor{
-		ActorId:    "xray",
-		Name:       "Xray",
-		Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
-		AbilityIds: []string{"papa", "victor", "sober-up"},
+		ActorId: "xray",
+		Name:    "Xray",
+		Kind:    vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 	}
 	var envs []*vttv1.Envelope
 	for i, a := range []*vttv1.Actor{held, other} {

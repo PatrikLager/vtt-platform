@@ -183,7 +183,7 @@ test("a reference's line names its actor as the window names any actor", () => {
   omits(r[5]!, "act-kite");
 });
 
-// VTT-1029
+// VTT-1154
 test("the Story draws no line for a reference added, changed or removed", () => {
   const s = story(SHEETS, { catalogue: CATALOGUE, places: PLACES });
   omits(s, "Bright Lance", "Grey Cloak", "Left Hand", "Back Pack", ...IDS.slice(0, 4), "ref-");

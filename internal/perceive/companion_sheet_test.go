@@ -2,6 +2,7 @@ package perceive_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -89,15 +90,7 @@ func sheetAbout(out []*vttv1.Envelope) []*vttv1.Envelope {
 func sheetHeldAsTheWorldHoldsIt(t *testing.T, tb *sheetTable) {
 	t.Helper()
 	held, w := tb.v.shown.Actors["ally"], tb.st.Actors["ally"]
-	bare := func(a *vttv1.Actor) *vttv1.Actor {
-		c := &vttv1.Actor{}
-		if a != nil {
-			c = proto.Clone(a).(*vttv1.Actor)
-		}
-		c.AbilityIds = nil
-		return c
-	}
-	if !proto.Equal(bare(held), bare(w)) || !sameIDSet(held.GetAbilityIds(), w.GetAbilityIds()) {
+	if !proto.Equal(held, w) {
 		t.Errorf("the player holds the ally as\n  %v\nthe world as\n  %v", held, w)
 	}
 	if held, w := qacsConds(tb.v.shown, "ally"), qacsConds(tb.st, "ally"); !qacsSame(held, w) {
@@ -105,7 +98,7 @@ func sheetHeldAsTheWorldHoldsIt(t *testing.T, tb *sheetTable) {
 	}
 }
 
-// VTT-658 VTT-660 VTT-784
+// VTT-658 VTT-660 VTT-1152
 func TestACompanionItsCharacterHasNotSeenArrivesWithoutItsSheet(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, true, true))
 	about := sheetAbout(tb.step(&vttv1.NarrationAdded{Text: "look"}))
@@ -149,7 +142,7 @@ func TestACompanionItsCharacterHasNotSeenArrivesWithoutItsSheet(t *testing.T) {
 	}
 }
 
-// VTT-664 VTT-793 VTT-784
+// VTT-664 VTT-793 VTT-1152
 func TestACompanionsSheetArrivesWhenItsCharacterFirstSeesIt(t *testing.T) {
 	stripped := []string{
 		"*vttv1.Envelope_ActorRemoved ally",
@@ -293,5 +286,72 @@ func TestAResumedLogHoldingAnUnseenCompanionInSightIsBroughtToItsSheet(t *testin
 				t.Errorf("the resumed log holds the ally's pool at %d, want 3", got)
 			}
 		})
+	}
+}
+
+func arrivals(out []*vttv1.Envelope, id string) int {
+	n := 0
+	for _, e := range out {
+		if e.GetActorRemoved().GetActorId() == id || e.GetActorAdded().GetActor().GetActorId() == id {
+			n++
+		}
+	}
+	return n
+}
+
+// VTT-1152
+func TestACompanionWithNoSheetAddedAgainWithOneUnderItsNameWaitsForSight(t *testing.T) {
+	tb := newSheetTable(t, sheetAlly(t, false, false))
+	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+	tb.step(&vttv1.DoorClosed{SceneId: "s", At: sheetDoor})
+	var unseen []*vttv1.Envelope
+	for _, p := range []proto.Message{
+		&vttv1.TokenRemoved{TokenId: "t-ally"},
+		&vttv1.ActorRemoved{ActorId: "ally"},
+		&vttv1.ActorAdded{Actor: sheetAlly(t, true, true)},
+		&vttv1.TokenPlaced{TokenId: "t-ally", SceneId: "s", ActorId: "ally", Position: &vttv1.GridPosition{X: 5, Y: 1}},
+		&vttv1.ActorControlGranted{ActorId: "ally", ParticipantId: "p-2", Kind: sheetParty},
+		&vttv1.NarrationAdded{Text: "unseen"},
+	} {
+		unseen = append(unseen, tb.step(p)...)
+	}
+	if n := arrivals(unseen, "ally"); n != 0 {
+		t.Errorf("the ally added again under its name out of sight was sent %v, want nothing of it until sight", shapes(unseen))
+	}
+	sight := tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+	removed, added := qacsFind(sight, qacsRemovedOf("ally")), qacsFind(sight, qacsAddedOf("ally"))
+	if len(removed) != 1 || len(added) != 1 || removed[0] > added[0] {
+		t.Errorf("at sight the ally added again with a sheet was sent %v, want it withdrawn and introduced whole", shapes(sight))
+	}
+	sheetHeldAsTheWorldHoldsIt(t, tb)
+}
+
+func namelessIn(t *testing.T, kind vttv1.ActorKind) *sheetTable {
+	t.Helper()
+	tb := newSheetTable(t, sheetAlly(t, false, false))
+	tb.step(&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "who", ModuleId: "mod-who", Kind: kind}})
+	tb.step(&vttv1.TokenPlaced{TokenId: "t-who", SceneId: "s", ActorId: "who", Position: &vttv1.GridPosition{X: 2, Y: 1}})
+	if !perceive.SeesActor(player(), tb.st, "who") {
+		t.Fatalf("fixture: the player does not see the nameless actor")
+	}
+	return tb
+}
+
+// VTT-1153
+func TestANamelessActorWithNoSheetChangingKindInSightIsForwardedTheGrantAlone(t *testing.T) {
+	for from, to := range map[vttv1.ActorKind]vttv1.ActorKind{
+		sheetParty: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, vttv1.ActorKind_ACTOR_KIND_NON_PARTY: sheetParty,
+	} {
+		tb := namelessIn(t, from)
+		out := tb.step(&vttv1.ActorControlGranted{ActorId: "who", ParticipantId: "p-3", Kind: to})
+		if got, want := shapes(out), []string{"*vttv1.Envelope_ActorControlGranted who"}; !slices.Equal(got, want) {
+			t.Errorf("%v made %v in sight sent %v, want the grant alone %v", from, to, got, want)
+		}
+		if len(out) == 1 && out[0].GetEventId() != fmt.Sprintf("evt-%d", tb.seq) {
+			t.Errorf("%v made %v in sight sent a built grant, event id %q", from, to, out[0].GetEventId())
+		}
+		if got := tb.v.shown.Actors["who"].GetKind(); got != to {
+			t.Errorf("%v made %v in sight is held as %v", from, to, got)
+		}
 	}
 }

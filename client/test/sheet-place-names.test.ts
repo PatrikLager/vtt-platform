@@ -35,14 +35,14 @@ const SHIPPED_CATALOGUE: CatalogueEntry[] = [longsword, chainmail, crossbow];
 function fighter(): Actor {
   const f = fighterFile as unknown as {
     actor_id: string; name: string; attributes: Record<string, number>;
-    resources: Record<string, { current: number; max: number }>; ability_ids: string[];
+    resources: Record<string, { current: number; max: number }>;
     references: Record<string, { entry_id: string; place: string; state?: string }>;
   };
   const references: Record<string, Reference> = {};
   for (const [id, r] of Object.entries(f.references)) references[id] = { entryId: r.entry_id, place: r.place, state: r.state ?? "" };
   return {
     actorId: f.actor_id, name: f.name, moduleId: "", attributes: f.attributes, resources: f.resources,
-    controllerId: "p1", controllerIds: ["p1"], kind: ActorKind.PARTY_MEMBER, abilityIds: f.ability_ids, references,
+    controllerId: "p1", controllerIds: ["p1"], kind: ActorKind.PARTY_MEMBER, references,
   };
 }
 
@@ -87,7 +87,7 @@ const CARRIED: Record<string, Reference> = {
 function carrier(): Actor {
   return {
     actorId: "c1", name: "Ivo", moduleId: "", attributes: {}, resources: {}, controllerId: "p1", controllerIds: ["p1"],
-    kind: ActorKind.PARTY_MEMBER, abilityIds: [], references: CARRIED,
+    kind: ActorKind.PARTY_MEMBER, references: CARRIED,
   };
 }
 

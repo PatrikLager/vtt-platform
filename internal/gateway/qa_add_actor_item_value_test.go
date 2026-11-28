@@ -232,12 +232,12 @@ func TestQAIVTheFirstListedKeyInByteOrderIsNamed(t *testing.T) {
 }
 
 // VTT-1062
-func TestQAIVAListedKeyIsToldBeforeTheAbilityIds(t *testing.T) {
+func TestQAIVAListedKeyIsToldBeforeTheReferences(t *testing.T) {
 	tb := qaivOpen(t, qaivRuleset(t))
 	empty := qaivActor("act-one", map[string]int32{"romeo": 1})
-	empty.AbilityIds = []string{""}
+	empty.References = map[string]*vttv1.Reference{"": {EntryId: "echo", Place: "mike", State: "lima"}}
 	unheld := qaivActor("act-two", map[string]int32{"romeo": 1})
-	unheld.AbilityIds = []string{"no-such-ability"}
+	unheld.References = map[string]*vttv1.Reference{"r": {EntryId: "no-such-ability", Place: "november"}}
 	for _, a := range []*vttv1.Actor{empty, unheld} {
 		msg := tb.refused(t, a)
 		if !strings.Contains(msg, "attributes") || !strings.Contains(msg, `"romeo"`) {

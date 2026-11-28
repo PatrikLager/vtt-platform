@@ -15,7 +15,7 @@ const envs = (items: readonly unknown[]): Envelope[] =>
 
 const SHEET_LOG = envs([
   {"eventId": "e1", "sequence": "1", "sessionId": "sess-1", "sessionStarted": {"name": "S"}},
-  {"eventId": "e2", "sequence": "2", "actorAdded": {"actor": {"actorId": "act-rook", "name": "Rook", "moduleId": "m", "kind": "ACTOR_KIND_PARTY_MEMBER", "attributes": {"str": 3}, "resources": {"hp": {"current": 5, "max": 9}}, "abilityIds": ["rally"], "references": {"ref-b": {"entryId": "echo", "place": "mike", "state": "lima"}, "ref-a": {"entryId": "echo", "place": "kilo"}}}}},
+  {"eventId": "e2", "sequence": "2", "actorAdded": {"actor": {"actorId": "act-rook", "name": "Rook", "moduleId": "m", "kind": "ACTOR_KIND_PARTY_MEMBER", "attributes": {"str": 3}, "resources": {"hp": {"current": 5, "max": 9}}, "references": {"ref-b": {"entryId": "echo", "place": "mike", "state": "lima"}, "ref-a": {"entryId": "echo", "place": "kilo"}}}}},
   {"eventId": "e3", "sequence": "3", "actorAdded": {"actor": {"actorId": "act-wren", "name": "Wren", "kind": "ACTOR_KIND_NON_PARTY"}}},
   {"eventId": "e4", "sequence": "4", "actorControlGranted": {"actorId": "act-rook", "participantId": "p-1", "kind": "ACTOR_KIND_PARTY_MEMBER"}},
   {"eventId": "e5", "sequence": "5", "referenceAdded": {"actorId": "act-wren", "referenceId": "ref-b", "reference": {"entryId": "delta", "place": "kilo", "state": "oscar"}}},
@@ -54,9 +54,6 @@ const SHEET_DUMP = String.raw`{
         "p-1"
       ],
       "kind": 1,
-      "ability_ids": [
-        "rally"
-      ],
       "references": {
         "ref-a": {
           "entry_id": "delta",
