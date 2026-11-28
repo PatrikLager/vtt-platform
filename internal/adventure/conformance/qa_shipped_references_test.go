@@ -386,7 +386,7 @@ func qasrSameRefs(got map[string]*vttv1.Reference, file map[string]qasrRawRef) b
 	return true
 }
 
-// VTT-1042 VTT-1043 VTT-1072
+// VTT-1042 VTT-1115 VTT-1116
 func qasrReferenceFaults(rs *rules.Ruleset, adv *adventure.Adventure, files map[string]map[string]qasrRawRef) []string {
 	var faults []string
 	if len(adv.Actors) != len(files) {
@@ -818,7 +818,7 @@ func TestQASRTheSheetShowsThePlacesInOneSectionAfterItsPage(t *testing.T) {
 			return v
 		}, "2 sections show places")
 	})
-	t.Run("a place no section shows is refused by rules.Load (VTT-1020)", func(t *testing.T) {
+	t.Run("a place no section shows is refused by rules.Load (VTT-1079)", func(t *testing.T) {
 		c := qasrCopy(t)
 		var dropped string
 		qasrEditJSON(t, filepath.Join(c.rulesetDir, "ruleset.json"), func(v any) any {
@@ -914,7 +914,7 @@ func TestQASRTheAdventureLoadsAndEveryReferenceFits(t *testing.T) {
 		rs, adv := qasrLoad(t, c)
 		qasrSome(t, qasrReferenceFaults(rs, adv, qasrActorFiles(t, c.advDir)), "D21 its entry's id")
 	})
-	t.Run("a reference given a state is refused by adventure.Load (VTT-1043)", func(t *testing.T) {
+	t.Run("a reference given a state is refused by adventure.Load (VTT-1115)", func(t *testing.T) {
 		c := qasrCopy(t)
 		path := qasrActorFile(t, c, anyActor)
 		var id string
@@ -964,7 +964,7 @@ func TestQASRTheAdventureLoadsAndEveryReferenceFits(t *testing.T) {
 		_, err := adventure.Load(c.advDir, rs)
 		qasrLoadRefused(t, err, filepath.Base(path), "references", refID)
 	})
-	t.Run("a second reference to one entry in a place holding it once is refused (VTT-1072)", func(t *testing.T) {
+	t.Run("a second reference to one entry in a place holding it once is refused (VTT-1116)", func(t *testing.T) {
 		c := qasrCopy(t)
 		rs := qasrLoadRuleset(t, c)
 		refID := ""

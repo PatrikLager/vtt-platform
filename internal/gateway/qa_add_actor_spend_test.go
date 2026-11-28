@@ -223,7 +223,7 @@ func qaSFActor(id string, abilities []string, resources map[string]*vttv1.Resour
 		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 		Attributes: map[string]int32{"brawn": 2},
 		Resources:  resources,
-		AbilityIds: abilities,
+		References: abilityRefs("moves", abilities...),
 	}
 }
 
@@ -237,10 +237,10 @@ func qaSFKeys(m map[string]*vttv1.Resource) []string {
 
 // wantSpendRefusal sends a and asserts the shape `gateway: add_actor:
 // actor "<id>": <field>: <reason>`, with the fault Ruleset.SheetSpendFault
-// answers, and that nothing was appended (VTT-775).
+// answers, and that nothing was appended (VTT-1114).
 func (s *qaSFServer) wantSpendRefusal(t *testing.T, rs *rules.Ruleset, a *vttv1.Actor, field, key string) {
 	t.Helper()
-	f := rs.SheetSpendFault(a.GetAbilityIds(), qaSFKeys(a.GetResources()))
+	f := rs.SheetSpendFault(a.GetReferences(), qaSFKeys(a.GetResources()))
 	if f == nil || f.Field != field || f.Key != key {
 		t.Fatalf("fixture fault %+v, want field %q key %q", f, field, key)
 	}
@@ -280,17 +280,17 @@ func qaSFR(current, maximum int32) *vttv1.Resource {
 	return &vttv1.Resource{Current: current, Max: maximum}
 }
 
-// TestQASFAddActorRefusesEachHalfWithARulesetServed pins VTT-775's two
+// TestQASFAddActorRefusesEachHalfWithARulesetServed pins VTT-1114's two
 // halves on the wire, the error shape, and "appends nothing".
 func TestQASFAddActorRefusesEachHalfWithARulesetServed(t *testing.T) {
 	rs := qaSFRuleset(t, qaSFTavernDir)
 	s := qaSFServe(t, rs)
 	t.Run("a limited ability without its resource", func(t *testing.T) {
 		s.wantSpendRefusal(t, rs, qaSFActor("qa-no-stamina", []string{"fists", "chair-swing"},
-			map[string]*vttv1.Resource{"drink": qaSFR(0, 5)}), "ability_ids", "chair-swing")
+			map[string]*vttv1.Resource{"drink": qaSFR(0, 5)}), "references", "chair-swing")
 	})
 	t.Run("a limited ability and no resources at all", func(t *testing.T) {
-		s.wantSpendRefusal(t, rs, qaSFActor("qa-bare", []string{"chair-swing"}, nil), "ability_ids", "chair-swing")
+		s.wantSpendRefusal(t, rs, qaSFActor("qa-bare", []string{"chair-swing"}, nil), "references", "chair-swing")
 	})
 	t.Run("a spent resource no named ability spends", func(t *testing.T) {
 		s.wantSpendRefusal(t, rs, qaSFActor("qa-orphan", []string{"fists", "sober-up"},
@@ -304,7 +304,7 @@ func TestQASFAddActorRefusesEachHalfWithARulesetServed(t *testing.T) {
 
 // TestQASFAddActorAcceptsSheetsThatFit is the control for the refusals
 // above and pins the rule's reach: drink, spent by no ability, needs none;
-// a limited ability with its resource at 0 holds the resource (VTT-775).
+// a limited ability with its resource at 0 holds the resource (VTT-1114).
 func TestQASFAddActorAcceptsSheetsThatFit(t *testing.T) {
 	rs := qaSFRuleset(t, qaSFTavernDir)
 	s := qaSFServe(t, rs)
@@ -319,17 +319,17 @@ func TestQASFAddActorAcceptsSheetsThatFit(t *testing.T) {
 }
 
 // TestQASFAddActorOrderAndSharedResource pins the order on the wire
-// (VTT-775: ability ids before resources, each in byte order) and a shared
-// resource fitting while any spender is named.
+// (VTT-1114: references before resources, each in byte order) and a shared
+// resource fitting while any spender is held.
 func TestQASFAddActorOrderAndSharedResource(t *testing.T) {
 	rs := qaSFVariant(t)
 	s := qaSFServe(t, rs)
-	t.Run("ability ids in byte order", func(t *testing.T) {
-		s.wantSpendRefusal(t, rs, qaSFActor("qa-two-limited", []string{"rage-punch", "chair-swing"}, nil), "ability_ids", "chair-swing")
+	t.Run("references in byte order", func(t *testing.T) {
+		s.wantSpendRefusal(t, rs, qaSFActor("qa-two-limited", []string{"rage-punch", "chair-swing"}, nil), "references", "chair-swing")
 	})
 	t.Run("first id whose resource is missing", func(t *testing.T) {
 		s.wantSpendRefusal(t, rs, qaSFActor("qa-one-covered", []string{"rage-punch", "bottle-smash"},
-			map[string]*vttv1.Resource{"stamina": qaSFR(1, 2)}), "ability_ids", "rage-punch")
+			map[string]*vttv1.Resource{"stamina": qaSFR(1, 2)}), "references", "rage-punch")
 	})
 	t.Run("resources in byte order", func(t *testing.T) {
 		s.wantSpendRefusal(t, rs, qaSFActor("qa-two-orphans", []string{"fists"},
@@ -337,7 +337,7 @@ func TestQASFAddActorOrderAndSharedResource(t *testing.T) {
 	})
 	t.Run("abilities before resources", func(t *testing.T) {
 		s.wantSpendRefusal(t, rs, qaSFActor("qa-both-halves", []string{"chair-swing"},
-			map[string]*vttv1.Resource{"anger": qaSFR(1, 1)}), "ability_ids", "chair-swing")
+			map[string]*vttv1.Resource{"anger": qaSFR(1, 1)}), "references", "chair-swing")
 	})
 	t.Run("shared resource with no spender named", func(t *testing.T) {
 		s.wantSpendRefusal(t, rs, qaSFActor("qa-shared-orphan", []string{"fists"},
@@ -348,14 +348,16 @@ func TestQASFAddActorOrderAndSharedResource(t *testing.T) {
 	})
 }
 
-// TestQASFAddActorEarlierRefusalsComeFirst pins VTT-775's "after its
-// ability-id refusals", and through them VTT-750 and VTT-677's "after its
-// controller and kind refusals": an actor that also breaks this rule is
-// refused for the earlier fault, appending nothing.
+// TestQASFAddActorEarlierRefusalsComeFirst pins VTT-1114's "after its
+// reference refusals", and through them VTT-1111, VTT-1112 and VTT-677's
+// "after its controller and kind refusals": an actor that also breaks this rule
+// is refused for the earlier fault, appending nothing.
 func TestQASFAddActorEarlierRefusalsComeFirst(t *testing.T) {
 	rs := qaSFRuleset(t, qaSFTavernDir)
 	s := qaSFServe(t, rs)
-	spendReason := rs.SheetSpendFault([]string{"chair-swing"}, nil).Reason
+	spendReason := rs.SheetSpendFault(abilityRefs("moves", "chair-swing"), nil).Reason
+	emptyAbilityID := qaSFActor("qa-emptyid", []string{"chair-swing"}, nil)
+	emptyAbilityID.AbilityIds = []string{""}
 
 	withController := qaSFActor("qa-ctl", []string{"chair-swing"}, nil)
 	withController.ControllerIds = []string{"someone"}
@@ -373,9 +375,11 @@ func TestQASFAddActorEarlierRefusalsComeFirst(t *testing.T) {
 		{"no kind (refused before the sheet is read)", noKind, "gateway: add_actor: kind"},
 		{"an undeclared key (VTT-677)", badKey, `gateway: add_actor: actor "qa-badkey": resources: references undeclared property "zest"`},
 		{"a key under the other type's map (VTT-677)", numberAsResource, `gateway: add_actor: actor "qa-wrongmap": resources: `},
-		{"an id the ruleset does not hold (VTT-750)", qaSFActor("qa-unheld", []string{"chair-swing", "no-such-ability"}, nil),
-			`gateway: add_actor: actor "qa-unheld": ability_ids: names ability "no-such-ability", which the ruleset does not hold`},
-		{"an empty id (VTT-747)", qaSFActor("qa-emptyid", []string{"chair-swing", ""}, nil),
+		{"an id the ruleset holds no ability under (VTT-1112)", qaSFActor("qa-unheld", []string{"chair-swing", "no-such-ability"}, nil),
+			`gateway: add_actor: actor "qa-unheld": references: reference "no-such-ability" names ability "no-such-ability", which the ruleset does not hold`},
+		{"an empty reference id (VTT-1111)", qaSFActor("qa-emptyref", []string{"chair-swing", ""}, nil),
+			`gateway: add_actor: actor "qa-emptyref": references: must not hold an empty id`},
+		{"an empty ability id (VTT-747)", emptyAbilityID,
 			`gateway: add_actor: actor "qa-emptyid": ability_ids: must not hold an empty id`},
 	}
 	for _, c := range cases {

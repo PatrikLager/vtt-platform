@@ -61,12 +61,6 @@
                 "max": 2
               }
             },
-            "abilityIds": [
-              "chair-swing",
-              "fists",
-              "sober-up",
-              "splash-of-water"
-            ],
             "references": {
               "chair-swing": {
                 "entryId": "chair-swing",
@@ -145,12 +139,6 @@
                 "max": 2
               }
             },
-            "abilityIds": [
-              "chair-swing",
-              "fists",
-              "sober-up",
-              "splash-of-water"
-            ],
             "references": {
               "chair-swing": {
                 "entryId": "chair-swing",
@@ -288,12 +276,6 @@
                 "max": 2
               }
             },
-            "abilityIds": [
-              "chair-swing",
-              "fists",
-              "sober-up",
-              "splash-of-water"
-            ],
             "references": {
               "chair-swing": {
                 "entryId": "chair-swing",

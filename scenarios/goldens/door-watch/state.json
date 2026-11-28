@@ -23,12 +23,6 @@
         "p-dm"
       ],
       "kind": 2,
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",
@@ -69,12 +63,6 @@
         "p-latecomer"
       ],
       "kind": 1,
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",
@@ -115,12 +103,6 @@
         "p-watcher"
       ],
       "kind": 1,
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",

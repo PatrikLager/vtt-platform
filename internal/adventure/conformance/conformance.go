@@ -32,7 +32,7 @@
 //	  "objects": [{"object_id": "...", "kind": "...", "at": {"x": 0, "y": 0}, "width": 0, "height": 0,
 //	    "rotation_degrees": 0, "blocks_sight": false, "blocks_move": false, "art": "..."}]}}
 //	{"type": "actor_added", "actor_added": {"actor_id": "...", "name": "...",
-//	  "kind": "ACTOR_KIND_PARTY_MEMBER|ACTOR_KIND_NON_PARTY", "ability_ids": ["..."],
+//	  "kind": "ACTOR_KIND_PARTY_MEMBER|ACTOR_KIND_NON_PARTY",
 //	  "attributes": {"...": 0}, "resources": {"...": {"current": 0, "max": 0}},
 //	  "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}}}}
 //	{"type": "token_placed", "token_placed": {"token_id": "...", "scene_id": "...", "actor_id": "...", "x": 0, "y": 0}}
@@ -221,9 +221,8 @@ func toBatchDump(envs []*vttv1.Envelope) ([]envelopeDump, error) {
 	return out, nil
 }
 
-// envelopeDump is one goldens/compiled-batch.json array entry: a
-// "type"-tagged union over Compile's six possible payload kinds (spec §5),
-// exactly one of the pointer fields populated per entry, matching Type.
+// envelopeDump is one goldens/compiled-batch.json entry: a "type"-tagged union
+// over Compile's six payload kinds, one pointer field set, as Type says.
 type envelopeDump struct {
 	Type string `json:"type"`
 
@@ -310,7 +309,6 @@ type actorAddedDump struct {
 	Kind       string                   `json:"kind"`
 	Attributes map[string]int32         `json:"attributes,omitempty"`
 	Resources  map[string]resourceDump  `json:"resources,omitempty"`
-	AbilityIDs []string                 `json:"ability_ids,omitempty"`
 	References map[string]referenceDump `json:"references,omitempty"`
 }
 
@@ -427,9 +425,6 @@ func toObjectsDump(objects []*vttv1.SceneObject) []sceneObjectDump {
 
 func toActorAddedDump(a *vttv1.Actor) *actorAddedDump {
 	d := &actorAddedDump{ActorID: a.ActorId, Name: a.Name, Kind: a.GetKind().String()}
-	if len(a.GetAbilityIds()) > 0 {
-		d.AbilityIDs = a.GetAbilityIds()
-	}
 	if len(a.Attributes) > 0 {
 		d.Attributes = make(map[string]int32, len(a.Attributes))
 		for k, v := range a.Attributes {
@@ -442,8 +437,7 @@ func toActorAddedDump(a *vttv1.Actor) *actorAddedDump {
 			d.Resources[k] = resourceDump{Current: v.Current, Max: v.Max}
 		}
 	}
-	// Write no field for an actor holding none: every golden without one
-	// stays as it is (VTT-1045).
+	// Write no field for an actor holding none (VTT-1045).
 	if len(a.GetReferences()) > 0 {
 		d.References = make(map[string]referenceDump, len(a.GetReferences()))
 		for id, r := range a.GetReferences() {

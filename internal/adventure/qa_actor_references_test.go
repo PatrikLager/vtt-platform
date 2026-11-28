@@ -33,7 +33,8 @@ const qaarRulesetJSON = `{
     {"key": "mike", "name": "Mike", "description": "Holds copies.",
      "forms": ["zulu"], "copies": true, "states": ["lima", "oscar"]},
     {"key": "kilo", "name": "Kilo", "description": "Holds once.",
-     "forms": ["zulu", "yankee"]}
+     "forms": ["zulu", "yankee"]},
+    {"key": "uniform", "name": "Uniform", "description": "Holds abilities.", "abilities": true}
   ]
 }`
 
@@ -220,12 +221,15 @@ func TestQAARAReferenceWrittenNullIsObserved(t *testing.T) {
 	}
 }
 
-// VTT-1043.
-func TestQAARAReferenceWrittenNullIsReadAfterTheSpendRule(t *testing.T) {
+// VTT-1115 VTT-1073
+func TestQAARAReferenceWrittenNullIsReadBeforeTheSpendRule(t *testing.T) {
 	_, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x",
-		`, "ability_ids": ["victor"], "references": {"n": null}`)})
+		`, "references": {"n": null, "v": {"entry_id": "victor", "place": "uniform"}}`)})
 	t.Logf("null reference beside a spend fault: %v", err)
-	qaarMustRefuse(t, err, `"ability_ids"`)
+	qaarMustRefuse(t, err, `field "references": reference "n" must be an object`)
+	if err != nil && strings.Contains(err.Error(), "spends resource") {
+		t.Errorf("the spend rule was read before the null reference: %v", err)
+	}
 	for name, refs := range map[string]string{
 		"misfit before it in byte order": `{"a": {"entry_id": "foxtrot", "place": "kilo"}, "b": null}`,
 		"misfit after it in byte order":  `{"a": null, "b": {"entry_id": "foxtrot", "place": "kilo"}}`,
@@ -238,7 +242,7 @@ func TestQAARAReferenceWrittenNullIsReadAfterTheSpendRule(t *testing.T) {
 	}
 }
 
-// VTT-1042, VTT-1043.
+// VTT-1042 VTT-1115
 func TestQAARAFieldWrittenNullIsObserved(t *testing.T) {
 	cases := map[string]string{
 		"state":    `{"entry_id": "echo", "place": "kilo", "state": null}`,
@@ -265,7 +269,7 @@ func TestQAARAFieldWrittenNullIsObserved(t *testing.T) {
 	}
 }
 
-// VTT-1043.
+// VTT-1115
 func TestQAARAnEmptyReferenceIdIsRefused(t *testing.T) {
 	for name, ref := range map[string]string{
 		"fitting":    `{"entry_id": "echo", "place": "kilo"}`,
@@ -286,7 +290,7 @@ func TestQAARAnEmptyReferenceIdIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1043.
+// VTT-1115
 func TestQAARAnEmptyIdIsRefusedBeforeAnotherReferenceMisfits(t *testing.T) {
 	_, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x",
 		`, "references": {"!bad": {"entry_id": "foxtrot", "place": "kilo"},
@@ -298,7 +302,7 @@ func TestQAARAnEmptyIdIsRefusedBeforeAnotherReferenceMisfits(t *testing.T) {
 	}
 }
 
-// VTT-1043, VTT-1037.
+// VTT-1115, VTT-1080.
 func TestQAAREachMisfitIsRefusedNamingFileFieldAndReference(t *testing.T) {
 	cases := map[string]string{
 		"entry the catalogue does not hold":   `{"entry_id": "foxtrot", "place": "kilo"}`,
@@ -326,7 +330,7 @@ func TestQAAREachMisfitIsRefusedNamingFileFieldAndReference(t *testing.T) {
 	}
 }
 
-// VTT-1043, VTT-1037.
+// VTT-1115, VTT-1080.
 func TestQAARTheFirstMisfitInByteOrderOfIdsIsNamed(t *testing.T) {
 	refs := map[string]string{
 		"c-place": `{"entry_id": "echo", "place": "november"}`,
@@ -363,7 +367,7 @@ func TestQAARTheFirstMisfitInByteOrderOfIdsIsNamed(t *testing.T) {
 	}
 }
 
-// VTT-1072.
+// VTT-1116
 func TestQAARTheCopiesRuleNamesTheLaterReference(t *testing.T) {
 	_, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x",
 		`, "references": {
@@ -398,7 +402,7 @@ func TestQAARTheCopiesRuleNamesTheLaterReference(t *testing.T) {
 	}
 }
 
-// VTT-1072.
+// VTT-1116
 func TestQAARFitFaultsComeBeforeTheCopiesRule(t *testing.T) {
 	_, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x",
 		`, "references": {
@@ -412,7 +416,7 @@ func TestQAARFitFaultsComeBeforeTheCopiesRule(t *testing.T) {
 	}
 }
 
-// VTT-1043, VTT-1072, SPEC-025.
+// VTT-1115, VTT-1116, SPEC-025.
 func TestQAAREarlierRefusalsComeBeforeReferences(t *testing.T) {
 	refs := map[string]string{
 		"empty id": `, "references": {"": {"entry_id": "echo", "place": "kilo"}}`,
@@ -436,14 +440,6 @@ func TestQAAREarlierRefusalsComeBeforeReferences(t *testing.T) {
 			`field "attributes"`},
 		"value": {ok, `, "attributes": {"tango": null}`,
 			`field "attributes.tango"`},
-		"empty ability id": {ok, `, "ability_ids": [""]`,
-			`field "ability_ids": must not hold an empty id`},
-		"unheld ability id": {ok, `, "ability_ids": ["nope"]`,
-			`field "ability_ids": names ability "nope"`},
-		"spend, ability": {ok, `, "ability_ids": ["victor"]`,
-			`spends resource "sierra"`},
-		"spend, resource": {ok, `, "resources": {"sierra": {"current": 1}}`,
-			`field "resources"`},
 	}
 	for cname, c := range cases {
 		for rname, r := range refs {
@@ -459,20 +455,44 @@ func TestQAAREarlierRefusalsComeBeforeReferences(t *testing.T) {
 	}
 }
 
+// VTT-1115 VTT-1116 VTT-1117
+func TestQAARReferencesComeBeforeTheSpendRule(t *testing.T) {
+	victor := `"v": {"entry_id": "victor", "place": "uniform"}`
+	for sname, spend := range map[string]string{
+		"an ability without its resource":   `, "references": {` + victor,
+		"a resource no held ability spends": `, "resources": {"sierra": {"current": 1}}, "references": {"w": {"entry_id": "delta", "place": "kilo"}`,
+	} {
+		for rname, r := range map[string]string{
+			"empty id": `, "": {"entry_id": "echo", "place": "kilo"}}`,
+			"misfit":   `, "r": {"entry_id": "foxtrot", "place": "kilo"}}`,
+			"copy":     `, "r": {"entry_id": "echo", "place": "kilo"}, "s": {"entry_id": "echo", "place": "kilo"}}`,
+		} {
+			t.Run(sname+", "+rname, func(t *testing.T) {
+				_, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x", spend+r)})
+				t.Logf("refusal: %v", err)
+				qaarMustRefuse(t, err, filepath.Join("actors", "x.json"), `field "references"`)
+				if err != nil && (strings.Contains(err.Error(), "spends") || strings.Contains(err.Error(), `field "resources"`)) {
+					t.Errorf("the spend rule was read before the references: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // The control for TestQAAREarlierRefusalsComeBeforeReferences.
 func TestQAARTheOrderingFixturesMisfitOnceMended(t *testing.T) {
 	for rname, r := range map[string]string{
-		"empty id": `, "references": {"": {"entry_id": "echo", "place": "kilo"}}`,
-		"misfit":   `, "references": {"r": {"entry_id": "foxtrot", "place": "kilo"}}`,
-		"copy": `, "references": {"r": {"entry_id": "echo", "place": "kilo"},
+		"empty id": `, "": {"entry_id": "echo", "place": "kilo"}}`,
+		"misfit":   `, "r": {"entry_id": "foxtrot", "place": "kilo"}}`,
+		"copy": `, "r": {"entry_id": "echo", "place": "kilo"},
   "s": {"entry_id": "echo", "place": "kilo"}}`,
 	} {
 		t.Run(rname, func(t *testing.T) {
-			sheet := `, "attributes": {"tango": 1}, "ability_ids": ["victor"],
-  "resources": {"sierra": {"current": 1, "max": 5}}`
+			sheet := `, "attributes": {"tango": 1},
+  "resources": {"sierra": {"current": 1, "max": 5}}, "references": {"v": {"entry_id": "victor", "place": "uniform"}`
 			_, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x", sheet+r)})
 			qaarMustRefuse(t, err, filepath.Join("actors", "x.json"), "references")
-			if _, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x", sheet)}); err != nil {
+			if _, err := qaarLoad(t, map[string]string{"x.json": qaarActor("x", sheet+"}")}); err != nil {
 				t.Fatalf("the mended sheet without references is refused: %v", err)
 			}
 		})

@@ -180,7 +180,6 @@ type actorJSON struct {
 	// Keep these pointers: a value written as null must be seen (VTT-670).
 	Attributes map[string]*int32           `json:"attributes"`
 	Resources  map[string]*resourceValJSON `json:"resources"`
-	AbilityIDs []string                    `json:"ability_ids"`
 	// Keep this a pointer: a reference written as null must be seen (VTT-1073).
 	References map[string]*referenceJSON `json:"references"`
 }
@@ -220,12 +219,9 @@ type referenceJSON struct {
 	State   string `json:"state"`
 }
 
-// loadActors decodes every actors/*.json file in file-name order, which
-// Compile keeps, checking each actor's required KIND (no default; the check
-// says why), its keys against rs (rules.Ruleset.SheetKeyFault), its values
-// (actorValues), its ability ids (SheetAbilityFault), the spend rule
-// (VTT-776) and its references (VTT-1043). It returns the actor ids too, so
-// loadScenes checks a placement's actor without a second directory read.
+// loadActors decodes every actors/*.json file in file-name order, which Compile
+// keeps, checking its KIND, keys (SheetKeyFault), values (actorValues), then
+// references (VTT-1115, VTT-1116) and the spend rule over them (VTT-1117).
 func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]bool, error) {
 	paths, err := jsonFilesIn(dir)
 	if err != nil {
@@ -300,21 +296,14 @@ func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]boo
 		if err != nil {
 			return nil, nil, err
 		}
-		// Refuse an empty id before rs reads the list (VTT-748).
-		if slices.Contains(raw.AbilityIDs, "") {
-			return nil, nil, fieldErr(path, "ability_ids", "must not hold an empty id")
-		}
-		if f := rs.SheetAbilityFault(raw.AbilityIDs); f != nil {
-			return nil, nil, fieldErr(path, f.Field, f.Reason)
-		}
-		if f := rs.SheetSpendFault(raw.AbilityIDs, slices.Collect(maps.Keys(raw.Resources))); f != nil {
-			return nil, nil, fieldErr(path, f.Field, f.Reason)
-		}
 		references, err := actorReferences(path, raw.References)
 		if err != nil {
 			return nil, nil, err
 		}
 		if f := rs.SheetReferenceFault(wireReferences(references)); f != nil {
+			return nil, nil, fieldErr(path, f.Field, f.Reason)
+		}
+		if f := rs.SheetSpendFault(wireReferences(references), slices.Collect(maps.Keys(raw.Resources))); f != nil {
 			return nil, nil, fieldErr(path, f.Field, f.Reason)
 		}
 
@@ -323,7 +312,6 @@ func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]boo
 			ID: raw.ActorID, Name: raw.Name, Kind: kind,
 			Attributes: attributes,
 			Resources:  resources,
-			AbilityIDs: raw.AbilityIDs,
 			References: references,
 		})
 	}
@@ -331,7 +319,7 @@ func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]boo
 }
 
 // Refuse an empty id, then a reference written null, before rs reads them
-// (VTT-1043, VTT-1073).
+// (VTT-1115, VTT-1073).
 func actorReferences(path string, raw map[string]*referenceJSON) (map[string]Reference, error) {
 	if _, empty := raw[""]; empty {
 		return nil, fieldErr(path, "references", "must not hold an empty id")

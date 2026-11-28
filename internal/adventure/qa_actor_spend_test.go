@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/adventure"
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
@@ -100,8 +101,8 @@ func qaSFWriteJSON(t *testing.T, path string, v any) {
 }
 
 // qaSFCellar copies adventures/cellar-rats (tavern-brawl; hollis and mara
-// each name chair-swing and hold drink and stamina) into a temp dir and
-// returns the dir.
+// each hold chair-swing by reference and hold drink and stamina) into a temp
+// dir and returns the dir.
 func qaSFCellar(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -109,14 +110,28 @@ func qaSFCellar(t *testing.T) string {
 	return dir
 }
 
-// qaSFEditHollis rewrites hollis.json's ability_ids and resources; a nil
-// resources map removes the field. It returns the file's path.
+// qaSFMoves holds each of abilities by a reference in moves under its own id.
+func qaSFMoves(abilities []string) map[string]*vttv1.Reference {
+	refs := map[string]*vttv1.Reference{}
+	for _, id := range abilities {
+		refs[id] = &vttv1.Reference{EntryId: id, Place: "moves"}
+	}
+	return refs
+}
+
+// qaSFEditHollis rewrites hollis.json's references to hold abilities in moves,
+// and its resources; a nil resources map removes the field. It returns the
+// file's path.
 func qaSFEditHollis(t *testing.T, dir string, abilities []string, resources map[string]any) string {
 	t.Helper()
 	path := filepath.Join(dir, "actors", "hollis.json")
 	var actor map[string]any
 	qaSFReadJSON(t, path, &actor)
-	actor["ability_ids"] = abilities
+	refs := map[string]any{}
+	for id, r := range qaSFMoves(abilities) {
+		refs[id] = map[string]any{"entry_id": r.GetEntryId(), "place": r.GetPlace()}
+	}
+	actor["references"] = refs
 	if resources == nil {
 		delete(actor, "resources")
 	} else {
@@ -132,13 +147,13 @@ func qaSFRes(current, maximum int) map[string]any {
 
 // qaSFWantSpendRefusal asserts err is `adventure: <path>: field "<field>":
 // <reason>`, carrying the fault Ruleset.SheetSpendFault answers for the same
-// sheet, and that the fault is the one expected (VTT-776).
+// sheet, and that the fault is the one expected (VTT-1117).
 func qaSFWantSpendRefusal(t *testing.T, err error, rs *rules.Ruleset, path string, abilities, resources []string, field, key string) {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("Load accepted the adventure; want field %q key %q refused", field, key)
 	}
-	f := rs.SheetSpendFault(abilities, resources)
+	f := rs.SheetSpendFault(qaSFMoves(abilities), resources)
 	if f == nil {
 		t.Fatalf("SheetSpendFault(%q, %q) = nil; the fixture does not fault", abilities, resources)
 	}
@@ -166,24 +181,24 @@ func TestQASFCellarRatsAndGoblinAmbushStillLoad(t *testing.T) {
 	}
 }
 
-// TestQASFLoadRefusesALimitedAbilityWithoutItsResource pins VTT-776's first
-// half: an actor file naming a limited ability whose resource it does not
-// hold, by an error naming the file, the field and the key.
+// TestQASFLoadRefusesALimitedAbilityWithoutItsResource pins VTT-1117's first
+// half: an actor file holding by reference a limited ability whose resource it
+// does not hold, by an error naming the file, the field and the reference.
 func TestQASFLoadRefusesALimitedAbilityWithoutItsResource(t *testing.T) {
 	rs := qaSFLoadRuleset(t, qaSFTavernDir)
 	dir := qaSFCellar(t)
 	abilities := []string{"chair-swing", "fists", "sober-up", "splash-of-water"}
 	path := qaSFEditHollis(t, dir, abilities, map[string]any{"drink": qaSFRes(0, 5)})
 	_, err := adventure.Load(dir, rs)
-	qaSFWantSpendRefusal(t, err, rs, path, abilities, []string{"drink"}, "ability_ids", "chair-swing")
+	qaSFWantSpendRefusal(t, err, rs, path, abilities, []string{"drink"}, "references", "chair-swing")
 	if !strings.Contains(err.Error(), "stamina") {
 		t.Errorf("error %q does not name the resource the ability spends", err)
 	}
 }
 
-// TestQASFLoadRefusesASpentResourceNoNamedAbilitySpends pins VTT-776's second
+// TestQASFLoadRefusesASpentResourceNoNamedAbilitySpends pins VTT-1117's second
 // half: an actor file holding a resource some ability of the ruleset spends
-// while no ability it names spends it.
+// while no ability it holds by reference spends it.
 func TestQASFLoadRefusesASpentResourceNoNamedAbilitySpends(t *testing.T) {
 	rs := qaSFLoadRuleset(t, qaSFTavernDir)
 	t.Run("at-will abilities named", func(t *testing.T) {
@@ -201,9 +216,9 @@ func TestQASFLoadRefusesASpentResourceNoNamedAbilitySpends(t *testing.T) {
 	})
 }
 
-// TestQASFLoadAcceptsAResourceNoAbilitySpends pins VTT-776's reach: the
+// TestQASFLoadAcceptsAResourceNoAbilitySpends pins VTT-1117's reach: the
 // rule reaches only a resource some ability of the ruleset spends; drink,
-// which none spends, loads with or without abilities (VTT-776).
+// which none spends, loads with or without abilities (VTT-1117).
 func TestQASFLoadAcceptsAResourceNoAbilitySpends(t *testing.T) {
 	rs := qaSFLoadRuleset(t, qaSFTavernDir)
 	for _, abilities := range [][]string{nil, {"fists", "sober-up", "splash-of-water"}} {
@@ -221,16 +236,16 @@ func TestQASFLoadAcceptsAResourceNoAbilitySpends(t *testing.T) {
 }
 
 // TestQASFLoadOrderAndSharedResource pins Ruleset.SheetSpendFault's order
-// at Load: ability ids before resources, each in byte order; and a shared
-// resource fitting while any spender is named (VTT-776).
+// at Load: references before resources, each in byte order; and a shared
+// resource fitting while any spender is held (VTT-1117).
 func TestQASFLoadOrderAndSharedResource(t *testing.T) {
 	rs := qaSFVariant(t)
-	t.Run("ability ids in byte order", func(t *testing.T) {
+	t.Run("references in byte order", func(t *testing.T) {
 		dir := qaSFCellar(t)
 		abilities := []string{"rage-punch", "fists", "chair-swing"}
 		path := qaSFEditHollis(t, dir, abilities, map[string]any{"drink": qaSFRes(0, 5)})
 		_, err := adventure.Load(dir, rs)
-		qaSFWantSpendRefusal(t, err, rs, path, abilities, []string{"drink"}, "ability_ids", "chair-swing")
+		qaSFWantSpendRefusal(t, err, rs, path, abilities, []string{"drink"}, "references", "chair-swing")
 	})
 	t.Run("resources in byte order", func(t *testing.T) {
 		dir := qaSFCellar(t)
@@ -244,7 +259,7 @@ func TestQASFLoadOrderAndSharedResource(t *testing.T) {
 		abilities := []string{"chair-swing"}
 		path := qaSFEditHollis(t, dir, abilities, map[string]any{"anger": qaSFRes(1, 1)})
 		_, err := adventure.Load(dir, rs)
-		qaSFWantSpendRefusal(t, err, rs, path, abilities, []string{"anger"}, "ability_ids", "chair-swing")
+		qaSFWantSpendRefusal(t, err, rs, path, abilities, []string{"anger"}, "references", "chair-swing")
 	})
 	t.Run("shared resource with the other spender named loads", func(t *testing.T) {
 		dir := qaSFCellar(t)
@@ -262,10 +277,9 @@ func TestQASFLoadOrderAndSharedResource(t *testing.T) {
 	})
 }
 
-// TestQASFLoadEarlierRefusalsComeFirst pins VTT-776's "after its ability-id
-// refusals" and VTT-751's "after its refusals of an actor's id, name, kind,
-// keys and values": a file that also breaks this rule is refused for the
-// earlier fault.
+// TestQASFLoadEarlierRefusalsComeFirst pins VTT-1117's "after its reference
+// refusals" and VTT-1115's "after its key refusals": a file that also breaks
+// this rule is refused for the earlier fault.
 func TestQASFLoadEarlierRefusalsComeFirst(t *testing.T) {
 	rs := qaSFLoadRuleset(t, qaSFTavernDir)
 	cases := []struct {
@@ -275,16 +289,16 @@ func TestQASFLoadEarlierRefusalsComeFirst(t *testing.T) {
 		want      []string
 	}{
 		{
-			name:      "an id the ruleset does not hold (VTT-751)",
+			name:      "a reference naming an id the ruleset holds no ability under (VTT-1115)",
 			abilities: []string{"chair-swing", "no-such-ability"},
 			resources: map[string]any{"drink": qaSFRes(0, 5)},
-			want:      []string{`field "ability_ids": `, `names ability "no-such-ability", which the ruleset does not hold`},
+			want:      []string{`field "references": `, `names ability "no-such-ability", which the ruleset does not hold`},
 		},
 		{
-			name:      "an empty id (VTT-748)",
+			name:      "an empty reference id (VTT-1115)",
 			abilities: []string{"", "chair-swing"},
 			resources: map[string]any{"drink": qaSFRes(0, 5)},
-			want:      []string{`field "ability_ids": must not hold an empty id`},
+			want:      []string{`field "references": must not hold an empty id`},
 		},
 		{
 			name:      "an undeclared resource key",
@@ -319,7 +333,7 @@ func TestQASFLoadEarlierRefusalsComeFirst(t *testing.T) {
 			for k := range c.resources {
 				keys = append(keys, k)
 			}
-			if f := rs.SheetSpendFault(c.abilities, keys); f == nil {
+			if f := rs.SheetSpendFault(qaSFMoves(c.abilities), keys); f == nil {
 				t.Fatalf("fixture %q %q does not also break the spend rule", c.abilities, keys)
 			} else if strings.Contains(err.Error(), f.Reason) {
 				t.Errorf("error %q is the spend refusal, not the earlier one", err)

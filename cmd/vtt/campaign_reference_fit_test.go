@@ -11,8 +11,8 @@ import (
 )
 
 // referenceRulesetDir is internal/rules/testdata/valid, whose guard-stance
-// spends pool_a, with forms zulu and yankee, places mike and kilo in place of
-// its own, entries echo of zulu and delta of yankee, and no sheet.
+// spends pool_a, with forms zulu and yankee, places mike, kilo and november
+// (abilities) in place of its own, entries echo and delta, and no sheet.
 func referenceRulesetDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,6 +36,7 @@ func referenceRulesetDir(t *testing.T) string {
 			"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
 		map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
 			"forms": []any{"yankee"}},
+		map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 	}
 	delete(m, "sheet")
 	writeReferenceJSON(t, path, m)
@@ -91,14 +92,22 @@ func TestACampaignWhoseActorsHoldReferencesThatDoNotFitIsNotServed(t *testing.T)
 	}
 }
 
-// VTT-1044 VTT-777
-func TestACampaignActorsReferencesAreReadAfterTheSpendRule(t *testing.T) {
-	dir := writeFitCampaign(t, &vttv1.Actor{ActorId: "zed", AbilityIds: []string{"guard-stance"},
-		References: map[string]*vttv1.Reference{"a": {EntryId: "victor", Place: "mike", State: "lima"}}})
+// VTT-1044 VTT-1118
+func TestACampaignActorsReferencesAreReadBeforeTheSpendRule(t *testing.T) {
+	stance := &vttv1.Reference{EntryId: "guard-stance", Place: "november"}
+	dir := writeFitCampaign(t,
+		&vttv1.Actor{ActorId: "zed", References: map[string]*vttv1.Reference{
+			"s": stance, "a": {EntryId: "victor", Place: "mike", State: "lima"}}},
+		&vttv1.Actor{ActorId: "yan", References: map[string]*vttv1.Reference{
+			"s": stance, "a": {EntryId: "echo", Place: "mike", State: "lima"}}})
 	msg := referenceRefused(t, dir, referenceRulesetDir(t))
-	if !strings.Contains(msg, `actor "zed": ability_ids: names ability "guard-stance", which spends resource "pool_a" the sheet does not hold`) ||
-		strings.Contains(msg, ": references: ") {
-		t.Fatalf("error = %q, want the spend rule's fault and not the reference's", msg)
+	for _, want := range []string{
+		`actor "zed": references: reference "a" names entry "victor", which the catalogue does not hold`,
+		`actor "yan": references: reference "s" names ability "guard-stance", which spends resource "pool_a" the sheet does not hold`,
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error = %q, want it to say %q", msg, want)
+		}
 	}
 }
 

@@ -9,9 +9,10 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// abilityFitRuleset is fitRuleset holding the abilities named.
+// abilityFitRuleset is fitRuleset holding ids and a place november.
 func abilityFitRuleset(ids ...string) *rules.Ruleset {
 	rs := fitRuleset()
+	rs.Places = []rules.Place{{Key: "november", Abilities: true}}
 	rs.Compiled = map[string]*rules.CompiledPower{}
 	for _, id := range ids {
 		rs.Compiled[id] = &rules.CompiledPower{}
@@ -22,6 +23,16 @@ func abilityFitRuleset(ids ...string) *rules.Ruleset {
 func abilityAddActor(id string, attributes map[string]int32, abilityIDs ...string) *vttv1.ClientCommand {
 	cmd := fitAddActor(id, attributes, nil)
 	cmd.GetAddActor().GetActor().AbilityIds = abilityIDs
+	return cmd
+}
+
+func novemberAddActor(id string, attributes map[string]int32, abilityIDs ...string) *vttv1.ClientCommand {
+	cmd := fitAddActor(id, attributes, nil)
+	refs := map[string]*vttv1.Reference{}
+	for _, a := range abilityIDs {
+		refs[a] = &vttv1.Reference{EntryId: a, Place: "november"}
+	}
+	cmd.GetAddActor().GetActor().References = refs
 	return cmd
 }
 
@@ -37,7 +48,7 @@ func TestAddActorAppendsTheAbilityIdsItNamesInTheirOrder(t *testing.T) {
 	}
 }
 
-// VTT-750
+// VTT-1112
 func TestAddActorWithARulesetRefusesAnAbilityTheRulesetDoesNotHold(t *testing.T) {
 	cases := []struct {
 		name string
@@ -45,16 +56,17 @@ func TestAddActorWithARulesetRefusesAnAbilityTheRulesetDoesNotHold(t *testing.T)
 		key  string
 	}{
 		{"an id the ruleset does not hold", []string{"fists", "nope"}, "nope"},
-		{"the first such id in byte order, upper case before lower", []string{"zz", "b", "B", "fists"}, "B"},
+		{"the first such reference in byte order, upper case before lower", []string{"zz", "b", "B", "fists"}, "B"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s, camp, dm := fitServer(t, abilityFitRuleset("fists"))
-			r := s.handleCommand(dm, abilityAddActor("fit", nil, c.ids...), nil)
+			r := s.handleCommand(dm, novemberAddActor("fit", nil, c.ids...), nil)
 			if r.GetOk() {
 				t.Fatal("add_actor accepted an actor naming an ability the ruleset does not hold")
 			}
-			want := `gateway: add_actor: actor "fit": ability_ids: names ability "` + c.key + `", which the ruleset does not hold`
+			want := `gateway: add_actor: actor "fit": references: reference "` + c.key + `" names ability "` + c.key +
+				`", which the ruleset does not hold`
 			if r.GetError() != want {
 				t.Errorf("error = %q, want %q", r.GetError(), want)
 			}
@@ -65,10 +77,10 @@ func TestAddActorWithARulesetRefusesAnAbilityTheRulesetDoesNotHold(t *testing.T)
 	}
 }
 
-// VTT-750
+// VTT-1111 VTT-1112
 func TestAddActorReadsAnActorsKeysBeforeItsAbilities(t *testing.T) {
 	s, _, dm := fitServer(t, abilityFitRuleset())
-	r := s.handleCommand(dm, abilityAddActor("fit", map[string]int32{"nope": 1}, "missing"), nil)
+	r := s.handleCommand(dm, novemberAddActor("fit", map[string]int32{"nope": 1}, "missing"), nil)
 	if r.GetOk() {
 		t.Fatal("add_actor accepted an actor holding an undeclared key")
 	}

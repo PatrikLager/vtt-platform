@@ -537,6 +537,6 @@ func TestQAAddActorSchemaSaysAnEmptyAbilityIdRefusesTheCommand(t *testing.T) {
 	}
 	doc := schema.Properties.Actor.Properties["abilityIds"].Description
 	qaabRequireAll(t, "add_actor's abilityIds (VTT-749)", doc,
-		"an empty id refuses it with or without one",
+		"An empty id alone refuses the whole command, with a ruleset served or none",
 	)
 }

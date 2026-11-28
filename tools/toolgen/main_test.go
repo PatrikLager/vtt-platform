@@ -684,14 +684,41 @@ func TestAddActorSaysWhatItRefusesInASheet(t *testing.T) {
 	}
 }
 
-// VTT-700
-func TestAddActorDocumentsTheAbilitiesItsSheetNames(t *testing.T) {
+// VTT-1119
+func TestAddActorSaysASheetHoldsAnAbilityAsAReferenceAndAbilityIdsGrantsNothing(t *testing.T) {
+	props := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)["properties"].(map[string]any)
+	refs, _ := props["references"].(map[string]any)["description"].(string)
+	for _, want := range []string{"references to catalogue entries and abilities",
+		"A sheet holds an ability as a reference in a place that holds abilities (get_ruleset's places), naming the ability by its id in the served ruleset as its entryId",
+		"or, in a place that holds abilities, an ability the ruleset does not hold"} {
+		if !strings.Contains(refs, want) {
+			t.Errorf("add_actor's references description = %q, want it to say %q", refs, want)
+		}
+	}
+	ids, _ := props["abilityIds"].(map[string]any)["description"].(string)
+	for _, want := range []string{"Optional; leave it out", "It grants nothing, and no ruleset reads its ids",
+		"an actor uses only the abilities its sheet holds by reference (references)"} {
+		if !strings.Contains(ids, want) {
+			t.Errorf("add_actor's abilityIds description = %q, want it to say %q", ids, want)
+		}
+	}
+	for _, gone := range []string{"the ruleset does not hold", "spends a resource"} {
+		if strings.Contains(ids, gone) {
+			t.Errorf("add_actor's abilityIds description = %q, still saying %q", ids, gone)
+		}
+	}
+}
+
+// VTT-1145
+func TestAddActorSaysAnActorUsesOnlyTheAbilitiesItsSheetHoldsByReference(t *testing.T) {
 	actor := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)
-	desc, _ := actor["properties"].(map[string]any)["abilityIds"].(map[string]any)["description"].(string)
-	for _, want := range []string{"abilities this actor has", "by its id", "get_ruleset",
-		"an id the ruleset does not hold refuses the whole command"} {
+	desc, _ := actor["properties"].(map[string]any)["references"].(map[string]any)["description"].(string)
+	for _, want := range []string{
+		"use_ability refuses an actor any ability its sheet holds by no reference, so an actor holding none can use none until one is added",
+		"add_reference and remove_reference change them in play",
+	} {
 		if !strings.Contains(desc, want) {
-			t.Errorf("add_actor's abilityIds description = %q, want it to say %q", desc, want)
+			t.Errorf("add_actor's references description = %q, want it to say %q", desc, want)
 		}
 	}
 }
@@ -728,7 +755,7 @@ func TestUseAbilitySaysAUseTheSheetDoesNotHoldByReferenceIsRefusedAndWhatItsRefe
 func TestAddActorSaysAnEmptyAbilityIdRefusesTheCommand(t *testing.T) {
 	actor := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)
 	desc, _ := actor["properties"].(map[string]any)["abilityIds"].(map[string]any)["description"].(string)
-	if want := "an empty id refuses it with or without one"; !strings.Contains(desc, want) {
+	if want := "An empty id alone refuses the whole command, with a ruleset served or none"; !strings.Contains(desc, want) {
 		t.Errorf("add_actor's abilityIds description = %q, want it to say %q", desc, want)
 	}
 }
@@ -812,12 +839,12 @@ func TestUseAbilityDocumentsItsReferenceAndDoesNotRequireIt(t *testing.T) {
 	}
 }
 
-// VTT-786
-func TestAddActorSaysASpentResourceIsHeldExactlyWhileAnAbilitySpendingItIsNamed(t *testing.T) {
+// VTT-1146
+func TestAddActorSaysASpentResourceIsHeldExactlyWhileAnAbilitySpendingItIsHeldByReference(t *testing.T) {
 	props := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)["properties"].(map[string]any)
 	for field, want := range map[string]string{
-		"abilityIds": "With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command",
-		"resources":  "with a ruleset served, so does a resource some ability of the ruleset spends that no ability the actor names spends",
+		"references": "With a ruleset served, an actor holding by reference a limited ability without the resource it spends refuses the whole command: give the actor that resource too",
+		"resources":  "with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it",
 	} {
 		if desc, _ := props[field].(map[string]any)["description"].(string); !strings.Contains(desc, want) {
 			t.Errorf("add_actor's %s description = %q, want it to say %q", field, desc, want)

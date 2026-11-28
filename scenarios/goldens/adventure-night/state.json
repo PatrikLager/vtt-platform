@@ -20,10 +20,6 @@
         }
       },
       "kind": 2,
-      "ability_ids": [
-        "goblin-scimitar",
-        "goblin-shortbow"
-      ],
       "references": {
         "goblin-scimitar": {
           "entry_id": "goblin-scimitar",
@@ -67,9 +63,6 @@
         }
       },
       "kind": 2,
-      "ability_ids": [
-        "goblin-scimitar"
-      ],
       "references": {
         "goblin-scimitar": {
           "entry_id": "goblin-scimitar",
@@ -113,13 +106,6 @@
         "p-Anna"
       ],
       "kind": 1,
-      "ability_ids": [
-        "crossbow-shot",
-        "hunters-flurry",
-        "longsword-strike",
-        "rally",
-        "staggering-blow"
-      ],
       "references": {
         "chainmail": {
           "entry_id": "chainmail",

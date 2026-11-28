@@ -163,6 +163,7 @@ func qaAbPC(id string, abilities ...string) *vttv1.Actor {
 		Attributes: map[string]int32{"brawn": 2, "grit": 1},
 		Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 4}},
 		AbilityIds: abilities,
+		References: abilityRefs("moves", abilities...),
 	}
 	if slices.Contains(abilities, "chair-swing") {
 		a.Resources["stamina"] = &vttv1.Resource{Current: 2, Max: 2}
@@ -171,7 +172,8 @@ func qaAbPC(id string, abilities ...string) *vttv1.Actor {
 }
 
 func qaAbUnheld(actor, id string) string {
-	return `gateway: add_actor: actor "` + actor + `": ability_ids: names ability "` + id + `", which the ruleset does not hold`
+	return `gateway: add_actor: actor "` + actor + `": references: reference "` + id + `" names ability "` + id +
+		`", which the ruleset does not hold`
 }
 
 func qaAbMustAccept(t *testing.T, qc *qaAbConn, actor *vttv1.Actor) int64 {
@@ -238,7 +240,7 @@ func TestQAAbARepeatedHeldIdIsAcceptedAndAppendedAsSent(t *testing.T) {
 	qaAbWantAppended(t, tb, qc, seq, "qa-repeat", want)
 }
 
-// VTT-750
+// VTT-1112
 func TestQAAbAnUnheldIdIsRefusedNamingTheActorAndFirstUnheldIdInByteOrder(t *testing.T) {
 	tb := qaAbNewTable(t, qaAbTavern(t))
 	for _, who := range []struct{ name, token string }{{"dm", tb.dm}, {"agent", tb.agent}} {
@@ -261,7 +263,7 @@ func TestQAAbAnUnheldIdIsRefusedNamingTheActorAndFirstUnheldIdInByteOrder(t *tes
 	}
 }
 
-// VTT-750
+// VTT-1112
 func TestQAAbAHeldIdFirstInByteOrderDoesNotHideAnUnheldOne(t *testing.T) {
 	tb := qaAbNewTable(t, qaAbTavern(t))
 	qc := tb.dial(t, tb.dm)
@@ -275,7 +277,7 @@ func TestQAAbAHeldIdFirstInByteOrderDoesNotHideAnUnheldOne(t *testing.T) {
 	}
 }
 
-// VTT-750
+// VTT-1111 VTT-1112
 func TestQAAbTheControllerKindAndKeyRefusalsComeFirst(t *testing.T) {
 	cases := []struct {
 		name string
@@ -308,7 +310,7 @@ func TestQAAbTheControllerKindAndKeyRefusalsComeFirst(t *testing.T) {
 				t.Fatalf("add_actor with %s and an unheld id was accepted", tc.name)
 			}
 			t.Logf("refusal: %s", r.GetError())
-			if strings.Contains(r.GetError(), "ability_ids") {
+			if strings.Contains(r.GetError(), ": references: ") {
 				t.Fatalf("refusal = %q, want the earlier refusal", r.GetError())
 			}
 			if r.GetError() != heldResult.GetError() {

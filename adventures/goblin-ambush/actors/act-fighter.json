@@ -22,13 +22,6 @@
       "max": 1
     }
   },
-  "ability_ids": [
-    "crossbow-shot",
-    "hunters-flurry",
-    "longsword-strike",
-    "rally",
-    "staggering-blow"
-  ],
   "references": {
     "longsword": {
       "entry_id": "longsword",

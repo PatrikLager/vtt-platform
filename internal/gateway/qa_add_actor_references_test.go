@@ -234,7 +234,7 @@ func qaRF2RefErr(t *testing.T, rs *rules.Ruleset, actor string,
 	return `gateway: add_actor: actor "` + actor + `": references: ` + f.Reason
 }
 
-// VTT-1039, VTT-1070.
+// VTT-1112, VTT-1113.
 func TestQARF2AddActorRefusesEachMisfit(t *testing.T) {
 	rs := qaRF2GwRuleset(t)
 	tb := qaRF2Open(t, rs)
@@ -278,7 +278,7 @@ func TestQARF2AddActorRefusesEachMisfit(t *testing.T) {
 	}
 }
 
-// VTT-1038, VTT-1039.
+// VTT-1038, VTT-1112.
 func TestQARF2AddActorAcceptsFittingReferences(t *testing.T) {
 	tb := qaRF2Open(t, qaRF2GwRuleset(t))
 	tb.accept(t, qaRF2Actor("act-fit", map[string]*vttv1.Reference{
@@ -290,8 +290,8 @@ func TestQARF2AddActorAcceptsFittingReferences(t *testing.T) {
 	tb.accept(t, qaRF2Actor("act-none", nil))
 }
 
-// VTT-1039, VTT-1040.
-func TestQARF2AddActorReadsReferencesLast(t *testing.T) {
+// VTT-1111, VTT-1112, VTT-1114.
+func TestQARF2AddActorReadsReferencesAfterItsKeysAndBeforeItsSpendRule(t *testing.T) {
 	tb := qaRF2Open(t, qaRF2GwRuleset(t))
 	bad := map[string]*vttv1.Reference{"whiskey": qaRF2GwRef("sierra", "mike", "lima")}
 	empty := map[string]*vttv1.Reference{
@@ -321,9 +321,9 @@ func TestQARF2AddActorReadsReferencesLast(t *testing.T) {
 	for _, refs := range []map[string]*vttv1.Reference{bad, empty} {
 		tb.refuse(t, key(refs), `gateway: add_actor: actor "act-key": attributes: `+
 			`references undeclared property "tango"`, "whiskey", "sierra")
-		tb.refuse(t, ability(refs), "", "whiskey", "sierra", "references:")
+		tb.refuse(t, ability(refs), "", "uniform", "ability_ids")
 		tb.refuse(t, emptyAbility(refs), "", "whiskey", "sierra", "references:")
-		tb.refuse(t, spend(refs), "", "whiskey", "sierra", "references:")
+		tb.refuse(t, spend(refs), "", "pool_a", "resources:")
 	}
 	for _, a := range []*vttv1.Actor{ability(bad), emptyAbility(bad), spend(bad)} {
 		r := tb.add(t, a)
@@ -332,9 +332,14 @@ func TestQARF2AddActorReadsReferencesLast(t *testing.T) {
 			t.Errorf("error %q does not name the actor", r.GetError())
 		}
 	}
+	for _, a := range []*vttv1.Actor{ability(bad), spend(bad)} {
+		if r := tb.add(t, a); !strings.Contains(r.GetError(), `references: reference "whiskey"`) {
+			t.Errorf("error %q is not the reference's refusal", r.GetError())
+		}
+	}
 }
 
-// VTT-1040.
+// VTT-1111.
 func TestQARF2AddActorRefusesAnEmptyReferenceId(t *testing.T) {
 	cases := []struct {
 		name string
@@ -365,7 +370,7 @@ func TestQARF2AddActorRefusesAnEmptyReferenceId(t *testing.T) {
 	}
 }
 
-// VTT-1040.
+// VTT-1111.
 func TestQARF2AddActorNoRulesetEmptyIdOrder(t *testing.T) {
 	tb := qaRF2Open(t, nil)
 	refs := map[string]*vttv1.Reference{"": qaRF2GwRef("echo", "mike", "lima")}

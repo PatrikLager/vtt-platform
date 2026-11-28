@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/adventure"
-	"github.com/PatrikLager/vtt-platform/internal/adventure/conformance"
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
@@ -101,11 +101,6 @@ func qaDataEdit(raw []byte, path []string, fn func(json.RawMessage) (json.RawMes
 	return qaDataJoin(out), nil
 }
 
-func qaDataIDs(ids ...string) json.RawMessage {
-	b, _ := json.Marshal(ids)
-	return b
-}
-
 func qaDataRoot(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
@@ -173,11 +168,11 @@ func qaDataRewrite(t *testing.T, path string, fn func([]byte) ([]byte, error)) {
 }
 
 type qaDataActorFile struct {
-	ActorID    string   `json:"actor_id"`
-	AbilityIDs []string `json:"ability_ids"`
+	ActorID    string                     `json:"actor_id"`
+	References map[string]qaDataReference `json:"references"`
 }
 
-func qaDataReadActors(dir string) (map[string][]string, []string, error) {
+func qaDataReadActors(dir string, rs *rules.Ruleset) (map[string][]string, []string, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "actors", "*.json"))
 	if err != nil {
 		return nil, nil, err
@@ -193,7 +188,11 @@ func qaDataReadActors(dir string) (map[string][]string, []string, error) {
 		if err := json.Unmarshal(b, &a); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", f, err)
 		}
-		out[a.ActorID] = a.AbilityIDs
+		refs := map[string]*vttv1.Reference{}
+		for id, r := range a.References {
+			refs[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State}
+		}
+		out[a.ActorID] = rs.AbilitiesOf(refs)
 		order = append(order, a.ActorID)
 	}
 	return out, order, nil
@@ -232,7 +231,7 @@ func qaDataAdventureProblems(root string) []string {
 			probs = append(probs, place+": ruleset: "+err.Error())
 			continue
 		}
-		got, order, err := qaDataReadActors(dir)
+		got, order, err := qaDataReadActors(dir, rs)
 		if err != nil {
 			probs = append(probs, place+": "+err.Error())
 			continue
@@ -250,8 +249,12 @@ func qaDataAdventureProblems(root string) []string {
 			continue
 		}
 		for _, a := range adv.Actors {
-			if !slices.Equal(a.AbilityIDs, got[a.ID]) {
-				probs = append(probs, fmt.Sprintf("%s: loaded actor %s holds %q, its file names %q", place, a.ID, a.AbilityIDs, got[a.ID]))
+			refs := map[string]*vttv1.Reference{}
+			for id, r := range a.References {
+				refs[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State}
+			}
+			if held := rs.AbilitiesOf(refs); !slices.Equal(held, got[a.ID]) {
+				probs = append(probs, fmt.Sprintf("%s: loaded actor %s holds %q, its file holds %q", place, a.ID, held, got[a.ID]))
 			}
 		}
 	}
@@ -313,6 +316,7 @@ func qaDataScenarioProblems(root string) (probs, uses []string) {
 		}
 		var generic any
 		var scn struct {
+			Ruleset    string       `json:"ruleset"`
 			Adventures string       `json:"adventures"`
 			Steps      []qaDataStep `json:"steps"`
 		}
@@ -324,6 +328,13 @@ func qaDataScenarioProblems(root string) (probs, uses []string) {
 			probs = append(probs, place+": "+err.Error())
 			continue
 		}
+		var rs *rules.Ruleset
+		if scn.Ruleset != "" {
+			if rs, err = rules.Load(filepath.Join(root, "rulesets", scn.Ruleset)); err != nil {
+				probs = append(probs, place+": ruleset: "+err.Error())
+				continue
+			}
+		}
 		sheets := map[string][]string{}
 		seenUses := 0
 		for i, s := range scn.Steps {
@@ -331,8 +342,11 @@ func qaDataScenarioProblems(root string) (probs, uses []string) {
 			if raw, has := s.Command["addActor"]; has {
 				var add struct {
 					Actor struct {
-						ActorID    string   `json:"actorId"`
-						AbilityIDs []string `json:"abilityIds"`
+						ActorID    string `json:"actorId"`
+						References map[string]struct {
+							EntryID string `json:"entryId"`
+							Place   string `json:"place"`
+						} `json:"references"`
 					} `json:"actor"`
 				}
 				if err := json.Unmarshal(raw, &add); err != nil {
@@ -342,7 +356,15 @@ func qaDataScenarioProblems(root string) (probs, uses []string) {
 				if !ok {
 					continue
 				}
-				sheets[add.Actor.ActorID] = add.Actor.AbilityIDs
+				if rs == nil {
+					sheets[add.Actor.ActorID] = nil
+					continue
+				}
+				refs := map[string]*vttv1.Reference{}
+				for id, r := range add.Actor.References {
+					refs[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place}
+				}
+				sheets[add.Actor.ActorID] = rs.AbilitiesOf(refs)
 			}
 			if raw, has := s.Command["loadAdventure"]; has && ok {
 				var load struct {
@@ -356,7 +378,11 @@ func qaDataScenarioProblems(root string) (probs, uses []string) {
 					probs = append(probs, fmt.Sprintf("%s step %d: loads an adventure with no adventures dir", place, i))
 					continue
 				}
-				got, _, err := qaDataReadActors(filepath.Join(root, scn.Adventures, load.AdventureID))
+				if rs == nil {
+					probs = append(probs, fmt.Sprintf("%s step %d: loads an adventure with no ruleset", place, i))
+					continue
+				}
+				got, _, err := qaDataReadActors(filepath.Join(root, scn.Adventures, load.AdventureID), rs)
 				if err != nil {
 					probs = append(probs, fmt.Sprintf("%s step %d: %v", place, i, err))
 					continue
@@ -443,19 +469,6 @@ func qaDataGuideProblems(root string) (probs, notes []string) {
 		return []string{err.Error()}, nil
 	}
 	guide := string(b)
-	actors := map[string][]string{}
-	heads, _ := filepath.Glob(filepath.Join(root, "adventures", "*", "adventure.json"))
-	for _, h := range heads {
-		if id, err := qaDataAdventureRuleset(filepath.Dir(h)); err == nil && id == "dnd45e-minimal" {
-			got, _, err := qaDataReadActors(filepath.Dir(h))
-			if err != nil {
-				probs = append(probs, err.Error())
-			}
-			for k, v := range got {
-				actors[k] = v
-			}
-		}
-	}
 	blocks, found := qaDataStatblocks(guide)
 	if !found {
 		return append(probs, "guide has no Reference statblocks section"), nil
@@ -470,25 +483,9 @@ func qaDataGuideProblems(root string) (probs, notes []string) {
 			continue
 		}
 		var id string
-		var ids []string
 		_ = json.Unmarshal(block["actorId"], &id)
-		raw, has := block["abilityIds"]
-		if !has {
-			probs = append(probs, fmt.Sprintf("statblock %s carries no abilityIds", id))
-			continue
-		}
-		if err := json.Unmarshal(raw, &ids); err != nil {
-			probs = append(probs, fmt.Sprintf("statblock %s abilityIds: %v", id, err))
-			continue
-		}
-		want, found := actors[id]
-		switch {
-		case !found:
-			probs = append(probs, fmt.Sprintf("statblock %s has no adventure actor under dnd45e-minimal", id))
-		case !slices.Equal(ids, want):
-			probs = append(probs, fmt.Sprintf("statblock %s names %q, its adventure actor %q", id, ids, want))
-		default:
-			notes = append(notes, fmt.Sprintf("statblock %s names %q, equal to its adventure actor", id, ids))
+		if _, has := block["abilityIds"]; has {
+			probs = append(probs, fmt.Sprintf("statblock %s carries abilityIds", id))
 		}
 	}
 	schema := 0
@@ -496,8 +493,11 @@ func qaDataGuideProblems(root string) (probs, notes []string) {
 		if strings.Contains(s, "wire schema") && strings.Contains(s, "add_actor") {
 			schema++
 			notes = append(notes, "wire-schema sentence: "+s)
-			if !strings.Contains(s, "abilityIds") {
-				probs = append(probs, "the wire-schema sentence names no abilityIds: "+s)
+			if !strings.Contains(s, "`references`") {
+				probs = append(probs, "the wire-schema sentence names no references: "+s)
+			}
+			if strings.Contains(s, "abilityIds") {
+				probs = append(probs, "the wire-schema sentence names abilityIds: "+s)
 			}
 		}
 		if !strings.Contains(strings.ToLower(s), "abilit") {
@@ -517,98 +517,6 @@ func qaDataGuideProblems(root string) (probs, notes []string) {
 	return probs, notes
 }
 
-func qaDataGoldenProblems(root string) []string {
-	var probs []string
-	dirs, _ := filepath.Glob(filepath.Join(root, "scenarios", "goldens", "*", "state.json"))
-	if len(dirs) == 0 {
-		return []string{"no scenario golden under " + root}
-	}
-	for _, statePath := range dirs {
-		dir := filepath.Dir(statePath)
-		name := filepath.Base(dir)
-		b, err := os.ReadFile(statePath)
-		if err != nil {
-			probs = append(probs, err.Error())
-			continue
-		}
-		var top map[string]json.RawMessage
-		if err := json.Unmarshal(b, &top); err != nil {
-			probs = append(probs, name+" state: "+err.Error())
-			continue
-		}
-		actors, err := qaDataFields(top["Actors"])
-		if err != nil {
-			probs = append(probs, name+" state Actors: "+err.Error())
-			continue
-		}
-		held := map[string][]string{}
-		for _, a := range actors {
-			fields, err := qaDataFields(a.raw)
-			if err != nil {
-				probs = append(probs, name+" state "+a.key+": "+err.Error())
-				continue
-			}
-			keys := make([]string, len(fields))
-			for i, f := range fields {
-				keys[i] = f.key
-			}
-			at := slices.Index(keys, "ability_ids")
-			if at < 0 {
-				held[a.key] = nil
-				continue
-			}
-			if k := slices.Index(keys, "kind"); k < 0 || k+1 != at {
-				probs = append(probs, fmt.Sprintf("%s state %s: ability_ids does not follow kind, keys %q", name, a.key, keys))
-			}
-			var ids []string
-			_ = json.Unmarshal(fields[at].raw, &ids)
-			held[a.key] = ids
-		}
-		sb, err := os.ReadFile(filepath.Join(dir, "stream.json"))
-		if err != nil {
-			probs = append(probs, err.Error())
-			continue
-		}
-		type abilityChange struct {
-			ActorID   string `json:"actorId"`
-			AbilityID string `json:"abilityId"`
-		}
-		var stream []struct {
-			ActorAdded *struct {
-				Actor struct {
-					ActorID    string   `json:"actorId"`
-					AbilityIDs []string `json:"abilityIds"`
-				} `json:"actor"`
-			} `json:"actorAdded"`
-			AbilityGiven *abilityChange `json:"abilityGiven"`
-			AbilityTaken *abilityChange `json:"abilityTaken"`
-		}
-		if err := json.Unmarshal(sb, &stream); err != nil {
-			probs = append(probs, name+" stream: "+err.Error())
-			continue
-		}
-		reached := map[string][]string{}
-		for _, e := range stream {
-			switch {
-			case e.ActorAdded != nil:
-				reached[e.ActorAdded.Actor.ActorID] = e.ActorAdded.Actor.AbilityIDs
-			case e.AbilityGiven != nil:
-				g := e.AbilityGiven
-				reached[g.ActorID] = append(slices.Clone(reached[g.ActorID]), g.AbilityID)
-			case e.AbilityTaken != nil:
-				tk := e.AbilityTaken
-				reached[tk.ActorID] = slices.DeleteFunc(slices.Clone(reached[tk.ActorID]), func(id string) bool { return id == tk.AbilityID })
-			}
-		}
-		for _, a := range actors {
-			if got, want := reached[a.key], held[a.key]; !slices.Equal(got, want) {
-				probs = append(probs, fmt.Sprintf("%s stream actorAdded %s, its gives and takes applied, reaches %q; its state holds %q", name, a.key, got, want))
-			}
-		}
-	}
-	return probs
-}
-
 func qaDataReport(t *testing.T, probs []string) {
 	t.Helper()
 	for _, p := range probs {
@@ -616,14 +524,13 @@ func qaDataReport(t *testing.T, probs []string) {
 	}
 }
 
-// Keep every adventure actor's abilities ones its ruleset holds, loaded as its
-// file names them.
+// Keep every adventure actor's held abilities ones its ruleset holds, as loaded.
 func TestQADataAdventureActorsNameAbilitiesTheirRulesetHolds(t *testing.T) {
 	qaDataReport(t, qaDataAdventureProblems(qaDataRoot(t)))
 }
 
 // Keep every scenario use not refused for the sheet cast by an actor whose sheet
-// names the ability.
+// holds the ability by reference.
 func TestQADataScenarioSheetsNameTheirUses(t *testing.T) {
 	probs, uses := qaDataScenarioProblems(qaDataRoot(t))
 	for _, u := range uses {
@@ -635,177 +542,9 @@ func TestQADataScenarioSheetsNameTheirUses(t *testing.T) {
 	qaDataReport(t, probs)
 }
 
-type qaDataMutation struct {
-	name   string
-	golden bool
-	fn     func(json.RawMessage) (json.RawMessage, bool)
-}
-
-func qaDataConformanceCopy(t *testing.T, name string) string {
-	t.Helper()
-	dst := filepath.Join(t.TempDir(), name)
-	qaDataCopyTree(t, filepath.Join(qaDataRoot(t), "adventures", name), dst)
-	return dst
-}
-
-func qaDataEditGoldenActor(t *testing.T, dir, actorID string, fn func(json.RawMessage) (json.RawMessage, bool)) {
-	t.Helper()
-	qaDataEditGoldenActorAt(t, dir, actorID, []string{"ability_ids"}, fn)
-}
-
-func qaDataEditGoldenActorAt(t *testing.T, dir, actorID string, path []string, fn func(json.RawMessage) (json.RawMessage, bool)) {
-	t.Helper()
-	qaDataRewrite(t, filepath.Join(dir, "goldens", "compiled-batch.json"), func(b []byte) ([]byte, error) {
-		var batch []json.RawMessage
-		if err := json.Unmarshal(b, &batch); err != nil {
-			return nil, err
-		}
-		hit := false
-		for i, e := range batch {
-			var head struct {
-				Type  string `json:"type"`
-				Added struct {
-					ActorID string `json:"actor_id"`
-				} `json:"actor_added"`
-			}
-			if err := json.Unmarshal(e, &head); err != nil {
-				return nil, err
-			}
-			if head.Type != "actor_added" || head.Added.ActorID != actorID {
-				continue
-			}
-			out, err := qaDataEdit(e, append([]string{"actor_added"}, path...), fn)
-			if err != nil {
-				return nil, err
-			}
-			batch[i], hit = out, true
-		}
-		if !hit {
-			return nil, errors.New("no actor_added for " + actorID)
-		}
-		flat, err := json.Marshal(batch)
-		if err != nil {
-			return nil, err
-		}
-		var pretty bytes.Buffer
-		if err := json.Indent(&pretty, flat, "", "  "); err != nil {
-			return nil, err
-		}
-		pretty.WriteByte('\n')
-		return pretty.Bytes(), nil
-	})
-}
-
-// Keep the conformance golden pinning each compiled actor's ability ids: a batch
-// naming other ids, or none, than the golden says is refused.
-func TestQADataConformancePinsAbilityIDs(t *testing.T) {
-	rulesetsRoot := filepath.Join(qaDataRoot(t), "rulesets")
-	cases := map[string]struct {
-		actor string
-		extra string
-		cost  string
-	}{
-		"goblin-ambush": {"act-fighter", "goblin-scimitar", "flurry_uses"},
-		"cellar-rats":   {"hollis", "", "stamina"},
-	}
-	for adv, c := range cases {
-		t.Run(adv+"/unchanged copy passes", func(t *testing.T) {
-			if err := conformance.Run(qaDataConformanceCopy(t, adv), rulesetsRoot); err != nil {
-				t.Fatalf("unchanged copy refused: %v", err)
-			}
-		})
-		t.Run(adv+"/golden re-encoded unchanged passes", func(t *testing.T) {
-			dir := qaDataConformanceCopy(t, adv)
-			before, _ := os.ReadFile(filepath.Join(dir, "goldens", "compiled-batch.json"))
-			qaDataEditGoldenActorNoop(t, dir, before)
-			if err := conformance.Run(dir, rulesetsRoot); err != nil {
-				t.Fatalf("re-encoded golden refused: %v", err)
-			}
-		})
-		muts := []qaDataMutation{
-			{"one id removed", false, func(r json.RawMessage) (json.RawMessage, bool) {
-				var ids []string
-				_ = json.Unmarshal(r, &ids)
-				return qaDataIDs(ids[:len(ids)-1]...), true
-			}},
-			{"reordered", false, func(r json.RawMessage) (json.RawMessage, bool) {
-				var ids []string
-				_ = json.Unmarshal(r, &ids)
-				slices.Reverse(ids)
-				return qaDataIDs(ids...), true
-			}},
-			{"list removed", false, func(json.RawMessage) (json.RawMessage, bool) { return nil, false }},
-			{"list emptied", false, func(json.RawMessage) (json.RawMessage, bool) { return qaDataIDs(), true }},
-			{"golden list removed", true, func(json.RawMessage) (json.RawMessage, bool) { return nil, false }},
-			{"golden one id removed", true, func(r json.RawMessage) (json.RawMessage, bool) {
-				var ids []string
-				_ = json.Unmarshal(r, &ids)
-				return qaDataIDs(ids[1:]...), true
-			}},
-		}
-		if c.extra != "" {
-			muts = append(muts, qaDataMutation{"another id added", false, func(r json.RawMessage) (json.RawMessage, bool) {
-				var ids []string
-				_ = json.Unmarshal(r, &ids)
-				return qaDataIDs(append(ids, c.extra)...), true
-			}})
-		}
-		for _, m := range muts {
-			t.Run(adv+"/"+m.name+" is refused", func(t *testing.T) {
-				dir := qaDataConformanceCopy(t, adv)
-				if m.golden {
-					qaDataEditGoldenActor(t, dir, c.actor, m.fn)
-				} else {
-					qaDataRewrite(t, filepath.Join(dir, "actors", c.actor+".json"), func(b []byte) ([]byte, error) {
-						b, err := qaDataEdit(b, []string{"ability_ids"}, m.fn)
-						if err != nil || (m.name != "list removed" && m.name != "list emptied") {
-							return b, err
-						}
-						return qaDataEdit(b, []string{"resources", c.cost}, func(json.RawMessage) (json.RawMessage, bool) { return nil, false })
-					})
-					if m.name == "list removed" || m.name == "list emptied" {
-						qaDataEditGoldenActorAt(t, dir, c.actor, []string{"resources", c.cost},
-							func(json.RawMessage) (json.RawMessage, bool) { return nil, false })
-					}
-				}
-				err := conformance.Run(dir, rulesetsRoot)
-				if err == nil {
-					t.Fatalf("%s %s: conformance.Run accepted it", adv, m.name)
-				}
-				if strings.Contains(err.Error(), "spends resource") || strings.Contains(err.Error(), "no ability the sheet names spends") {
-					t.Fatalf("%s %s: refused by the sheet's spend rule, not the golden: %v", adv, m.name, err)
-				}
-				t.Logf("refused: %v", err)
-			})
-		}
-	}
-}
-
-func qaDataEditGoldenActorNoop(t *testing.T, dir string, before []byte) {
-	t.Helper()
-	path := filepath.Join(dir, "goldens", "compiled-batch.json")
-	var batch []json.RawMessage
-	if err := json.Unmarshal(before, &batch); err != nil {
-		t.Fatal(err)
-	}
-	flat, err := json.Marshal(batch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pretty bytes.Buffer
-	if err := json.Indent(&pretty, flat, "", "  "); err != nil {
-		t.Fatal(err)
-	}
-	pretty.WriteByte('\n')
-	if err := os.WriteFile(path, pretty.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// Keep the ruleset guide's statblocks naming their adventure actors' abilities in
-// the same order, its add_actor schema sentence naming abilityIds, and no
-// sentence saying an actor's abilities have no field in add_actor.
-func TestQADataGuideStatblocksNameAbilities(t *testing.T) {
+// Keep the guide's statblocks free of abilityIds, its add_actor schema sentence
+// naming references, and no sentence saying abilities have no add_actor field.
+func TestQADataGuideStatblocksHoldAbilitiesByReference(t *testing.T) {
 	probs, notes := qaDataGuideProblems(qaDataRoot(t))
 	for _, n := range notes {
 		t.Log(n)
@@ -917,12 +656,6 @@ func TestQADataGuideStatblocksNameReferences(t *testing.T) {
 	qaDataReport(t, probs)
 }
 
-// Keep each golden's state.json holding an actor's ability_ids right after kind,
-// and its stream.json's actorAdded list reaching them as its gives and takes apply.
-func TestQADataScenarioGoldensCarryAbilityIDs(t *testing.T) {
-	qaDataReport(t, qaDataGoldenProblems(qaDataRoot(t)))
-}
-
 func qaDataMustSee(t *testing.T, probs []string, want string) {
 	t.Helper()
 	for _, p := range probs {
@@ -962,10 +695,12 @@ func TestQADataChecksSeeWrongData(t *testing.T) {
 	t.Run("the adventure check sees an id the ruleset does not hold", func(t *testing.T) {
 		root := qaDataTempRoot(t)
 		qaDataRewrite(t, filepath.Join(root, "adventures", "cellar-rats", "actors", "hollis.json"), func(b []byte) ([]byte, error) {
-			return qaDataEdit(b, []string{"ability_ids"}, func(r json.RawMessage) (json.RawMessage, bool) {
-				var ids []string
-				_ = json.Unmarshal(r, &ids)
-				return qaDataIDs(append(ids, "no-such-ability")...), true
+			return qaDataEdit(b, []string{"references"}, func(r json.RawMessage) (json.RawMessage, bool) {
+				var refs map[string]any
+				_ = json.Unmarshal(r, &refs)
+				refs["no-such-ability"] = map[string]any{"entry_id": "no-such-ability", "place": "moves"}
+				out, _ := json.Marshal(refs)
+				return out, true
 			})
 		})
 		qaDataMustSee(t, qaDataAdventureProblems(root), "does not hold")
@@ -989,8 +724,8 @@ func TestQADataChecksSeeWrongData(t *testing.T) {
 	t.Run("the use check reads a loaded adventure's actor file as the sheet", func(t *testing.T) {
 		root := qaDataTempRoot(t)
 		qaDataRewrite(t, filepath.Join(root, "adventures", "goblin-ambush", "actors", "act-fighter.json"), func(b []byte) ([]byte, error) {
-			return qaDataEdit(b, []string{"ability_ids"}, func(json.RawMessage) (json.RawMessage, bool) {
-				return qaDataIDs("crossbow-shot", "hunters-flurry", "longsword-strike", "staggering-blow"), true
+			return qaDataEdit(b, []string{"references", "rally"}, func(json.RawMessage) (json.RawMessage, bool) {
+				return nil, false
 			})
 		})
 		probs, _ := qaDataScenarioProblems(root)
@@ -1114,12 +849,15 @@ func TestQADataChecksSeeWrongData(t *testing.T) {
 		}
 		t.Fatal("no adventure actor under dnd45e-minimal holds a reference")
 	})
-	t.Run("the guide check sees a statblock in another order", func(t *testing.T) {
-		qaDataMustSee(t, guide(t, `"abilityIds": ["goblin-scimitar", "goblin-shortbow"]`,
-			`"abilityIds": ["goblin-shortbow", "goblin-scimitar"]`), "statblock act-archer")
+	t.Run("the guide check sees a statblock carrying abilityIds", func(t *testing.T) {
+		qaDataMustSee(t, guide(t, `"name": "Goblin Archer",`, `"name": "Goblin Archer", "abilityIds": ["goblin-shortbow"],`),
+			"statblock act-archer carries abilityIds")
 	})
-	t.Run("the guide check sees a wire schema without abilityIds", func(t *testing.T) {
-		qaDataMustSee(t, guide(t, "`resources`/`abilityIds`/`references` (plus", "`resources`/`references` (plus"), "names no abilityIds")
+	t.Run("the guide check sees a wire schema without references", func(t *testing.T) {
+		qaDataMustSee(t, guide(t, "`resources`/`references` (plus", "`resources` (plus"), "names no references")
+	})
+	t.Run("the guide check sees a wire schema naming abilityIds", func(t *testing.T) {
+		qaDataMustSee(t, guide(t, "`resources`/`references` (plus", "`resources`/`abilityIds`/`references` (plus"), "names abilityIds")
 	})
 	for _, claim := range []string{
 		"An actor's abilities are not part of `add_actor`'s payload.",
@@ -1130,55 +868,4 @@ func TestQADataChecksSeeWrongData(t *testing.T) {
 			qaDataMustSee(t, guide(t, "## Reference statblocks\n\n", "## Reference statblocks\n\n"+claim+" "), "no place in add_actor")
 		})
 	}
-	t.Run("the golden check sees ability_ids before kind", func(t *testing.T) {
-		root := qaDataTempRoot(t)
-		qaDataRewrite(t, filepath.Join(root, "scenarios", "goldens", "toy-brawl", "state.json"), func(b []byte) ([]byte, error) {
-			return qaDataEdit(b, []string{"Actors", "act-brawler"}, func(r json.RawMessage) (json.RawMessage, bool) {
-				fields, _ := qaDataFields(r)
-				var front, rest []qaDataField
-				for _, f := range fields {
-					if f.key == "ability_ids" {
-						front = append(front, f)
-					} else {
-						rest = append(rest, f)
-					}
-				}
-				return qaDataJoin(append(front, rest...)), true
-			})
-		})
-		qaDataMustSee(t, qaDataGoldenProblems(root), "toy-brawl state act-brawler: ability_ids does not follow kind")
-	})
-	t.Run("the golden check sees a state actor without its list", func(t *testing.T) {
-		root := qaDataTempRoot(t)
-		qaDataRewrite(t, filepath.Join(root, "scenarios", "goldens", "adventure-night", "state.json"), func(b []byte) ([]byte, error) {
-			return qaDataEdit(b, []string{"Actors", "act-cutter", "ability_ids"}, func(json.RawMessage) (json.RawMessage, bool) {
-				return nil, false
-			})
-		})
-		qaDataMustSee(t, qaDataGoldenProblems(root), "adventure-night stream actorAdded act-cutter")
-	})
-	t.Run("the golden check sees a stream actorAdded list other than its state's", func(t *testing.T) {
-		root := qaDataTempRoot(t)
-		qaDataRewrite(t, filepath.Join(root, "scenarios", "goldens", "door-watch", "stream.json"), func(b []byte) ([]byte, error) {
-			var stream []json.RawMessage
-			if err := json.Unmarshal(b, &stream); err != nil {
-				return nil, err
-			}
-			for i, e := range stream {
-				if !bytes.Contains(e, []byte(`"actorAdded"`)) || !bytes.Contains(e, []byte(`"act-hidden"`)) {
-					continue
-				}
-				out, err := qaDataEdit(e, []string{"actorAdded", "actor", "abilityIds"}, func(json.RawMessage) (json.RawMessage, bool) {
-					return qaDataIDs("chair-swing", "sober-up", "splash-of-water"), true
-				})
-				if err != nil {
-					return nil, err
-				}
-				stream[i] = out
-				return json.Marshal(stream)
-			}
-			return nil, errors.New("no act-hidden actorAdded")
-		})
-		qaDataMustSee(t, qaDataGoldenProblems(root), "door-watch stream actorAdded act-hidden")
-	})
 }

@@ -332,9 +332,7 @@ func composeServer(campaignPath, addr, rulesetDir, adventuresDir string) (*http.
 	// could never find one afterwards, which is the whole feature.
 	gw = gw.WithMapsDir(mapsDir)
 
-	// The embedded client, when this binary was built with one. API-only is
-	// a valid configuration (the harness boots servers this way), so a
-	// missing bundle is not an error.
+	// Never refuse a missing client bundle: API-only is a valid configuration.
 	if fsys := clientFS(); fsys != nil {
 		gw = gw.WithStatic(fsys)
 	}
@@ -366,22 +364,18 @@ func composeServer(campaignPath, addr, rulesetDir, adventuresDir string) (*http.
 	return srv, closeFn, nil
 }
 
-// sheetsFit names, by id, every actor whose sheet does not fit rs, each with its
-// first fault: keys, then ability ids, then the spend rule, then references
-// (VTT-1065, VTT-681, VTT-688, VTT-777, VTT-1044).
+// sheetsFit names each misfit's first fault (VTT-1065, VTT-681, VTT-1044, VTT-1118).
 func sheetsFit(actors map[string]*vttv1.Actor, rs *rules.Ruleset) error {
 	var misfits []string
 	for _, id := range slices.Sorted(maps.Keys(actors)) {
 		a := actors[id]
-		f := rs.SheetKeyFault(slices.Collect(maps.Keys(a.GetAttributes())), slices.Collect(maps.Keys(a.GetResources())))
-		if f == nil {
-			f = rs.SheetAbilityFault(a.GetAbilityIds())
-		}
-		if f == nil {
-			f = rs.SheetSpendFault(a.GetAbilityIds(), slices.Collect(maps.Keys(a.GetResources())))
-		}
+		resources := slices.Collect(maps.Keys(a.GetResources()))
+		f := rs.SheetKeyFault(slices.Collect(maps.Keys(a.GetAttributes())), resources)
 		if f == nil {
 			f = rs.SheetReferenceFault(a.GetReferences())
+		}
+		if f == nil {
+			f = rs.SheetSpendFault(a.GetReferences(), resources)
 		}
 		if f != nil {
 			misfits = append(misfits, fmt.Sprintf("actor %q: %s: %s", id, f.Field, f.Reason))

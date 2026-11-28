@@ -31,6 +31,12 @@ func qaAbSheet(id string, abilities ...string) *vttv1.Actor {
 		Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 		Attributes: map[string]int32{"brawn": 1, "footing": 2},
 		AbilityIds: abilities,
+		References: map[string]*vttv1.Reference{},
+	}
+	for _, ab := range abilities {
+		if ab != "" {
+			a.References[ab] = &vttv1.Reference{EntryId: ab, Place: "moves"}
+		}
 	}
 	if slices.Contains(abilities, "chair-swing") {
 		a.Resources = map[string]*vttv1.Resource{"stamina": {Current: 2, Max: 2}}
@@ -96,10 +102,10 @@ func qaAbMustBoot(t *testing.T, dir, rulesetDir string) {
 }
 
 func qaAbUnheldPart(actor, id string) string {
-	return `actor "` + actor + `": ability_ids: names ability "` + id + `", which the ruleset does not hold`
+	return `actor "` + actor + `": references: reference "` + id + `" names ability "` + id + `", which the ruleset does not hold`
 }
 
-// VTT-688
+// VTT-1044
 func TestQAAbServeRefusesACampaignNamingEachActorAndItsFirstFault(t *testing.T) {
 	keyMisfit := qaAbSheet("Z-keys", "zz-unheld")
 	keyMisfit.Attributes["qa-undeclared"] = 1
@@ -121,7 +127,7 @@ func TestQAAbServeRefusesACampaignNamingEachActorAndItsFirstFault(t *testing.T) 
 	}
 }
 
-// VTT-688
+// VTT-1044
 func TestQAAbServeRefusesACampaignWithOneUnfitActorAmongFittingOnes(t *testing.T) {
 	dir := qaAbCampaign(t,
 		qaAbSheet("a-fits", "sober-up", "fists"),
@@ -133,7 +139,7 @@ func TestQAAbServeRefusesACampaignWithOneUnfitActorAmongFittingOnes(t *testing.T
 	}
 }
 
-// VTT-688
+// VTT-1044
 func TestQAAbARefusedBootLeavesTheCampaignOpenable(t *testing.T) {
 	dir := qaAbCampaign(t, qaAbSheet("x-bad", "zz-unheld"))
 	qaAbBootRefusal(t, dir)
@@ -147,7 +153,7 @@ func TestQAAbARefusedBootLeavesTheCampaignOpenable(t *testing.T) {
 	qaAbMustBoot(t, dir, "")
 }
 
-// VTT-688
+// VTT-1044
 func TestQAAbServeStartsACampaignWhoseActorsNameOnlyHeldIds(t *testing.T) {
 	dir := qaAbCampaign(t,
 		qaAbSheet("a-held", "splash-of-water", "chair-swing", "fists", "sober-up"),
@@ -265,6 +271,7 @@ func TestQAAbTheMCPToolAppendsAnActorNamingItsAbilityIdsInTheirOrder(t *testing.
 			"attributes": map[string]any{"brawn": 2},
 			"resources":  map[string]any{"stamina": map[string]any{"current": 2, "max": 2}},
 			"abilityIds": tc.want,
+			"references": map[string]any{"chair-swing": map[string]any{"entryId": "chair-swing", "place": "moves"}},
 		})
 		if res.IsError {
 			t.Fatalf("add_actor %q refused: %s", tc.id, qaAbText(res))
@@ -279,14 +286,18 @@ func TestQAAbTheMCPToolAppendsAnActorNamingItsAbilityIdsInTheirOrder(t *testing.
 	}
 }
 
-// VTT-750
+// VTT-1112
 func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 	m := qaAbMCP(t)
 	before := len(m.c.State().Actors)
+	refs := map[string]any{}
+	for _, id := range []string{"zz-unheld", "fists", "Zed-unheld"} {
+		refs[id] = map[string]any{"entryId": id, "place": "moves"}
+	}
 	res := m.addActor(t, map[string]any{
 		"actorId":    "qa-mcp-unheld",
 		"kind":       "ACTOR_KIND_NON_PARTY",
-		"abilityIds": []string{"zz-unheld", "fists", "Zed-unheld"},
+		"references": refs,
 	})
 	text := qaAbText(res)
 	t.Logf("tool answer: %s", text)
@@ -300,7 +311,7 @@ func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &answer); err != nil {
 		t.Fatalf("tool answer %q is not a result: %v", text, err)
 	}
-	want := `gateway: add_actor: actor "qa-mcp-unheld": ability_ids: names ability "Zed-unheld", which the ruleset does not hold`
+	want := `gateway: add_actor: actor "qa-mcp-unheld": references: reference "Zed-unheld" names ability "Zed-unheld", which the ruleset does not hold`
 	if answer.Ok || answer.Error != want {
 		t.Fatalf("tool answer = ok %v %q, want refusal %q", answer.Ok, answer.Error, want)
 	}
@@ -309,7 +320,7 @@ func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 	}
 }
 
-// VTT-700
+// VTT-1119
 func TestQAAbTheServedAddActorSchemaDocumentsAbilityIds(t *testing.T) {
 	m := qaAbMCP(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -352,7 +363,7 @@ func TestQAAbTheServedAddActorSchemaDocumentsAbilityIds(t *testing.T) {
 		t.Fatalf("abilityIds is %q of %q, want an array of strings", p.Type, p.Items.Type)
 	}
 	t.Logf("abilityIds: %s", p.Description)
-	for _, phrase := range []string{"abilities", "id", "served ruleset", "with a ruleset served", "the ruleset does not hold", "refuses"} {
+	for _, phrase := range []string{"grants nothing", "no ruleset reads its ids", "abilities its sheet holds by reference", "refuses"} {
 		if !strings.Contains(strings.ToLower(p.Description), phrase) {
 			t.Errorf("served abilityIds description %q does not say %q", p.Description, phrase)
 		}

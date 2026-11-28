@@ -14,7 +14,7 @@ import (
 )
 
 // referenceRuleset is the fixture ruleset with forms zulu and yankee, places
-// mike and kilo, and entries echo of zulu and delta of yankee.
+// mike, kilo and november, and entries echo of zulu and delta of yankee.
 func referenceRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := copyFixtureDirExcluding(t, "testdata/ruleset")
@@ -28,6 +28,7 @@ func referenceRuleset(t *testing.T) *rules.Ruleset {
 				"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
 			map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
 				"forms": []any{"yankee"}},
+			map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 		}
 	})
 	catalogue := filepath.Join(dir, "catalogue")
@@ -77,7 +78,7 @@ func sameReferences(got, want map[string]*vttv1.Reference) bool {
 
 const fitsInMike = `{"entry_id": "echo", "place": "mike", "state": "lima"}`
 
-// VTT-1042, VTT-1072
+// VTT-1042, VTT-1116
 func TestAnActorFilesReferencesReachItsActorAddedAsWritten(t *testing.T) {
 	dir, _ := braceGuardReferences(t, `{
 		"r-two": {"entry_id": "delta", "place": "kilo"},
@@ -119,7 +120,7 @@ func TestAnActorFileWhoseReferencesAreNullOrEmptyHoldsNone(t *testing.T) {
 	}
 }
 
-// VTT-1042, VTT-1043
+// VTT-1042, VTT-1115
 func TestAReferenceFieldWrittenNullReadsAsOneLeftOut(t *testing.T) {
 	dir, _ := braceGuardReferences(t, `{"r": {"entry_id": "delta", "place": "kilo", "state": null}}`)
 	adv, err := adventure.Load(dir, referenceRuleset(t))
@@ -164,7 +165,7 @@ func TestAnActorFileHoldingAReferenceWrittenNullIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1043, VTT-1073
+// VTT-1115, VTT-1073
 func TestAnActorFileHoldingAnEmptyReferenceIdIsRefused(t *testing.T) {
 	for _, c := range []struct{ name, refs string }{
 		{"an empty id alone", `{"": ` + fitsInMike + `}`},
@@ -183,7 +184,7 @@ func TestAnActorFileHoldingAnEmptyReferenceIdIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1043
+// VTT-1115
 func TestAnActorFileHoldingAReferenceThatDoesNotFitIsRefused(t *testing.T) {
 	for _, c := range []struct{ name, ref, reason string }{
 		{"an entry the catalogue does not hold", `{"entry_id": "victor", "place": "mike", "state": "lima"}`,
@@ -210,7 +211,7 @@ func TestAnActorFileHoldingAReferenceThatDoesNotFitIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1043
+// VTT-1115
 func TestAnActorFilesFirstMisfitInByteOrderOfIdsIsNamed(t *testing.T) {
 	dir, path := braceGuardReferences(t, `{
 		"b": {"entry_id": "victor", "place": "mike", "state": "lima"},
@@ -222,7 +223,7 @@ func TestAnActorFilesFirstMisfitInByteOrderOfIdsIsNamed(t *testing.T) {
 	}
 }
 
-// VTT-1072
+// VTT-1116
 func TestAnActorFileHoldingASecondReferenceToAnEntryItsPlaceHoldsOnceIsRefused(t *testing.T) {
 	dir, path := braceGuardReferences(t, `{
 		"r-b": {"entry_id": "delta", "place": "kilo"},
@@ -235,7 +236,7 @@ func TestAnActorFileHoldingASecondReferenceToAnEntryItsPlaceHoldsOnceIsRefused(t
 	}
 }
 
-// VTT-1072
+// VTT-1116
 func TestAnActorFilesReferencesAreReadForFitBeforeTheCopiesRule(t *testing.T) {
 	dir, path := braceGuardReferences(t, `{
 		"r-a": {"entry_id": "delta", "place": "kilo"},
@@ -248,21 +249,26 @@ func TestAnActorFilesReferencesAreReadForFitBeforeTheCopiesRule(t *testing.T) {
 	}
 }
 
-// VTT-1043, VTT-1072, VTT-1073
-func TestAnActorFilesSpendRuleIsReadBeforeItsReferences(t *testing.T) {
-	for _, c := range []struct{ name, refs string }{
-		{"an empty id", `{"": ` + fitsInMike + `}`},
-		{"one written null", `{"r": null}`},
-		{"one that does not fit", `{"r": {"entry_id": "victor", "place": "mike", "state": "lima"}}`},
+// VTT-1115, VTT-1116, VTT-1117, VTT-1073
+func TestAnActorFilesSpendRuleIsReadAfterItsReferences(t *testing.T) {
+	for _, c := range []struct{ name, refs, field, reason string }{
+		{"an empty id", `{"": ` + fitsInMike + `}`, "references", `must not hold an empty id`},
+		{"one written null", `{"r": null}`, "references", `reference "r" must be an object giving its entry_id and place, not null`},
+		{"one that does not fit", `{"r": {"entry_id": "victor", "place": "mike", "state": "lima"}}`,
+			"references", `reference "r" names entry "victor", which the catalogue does not hold`},
 		{"a second in a place holding an entry once",
-			`{"r-a": {"entry_id": "delta", "place": "kilo"}, "r-b": {"entry_id": "delta", "place": "kilo"}}`},
+			`{"r-a": {"entry_id": "delta", "place": "kilo"}, "r-b": {"entry_id": "delta", "place": "kilo"}}`,
+			"references", `reference "r-b" names entry "delta", which reference "r-a" holds in place "kilo" already, ` +
+				`and that place holds an entry once`},
+		{"every reference fitting", `{"r": ` + fitsInMike + `}`,
+			"resources", `holds resource "focus", which no ability the sheet holds spends`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rs := referenceRuleset(t)
 			rs.Compiled["swing"] = &rules.CompiledPower{Usage: rules.Usage{Limited: &rules.LimitedUsage{Resource: "focus", Cost: 1}}}
 			dir, path := braceGuardReferences(t, c.refs)
 			_, err := adventure.Load(dir, rs)
-			want := `adventure: ` + path + `: field "resources": holds resource "focus", which no ability the sheet names spends`
+			want := `adventure: ` + path + `: field "` + c.field + `": ` + c.reason
 			if err == nil || err.Error() != want {
 				t.Fatalf("Load = %v, want %q", err, want)
 			}
@@ -270,14 +276,15 @@ func TestAnActorFilesSpendRuleIsReadBeforeItsReferences(t *testing.T) {
 	}
 }
 
-// VTT-1043
+// VTT-1117
 func TestAnActorFileHoldingReferencesThatFitLoadsWithTheSpendRuleMet(t *testing.T) {
 	rs := referenceRuleset(t)
 	rs.Compiled["swing"] = &rules.CompiledPower{Usage: rules.Usage{Limited: &rules.LimitedUsage{Resource: "focus", Cost: 1}}}
-	dir := writeBraceGuardSheet(t, braceGuardFits, `, "ability_ids": ["swing"], "references": {"r": `+fitsInMike+`}`)
+	swing := `"r-swing": {"entry_id": "swing", "place": "november"}`
+	dir := writeBraceGuardSheet(t, braceGuardFits, `, "references": {"r": `+fitsInMike+`, `+swing+`}`)
 	for _, name := range []string{"grit-scout.json", "vim-fighter.json"} {
 		editJSONFile(t, filepath.Join(dir, "actors", name), func(m map[string]any) {
-			m["ability_ids"] = []any{"swing"}
+			m["references"] = map[string]any{"r-swing": map[string]any{"entry_id": "swing", "place": "november"}}
 		})
 	}
 	if _, err := adventure.Load(dir, rs); err != nil {

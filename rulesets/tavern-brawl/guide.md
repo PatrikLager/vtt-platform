@@ -19,11 +19,11 @@ type, what the table calls it and what it means. Read them with
 descriptions there are this ruleset's own account of each property, and this
 guide does not repeat them. In `add_actor` and in a statblock, a number
 property goes in `attributes` and a resource property in `resources`, with
-its current value and maximum, and `abilityIds` names the abilities the
-actor has, each by its id (`get_ruleset` lists them). `references` holds
-each of them in `moves`, the reference's id the ability's id: `use_ability`
-refuses an actor any ability its sheet does not hold by reference in
-`moves`, so an actor that holds none can use none.
+its current value and maximum, and the actor's abilities are its
+`references` in `moves`, each naming its ability by its id as its `entryId`
+(`get_ruleset` lists them), the reference's id the ability's id:
+`use_ability` refuses an actor any ability its sheet does not hold by
+reference in `moves`, so an actor that holds none can use none.
 
 ## Conditions
 

@@ -8,6 +8,16 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/campaign"
 )
 
+func referenceMisfitCampaign(t *testing.T) string {
+	t.Helper()
+	return writeFitCampaign(t,
+		&vttv1.Actor{ActorId: "zed", References: moves("fists", "nope", "Bad")},
+		&vttv1.Actor{ActorId: "fit", References: moves("fists", "chair-swing"),
+			Resources: map[string]*vttv1.Resource{"stamina": {Current: 2, Max: 2}}},
+		&vttv1.Actor{ActorId: "abe", Attributes: map[string]int32{"zz": 1}, References: moves("missing")},
+	)
+}
+
 func abilityMisfitCampaign(t *testing.T) string {
 	t.Helper()
 	return writeFitCampaign(t,
@@ -18,9 +28,9 @@ func abilityMisfitCampaign(t *testing.T) string {
 	)
 }
 
-// VTT-688
+// VTT-1044
 func TestACampaignWhoseActorsNameAbilitiesTheRulesetDoesNotHoldIsNotServed(t *testing.T) {
-	dir := abilityMisfitCampaign(t)
+	dir := referenceMisfitCampaign(t)
 	_, closeFn, err := composeServer(dir, "127.0.0.1:0", fitRulesetDir, "")
 	if err == nil {
 		if closeErr := closeFn(); closeErr != nil {
@@ -30,7 +40,7 @@ func TestACampaignWhoseActorsNameAbilitiesTheRulesetDoesNotHoldIsNotServed(t *te
 	}
 	msg := err.Error()
 	abe := strings.Index(msg, `actor "abe": attributes: references undeclared property "zz"`)
-	zed := strings.Index(msg, `actor "zed": ability_ids: names ability "Bad", which the ruleset does not hold`)
+	zed := strings.Index(msg, `actor "zed": references: reference "r-Bad" names ability "Bad", which the ruleset does not hold`)
 	if abe < 0 || zed < 0 || abe > zed {
 		t.Fatalf("error = %q, want abe's misfit key, then zed's first unheld ability", msg)
 	}
@@ -46,9 +56,9 @@ func TestACampaignWhoseActorsNameAbilitiesTheRulesetDoesNotHoldIsNotServed(t *te
 	}
 }
 
-// VTT-688
+// VTT-1044
 func TestACampaignWhoseActorsNameHeldAbilitiesIsServed(t *testing.T) {
-	dir := writeFitCampaign(t, &vttv1.Actor{ActorId: "fit", AbilityIds: []string{"fists", "chair-swing", "fists"},
+	dir := writeFitCampaign(t, &vttv1.Actor{ActorId: "fit", References: moves("fists", "chair-swing"),
 		Resources: map[string]*vttv1.Resource{"stamina": {Current: 2, Max: 2}}})
 	_, closeFn, err := composeServer(dir, "127.0.0.1:0", fitRulesetDir, "")
 	if err != nil {

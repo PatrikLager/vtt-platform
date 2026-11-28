@@ -50,7 +50,7 @@ func qaAbAbilityIds(t *testing.T, path string) qaAbProperty {
 	return qaAbProperty{}
 }
 
-// VTT-700
+// VTT-1119
 func TestQAAbAddActorSchemaDocumentsAbilityIds(t *testing.T) {
 	for _, path := range []string{"../../contract/gen/tools/tools.json", "../../cmd/vtt/tools.json"} {
 		t.Run(path, func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestQAAbAddActorSchemaDocumentsAbilityIds(t *testing.T) {
 				t.Fatalf("abilityIds is %q of %q, want an array of strings", p.Type, p.Items.Type)
 			}
 			d := strings.ToLower(p.Description)
-			for _, phrase := range []string{"abilities", "id", "served ruleset", "with a ruleset served", "the ruleset does not hold", "refuses"} {
+			for _, phrase := range []string{"grants nothing", "no ruleset reads its ids", "abilities its sheet holds by reference", "refuses"} {
 				if !strings.Contains(d, phrase) {
 					t.Errorf("abilityIds description %q does not say %q", p.Description, phrase)
 				}

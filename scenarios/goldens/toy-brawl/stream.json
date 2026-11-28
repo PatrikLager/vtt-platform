@@ -148,12 +148,6 @@
           }
         },
         "kind": "ACTOR_KIND_PARTY_MEMBER",
-        "abilityIds": [
-          "chair-swing",
-          "fists",
-          "sober-up",
-          "splash-of-water"
-        ],
         "references": {
           "chair-swing": {
             "entryId": "chair-swing",
@@ -200,12 +194,6 @@
           }
         },
         "kind": "ACTOR_KIND_PARTY_MEMBER",
-        "abilityIds": [
-          "chair-swing",
-          "fists",
-          "sober-up",
-          "splash-of-water"
-        ],
         "references": {
           "chair-swing": {
             "entryId": "chair-swing",
@@ -307,17 +295,17 @@
         {
           "expression": "1d20 + @caster.brawn",
           "results": [
-            7
+            11
           ],
-          "total": 10
+          "total": 14
         }
       ],
-      "outcomeSummary": "Fists on act-patron: hit (10 vs 0)",
+      "outcomeSummary": "Fists on act-patron: hit (14 vs 0)",
       "outcomes": [
         {
           "targetId": "act-patron",
           "result": "hit",
-          "total": 10
+          "total": 14
         }
       ]
     }

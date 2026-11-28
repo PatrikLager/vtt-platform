@@ -182,12 +182,6 @@
           "max": 2
         }
       },
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",
@@ -229,12 +223,6 @@
           "max": 2
         }
       },
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",

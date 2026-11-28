@@ -113,18 +113,15 @@ type Placement struct {
 	Name, Notes, GMName, GMNotes string
 }
 
-// AdventureActor is one actors/*.json file, its statblock checked at Load
-// against the ruleset's properties by type (VTT-617, VTT-618) and its ability
-// ids against the ruleset's abilities (VTT-751). It has no controller: who
-// drives a character is the table's to decide, later. Its Kind is the
-// author's, required at load (actorKinds in load.go), and is carried as the
-// wire enum so nothing downstream re-parses the name.
+// AdventureActor is one actors/*.json file, checked at Load against its ruleset
+// (VTT-617, VTT-618, VTT-1115). It has no controller: who drives a character is
+// the table's to decide, later. Its Kind is the author's, required at load
+// (actorKinds in load.go), carried as the wire enum so nothing re-parses it.
 type AdventureActor struct {
 	ID, Name   string
 	Kind       vttv1.ActorKind
 	Attributes map[string]int32
 	Resources  map[string]ResourceVal
-	AbilityIDs []string
 	References map[string]Reference
 }
 

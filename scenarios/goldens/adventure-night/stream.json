@@ -4145,10 +4145,6 @@
           }
         },
         "kind": "ACTOR_KIND_NON_PARTY",
-        "abilityIds": [
-          "goblin-scimitar",
-          "goblin-shortbow"
-        ],
         "references": {
           "goblin-scimitar": {
             "entryId": "goblin-scimitar",
@@ -4200,9 +4196,6 @@
           }
         },
         "kind": "ACTOR_KIND_NON_PARTY",
-        "abilityIds": [
-          "goblin-scimitar"
-        ],
         "references": {
           "goblin-scimitar": {
             "entryId": "goblin-scimitar",
@@ -4250,13 +4243,6 @@
           }
         },
         "kind": "ACTOR_KIND_PARTY_MEMBER",
-        "abilityIds": [
-          "crossbow-shot",
-          "hunters-flurry",
-          "longsword-strike",
-          "rally",
-          "staggering-blow"
-        ],
         "references": {
           "chainmail": {
             "entryId": "chainmail",
@@ -4397,9 +4383,9 @@
         {
           "expression": "(1d6 + @target.con)",
           "results": [
-            2
+            1
           ],
-          "total": 5
+          "total": 4
         }
       ],
       "outcomeSummary": "Rally on act-fighter"
@@ -4413,7 +4399,7 @@
     "resourceChanged": {
       "actorId": "act-fighter",
       "resource": "hp",
-      "delta": 5,
+      "delta": 4,
       "newValue": 28,
       "reason": "ability:rally:effect"
     }

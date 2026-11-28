@@ -76,12 +76,6 @@
           }
         },
         "kind": "ACTOR_KIND_PARTY_MEMBER",
-        "abilityIds": [
-          "chair-swing",
-          "fists",
-          "sober-up",
-          "splash-of-water"
-        ],
         "references": {
           "chair-swing": {
             "entryId": "chair-swing",
@@ -153,12 +147,6 @@
           }
         },
         "kind": "ACTOR_KIND_NON_PARTY",
-        "abilityIds": [
-          "chair-swing",
-          "fists",
-          "sober-up",
-          "splash-of-water"
-        ],
         "references": {
           "chair-swing": {
             "entryId": "chair-swing",
@@ -339,12 +327,6 @@
           }
         },
         "kind": "ACTOR_KIND_PARTY_MEMBER",
-        "abilityIds": [
-          "chair-swing",
-          "fists",
-          "sober-up",
-          "splash-of-water"
-        ],
         "references": {
           "chair-swing": {
             "entryId": "chair-swing",

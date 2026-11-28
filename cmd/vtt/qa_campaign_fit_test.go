@@ -15,6 +15,10 @@ const qaFitRulesetDir = "../../rulesets/tavern-brawl"
 
 func qaFitNaming(a *vttv1.Actor, ids ...string) *vttv1.Actor {
 	a.AbilityIds = ids
+	a.References = map[string]*vttv1.Reference{}
+	for _, id := range ids {
+		a.References[id] = &vttv1.Reference{EntryId: id, Place: "moves"}
+	}
 	return a
 }
 

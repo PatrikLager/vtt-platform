@@ -146,8 +146,8 @@ type qaSFSheet struct {
 }
 
 // qaSFCampaign writes a campaign holding a SessionStarted and one ActorAdded
-// per sheet, in the order given, appended straight to the log so no
-// ruleset reads them, and returns its directory, closed.
+// per sheet, its abilities held by reference in moves, appended straight to
+// the log so no ruleset reads them, and returns its directory, closed.
 func qaSFCampaign(t *testing.T, sheets []qaSFSheet) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -168,7 +168,7 @@ func qaSFCampaign(t *testing.T, sheets []qaSFSheet) string {
 			EventId: "qa-sf-actor-" + strconv.Itoa(i), SessionId: "qa-sf-session", OccurredAt: timestamppb.Now(),
 			Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 				ActorId: s.id, Name: s.id, Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-				Attributes: map[string]int32{"brawn": 2}, Resources: res, AbilityIds: s.abilities,
+				Attributes: map[string]int32{"brawn": 2}, Resources: res, References: qaSFMoves(s.abilities),
 			}}},
 		})
 	}
@@ -181,16 +181,24 @@ func qaSFCampaign(t *testing.T, sheets []qaSFSheet) string {
 	return dir
 }
 
-// qaSFFirstFault answers a sheet's first fault: keys, ability ids, then the
-// spend rule (VTT-1065, VTT-688, VTT-777).
+func qaSFMoves(abilities []string) map[string]*vttv1.Reference {
+	refs := map[string]*vttv1.Reference{}
+	for _, id := range abilities {
+		refs[id] = &vttv1.Reference{EntryId: id, Place: "moves"}
+	}
+	return refs
+}
+
+// qaSFFirstFault answers a sheet's first fault: keys, references, then the
+// spend rule (VTT-1065, VTT-1044, VTT-1118).
 func qaSFFirstFault(rs *rules.Ruleset, s qaSFSheet) *rules.SheetFault {
 	if f := rs.SheetKeyFault([]string{"brawn"}, s.resources); f != nil {
 		return f
 	}
-	if f := rs.SheetAbilityFault(s.abilities); f != nil {
+	if f := rs.SheetReferenceFault(qaSFMoves(s.abilities)); f != nil {
 		return f
 	}
-	return rs.SheetSpendFault(s.abilities, s.resources)
+	return rs.SheetSpendFault(qaSFMoves(s.abilities), s.resources)
 }
 
 // qaSFServeRefused runs vtt serve and answers its combined output, failing
@@ -239,12 +247,12 @@ func qaSFServeStarts(t *testing.T, args ...string) {
 	t.Fatalf("vtt serve %q never listened; stderr: %s", args, stderr.String())
 }
 
-// TestQASFServeRefusesACampaignBreakingTheSpendRule pins VTT-777: vtt serve
-// with a ruleset refuses a campaign any of whose actors names a limited
-// ability without its resource or holds a resource some ability spends
-// that no named ability spends, naming each such actor and its first fault
-// (in byte order of ids); VTT-1065 and VTT-688 held: a key fault and an
-// unheld ability id stay an actor's first fault.
+// TestQASFServeRefusesACampaignBreakingTheSpendRule pins VTT-1118: vtt serve
+// with a ruleset refuses a campaign any of whose actors holds by reference a
+// limited ability without its resource or holds a resource some ability spends
+// that no held ability spends, naming each such actor and its first fault (in
+// byte order of ids); VTT-1065 and VTT-1044 held: a key fault and a reference
+// naming no ability stay an actor's first fault.
 func TestQASFServeRefusesACampaignBreakingTheSpendRule(t *testing.T) {
 	rsDir := qaSFAbs(t, "../../rulesets/tavern-brawl")
 	rs := qaSFLoad(t, rsDir)
@@ -259,9 +267,9 @@ func TestQASFServeRefusesACampaignBreakingTheSpendRule(t *testing.T) {
 	camp := qaSFCampaign(t, sheets)
 
 	want := map[string]struct{ field, key string }{
-		"b-no-stamina": {"ability_ids", "chair-swing"},
+		"b-no-stamina": {"references", "chair-swing"},
 		"d-orphan":     {"resources", "stamina"},
-		"e-unheld":     {"ability_ids", "no-such-ability"},
+		"e-unheld":     {"references", "no-such-ability"},
 		"f-badkey":     {"resources", "zest"},
 	}
 	var parts []string
@@ -299,8 +307,8 @@ func TestQASFServeRefusesACampaignBreakingTheSpendRule(t *testing.T) {
 }
 
 // TestQASFServeOrderAndSharedResource pins the order inside an actor's
-// first fault at vtt serve (VTT-777): ability ids before resources, each in
-// byte order; and a shared resource fitting while any spender is named.
+// first fault at vtt serve (VTT-1118): references before resources, each in
+// byte order; and a shared resource fitting while any spender is held.
 func TestQASFServeOrderAndSharedResource(t *testing.T) {
 	rsDir := qaSFVariantDir(t)
 	rs := qaSFLoad(t, rsDir)
@@ -316,11 +324,11 @@ func TestQASFServeOrderAndSharedResource(t *testing.T) {
 		s          qaSFSheet
 		field, key string
 	}{
-		{sheets[3], "ability_ids", "chair-swing"},
+		{sheets[3], "references", "chair-swing"},
 		{sheets[2], "resources", "anger"},
-		{sheets[1], "ability_ids", "chair-swing"},
+		{sheets[1], "references", "chair-swing"},
 	} {
-		f := rs.SheetSpendFault(c.s.abilities, c.s.resources)
+		f := rs.SheetSpendFault(qaSFMoves(c.s.abilities), c.s.resources)
 		if f == nil || f.Field != c.field || f.Key != c.key {
 			t.Fatalf("fixture %q fault %+v, want %s %q", c.s.id, f, c.field, c.key)
 		}
@@ -361,11 +369,11 @@ func qaSFFreePort(t *testing.T) string {
 	return addr
 }
 
-// TestQASFAddActorToolSaysWhatTheSpendRuleRefuses pins VTT-786 through the
+// TestQASFAddActorToolSaysWhatTheSpendRuleRefuses pins VTT-1146 through the
 // tool list `vtt mcp` serves: add_actor's schema says that, with a ruleset
-// served, an ability spending a resource the actor does not hold, and a
-// resource some ability spends that no named ability spends, refuse the
-// command.
+// served, an ability held by reference spending a resource the actor does not
+// hold, and a resource some ability spends that no held ability spends, refuse
+// the command.
 func TestQASFAddActorToolSaysWhatTheSpendRuleRefuses(t *testing.T) {
 	camp := qaSFCampaign(t, nil)
 	ids, err := identity.Open(campaign.LogPath(camp))
@@ -467,19 +475,19 @@ func TestQASFAddActorToolSaysWhatTheSpendRuleRefuses(t *testing.T) {
 	for _, tool := range list.Result.Tools {
 		if tool.Name == "add_actor" {
 			found = true
-			abilityDoc = tool.InputSchema.Properties.Actor.Properties["abilityIds"].Description
+			abilityDoc = tool.InputSchema.Properties.Actor.Properties["references"].Description
 			resourceDoc = tool.InputSchema.Properties.Actor.Properties["resources"].Description
 		}
 	}
 	if !found {
 		t.Fatal("vtt mcp lists no add_actor")
 	}
-	for _, w := range []string{"With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command"} {
+	for _, w := range []string{"With a ruleset served, an actor holding by reference a limited ability without the resource it spends refuses the whole command"} {
 		if !strings.Contains(abilityDoc, w) {
-			t.Errorf("abilityIds description does not say %q:\n%s", w, abilityDoc)
+			t.Errorf("references description does not say %q:\n%s", w, abilityDoc)
 		}
 	}
-	for _, w := range []string{"with a ruleset served, so does a resource some ability of the ruleset spends that no ability the actor names spends"} {
+	for _, w := range []string{"with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it"} {
 		if !strings.Contains(resourceDoc, w) {
 			t.Errorf("resources description does not say %q:\n%s", w, resourceDoc)
 		}

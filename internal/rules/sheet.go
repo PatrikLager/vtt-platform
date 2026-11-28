@@ -45,38 +45,31 @@ func (rs *Ruleset) formKeyFault(attributes []string) *SheetFault {
 	return nil
 }
 
-// SheetAbilityFault answers the first of ids, in byte order, that rs does not
-// hold as an ability, or nil (VTT-688, VTT-750, VTT-751).
-func (rs *Ruleset) SheetAbilityFault(ids []string) *SheetFault {
-	for _, id := range slices.Sorted(slices.Values(ids)) {
-		if _, held := rs.Compiled[id]; !held {
-			return &SheetFault{Field: "ability_ids", Key: id, Reason: fmt.Sprintf("names ability %q, which the ruleset does not hold", id)}
-		}
-	}
-	return nil
-}
-
-// SheetSpendFault answers the first of abilityIDs, in byte order, naming a
-// limited ability whose resource is not among resources, then the first of
-// resources some ability of rs spends and none of abilityIDs does, or nil
-// (VTT-775, VTT-776, VTT-777).
-func (rs *Ruleset) SheetSpendFault(abilityIDs, resources []string) *SheetFault {
-	spent := map[string]bool{}
-	for _, id := range slices.Sorted(slices.Values(abilityIDs)) {
-		r, limited := rs.Spends(id)
-		if !limited {
+// SheetSpendFault answers the first of refs, in byte order of their ids, in a
+// place that holds abilities naming a limited ability whose resource is not
+// among resources, then the first of resources, in byte order, some ability of
+// rs spends and none that refs name there does, or nil (VTT-1114, VTT-1117,
+// VTT-1118).
+func (rs *Ruleset) SheetSpendFault(refs map[string]*vttv1.Reference, resources []string) *SheetFault {
+	for _, id := range slices.Sorted(maps.Keys(refs)) {
+		if p := rs.Place(refs[id].GetPlace()); p == nil || !p.Abilities {
 			continue
 		}
-		spent[r] = true
-		if !slices.Contains(resources, r) {
-			return &SheetFault{Field: "ability_ids", Key: id,
-				Reason: fmt.Sprintf("names ability %q, which spends resource %q the sheet does not hold", id, r)}
+		ability := refs[id].GetEntryId()
+		if r, limited := rs.Spends(ability); limited && !slices.Contains(resources, r) {
+			return referenceFault(id, fmt.Sprintf("names ability %q, which spends resource %q the sheet does not hold", ability, r))
+		}
+	}
+	spent := map[string]bool{}
+	for _, ability := range rs.AbilitiesOf(refs) {
+		if r, limited := rs.Spends(ability); limited {
+			spent[r] = true
 		}
 	}
 	for _, r := range slices.Sorted(slices.Values(resources)) {
 		if !spent[r] && rs.anySpends(r) {
 			return &SheetFault{Field: "resources", Key: r,
-				Reason: fmt.Sprintf("holds resource %q, which no ability the sheet names spends", r)}
+				Reason: fmt.Sprintf("holds resource %q, which no ability the sheet holds spends", r)}
 		}
 	}
 	return nil
@@ -207,7 +200,7 @@ func (rs *Ruleset) anySpends(resource string) bool {
 	return false
 }
 
-// Spends answers the resource rs's limited ability abilityID spends (VTT-775).
+// Spends answers the resource rs's limited ability abilityID spends (VTT-1114).
 func (rs *Ruleset) Spends(abilityID string) (string, bool) {
 	c, held := rs.Compiled[abilityID]
 	if !held || c.Usage.Limited == nil {

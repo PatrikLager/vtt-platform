@@ -18,10 +18,6 @@
       "max": 6
     }
   },
-  "ability_ids": [
-    "goblin-scimitar",
-    "goblin-shortbow"
-  ],
   "references": {
     "shortbow": {
       "entry_id": "shortbow",

@@ -11,45 +11,45 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// spendingRuleset is the fixture ruleset holding swing, which spends resource.
+// spendingRuleset is abilityRuleset holding swing, which spends resource.
 func spendingRuleset(t *testing.T, resource string) *rules.Ruleset {
 	t.Helper()
-	rs := loadFixtureRuleset(t)
+	rs := abilityRuleset(t)
 	rs.Compiled["swing"] = &rules.CompiledPower{Usage: rules.Usage{Limited: &rules.LimitedUsage{Resource: resource, Cost: 1}}}
 	return rs
 }
 
-// VTT-776
+// VTT-1117
 func TestAnActorFileNamingALimitedAbilityWithoutItsResourceIsRefused(t *testing.T) {
-	_, err := adventure.Load(writeBraceGuardSheet(t, braceGuardFits, `, "ability_ids": ["swing"]`), spendingRuleset(t, "zeal"))
+	_, err := adventure.Load(writeBraceGuardSheet(t, braceGuardFits, inNovember("swing")), spendingRuleset(t, "zeal"))
 	if err == nil {
-		t.Fatal("an actor naming swing without zeal was loaded")
+		t.Fatal("an actor holding swing without zeal was loaded")
 	}
-	for _, want := range []string{"brace-guard.json", `field "ability_ids"`,
-		`names ability "swing", which spends resource "zeal" the sheet does not hold`} {
+	for _, want := range []string{"brace-guard.json", `field "references"`,
+		`reference "swing" names ability "swing", which spends resource "zeal" the sheet does not hold`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not hold %q", err, want)
 		}
 	}
 }
 
-// VTT-776
+// VTT-1117
 func TestAnActorFileHoldingAResourceNoAbilityItNamesSpendsIsRefused(t *testing.T) {
 	_, err := adventure.Load(writeBraceGuardSheet(t, braceGuardFits, ``), spendingRuleset(t, "focus"))
 	if err == nil {
-		t.Fatal("an actor holding focus, which swing spends, while naming no ability was loaded")
+		t.Fatal("an actor holding focus, which swing spends, while holding no ability was loaded")
 	}
 	for _, want := range []string{"brace-guard.json", `field "resources"`,
-		`holds resource "focus", which no ability the sheet names spends`} {
+		`holds resource "focus", which no ability the sheet holds spends`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not hold %q", err, want)
 		}
 	}
 }
 
-// VTT-776: every actor of the fixture holds focus, so each names swing.
+// VTT-1117: every actor of the fixture holds focus, so each holds swing.
 func TestActorFilesNamingALimitedAbilityBesideItsResourceLoad(t *testing.T) {
-	dir := writeBraceGuardSheet(t, braceGuardFits, `, "ability_ids": ["swing"]`)
+	dir := writeBraceGuardSheet(t, braceGuardFits, inNovember("swing"))
 	for _, name := range []string{"grit-scout.json", "vim-fighter.json"} {
 		path := filepath.Join(dir, "actors", name)
 		raw, err := os.ReadFile(path)
@@ -60,7 +60,7 @@ func TestActorFilesNamingALimitedAbilityBesideItsResourceLoad(t *testing.T) {
 		if err := json.Unmarshal(raw, &actor); err != nil {
 			t.Fatal(err)
 		}
-		actor["ability_ids"] = []string{"swing"}
+		actor["references"] = map[string]any{"swing": map[string]any{"entry_id": "swing", "place": "november"}}
 		out, err := json.Marshal(actor)
 		if err != nil {
 			t.Fatal(err)

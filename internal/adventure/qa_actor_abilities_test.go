@@ -4,12 +4,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/PatrikLager/vtt-platform/internal/adventure"
-	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
@@ -24,6 +22,7 @@ func qaAbRuleset(t *testing.T) *rules.Ruleset {
 	for _, id := range []string{"Alpha", "beta", "gamma"} {
 		rs.Compiled[id] = &rules.CompiledPower{ID: id, Name: id}
 	}
+	rs.Places = append(rs.Places, rules.Place{Key: "november", Name: "November", Abilities: true})
 	return rs
 }
 
@@ -57,37 +56,14 @@ func qaAbEditActor(t *testing.T, dir, file string, edit func(m map[string]any)) 
 	}
 }
 
-func qaAbSetAbilities(ids any) func(m map[string]any) {
-	return func(m map[string]any) { m["ability_ids"] = ids }
-}
-
-func qaAbActor(t *testing.T, adv *adventure.Adventure, id string) adventure.AdventureActor {
-	t.Helper()
-	for _, a := range adv.Actors {
-		if a.ID == id {
-			return a
+func qaAbSetAbilities(ids []string) func(m map[string]any) {
+	return func(m map[string]any) {
+		refs := map[string]any{}
+		for _, id := range ids {
+			refs[id] = map[string]any{"entry_id": id, "place": "november"}
 		}
+		m["references"] = refs
 	}
-	t.Fatalf("adventure holds no actor %q", id)
-	return adventure.AdventureActor{}
-}
-
-func qaAbCompiledAbilities(t *testing.T, adv *adventure.Adventure, id string) []string {
-	t.Helper()
-	envs, _, err := adventure.Compile(adv, engine.NewState())
-	if err != nil {
-		t.Fatalf("Compile: %v", err)
-	}
-	var found [][]string
-	for _, env := range envs {
-		if added := env.GetActorAdded(); added != nil && added.GetActor().GetActorId() == id {
-			found = append(found, added.GetActor().GetAbilityIds())
-		}
-	}
-	if len(found) != 1 {
-		t.Fatalf("Compile gave %d ActorAdded for %q, want 1", len(found), id)
-	}
-	return found[0]
 }
 
 func qaAbWantRefusal(t *testing.T, err error, file, id string) {
@@ -99,8 +75,8 @@ func qaAbWantRefusal(t *testing.T, err error, file, id string) {
 	t.Logf("refusal: %s", msg)
 	for _, want := range []string{
 		filepath.Join("actors", file),
-		`field "ability_ids"`,
-		`names ability "` + id + `"` + qaAbUnheldReason,
+		`field "references"`,
+		`reference "` + id + `" names ability "` + id + `"` + qaAbUnheldReason,
 	} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("Load error %q does not contain %q", msg, want)
@@ -114,72 +90,12 @@ func qaAbWantOtherRefusal(t *testing.T, err error) {
 		t.Fatal("Load = nil error, want a refusal")
 	}
 	t.Logf("refusal: %s", err)
-	if strings.Contains(err.Error(), "ability_ids") || strings.Contains(err.Error(), qaAbUnheldReason) {
-		t.Fatalf("Load error %q names the ability list, want the earlier refusal", err)
+	if strings.Contains(err.Error(), `field "references"`) || strings.Contains(err.Error(), qaAbUnheldReason) {
+		t.Fatalf("Load error %q names the references, want the earlier refusal", err)
 	}
 }
 
-// VTT-684
-func TestQAAbAnActorFilesAbilityIdsLoadAndCompileInTheirOrder(t *testing.T) {
-	rs := qaAbRuleset(t)
-	dir := qaAbCopyValid(t)
-	want := []string{"gamma", "Alpha", "beta"}
-	qaAbEditActor(t, dir, "vim-fighter.json", qaAbSetAbilities(want))
-	adv, err := adventure.Load(dir, rs)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if got := qaAbActor(t, adv, "vim-fighter").AbilityIDs; !slices.Equal(got, want) {
-		t.Fatalf("loaded AbilityIDs = %q, want %q", got, want)
-	}
-	if got := qaAbCompiledAbilities(t, adv, "vim-fighter"); !slices.Equal(got, want) {
-		t.Fatalf("ActorAdded ability_ids = %q, want %q", got, want)
-	}
-	if got := qaAbCompiledAbilities(t, adv, "brace-guard"); len(got) != 0 {
-		t.Fatalf("ActorAdded ability_ids for an actor naming none = %q, want none", got)
-	}
-}
-
-// VTT-684
-func TestQAAbARepeatedHeldIdLoadsAndCompilesAsWritten(t *testing.T) {
-	rs := qaAbRuleset(t)
-	dir := qaAbCopyValid(t)
-	want := []string{"beta", "Alpha", "beta"}
-	qaAbEditActor(t, dir, "grit-scout.json", qaAbSetAbilities(want))
-	adv, err := adventure.Load(dir, rs)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if got := qaAbActor(t, adv, "grit-scout").AbilityIDs; !slices.Equal(got, want) {
-		t.Fatalf("loaded AbilityIDs = %q, want %q", got, want)
-	}
-	if got := qaAbCompiledAbilities(t, adv, "grit-scout"); !slices.Equal(got, want) {
-		t.Fatalf("ActorAdded ability_ids = %q, want %q", got, want)
-	}
-}
-
-// VTT-684
-func TestQAAbAListWrittenNullLoadsAsNone(t *testing.T) {
-	rs := qaAbRuleset(t)
-	dir := qaAbCopyValid(t)
-	qaAbEditActor(t, dir, "grit-scout.json", qaAbSetAbilities(nil))
-	qaAbEditActor(t, dir, "vim-fighter.json", qaAbSetAbilities([]string{"beta"}))
-	adv, err := adventure.Load(dir, rs)
-	if err != nil {
-		t.Fatalf("Load with ability_ids null: %v", err)
-	}
-	if got := qaAbActor(t, adv, "grit-scout").AbilityIDs; len(got) != 0 {
-		t.Fatalf("loaded AbilityIDs for null = %q, want none", got)
-	}
-	if got := qaAbCompiledAbilities(t, adv, "grit-scout"); len(got) != 0 {
-		t.Fatalf("ActorAdded ability_ids for null = %q, want none", got)
-	}
-	if got := qaAbCompiledAbilities(t, adv, "vim-fighter"); !slices.Equal(got, []string{"beta"}) {
-		t.Fatalf("ActorAdded ability_ids beside a null list = %q, want [beta]", got)
-	}
-}
-
-// VTT-751
+// VTT-1115
 func TestQAAbAnUnheldIdIsRefusedNamingTheFileFieldAndFirstIdInByteOrder(t *testing.T) {
 	rs := qaAbRuleset(t)
 	dir := qaAbCopyValid(t)
@@ -191,7 +107,7 @@ func TestQAAbAnUnheldIdIsRefusedNamingTheFileFieldAndFirstIdInByteOrder(t *testi
 	}
 }
 
-// VTT-751
+// VTT-1115
 func TestQAAbAHeldIdBesideAnUnheldOneIsNotNamed(t *testing.T) {
 	rs := qaAbRuleset(t)
 	dir := qaAbCopyValid(t)
@@ -200,7 +116,7 @@ func TestQAAbAHeldIdBesideAnUnheldOneIsNotNamed(t *testing.T) {
 	qaAbWantRefusal(t, err, "grit-scout.json", "delta")
 }
 
-// VTT-751
+// VTT-1115
 func TestQAAbAnIdDifferingFromAHeldOneOnlyInCaseIsRefused(t *testing.T) {
 	rs := qaAbRuleset(t)
 	dir := qaAbCopyValid(t)
@@ -209,7 +125,7 @@ func TestQAAbAnIdDifferingFromAHeldOneOnlyInCaseIsRefused(t *testing.T) {
 	qaAbWantRefusal(t, err, "brace-guard.json", "alpha")
 }
 
-// VTT-751
+// VTT-1115
 func TestQAAbTheEarlierRefusalsOfAnActorComeBeforeItsAbilities(t *testing.T) {
 	longName := strings.Repeat("n", 300)
 	cases := []struct {
@@ -238,7 +154,7 @@ func TestQAAbTheEarlierRefusalsOfAnActorComeBeforeItsAbilities(t *testing.T) {
 			dir := qaAbCopyValid(t)
 			qaAbEditActor(t, dir, "vim-fighter.json", func(m map[string]any) {
 				tc.edit(m)
-				m["ability_ids"] = []string{"beta"}
+				qaAbSetAbilities([]string{"beta"})(m)
 			})
 			_, heldErr := adventure.Load(dir, rs)
 			qaAbWantOtherRefusal(t, heldErr)

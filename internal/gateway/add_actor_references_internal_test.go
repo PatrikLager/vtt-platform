@@ -13,8 +13,8 @@ import (
 )
 
 // referenceRuleset loads internal/rules/testdata/valid, whose guard-stance
-// spends pool_a, with forms zulu and yankee, places mike and kilo in place of
-// its own, entries echo of zulu and delta of yankee, and no sheet.
+// spends pool_a, with forms zulu and yankee, places mike, kilo and november
+// (abilities) in place of its own, entries echo and delta, and no sheet.
 func referenceRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
@@ -38,6 +38,7 @@ func referenceRuleset(t *testing.T) *rules.Ruleset {
 			"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
 		map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
 			"forms": []any{"yankee"}},
+		map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 	}
 	delete(m, "sheet")
 	writeReferenceJSON(t, path, m)
@@ -104,7 +105,7 @@ func appendedHolding(t *testing.T, rs *rules.Ruleset, refs map[string]*vttv1.Ref
 	}
 }
 
-// VTT-1039, VTT-1070
+// VTT-1112, VTT-1113
 func TestAddActorWithARulesetRefusesAReferenceThatDoesNotFit(t *testing.T) {
 	cases := []struct {
 		name string
@@ -135,26 +136,40 @@ func TestAddActorWithARulesetRefusesAReferenceThatDoesNotFit(t *testing.T) {
 	}
 }
 
-// VTT-1039
+// VTT-1112
 func TestAddActorWithARulesetAppendsASheetWhoseReferencesFit(t *testing.T) {
 	appendedHolding(t, referenceRuleset(t), map[string]*vttv1.Reference{
 		"a": reference("echo", "mike", "lima"), "b": reference("echo", "mike", "lima"),
 		"c": reference("delta", "mike", "oscar"), "d": reference("delta", "kilo", "")})
 }
 
-// VTT-1039 VTT-1040 VTT-775
-func TestAddActorReadsAnActorsReferencesAfterTheSpendRule(t *testing.T) {
-	spend := `gateway: add_actor: actor "fit": ability_ids: names ability "guard-stance", which spends resource "pool_a" the sheet does not hold`
+// VTT-1111 VTT-1112 VTT-1113 VTT-1114
+func TestAddActorReadsAnActorsSpendRuleAfterItsReferences(t *testing.T) {
+	prefix := `gateway: add_actor: actor "fit": references: `
+	stance := reference("guard-stance", "november", "")
 	rs := referenceRuleset(t)
-	t.Run("a reference that does not fit", func(t *testing.T) {
-		refusedWith(t, rs, referenceAddActor(map[string]*vttv1.Reference{"r": reference("victor", "mike", "lima")}, "guard-stance"), spend)
-	})
-	t.Run("an empty reference id", func(t *testing.T) {
-		refusedWith(t, rs, referenceAddActor(map[string]*vttv1.Reference{"": reference("echo", "mike", "lima")}, "guard-stance"), spend)
-	})
+	for _, c := range []struct {
+		name string
+		refs map[string]*vttv1.Reference
+		want string
+	}{
+		{"a reference that does not fit", map[string]*vttv1.Reference{"s": stance, "r": reference("victor", "mike", "lima")},
+			`reference "r" names entry "victor", which the catalogue does not hold`},
+		{"an empty reference id", map[string]*vttv1.Reference{"s": stance, "": reference("echo", "mike", "lima")},
+			`must not hold an empty id`},
+		{"a second reference to an entry in a place holding it once", map[string]*vttv1.Reference{"s": stance,
+			"q": reference("delta", "kilo", ""), "r": reference("delta", "kilo", "")},
+			`reference "r" names entry "delta", which reference "q" holds in place "kilo" already, and that place holds an entry once`},
+		{"every reference fitting", map[string]*vttv1.Reference{"s": stance, "r": reference("echo", "mike", "lima")},
+			`reference "s" names ability "guard-stance", which spends resource "pool_a" the sheet does not hold`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			refusedWith(t, rs, referenceAddActor(c.refs), prefix+c.want)
+		})
+	}
 }
 
-// VTT-1040
+// VTT-1111
 func TestAddActorRefusesAnEmptyReferenceIdWithOrWithoutARuleset(t *testing.T) {
 	want := `gateway: add_actor: actor "fit": references: must not hold an empty id`
 	for name, rs := range map[string]*rules.Ruleset{"no ruleset": nil, "a ruleset": referenceRuleset(t)} {
@@ -165,14 +180,14 @@ func TestAddActorRefusesAnEmptyReferenceIdWithOrWithoutARuleset(t *testing.T) {
 	}
 }
 
-// VTT-1040
+// VTT-1111
 func TestAddActorRefusesAnEmptyReferenceIdBeforeReadingAReferenceAgainstTheRuleset(t *testing.T) {
 	refusedWith(t, referenceRuleset(t), referenceAddActor(map[string]*vttv1.Reference{
 		"": reference("echo", "mike", "lima"), "a": reference("victor", "kilo", "")}),
 		`gateway: add_actor: actor "fit": references: must not hold an empty id`)
 }
 
-// VTT-1040 VTT-747
+// VTT-1111 VTT-747
 func TestAddActorWithNoRulesetRefusesAnEmptyAbilityIdBeforeAnEmptyReferenceId(t *testing.T) {
 	refusedWith(t, nil, referenceAddActor(map[string]*vttv1.Reference{"": reference("echo", "mike", "")}, ""),
 		`gateway: add_actor: actor "fit": ability_ids: must not hold an empty id`)

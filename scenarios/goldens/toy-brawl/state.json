@@ -21,12 +21,6 @@
         "p-brawler"
       ],
       "kind": 1,
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",
@@ -69,12 +63,6 @@
         "p-patron"
       ],
       "kind": 1,
-      "ability_ids": [
-        "chair-swing",
-        "fists",
-        "sober-up",
-        "splash-of-water"
-      ],
       "references": {
         "chair-swing": {
           "entry_id": "chair-swing",

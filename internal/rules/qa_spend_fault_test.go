@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
@@ -116,7 +118,7 @@ func qaSFVariant(t *testing.T) *rules.Ruleset {
 }
 
 // TestQASFSpendsAnswersTheResourceOfAHeldLimitedAbility pins Ruleset.Spends:
-// the resource a held limited ability spends, or none (VTT-775's reading of
+// the resource a held limited ability spends, or none (VTT-1114's reading of
 // "a limited ability whose resource").
 func TestQASFSpendsAnswersTheResourceOfAHeldLimitedAbility(t *testing.T) {
 	rs := qaSFVariant(t)
@@ -150,16 +152,30 @@ type qaSFCase struct {
 	wantField string
 	wantKey   string
 	// wantOther is the other half the reason names beside the key: the
-	// resource, for an ability_ids fault. Which ability, if any, a resources
+	// resource, for a references fault. Which ability, if any, a resources
 	// fault names is not promised, so it is left unasserted.
 	wantOther string
+}
+
+// qaSFRefs holds each of abilities by a reference in tavern-brawl's moves,
+// under the ability's id, and a repeat under the id and its count.
+func qaSFRefs(abilities []string) map[string]*vttv1.Reference {
+	refs := map[string]*vttv1.Reference{}
+	for _, id := range abilities {
+		ref := id
+		for n := 2; refs[ref] != nil; n++ {
+			ref = id + "#" + strconv.Itoa(n)
+		}
+		refs[ref] = &vttv1.Reference{EntryId: id, Place: "moves"}
+	}
+	return refs
 }
 
 func qaSFRun(t *testing.T, rs *rules.Ruleset, cases []qaSFCase) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := rs.SheetSpendFault(c.abilities, c.resources)
+			f := rs.SheetSpendFault(qaSFRefs(c.abilities), c.resources)
 			if c.wantField == "" {
 				if f != nil {
 					t.Fatalf("SheetSpendFault(%q, %q) = %+v, want nil", c.abilities, c.resources, *f)
@@ -184,11 +200,11 @@ func qaSFRun(t *testing.T, rs *rules.Ruleset, cases []qaSFCase) {
 	}
 }
 
-// TestQASFSheetSpendFaultEachHalfOnTavernBrawl pins VTT-775/VTT-776's two
+// TestQASFSheetSpendFaultEachHalfOnTavernBrawl pins VTT-1114/VTT-1117's two
 // halves through Ruleset.SheetSpendFault on the repository's ruleset: a limited
-// ability without its resource (field ability_ids), a resource some ability
-// spends with no named ability spending it (field resources), and a resource
-// no ability spends (drink) fitting.
+// ability held by reference without its resource (field references), a
+// resource some ability spends with no held ability spending it (field
+// resources), and a resource no ability spends (drink) fitting.
 func TestQASFSheetSpendFaultEachHalfOnTavernBrawl(t *testing.T) {
 	rs := qaSFTavern(t)
 	qaSFRun(t, rs, []qaSFCase{
@@ -199,9 +215,9 @@ func TestQASFSheetSpendFaultEachHalfOnTavernBrawl(t *testing.T) {
 		{name: "drink with no ability fits", abilities: nil, resources: []string{"drink"}},
 		{name: "drink with at-will abilities fits", abilities: []string{"fists", "splash-of-water"}, resources: []string{"drink"}},
 		{name: "limited ability without its resource", abilities: []string{"chair-swing"}, resources: nil,
-			wantField: "ability_ids", wantKey: "chair-swing", wantOther: "stamina"},
+			wantField: "references", wantKey: "chair-swing", wantOther: "stamina"},
 		{name: "limited ability holding only drink", abilities: []string{"fists", "chair-swing"}, resources: []string{"drink"},
-			wantField: "ability_ids", wantKey: "chair-swing", wantOther: "stamina"},
+			wantField: "references", wantKey: "chair-swing", wantOther: "stamina"},
 		{name: "spent resource with no ability", abilities: nil, resources: []string{"stamina"},
 			wantField: "resources", wantKey: "stamina"},
 		{name: "spent resource with only at-will abilities", abilities: []string{"fists", "sober-up"}, resources: []string{"drink", "stamina"},
@@ -210,10 +226,10 @@ func TestQASFSheetSpendFaultEachHalfOnTavernBrawl(t *testing.T) {
 	})
 }
 
-// TestQASFSheetSpendFaultOrderAndSharedResource pins VTT-775's order: ability
-// ids before resources, each in byte order, not in the caller's order or the
-// ruleset's declaration order; and that a resource several abilities spend
-// fits while any of them is named.
+// TestQASFSheetSpendFaultOrderAndSharedResource pins VTT-1114's order:
+// references before resources, each in byte order, not in the caller's order or
+// the ruleset's declaration order; and that a resource several abilities spend
+// fits while any of them is held.
 func TestQASFSheetSpendFaultOrderAndSharedResource(t *testing.T) {
 	rs := qaSFVariant(t)
 	qaSFRun(t, rs, []qaSFCase{
@@ -223,19 +239,19 @@ func TestQASFSheetSpendFaultOrderAndSharedResource(t *testing.T) {
 		{name: "shared resource with both spenders named fits", abilities: []string{"chair-swing", "bottle-smash"}, resources: []string{"stamina"}},
 		{name: "shared resource with no spender named", abilities: []string{"fists"}, resources: []string{"stamina"},
 			wantField: "resources", wantKey: "stamina"},
-		// Ability ids in byte order, whatever order the caller gives.
+		// References in byte order of ids, whatever order the caller gives.
 		{name: "two limited abilities without resources, byte order", abilities: []string{"rage-punch", "chair-swing"}, resources: nil,
-			wantField: "ability_ids", wantKey: "chair-swing", wantOther: "stamina"},
+			wantField: "references", wantKey: "chair-swing", wantOther: "stamina"},
 		{name: "first id whose resource is missing, not first limited id", abilities: []string{"rage-punch", "bottle-smash"}, resources: []string{"stamina"},
-			wantField: "ability_ids", wantKey: "rage-punch", wantOther: "anger"},
+			wantField: "references", wantKey: "rage-punch", wantOther: "anger"},
 		// Resources in byte order: anger is declared after stamina but sorts first.
 		{name: "two orphan resources, byte order not declaration order", abilities: []string{"fists"}, resources: []string{"stamina", "anger"},
 			wantField: "resources", wantKey: "anger"},
 		{name: "orphan after a covered resource", abilities: []string{"rage-punch"}, resources: []string{"anger", "stamina"},
 			wantField: "resources", wantKey: "stamina"},
-		// Ability ids before resources even when the resource sorts first.
+		// References before resources even when the resource sorts first.
 		{name: "abilities before resources", abilities: []string{"chair-swing"}, resources: []string{"anger"},
-			wantField: "ability_ids", wantKey: "chair-swing", wantOther: "stamina"},
+			wantField: "references", wantKey: "chair-swing", wantOther: "stamina"},
 		{name: "drink still fits in the variant", abilities: nil, resources: []string{"drink"}},
 	})
 }
