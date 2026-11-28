@@ -68,7 +68,8 @@ export function armedOffer(
     && o.referenceId === (selection.selectedReferenceId ?? ""));
 }
 
-function holdsAbilities(places: readonly PlaceDef[] | undefined, key: string): boolean {
+/** holdsAbilities answers whether the window's places mark key as holding abilities (VTT-1120, VTT-1140). */
+export function holdsAbilities(places: readonly PlaceDef[] | undefined, key: string): boolean {
   return places?.some((p) => p.key === key && p.abilities) === true;
 }
 

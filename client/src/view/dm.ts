@@ -19,7 +19,7 @@ import {
   promoteParticipant,
   removeParticipant,
 } from "../commands";
-import { readLine } from "../player";
+import { holdsAbilities, readLine } from "../player";
 import { namer } from "./naming";
 
 /** whisperTargets resolves /w's name to party member ids, or says why it cannot (VTT-593, VTT-594). */
@@ -154,6 +154,17 @@ function choiceSelect(
 ): HTMLSelectElement {
   const sel = document.createElement("select");
   sel.className = cls;
+  fillChoices(sel, field, choices, present);
+  sel.addEventListener("change", () => {
+    draft[field] = sel.value;
+  });
+  return sel;
+}
+
+function fillChoices(
+  sel: HTMLSelectElement, field: string, choices: readonly (readonly [string, string])[], present?: string,
+): void {
+  sel.replaceChildren();
   for (const [value, label] of choices) {
     const o = document.createElement("option");
     o.value = value;
@@ -167,10 +178,6 @@ function choiceSelect(
     // "a remembered kind selects THAT option, and only that one" holds this.
     o.selected = value === (draft[field] ?? present);
   }
-  sel.addEventListener("change", () => {
-    draft[field] = sel.value;
-  });
-  return sel;
 }
 
 // Every input carries a stable data-field. Placeholders are prose — they get
@@ -199,6 +206,14 @@ function textarea(placeholder: string, field: string, presentText: string): HTML
     draft[field] = t.value;
   });
   return t;
+}
+
+const WHOLE = "a whole number from -2147483648 to 2147483647";
+
+// VTT-1157 VTT-1158 VTT-1161
+function int32(text: string): number | undefined {
+  const n = Number(text);
+  return /^[+-]?\d+$/.test(text) && n >= -2147483648 && n <= 2147483647 ? n : undefined;
 }
 
 function button(label: string, onClick: () => void, action?: string): HTMLButtonElement {
@@ -538,7 +553,12 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
   const places = d.places ?? [];
   const placeKeys = places.map((p) => p.key);
   const placeChoice = (key: string) => [key, names.place(key)] as const;
-  const offersAddition = entries.length > 0 && places.length > 0;
+  // VTT-1140
+  const entryChoices = (place: string): (readonly [string, string])[] => (holdsAbilities(places, place)
+    ? [["", "choose an ability"], ...d.abilities.map((ab) => [ab.id, names.ability(ab.id)] as const)]
+    : [["", "choose an entry"], ...entries.map((e) => [e.id, names.entry(e.id)] as const)]);
+  const offersAddition = (entries.length > 0 && places.length > 0)
+    || (d.abilities.length > 0 && places.some((p) => p.abilities));
   const referenceRows: HTMLElement[] = [];
   for (const actorId of Object.keys(d.st.Actors).sort()) {
     const a = d.st.Actors[actorId]!;
@@ -550,7 +570,7 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
     row.appendChild(el("span", "reference-name", held));
     for (const id of ids) {
       const r = a.references[id]!;
-      const entry = names.entry(r.entryId);
+      const entry = holdsAbilities(places, r.place) ? names.ability(r.entryId) : names.entry(r.entryId);
       const place = names.place(r.place);
       const line = el("div", "reference-row");
       line.dataset["reference"] = id;
@@ -575,20 +595,55 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
       const entryField = `add-reference-entry:${a.actorId}`;
       const placeField = `add-reference-place:${a.actorId}`;
       const stateField = `add-reference-state:${a.actorId}`;
+      const currentField = `add-reference-current:${a.actorId}`;
+      const maxField = `add-reference-max:${a.actorId}`;
       const refId = input("reference id", idField, "reference-id");
-      const entry = choiceSelect("add-reference-entry", entryField,
-        [["", "choose an entry"], ...entries.map((e) => [e.id, names.entry(e.id)] as const)]);
       const place = choiceSelect("add-reference-place", placeField,
         [["", "choose a place"], ...placeKeys.map(placeChoice)]);
+      const entry = choiceSelect("add-reference-entry", entryField, entryChoices(place.value));
       const state = input("state", stateField, "reference-state");
-      row.append(refId, entry, place, state, button("Add", sending(d, `add-reference:${a.actorId}`, () => {
+      const values = [input("", currentField, "reference-resource"), input("", maxField, "reference-resource")] as const;
+      // VTT-1139 VTT-1159
+      const lacking = (): string | undefined => {
+        const usage = holdsAbilities(places, place.value) ? d.abilities.find((ab) => ab.id === entry.value)?.usage : undefined;
+        return usage?.kind === "resource" && usage.resource && a.resources[usage.resource] === undefined
+          ? usage.resource : undefined;
+      };
+      const follow = () => {
+        const asked = lacking();
+        values.forEach((f, i) => {
+          f.hidden = asked === undefined;
+          f.placeholder = asked === undefined ? "" : `${names.resource(asked)} ${i === 0 ? "now" : "max"}`;
+        });
+      };
+      follow();
+      place.addEventListener("change", () => {
+        fillChoices(entry, entryField, entryChoices(place.value));
+        follow();
+      });
+      entry.addEventListener("change", follow);
+      row.append(refId, entry, place, state, ...values, button("Add", sending(d, `add-reference:${a.actorId}`, () => {
         const id = refId.value.trim();
         if (id === "" || entry.value === "" || place.value === "") {
-          return void d.notify("a reference needs an id, an entry and a place");
+          const chosen = holdsAbilities(places, place.value) ? "an ability" : "an entry";
+          return void d.notify(`a reference needs an id, ${chosen} and a place`);
+        }
+        const resources: Record<string, { current: number; max: number }> = {};
+        const spent = lacking();
+        // VTT-1157 VTT-1158 VTT-1160 VTT-1161
+        if (spent !== undefined) {
+          const now = int32(values[0].value.trim());
+          const top = values[1].value.trim();
+          const ceiling = top === "" ? 0 : int32(top);
+          if (now === undefined) return void d.notify(`Give ${names.resource(spent)} a current value that is ${WHOLE}.`);
+          if (ceiling === undefined) {
+            return void d.notify(`Give ${names.resource(spent)} a max that is ${WHOLE}, or leave it empty for none.`);
+          }
+          resources[spent] = { current: now, max: ceiling };
         }
         return {
-          command: addReference(a.actorId, id, entry.value, place.value, state.value.trim()),
-          clears: [idField, entryField, placeField, stateField],
+          command: addReference(a.actorId, id, entry.value, place.value, state.value.trim(), resources),
+          clears: [idField, entryField, placeField, stateField, currentField, maxField],
         };
       }), "add-reference"));
     }

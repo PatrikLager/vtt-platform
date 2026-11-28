@@ -81,6 +81,18 @@ test("a reference in a place that names no state carries none on the wire", () =
   expect(changed["changeReference"]).toEqual({ actorId: "act-ada", referenceId: "ref-delta", place: "kilo" });
 });
 
+// VTT-1139
+test("addReference carries the resources it is handed, and none when handed none", () => {
+  const given = toJson(ClientCommandSchema,
+    addReference("act-ada", "ref-juliet", "juliet", "november", "", { romeo: { current: 4, max: 7 } })) as Record<string, any>;
+  expect(given["addReference"]).toEqual({
+    actorId: "act-ada", referenceId: "ref-juliet", reference: { entryId: "juliet", place: "november" },
+    resources: { romeo: { current: 4, max: 7 } },
+  });
+  const bare = toJson(ClientCommandSchema, addReference("act-ada", "ref-hotel", "hotel", "november", "")) as Record<string, any>;
+  expect(bare["addReference"]).not.toHaveProperty("resources");
+});
+
 test("an omitted move reason is absent from the wire, not an empty string", () => {
   // protojson omits empty scalars, and sending `"reason": ""` would be a
   // different shape than the server's own fixtures show.

@@ -217,10 +217,11 @@ export function removeCondition(actorId: string, conditionId: string): ClientCom
 /** Add a reference to an entry, in a place and a state there, to an actor's sheet (SPEC-028). */
 export function addReference(
   actorId: string, referenceId: string, entryId: string, place: string, state: string,
+  resources: Record<string, { current: number; max: number }> = {},
 ): ClientCommand {
   return create(ClientCommandSchema, {
     requestId: requestId(),
-    command: { case: "addReference", value: { actorId, referenceId, reference: { entryId, place, state } } },
+    command: { case: "addReference", value: { actorId, referenceId, reference: { entryId, place, state }, resources } },
   });
 }
 
