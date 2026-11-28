@@ -19,8 +19,8 @@ const CATALOGUE = [
   { id: "delta", name: "Delta Shield", description: "", form: "yankee", values: {} },
 ];
 const PLACES = [
-  { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], copies: true, states: ["lima", "oscar"] },
-  { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], copies: false, states: [] },
+  { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
+  { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], abilities: false, copies: false, states: [] },
 ];
 
 // Lera's ActorAdded holds r-delta; r-echo is added, both are changed and both

@@ -266,8 +266,8 @@ const CATALOGUE: CatalogueEntry[] = [
   { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
 ];
 const PLACES: PlaceDef[] = [
-  { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], copies: true, states: ["lima", "oscar"] },
-  { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], copies: false, states: [] },
+  { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
+  { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], abilities: false, copies: false, states: [] },
 ];
 const GEAR: SheetPage[] = [{ name: "Front", sections: [
   { name: "Life", kind: "values", values: ["vigor"] },

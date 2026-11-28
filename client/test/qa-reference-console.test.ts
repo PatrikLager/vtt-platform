@@ -16,8 +16,8 @@ const CATALOGUE: CatalogueEntry[] = [
 ];
 
 const PLACES: PlaceDef[] = [
-  { key: "mike", name: "Rack", description: "", forms: [], copies: true, states: ["lima", "oscar"] },
-  { key: "kilo", name: "Pouch", description: "", forms: [], copies: true, states: ["oscar"] },
+  { key: "mike", name: "Rack", description: "", forms: [], abilities: false, copies: true, states: ["lima", "oscar"] },
+  { key: "kilo", name: "Pouch", description: "", forms: [], abilities: false, copies: true, states: ["oscar"] },
 ];
 
 const ref = (entryId: string, place: string, state = ""): Reference => ({ entryId, place, state });

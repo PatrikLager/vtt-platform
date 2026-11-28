@@ -42,9 +42,9 @@ const placesRouteManifest = `{
 
 const placesRouteWantPlaces = `[
   {"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-   "forms": ["zulu", "yankee"], "copies": true, "states": ["oscar", "lima"]},
+   "forms": ["zulu", "yankee"], "abilities": false, "copies": true, "states": ["oscar", "lima"]},
   {"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
-   "forms": ["yankee"], "copies": false, "states": []}
+   "forms": ["yankee"], "abilities": false, "copies": false, "states": []}
 ]`
 
 const placesRouteWantSheet = `[

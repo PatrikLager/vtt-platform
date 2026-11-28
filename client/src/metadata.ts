@@ -10,8 +10,10 @@ export interface Ability {
   name: string;
   description?: string;
   range: number;
+  rangeFrom?: string;
   maxTargets: number;
   usage: { kind: "atWill" | "resource"; resource?: string; cost?: number };
+  item?: { place: string; form: string };
 }
 
 export interface ConditionDef {
@@ -61,12 +63,13 @@ export interface CatalogueEntry {
   values: Record<string, number>;
 }
 
-/** PlaceDef is one place a ruleset declares on a sheet, in its words (VTT-1052). */
+/** PlaceDef is one place a ruleset declares on a sheet, in its words (VTT-1052, VTT-1099). */
 export interface PlaceDef {
   key: string;
   name: string;
   description: string;
   forms: string[];
+  abilities: boolean;
   copies: boolean;
   states: string[];
 }

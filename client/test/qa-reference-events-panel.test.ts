@@ -14,7 +14,7 @@ const entry = (id: string, name: string): CatalogueEntry =>
   ({ id, name, description: "", form: "f", values: {} });
 
 const place = (key: string, name: string): PlaceDef =>
-  ({ key, name, description: "", forms: ["f"], copies: true, states: [] });
+  ({ key, name, description: "", forms: ["f"], abilities: false, copies: true, states: [] });
 
 const CATALOGUE = [entry("echo", "Bright Lance"), entry("delta", "Grey Cloak")];
 const PLACES = [place("mike", "Left Hand"), place("kilo", "Back Pack")];

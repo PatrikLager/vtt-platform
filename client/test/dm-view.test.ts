@@ -2387,8 +2387,8 @@ function everyForm(answer: CommandResult | "held" | Error = ok()) {
     participants: [{ participantId: "p-bo", displayName: "Bo" }],
     catalogue: [{ id: "echo", name: "Echo", description: "", form: "zulu", values: {} }],
     places: [
-      { key: "mike", name: "Mike", description: "", forms: ["zulu"], copies: true, states: ["lima", "oscar"] },
-      { key: "kilo", name: "Kilo", description: "", forms: ["zulu"], copies: false, states: [] },
+      { key: "mike", name: "Mike", description: "", forms: ["zulu"], abilities: false, copies: true, states: ["lima", "oscar"] },
+      { key: "kilo", name: "Kilo", description: "", forms: ["zulu"], abilities: false, copies: false, states: [] },
     ],
     // One ability at will and one spending a resource no actor holds, so a Give
     // shows its value fields.

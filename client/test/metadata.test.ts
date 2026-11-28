@@ -331,3 +331,38 @@ test("a refused roster REJECTS rather than answering with an empty table", async
     server.stop(true);
   }
 });
+
+test("the ruleset keeps an ability's item and rangeFrom and a place's abilities, and no item or rangeFrom the server does not send", async () => {
+  const item = { place: "mike", form: "zulu" };
+  const api = fakeAPI({
+    "/api/ruleset": {
+      body: {
+        id: "rs", name: "RS", conditions: [], resources: [], properties: [], sheet: [], forms: [], catalogue: [],
+        abilities: [
+          { id: "golf", name: "Golf", range: 1, maxTargets: 1, usage: { kind: "atWill" }, item },
+          { id: "hotel", name: "Hotel", range: 0, maxTargets: 1, usage: { kind: "atWill" } },
+          { id: "juliet", name: "Juliet", maxTargets: 1, usage: { kind: "atWill" }, item, rangeFrom: "romeo" },
+        ],
+        places: [
+          { key: "mike", name: "Mike", description: "Both forms.", forms: ["zulu", "yankee"], copies: true, states: [],
+            abilities: false },
+          { key: "november", name: "November", description: "Abilities.", forms: [], copies: false, states: [],
+            abilities: true },
+        ],
+      },
+    },
+  });
+  try {
+    const rs = await fetchRuleset(api.base, "t");
+    const byId = new Map(rs.abilities.map((a) => [a.id, a]));
+    expect(byId.get("golf")?.item).toEqual(item);
+    expect(byId.get("juliet")?.item).toEqual(item);
+    expect(byId.get("juliet")?.rangeFrom).toBe("romeo");
+    expect(Object.keys(byId.get("hotel") ?? {})).not.toContain("item");
+    expect(Object.keys(byId.get("hotel") ?? {})).not.toContain("rangeFrom");
+    expect(Object.keys(byId.get("golf") ?? {})).not.toContain("rangeFrom");
+    expect(rs.places.map((p) => [p.key, p.abilities])).toEqual([["mike", false], ["november", true]]);
+  } finally {
+    api.stop();
+  }
+});

@@ -14,8 +14,8 @@ const CATALOGUE: CatalogueEntry[] = [
   { id: "delta", name: "Zither coat", description: "Hums when struck.", form: "kit", values: {} },
 ];
 
-const RACK: PlaceDef = { key: "mike", name: "Rack", description: "", forms: [], copies: true, states: ["lima"] };
-const POUCH: PlaceDef = { key: "kilo", name: "Pouch", description: "", forms: [], copies: true, states: ["oscar"] };
+const RACK: PlaceDef = { key: "mike", name: "Rack", description: "", forms: [], abilities: false, copies: true, states: ["lima"] };
+const POUCH: PlaceDef = { key: "kilo", name: "Pouch", description: "", forms: [], abilities: false, copies: true, states: ["oscar"] };
 
 const ref = (entryId: string, place: string, state = ""): Reference => ({ entryId, place, state });
 

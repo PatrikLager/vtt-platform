@@ -207,3 +207,50 @@ func TestGetRulesetSaysItAnswersThePlacesAndWhatASectionOfPlacesShows(t *testing
 		}
 	}
 }
+
+func getRulesetSentence(t *testing.T, description, marker string) string {
+	t.Helper()
+	for _, s := range strings.Split(description, ". ") {
+		if strings.Contains(s, marker) {
+			return s
+		}
+	}
+	t.Fatalf("get_ruleset's description = %q, want a sentence saying %q", description, marker)
+	return ""
+}
+
+// VTT-1101
+func TestGetRulesetSaysWhatAnAbilitysItemIsAndThatAUseNamesItsReference(t *testing.T) {
+	sentence := getRulesetSentence(t, getRulesetToolDescription(t), "answers `item`")
+	for _, want := range []string{"An ability that draws an item", "the `place` on a character's sheet it draws that item from",
+		"the `form` the item is of", "no `item` when it draws none", "use_ability's `referenceId`",
+		"the reference on the acting actor's sheet that it goes through, whose entry is the item"} {
+		if !strings.Contains(sentence, want) {
+			t.Errorf("get_ruleset's sentence on an ability's item = %q, want it to say %q", sentence, want)
+		}
+	}
+}
+
+// VTT-1101
+func TestGetRulesetSaysAnAbilitysTargetingRangeMayBeItsItems(t *testing.T) {
+	sentence := getRulesetSentence(t, getRulesetToolDescription(t), "answers `rangeFrom`")
+	for _, want := range []string{"An ability whose targeting range is its item's",
+		"the key of the item's value that is its range", "in place of `range`",
+		"any other answers its `range` and no `rangeFrom`"} {
+		if !strings.Contains(sentence, want) {
+			t.Errorf("get_ruleset's sentence on an item's range = %q, want it to say %q", sentence, want)
+		}
+	}
+}
+
+// VTT-1101
+func TestGetRulesetSaysAPlaceMayHoldAbilities(t *testing.T) {
+	sentence := getRulesetSentence(t, getRulesetToolDescription(t), "as `places`")
+	for _, want := range []string{"or, in a place that holds abilities, to abilities",
+		"`abilities` (true when it holds abilities, false when it holds entries)",
+		"[] in a place that holds abilities"} {
+		if !strings.Contains(sentence, want) {
+			t.Errorf("get_ruleset's sentence on the places = %q, want it to say %q", sentence, want)
+		}
+	}
+}

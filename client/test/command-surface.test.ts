@@ -281,7 +281,7 @@ function dmFixture(open: boolean): HTMLElement {
     ],
     // An entry and a place, so the Catalogue group draws an addition.
     catalogue: [{ id: "echo", name: "Echo", description: "", form: "zulu", values: {} }],
-    places: [{ key: "mike", name: "Mike", description: "", forms: ["zulu"], copies: true, states: ["lima"] }],
+    places: [{ key: "mike", name: "Mike", description: "", forms: ["zulu"], abilities: false, copies: true, states: ["lima"] }],
     guideFor: async () => null,
     participants: [{ participantId: "p-me", displayName: "Hero's Player" }],
     joinLink: { open: false, secret: "s3cret" },

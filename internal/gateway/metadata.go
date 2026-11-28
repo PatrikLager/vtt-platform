@@ -96,13 +96,22 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// Keep Range a pointer: a range of 0 is answered, an item's range is not (VTT-1100).
 type abilityJSON struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description,omitempty"`
-	Range       int       `json:"range"`
+	Range       *int      `json:"range,omitempty"`
+	RangeFrom   string    `json:"rangeFrom,omitempty"`
 	MaxTargets  int       `json:"maxTargets"`
 	Usage       usageJSON `json:"usage"`
+	Item        *itemJSON `json:"item,omitempty"`
+}
+
+// VTT-1098
+type itemJSON struct {
+	Place string `json:"place"`
+	Form  string `json:"form"`
 }
 
 type usageJSON struct {
@@ -131,12 +140,13 @@ type rulesetJSON struct {
 	FreeUsageName string          `json:"freeUsageName,omitempty"`
 }
 
-// VTT-1052
+// VTT-1052 VTT-1099
 type placeJSON struct {
 	Key         string   `json:"key"`
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Forms       []string `json:"forms"`
+	Abilities   bool     `json:"abilities"`
 	Copies      bool     `json:"copies"`
 	States      []string `json:"states"`
 }
@@ -212,8 +222,15 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 				ID:          p.ID,
 				Name:        p.Name,
 				Description: p.Description,
-				Range:       p.Targeting.Range,
+				RangeFrom:   p.Targeting.RangeFrom,
 				MaxTargets:  p.Targeting.MaxTargets,
+			}
+			if p.Targeting.RangeFrom == "" {
+				rng := p.Targeting.Range
+				a.Range = &rng
+			}
+			if p.Item != nil {
+				a.Item = &itemJSON{Place: p.Item.Place, Form: p.Item.Form}
 			}
 			switch {
 			case p.Usage.Limited != nil:
@@ -289,8 +306,8 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 
 		for _, p := range rs.Places {
 			out.Places = append(out.Places, placeJSON{
-				Key: p.Key, Name: p.Name, Description: p.Description, Forms: p.Forms,
-				Copies: p.Copies, States: append([]string{}, p.States...),
+				Key: p.Key, Name: p.Name, Description: p.Description, Forms: append([]string{}, p.Forms...),
+				Abilities: p.Abilities, Copies: p.Copies, States: append([]string{}, p.States...),
 			})
 		}
 	}

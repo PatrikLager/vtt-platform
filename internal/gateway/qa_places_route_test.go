@@ -239,9 +239,9 @@ func TestQAPREveryRoleReadsThePlacesInDeclaredOrder(t *testing.T) {
 }
 
 // VTT-1052.
-func TestQAPREachPlaceCarriesExactlyItsSixFields(t *testing.T) {
+func TestQAPREachPlaceCarriesExactlyItsFields(t *testing.T) {
 	tab := qaprServe(t, qaprLoad(t, qaprManifest(`, "places": `+qaprPlaces)))
-	want := []string{"copies", "description", "forms", "key", "name", "states"}
+	want := []string{"abilities", "copies", "description", "forms", "key", "name", "states"}
 	for _, role := range qaprRoles {
 		var places []map[string]json.RawMessage
 		if err := json.Unmarshal(qaprTop(t, tab, role)["places"], &places); err != nil {
@@ -449,8 +449,12 @@ func TestQAPRTheCommittedFixtureServesThePlacesAndTheSectionItLoads(t *testing.T
 		if states == nil {
 			states = []string{}
 		}
+		forms := p.Forms
+		if forms == nil {
+			forms = []string{}
+		}
 		want = append(want, qaprPlace{Key: p.Key, Name: p.Name,
-			Description: p.Description, Forms: p.Forms, Copies: p.Copies,
+			Description: p.Description, Forms: forms, Copies: p.Copies,
 			States: states})
 	}
 	var wantSections [][]string

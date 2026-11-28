@@ -13,7 +13,13 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"name the table calls it and what it means), and its abilities (range, targets, usage, and " +
 	"`description`, the ruleset's own words for what the ability does, absent when it gives none): " +
 	"every ability for the DM and the agent, and for a player only the abilities named by the " +
-	"sheets of the actors they control. A number property's value, but for one a catalogue form " +
+	"sheets of the actors they control. An ability that draws an item answers `item`, the `place` " +
+	"on a character's sheet it draws that item from and the `form` the item is of, and no `item` " +
+	"when it draws none; a use of it names, as use_ability's `referenceId`, the reference on the " +
+	"acting actor's sheet that it goes through, whose entry is the item. An ability whose targeting " +
+	"range is its item's answers `rangeFrom`, the key of the item's value that is its range, in " +
+	"place of `range`; any other answers its `range` and no `rangeFrom`. " +
+	"A number property's value, but for one a catalogue form " +
 	"lists (below), is under an actor's `attributes`, a resource property's under its " +
 	"`resources`, and the abilities an actor may use " +
 	"are the ids its sheet names (`abilityIds` in add_actor, `ability_ids` in get_state); " +
@@ -32,9 +38,11 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"what it extends: its own, then those of the entry it extends that it does not set, and no key " +
 	"for a property neither gives; `forms` and `catalogue` are each [] when the ruleset declares " +
 	"none. It answers, to every role, as `places`, the places on a character's sheet where it holds " +
-	"references to catalogue entries, in the ruleset's order, each with its key, name, description, " +
-	"`forms` (the keys of the forms whose entries it may hold), `copies` (true when it may hold one " +
-	"entry more than once, false when it holds each entry once) and `states` (the states a " +
+	"references to catalogue entries or, in a place that holds abilities, to abilities, in the " +
+	"ruleset's order, each with its key, name, description, `abilities` (true when it holds " +
+	"abilities, false when it holds entries), `forms` (the keys of the forms whose entries it may " +
+	"hold, [] in a place that holds abilities), `copies` (true when it may hold one " +
+	"entry or ability more than once, false when it holds each once) and `states` (the states a " +
 	"reference held there may be in, one at a time, [] when it names none); " +
 	"`places` is [] when the ruleset declares none. " +
 	"A key a catalogue form lists names a value the form's entries hold, and is refused on a sheet: " +

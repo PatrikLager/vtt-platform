@@ -177,8 +177,8 @@ const CATALOGUE: CatalogueEntry[] = [
 
 // Mike before kilo, so the window's order is not the keys' order.
 const PLACES: PlaceDef[] = [
-  { key: "mike", name: "Mike Rack", description: "Holds a few.", forms: ["zulu", "yankee"], copies: true, states: ["lima", "oscar"] },
-  { key: "kilo", name: "Kilo Hook", description: "Holds one.", forms: ["yankee"], copies: false, states: [] },
+  { key: "mike", name: "Mike Rack", description: "Holds a few.", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
+  { key: "kilo", name: "Kilo Hook", description: "Holds one.", forms: ["yankee"], abilities: false, copies: false, states: [] },
 ];
 
 // Written out of id order, so an order by id is the sheet's and not the map's.

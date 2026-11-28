@@ -15,7 +15,7 @@ import fighterFile from "../../adventures/goblin-ambush/actors/act-fighter.json"
 
 // The shipped sheet, places and entries in the shape /api/ruleset answers them.
 type RawSection = { name: string; values?: string[]; conditions?: boolean; abilities?: (string | { spends: string })[]; places?: string[] };
-type RawPlace = { key: string; name: string; description: string; forms: string[]; copies?: boolean; states?: string[] };
+type RawPlace = { key: string; name: string; description: string; forms: string[]; abilities?: boolean; copies?: boolean; states?: string[] };
 
 const usage = (u: string | { spends: string }): SheetUsage =>
   typeof u === "string" ? { kind: "atWill" } : { kind: "resource", resource: u.spends };
@@ -28,7 +28,8 @@ const section = (s: RawSection): SheetSection =>
 const SHIPPED_SHEET: SheetPage[] = (shippedRuleset.sheet as { name: string; sections: RawSection[] }[])
   .map((p) => ({ name: p.name, sections: p.sections.map(section) }));
 const SHIPPED_PLACES: PlaceDef[] = (shippedRuleset.places as RawPlace[])
-  .map((p) => ({ key: p.key, name: p.name, description: p.description, forms: p.forms, copies: p.copies ?? false, states: p.states ?? [] }));
+  .map((p) => ({ key: p.key, name: p.name, description: p.description, forms: p.forms, abilities: p.abilities ?? false,
+    copies: p.copies ?? false, states: p.states ?? [] }));
 const SHIPPED_CATALOGUE: CatalogueEntry[] = [longsword, chainmail, crossbow];
 
 function fighter(): Actor {
@@ -74,8 +75,8 @@ const CATALOGUE: CatalogueEntry[] = [
   { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
 ];
 const PLACES: PlaceDef[] = [
-  { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], copies: true, states: ["lima", "oscar"] },
-  { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], copies: false, states: [] },
+  { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
+  { key: "kilo", name: "Kilo Hook", description: "", forms: ["yankee"], abilities: false, copies: false, states: [] },
 ];
 const CARRIED: Record<string, Reference> = {
   "r-c": { entryId: "delta", place: "mike", state: "oscar" },
