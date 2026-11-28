@@ -1,0 +1,22 @@
+{
+  "id": "minimal-v2-item",
+  "name": "Minimal V2 Item",
+  "format_version": "3",
+  "version": "1",
+  "properties": [
+    { "key": "str", "type": "number", "name": "Str", "description": "The fixture's str." },
+    { "key": "def", "type": "number", "name": "Def", "description": "The fixture's def." },
+    { "key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list." },
+    { "key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list." },
+    { "key": "pool", "type": "resource", "name": "Pool", "description": "The fixture's pool.", "default_max_expr": "5", "thresholds": [] },
+    { "key": "tango", "type": "resource", "name": "Tango", "description": "What india spends.", "default_max_expr": "2", "thresholds": [] }
+  ],
+  "forms": [
+    { "key": "zulu", "name": "Zulu", "description": "A form.", "properties": ["quebec", "romeo"] },
+    { "key": "yankee", "name": "Yankee", "description": "Another form.", "properties": ["quebec", "romeo"] }
+  ],
+  "places": [
+    { "key": "mike", "name": "Mike", "description": "Holds copies of both forms.", "forms": ["zulu", "yankee"], "copies": true },
+    { "key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": ["yankee"], "states": ["lima"] }
+  ]
+}

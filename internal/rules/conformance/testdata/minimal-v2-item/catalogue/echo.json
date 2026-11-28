@@ -1,0 +1,1 @@
+{ "id": "echo", "name": "Echo", "description": "A zulu.", "form": "zulu", "values": { "quebec": 2, "romeo": 6 } }

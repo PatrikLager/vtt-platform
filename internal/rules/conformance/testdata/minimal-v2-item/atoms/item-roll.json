@@ -1,0 +1,15 @@
+{
+  "id": "item-roll",
+  "params": [],
+  "provides": ["strike"],
+  "consumes": ["delivery"],
+  "contributes": [
+    {
+      "kind": "resolution",
+      "key": "strike",
+      "roll": "1d20 + @item.quebec + @caster.str",
+      "vs": "@target.def",
+      "branches": ["hit", "miss"]
+    }
+  ]
+}

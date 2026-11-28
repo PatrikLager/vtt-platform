@@ -1,0 +1,32 @@
+{
+  "name": "golf-hit-through-foxtrot",
+  "ability_id": "golf",
+  "actors": [
+    {
+      "id": "caster", "x": 0, "y": 0, "attributes": { "str": 3 },
+      "references": {
+        "r-echo": { "entry_id": "echo", "place": "mike" },
+        "r-foxtrot": { "entry_id": "foxtrot", "place": "mike" }
+      }
+    },
+    { "id": "target", "x": 1, "y": 0, "attributes": { "def": 10 }, "resources": { "pool": { "current": 0, "max": 10 } } }
+  ],
+  "actor_id": "caster",
+  "reference_id": "r-foxtrot",
+  "target_ids": ["target"],
+  "rolls": [{ "results": [15] }, { "results": [3, 5] }],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "caster",
+      "ability_id": "golf",
+      "target_ids": ["target"],
+      "rolls": [
+        { "expression": "1d20 + @item.quebec + @caster.str", "results": [15], "total": 20 },
+        { "expression": "(@item.quebec)d(@item.romeo)", "results": [3, 5], "total": 8 }
+      ],
+      "outcome_summary": "Golf on target: hit (20 vs 10)"
+    },
+    { "type": "ResourceChanged", "actor_id": "target", "resource": "pool", "delta": 8, "new_value": 8, "reason": "ability:golf:hit" }
+  ]
+}

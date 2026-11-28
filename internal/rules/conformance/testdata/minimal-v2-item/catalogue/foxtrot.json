@@ -1,0 +1,1 @@
+{ "id": "foxtrot", "name": "Foxtrot", "description": "A zulu extending echo.", "form": "zulu", "extends": "echo", "values": { "romeo": 8 } }

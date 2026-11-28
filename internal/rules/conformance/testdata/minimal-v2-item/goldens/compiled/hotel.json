@@ -1,0 +1,22 @@
+{
+  "id": "hotel",
+  "name": "Hotel",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "branch_outcomes": [
+    null,
+    null
+  ],
+  "effects": [
+    {
+      "kind": "resource_change",
+      "resource": "pool",
+      "delta_expr": "(1)"
+    }
+  ]
+}

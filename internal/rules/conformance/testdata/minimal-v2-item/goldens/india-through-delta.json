@@ -1,0 +1,19 @@
+{
+  "name": "india-through-delta",
+  "ability_id": "india",
+  "actors": [
+    {
+      "id": "caster", "x": 0, "y": 0, "resources": { "tango": { "current": 2, "max": 2 } },
+      "references": { "r-delta": { "entry_id": "delta", "place": "kilo", "state": "lima" } }
+    },
+    { "id": "target", "x": 1, "y": 0, "resources": { "pool": { "current": 0, "max": 10 } } }
+  ],
+  "actor_id": "caster",
+  "reference_id": "r-delta",
+  "target_ids": ["target"],
+  "want_events": [
+    { "type": "AbilityUsed", "actor_id": "caster", "ability_id": "india", "target_ids": ["target"], "outcome_summary": "India on target" },
+    { "type": "ResourceChanged", "actor_id": "caster", "resource": "tango", "delta": -1, "new_value": 1, "reason": "ability:india:usage" },
+    { "type": "ResourceChanged", "actor_id": "target", "resource": "pool", "delta": 5, "new_value": 5, "reason": "ability:india:effect" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "golf",
+  "name": "Golf",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "resolution": {
+    "roll": "1d20 + @item.quebec + @caster.str",
+    "vs": "@target.def",
+    "branches": [
+      "hit",
+      "miss"
+    ]
+  },
+  "branch_outcomes": [
+    [
+      {
+        "kind": "resource_change",
+        "resource": "pool",
+        "delta_expr": "(@item.quebec)d(@item.romeo)"
+      }
+    ],
+    null
+  ]
+}

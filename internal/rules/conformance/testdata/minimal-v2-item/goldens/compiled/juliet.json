@@ -1,0 +1,27 @@
+{
+  "id": "juliet",
+  "name": "Juliet",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 0,
+    "max_targets": 1,
+    "range_from": "romeo"
+  },
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "branch_outcomes": [
+    null,
+    null
+  ],
+  "effects": [
+    {
+      "kind": "resource_change",
+      "resource": "pool",
+      "delta_expr": "(1)"
+    }
+  ]
+}

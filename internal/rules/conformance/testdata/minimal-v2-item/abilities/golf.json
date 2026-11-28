@@ -1,0 +1,11 @@
+{
+  "id": "golf",
+  "name": "Golf",
+  "usage": "at_will",
+  "item": { "place": "mike", "form": "zulu" },
+  "compose": [
+    { "atom": "melee-delivery", "bind": { "reach": 1 } },
+    { "atom": "item-roll", "bind": {} },
+    { "atom": "item-damage", "bind": {} }
+  ]
+}

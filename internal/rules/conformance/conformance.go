@@ -2,15 +2,14 @@
 // §8): Run validates that a ruleset directory conforms to the platform's
 // contract with `internal/rules` — schema + cross-reference loading
 // succeeds (Load), every declared ability resolves against a generic
-// fixture actor built entirely from the manifest's own declarations
-// (the "smoke" pass), and — for every golden fixture the ruleset ships
-// under goldens/*.json — a fixed-seed roll sequence reproduces its exact
-// recorded event batch (or exact rejection). Run knows nothing about any
-// specific game system: it is driven entirely by what Load returns and by
-// data the ruleset itself ships, so the SAME Run(dir) call is the
-// conformance gate for tavern-brawl, 5b's dnd45e-minimal, or any future
-// ruleset — this genericity, not any one ruleset's content, is the P4
-// proof.
+// fixture actor built from the ruleset alone (the "smoke" pass), and every
+// declared ability ships at least one golden under goldens/*.json, for each
+// of which a fixed-seed roll sequence reproduces its exact recorded event
+// batch (or exact rejection). Run knows nothing about any specific game
+// system: it is driven entirely by what Load returns and by data the
+// ruleset itself ships, so the SAME Run(dir) call is the conformance gate
+// for tavern-brawl, 5b's dnd45e-minimal, or any future ruleset — this
+// genericity, not any one ruleset's content, is the P4 proof.
 //
 // # Golden fixture format (owned by this package, not part of the ruleset
 // format itself — see format.go/load.go for that)
@@ -23,13 +22,17 @@
 //	  "scene": "tavern",                  // optional, defaults to "scene"
 //	  "actors": [
 //	    {"id": "brawler", "x": 0, "y": 0, "attributes": {"brawn": 3},
-//	     "resources": {"drink": {"current": 0, "max": 3}}}
+//	     "resources": {"drink": {"current": 0, "max": 3}},
+//	     "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}}}  // optional
 //	  ],
 //	  "conditions": [{"actor_id": "...", "condition_id": "..."}],  // optional pre-existing conditions
 //	  "actor_id": "brawler",
+//	  "reference_id": "...",               // optional: which of the actor's
+//	                                       // references the use goes through
 //	  "target_ids": ["patron"],
-//	  "rolls": [{"results": [15]}],        // one entry per expression that
-//	                                       // actually rolls dice, in the
+//	  "rolls": [{"results": [15]}],        // one entry per dice term Resolve
+//	                                       // rolls (an expression with two
+//	                                       // dice terms takes two), in the
 //	                                       // exact order Resolve evaluates
 //	                                       // them, per target: the
 //	                                       // resolution roll first, then —
@@ -73,11 +76,12 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// Run validates the ruleset directory at dir. A nil return means dir is a
-// fully conformant ruleset: it loads cleanly, every ability it declares
-// resolves against a fixture actor generated from its own manifest, every
-// golden fixture it ships (if any) reproduces exactly, and every declared
-// ability ships a matching compiled-form golden under goldens/compiled/.
+// Run validates the ruleset directory at dir. A nil return means it loads, each
+// ability it declares resolves against a fixture actor built from the ruleset
+// alone and ships at least one golden under goldens/*.json, each reproducing
+// exactly, and a matching compiled golden under goldens/compiled/. An item
+// ability resolves through each catalogue entry of its form, and its branches'
+// outcomes that read the item evaluate through each (VTT-1096, VTT-1156).
 func Run(dir string) error {
 	rs, err := rules.Load(dir)
 	if err != nil {
@@ -96,7 +100,7 @@ func Run(dir string) error {
 }
 
 // --- smoke pass: every declared ability resolves against a fixture actor
-// built entirely from the manifest's own declarations ---
+// built from the ruleset alone ---
 
 const (
 	fixtureSceneID  = "conformance-scene"
@@ -148,41 +152,129 @@ func smokeTest(rs *rules.Ruleset) error {
 	sort.Strings(ids) // deterministic order; map iteration never leaks out
 
 	for _, id := range ids {
-		if err := unheldRead(rs.Compiled[id], st, unheld); err != nil {
+		cp := rs.Compiled[id]
+		if err := unheldRead(cp, st, unheld); err != nil {
 			return fmt.Errorf("ability %q failed to resolve against the generated fixture actor: %w", id, err)
 		}
-		cmd := &vttv1.UseAbility{ActorId: fixtureCasterID, AbilityId: id, TargetIds: []string{fixtureTargetID}}
-		if _, err := rules.Resolve(rs, st, cmd, smokeRoller{}); err != nil {
-			return fmt.Errorf("ability %q failed to resolve against the generated fixture actor: %w", id, err)
+		// Name no reference for an ability that draws no item: ItemFault refuses one.
+		if cp.Item == nil {
+			if err := smokeUse(rs, st, id, ""); err != nil {
+				return fmt.Errorf("ability %q failed to resolve against the generated fixture actor: %w", id, err)
+			}
+			continue
+		}
+		// VTT-1096
+		for _, entry := range entriesOf(rs, cp.Item.Form) {
+			if err := smokeUse(rs, st, id, fixtureReferenceID(cp.Item.Place, entry)); err != nil {
+				return fmt.Errorf("ability %q failed to resolve against the generated fixture actor through entry %q: %w", id, entry, err)
+			}
+			// Keep the walk after Resolve: a fault Resolve meets is named in its words.
+			if err := unevaluableOutcome(cp, st, rs.Catalogue[entry].Values); err != nil {
+				return fmt.Errorf("ability %q fails through entry %q: %w", id, entry, err)
+			}
 		}
 	}
 	return nil
 }
 
-// Walk every branch: the smoke pass's roll takes one (VTT-1066).
-func unheldRead(cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
-	type read struct {
-		where string
-		expr  *rules.Expr
+func smokeUse(rs *rules.Ruleset, st *engine.State, abilityID, referenceID string) error {
+	cmd := &vttv1.UseAbility{ActorId: fixtureCasterID, AbilityId: abilityID, TargetIds: []string{fixtureTargetID}, ReferenceId: referenceID}
+	_, err := rules.Resolve(rs, st, cmd, smokeRoller{})
+	return err
+}
+
+// Keep byte order: the first entry that fails is the one the smoke pass names.
+func entriesOf(rs *rules.Ruleset, form string) []string {
+	var ids []string
+	for id, e := range rs.Catalogue {
+		if e.Form == form {
+			ids = append(ids, id)
+		}
 	}
-	var reads []read
-	outcomeReads := func(where string, outcomes []rules.Outcome) {
+	sort.Strings(ids)
+	return ids
+}
+
+type branchRead struct {
+	where    string
+	expr     *rules.Expr
+	onBranch bool
+}
+
+// Walk every branch: the smoke pass's roll takes one (VTT-1066, VTT-1156).
+func branchReads(cp *rules.CompiledPower) []branchRead {
+	var reads []branchRead
+	outcomeReads := func(where string, onBranch bool, outcomes []rules.Outcome) {
 		for _, o := range outcomes {
 			if o.ResourceChange != nil {
-				reads = append(reads, read{where, o.ResourceChange.DeltaExpr})
+				reads = append(reads, branchRead{where, o.ResourceChange.DeltaExpr, onBranch})
 			}
 		}
 	}
 	if r := cp.Resolution; r != nil {
-		reads = append(reads, read{"resolution roll", r.Roll}, read{"resolution vs", r.Vs})
+		reads = append(reads, branchRead{"resolution roll", r.Roll, false}, branchRead{"resolution vs", r.Vs, false})
 		for i, outcomes := range cp.BranchOutcomes {
-			outcomeReads(r.Branches[i]+" outcome", outcomes)
+			outcomeReads(r.Branches[i]+" outcome", true, outcomes)
 		}
 	}
-	outcomeReads("effect", cp.Effects)
-	for _, rd := range reads {
+	outcomeReads("effect", false, cp.Effects)
+	return reads
+}
+
+// Walk only a branch's outcome that reads the item: Resolve has evaluated the
+// roll, the vs and the effects through the same entry, and an outcome reading no
+// item is no entry's fault (VTT-1156).
+func unevaluableOutcome(cp *rules.CompiledPower, st *engine.State, item map[string]int) error {
+	caster, target := evalContextOf(st.Actors[fixtureCasterID]), evalContextOf(st.Actors[fixtureTargetID])
+	// Spend the cost as Resolve does before any outcome; Resolve has refused a
+	// caster that cannot pay it.
+	if lu := cp.Usage.Limited; lu != nil {
+		caster.Resources[lu.Resource] -= lu.Cost
+	}
+	for _, rd := range branchReads(cp) {
+		if !rd.onBranch || !readsItem(rd.expr) {
+			continue
+		}
+		v, err := rules.EvalScoped(rd.expr, caster, target, item, smokeRoller{})
+		if err != nil {
+			return fmt.Errorf("the %s cannot be evaluated: %w", rd.where, err)
+		}
+		// Keep Resolve's bound on a delta (int32Checked in resolve.go).
+		if v < math.MinInt32 || v > math.MaxInt32 {
+			return fmt.Errorf("the %s evaluates to %d, outside the 32-bit range [%d, %d]", rd.where, v, math.MinInt32, math.MaxInt32)
+		}
+	}
+	return nil
+}
+
+func readsItem(e *rules.Expr) bool {
+	for _, ref := range e.ScopedRefs() {
+		if ref.Scope == rules.ScopeItem {
+			return true
+		}
+	}
+	return false
+}
+
+// Answer the actor's opening values: Resolve reads its resources after the cost
+// and after each earlier outcome.
+func evalContextOf(a *vttv1.Actor) rules.EvalContext {
+	attrs := make(map[string]int, len(a.GetAttributes()))
+	for k, v := range a.GetAttributes() {
+		attrs[k] = int(v)
+	}
+	resources := make(map[string]int, len(a.GetResources()))
+	for k, r := range a.GetResources() {
+		resources[k] = int(r.GetCurrent())
+	}
+	return rules.EvalContext{Attrs: attrs, Resources: resources}
+}
+
+func unheldRead(cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
+	for _, rd := range branchReads(cp) {
 		for _, ref := range rd.expr.ScopedRefs() {
-			if ref.Sigil != '@' {
+			// Skip an item's key: VTT-1088 holds every entry to the keys an ability reads.
+			if ref.Sigil != '@' || ref.Scope == rules.ScopeItem {
 				continue
 			}
 			role, holder := "caster", st.Actors[fixtureCasterID]
@@ -263,11 +355,37 @@ func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.Shee
 		return out
 	}
 
-	st.Actors[fixtureCasterID] = &vttv1.Actor{ActorId: fixtureCasterID, Name: fixtureCasterID, Attributes: cloneAttrs(), Resources: buildResources()}
+	st.Actors[fixtureCasterID] = &vttv1.Actor{ActorId: fixtureCasterID, Name: fixtureCasterID, Attributes: cloneAttrs(), Resources: buildResources(),
+		References: fixtureReferences(rs)}
 	st.Actors[fixtureTargetID] = &vttv1.Actor{ActorId: fixtureTargetID, Name: fixtureTargetID, Attributes: cloneAttrs(), Resources: buildResources()}
 	st.Tokens["conformance-caster-token"] = engine.Token{ID: "conformance-caster-token", SceneID: fixtureSceneID, ActorID: fixtureCasterID, X: 0, Y: 0}
 	st.Tokens["conformance-target-token"] = engine.Token{ID: "conformance-target-token", SceneID: fixtureSceneID, ActorID: fixtureTargetID, X: 0, Y: 0}
 	return st, unheld
+}
+
+func fixtureReferences(rs *rules.Ruleset) map[string]*vttv1.Reference {
+	refs := map[string]*vttv1.Reference{}
+	for _, cp := range rs.Compiled {
+		if cp.Item == nil {
+			continue
+		}
+		// Give a place's first state when it names any: a sheet's reference
+		// there needs one (SPEC-028).
+		var state string
+		if p := rs.Place(cp.Item.Place); len(p.States) > 0 {
+			state = p.States[0]
+		}
+		for _, entry := range entriesOf(rs, cp.Item.Form) {
+			refs[fixtureReferenceID(cp.Item.Place, entry)] = &vttv1.Reference{EntryId: entry, Place: cp.Item.Place, State: state}
+		}
+	}
+	return refs
+}
+
+// Keep both quoted: a place's key and an entry's id are free strings, and a bare
+// join of the two could give two pairs one reference.
+func fixtureReferenceID(place, entry string) string {
+	return fmt.Sprintf("%q in %q", entry, place)
 }
 
 // --- golden pass ---
@@ -313,24 +431,32 @@ func runGoldens(dir string, rs *rules.Ruleset) error {
 }
 
 type goldenFile struct {
-	Name       string            `json:"name"`
-	AbilityID  string            `json:"ability_id"`
-	Scene      string            `json:"scene"`
-	Actors     []goldenActor     `json:"actors"`
-	Conditions []goldenCondition `json:"conditions"`
-	ActorID    string            `json:"actor_id"`
-	TargetIDs  []string          `json:"target_ids"`
-	Rolls      []goldenRoll      `json:"rolls"`
-	WantError  string            `json:"want_error"`
-	WantEvents []goldenEvent     `json:"want_events"`
+	Name        string            `json:"name"`
+	AbilityID   string            `json:"ability_id"`
+	Scene       string            `json:"scene"`
+	Actors      []goldenActor     `json:"actors"`
+	Conditions  []goldenCondition `json:"conditions"`
+	ActorID     string            `json:"actor_id"`
+	TargetIDs   []string          `json:"target_ids"`
+	ReferenceID string            `json:"reference_id"`
+	Rolls       []goldenRoll      `json:"rolls"`
+	WantError   string            `json:"want_error"`
+	WantEvents  []goldenEvent     `json:"want_events"`
 }
 
 type goldenActor struct {
-	ID         string                    `json:"id"`
-	X          int32                     `json:"x"`
-	Y          int32                     `json:"y"`
-	Attributes map[string]int32          `json:"attributes"`
-	Resources  map[string]goldenResource `json:"resources"`
+	ID         string                     `json:"id"`
+	X          int32                      `json:"x"`
+	Y          int32                      `json:"y"`
+	Attributes map[string]int32           `json:"attributes"`
+	Resources  map[string]goldenResource  `json:"resources"`
+	References map[string]goldenReference `json:"references"`
+}
+
+type goldenReference struct {
+	EntryID string `json:"entry_id"`
+	Place   string `json:"place"`
+	State   string `json:"state"`
 }
 
 type goldenResource struct {
@@ -408,7 +534,11 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		for name, r := range a.Resources {
 			resources[name] = &vttv1.Resource{Current: r.Current, Max: r.Max}
 		}
-		st.Actors[a.ID] = &vttv1.Actor{ActorId: a.ID, Name: a.ID, Attributes: a.Attributes, Resources: resources}
+		references := make(map[string]*vttv1.Reference, len(a.References))
+		for id, r := range a.References {
+			references[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State}
+		}
+		st.Actors[a.ID] = &vttv1.Actor{ActorId: a.ID, Name: a.ID, Attributes: a.Attributes, Resources: resources, References: references}
 		tokID := fmt.Sprintf("%s-tok-%d", g.Name, i)
 		st.Tokens[tokID] = engine.Token{ID: tokID, SceneID: scene, ActorID: a.ID, X: a.X, Y: a.Y}
 	}
@@ -417,7 +547,7 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 	}
 
 	roller := &tableRoller{steps: g.Rolls}
-	cmd := &vttv1.UseAbility{ActorId: g.ActorID, AbilityId: g.AbilityID, TargetIds: g.TargetIDs}
+	cmd := &vttv1.UseAbility{ActorId: g.ActorID, AbilityId: g.AbilityID, TargetIds: g.TargetIDs, ReferenceId: g.ReferenceID}
 	envs, err := rules.Resolve(rs, st, cmd, roller)
 
 	if g.WantError != "" {
@@ -559,6 +689,7 @@ type compiledPowerDump struct {
 	Name           string           `json:"name"`
 	Usage          usageDump        `json:"usage"`
 	Targeting      targetingDump    `json:"targeting"`
+	Item           *itemDump        `json:"item,omitempty"`
 	Resolution     *resolutionDump  `json:"resolution,omitempty"`
 	BranchOutcomes [2][]outcomeDump `json:"branch_outcomes"`
 	Effects        []outcomeDump    `json:"effects,omitempty"`
@@ -575,8 +706,14 @@ type limitedDump struct {
 }
 
 type targetingDump struct {
-	Range      int `json:"range"`
-	MaxTargets int `json:"max_targets"`
+	Range      int    `json:"range"`
+	MaxTargets int    `json:"max_targets"`
+	RangeFrom  string `json:"range_from,omitempty"`
+}
+
+type itemDump struct {
+	Place string `json:"place"`
+	Form  string `json:"form"`
 }
 
 type resolutionDump struct {
@@ -607,12 +744,15 @@ func toCompiledPowerDump(cp *rules.CompiledPower) compiledPowerDump {
 		ID:             cp.ID,
 		Name:           cp.Name,
 		Usage:          usageDump{AtWill: cp.Usage.AtWill},
-		Targeting:      targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets},
+		Targeting:      targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets, RangeFrom: cp.Targeting.RangeFrom},
 		BranchOutcomes: [2][]outcomeDump{toOutcomeDumps(cp.BranchOutcomes[0]), toOutcomeDumps(cp.BranchOutcomes[1])},
 		Effects:        toOutcomeDumps(cp.Effects),
 	}
 	if cp.Usage.Limited != nil {
 		dto.Usage.Limited = &limitedDump{Resource: cp.Usage.Limited.Resource, Cost: cp.Usage.Limited.Cost}
+	}
+	if cp.Item != nil {
+		dto.Item = &itemDump{Place: cp.Item.Place, Form: cp.Item.Form}
 	}
 	if cp.Resolution != nil {
 		dto.Resolution = &resolutionDump{

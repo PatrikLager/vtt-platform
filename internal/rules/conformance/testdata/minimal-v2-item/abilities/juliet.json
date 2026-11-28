@@ -1,0 +1,10 @@
+{
+  "id": "juliet",
+  "name": "Juliet",
+  "usage": "at_will",
+  "item": { "place": "mike", "form": "zulu" },
+  "compose": [
+    { "atom": "melee-delivery", "bind": { "reach": "@item.romeo" } },
+    { "atom": "soak", "bind": { "amount": "1" } }
+  ]
+}

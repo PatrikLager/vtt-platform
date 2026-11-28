@@ -1,0 +1,14 @@
+{
+  "name": "hotel-soak",
+  "ability_id": "hotel",
+  "actors": [
+    { "id": "caster", "x": 0, "y": 0 },
+    { "id": "target", "x": 1, "y": 0, "resources": { "pool": { "current": 0, "max": 10 } } }
+  ],
+  "actor_id": "caster",
+  "target_ids": ["target"],
+  "want_events": [
+    { "type": "AbilityUsed", "actor_id": "caster", "ability_id": "hotel", "target_ids": ["target"], "outcome_summary": "Hotel on target" },
+    { "type": "ResourceChanged", "actor_id": "target", "resource": "pool", "delta": 1, "new_value": 1, "reason": "ability:hotel:effect" }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "juliet-through-foxtrot-reaches",
+  "ability_id": "juliet",
+  "actors": [
+    {
+      "id": "caster", "x": 0, "y": 0,
+      "references": {
+        "r-echo": { "entry_id": "echo", "place": "mike" },
+        "r-foxtrot": { "entry_id": "foxtrot", "place": "mike" }
+      }
+    },
+    { "id": "target", "x": 7, "y": 0, "resources": { "pool": { "current": 0, "max": 10 } } }
+  ],
+  "actor_id": "caster",
+  "reference_id": "r-foxtrot",
+  "target_ids": ["target"],
+  "want_events": [
+    { "type": "AbilityUsed", "actor_id": "caster", "ability_id": "juliet", "target_ids": ["target"], "outcome_summary": "Juliet on target" },
+    { "type": "ResourceChanged", "actor_id": "target", "resource": "pool", "delta": 1, "new_value": 1, "reason": "ability:juliet:effect" }
+  ]
+}

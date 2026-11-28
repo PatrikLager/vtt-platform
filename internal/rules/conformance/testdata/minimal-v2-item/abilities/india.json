@@ -1,0 +1,10 @@
+{
+  "id": "india",
+  "name": "India",
+  "usage": { "limited": { "resource": "tango", "cost": 1 } },
+  "item": { "place": "kilo", "form": "yankee" },
+  "compose": [
+    { "atom": "melee-delivery", "bind": { "reach": 1 } },
+    { "atom": "soak", "bind": { "amount": "@item.romeo + #caster.tango" } }
+  ]
+}

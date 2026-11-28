@@ -1,0 +1,9 @@
+{
+  "id": "hotel",
+  "name": "Hotel",
+  "usage": "at_will",
+  "compose": [
+    { "atom": "melee-delivery", "bind": { "reach": 1 } },
+    { "atom": "soak", "bind": { "amount": "1" } }
+  ]
+}

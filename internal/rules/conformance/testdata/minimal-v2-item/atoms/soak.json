@@ -1,0 +1,18 @@
+{
+  "id": "soak",
+  "params": [
+    { "name": "amount", "kind": "expr" }
+  ],
+  "provides": [],
+  "consumes": [],
+  "contributes": [
+    {
+      "kind": "outcome",
+      "key": null,
+      "branch": "always",
+      "effects": [
+        { "resource_change": { "resource": "pool", "delta_expr": "{amount}" } }
+      ]
+    }
+  ]
+}

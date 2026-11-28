@@ -1,0 +1,29 @@
+{
+  "id": "india",
+  "name": "India",
+  "usage": {
+    "limited": {
+      "resource": "tango",
+      "cost": 1
+    }
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "item": {
+    "place": "kilo",
+    "form": "yankee"
+  },
+  "branch_outcomes": [
+    null,
+    null
+  ],
+  "effects": [
+    {
+      "kind": "resource_change",
+      "resource": "pool",
+      "delta_expr": "(@item.romeo + #caster.tango)"
+    }
+  ]
+}
