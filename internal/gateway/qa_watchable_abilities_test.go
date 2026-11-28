@@ -3,6 +3,7 @@ package gateway_test
 import (
 	"context"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/campaign"
 	"github.com/PatrikLager/vtt-platform/internal/gateway"
 	"github.com/PatrikLager/vtt-platform/internal/identity"
+	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
 const qaWAWait = 5 * time.Second
@@ -199,9 +201,50 @@ func qaWADescribe(w *vttv1.WatchableChanged) string {
 	return b.String()
 }
 
+var qaWAAbilities = []string{"bite", "dodge", "glow", "heal", "kick", "slash", "ward", "zap"}
+
+func qaWARuleset(t *testing.T) *rules.Ruleset {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{
+		"ruleset.json": `{"id": "qa-wa", "name": "QA WA", "format_version": "3", "version": "1",
+  "properties": [{"key": "qa_n", "type": "number", "name": "QA N", "description": "A QA number."}],
+  "places": [{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true}]}`,
+		"atoms/here.json": `{"id": "here", "params": [], "provides": [], "consumes": [],
+  "contributes": [{"kind": "targeting", "range": 0, "max_targets": 1}]}`,
+		"guide.md": "# QA WA\n",
+	}
+	for _, id := range qaWAAbilities {
+		files["abilities/"+id+".json"] = `{"id": "` + id + `", "name": "` + id + `", "usage": "at_will",
+  "compose": [{"atom": "here", "bind": {}}]}`
+	}
+	for name, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, err := rules.Load(dir)
+	if err != nil {
+		t.Fatalf("rules.Load: %v", err)
+	}
+	return rs
+}
+
+func qaWAHeld(ability string) *vttv1.Reference {
+	return &vttv1.Reference{EntryId: ability, Place: "november"}
+}
+
 func qaWAAdd(id, name string, kind vttv1.ActorKind, ids ...string) *vttv1.ClientCommand {
+	refs := map[string]*vttv1.Reference{}
+	for _, ability := range ids {
+		refs[ability] = qaWAHeld(ability)
+	}
 	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
-		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind, AbilityIds: ids},
+		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind, AbilityIds: ids, References: refs},
 	}}}
 }
 
@@ -211,12 +254,12 @@ func qaWAGrant(actor, participant string, kind vttv1.ActorKind) *vttv1.ClientCom
 	}}}
 }
 
-func qaWAGiven(actor, ability string) *vttv1.AbilityGiven {
-	return &vttv1.AbilityGiven{ActorId: actor, AbilityId: ability}
+func qaWAAdded(actor, ability string) *vttv1.ReferenceAdded {
+	return &vttv1.ReferenceAdded{ActorId: actor, ReferenceId: ability, Reference: qaWAHeld(ability)}
 }
 
-func qaWATaken(actor, ability string) *vttv1.AbilityTaken {
-	return &vttv1.AbilityTaken{ActorId: actor, AbilityId: ability}
+func qaWARemoved(actor, ability string) *vttv1.ReferenceRemoved {
+	return &vttv1.ReferenceRemoved{ActorId: actor, ReferenceId: ability}
 }
 
 func qaWASet(none bool, actors ...*vttv1.WatchableActor) *vttv1.WatchableChanged {
@@ -234,17 +277,17 @@ func qaWAExpectSet(t *testing.T, who string, got, want *vttv1.WatchableChanged) 
 	}
 }
 
-func qaWAIsGiven(actor, ability string) func(*vttv1.Envelope) bool {
+func qaWAIsAdded(actor, ability string) func(*vttv1.Envelope) bool {
 	return func(e *vttv1.Envelope) bool {
-		g := e.GetAbilityGiven()
-		return g != nil && g.GetActorId() == actor && g.GetAbilityId() == ability
+		g := e.GetReferenceAdded()
+		return g != nil && g.GetActorId() == actor && g.GetReference().GetEntryId() == ability
 	}
 }
 
-func qaWAIsTaken(actor, ability string) func(*vttv1.Envelope) bool {
+func qaWAIsRemoved(actor, ability string) func(*vttv1.Envelope) bool {
 	return func(e *vttv1.Envelope) bool {
-		g := e.GetAbilityTaken()
-		return g != nil && g.GetActorId() == actor && g.GetAbilityId() == ability
+		g := e.GetReferenceRemoved()
+		return g != nil && g.GetActorId() == actor && g.GetReferenceId() == ability
 	}
 }
 
@@ -271,7 +314,7 @@ func qaWANewTable(t *testing.T) *qaWATable {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(gateway.New(camp, ids).Handler())
+	srv := httptest.NewServer(gateway.New(camp, ids).WithRuleset(qaWARuleset(t)).Handler())
 	t.Cleanup(func() {
 		srv.CloseClientConnections()
 		srv.Close()
@@ -297,7 +340,7 @@ func qaWANewTable(t *testing.T) *qaWATable {
 	}
 	tb.dm = qaWADial(t, tb.base, "dm", dmTok, "")
 	pm, np := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, vttv1.ActorKind_ACTOR_KIND_NON_PARTY
-	// Sheet orders that are not sorted, so a sorted copy is told apart.
+	// Sheet orders that are not sorted, so a set in byte order is told apart.
 	tb.dm.must(qaWAAdd("a1", "Alda", pm, "slash", "dodge"))
 	tb.dm.must(qaWAAdd("a2", "Bram", pm, "ward", "heal"))
 	tb.dm.must(qaWAAdd("a3", "Cora", pm, "zap"))
@@ -328,20 +371,20 @@ func qaWAOpen(t *testing.T, tb *qaWATable, name, tok, log string) (*qaWAConn, *v
 	return c, set
 }
 
-// VTT-731: each party member the participant controls carries its sheet's ids
-// in the sheet's order; a creature is in no set; a spectator's and a player's
-// set carry none while they control no party member.
+// VTT-1106: each party member the participant controls carries its abilities
+// in byte order; a creature is in no set; a spectator's and a player's set
+// carry none while they control no party member.
 func TestQAWatchableAbilitiesEachRoleOpensWithTheIdsItIsOwed(t *testing.T) {
 	tb := qaWANewTable(t)
 
 	_, pSet := qaWAOpen(t, tb, "p", tb.pTok, "")
 	qaWAExpectSet(t, "player P", pSet, qaWASet(false,
-		qaWAActor("a1", "Alda", "slash", "dodge"),
-		qaWAActor("a2", "Bram", "ward", "heal")))
+		qaWAActor("a1", "Alda", "dodge", "slash"),
+		qaWAActor("a2", "Bram", "heal", "ward")))
 
 	_, qSet := qaWAOpen(t, tb, "q", tb.qTok, "")
 	qaWAExpectSet(t, "player Q", qSet, qaWASet(false,
-		qaWAActor("a2", "Bram", "ward", "heal"),
+		qaWAActor("a2", "Bram", "heal", "ward"),
 		qaWAActor("a3", "Cora", "zap")))
 
 	everyoneBare := qaWASet(true,
@@ -357,80 +400,81 @@ func TestQAWatchableAbilitiesEachRoleOpensWithTheIdsItIsOwed(t *testing.T) {
 	}
 }
 
-// VTT-731: a give and a take on a controlled party member re-send the set to
-// each of that player's connections, whichever character each watches, before
-// the entry on the connection that watches it; a redial opens with the new ids.
-func TestQAWatchableAbilitiesAGiveAndATakeReachEveryConnectionBeforeTheEntry(t *testing.T) {
+// VTT-1106: an ability added to and removed from a controlled party member
+// re-sends the set to each of that player's connections, whichever character
+// each watches, before the entry on the connection that watches it; a redial
+// opens with the new ids.
+func TestQAWatchableAbilitiesAnAbilityAddedAndRemovedReachEveryConnectionBeforeTheEntry(t *testing.T) {
 	tb := qaWANewTable(t)
 	p1, _ := qaWAOpen(t, tb, "p1", tb.pTok, "a1")
 	p2, _ := qaWAOpen(t, tb, "p2", tb.pTok, "a2")
 
-	appendEvents(t, tb.camp, qaWAGiven("a1", "parry"))
-	afterGive := qaWASet(false,
-		qaWAActor("a1", "Alda", "slash", "dodge", "parry"),
-		qaWAActor("a2", "Bram", "ward", "heal"))
+	appendEvents(t, tb.camp, qaWAAdded("a1", "parry"))
+	afterAddition := qaWASet(false,
+		qaWAActor("a1", "Alda", "dodge", "parry", "slash"),
+		qaWAActor("a2", "Bram", "heal", "ward"))
 	set, before := p1.nextSet()
-	qaWAExpectSet(t, "p1 after the give", set, afterGive)
+	qaWAExpectSet(t, "p1 after the addition", set, afterAddition)
 	for _, f := range before {
-		if e := f.GetEvent(); e != nil && qaWAIsGiven("a1", "parry")(e) {
-			t.Fatal("p1 (watching a1) was sent the AbilityGiven before the set")
+		if e := f.GetEvent(); e != nil && qaWAIsAdded("a1", "parry")(e) {
+			t.Fatal("p1 (watching a1) was sent the ReferenceAdded before the set")
 		}
 	}
-	p1.untilEvent(qaWAIsGiven("a1", "parry"), "AbilityGiven of a1 after the set")
+	p1.untilEvent(qaWAIsAdded("a1", "parry"), "ReferenceAdded of a1 after the set")
 	set, _ = p2.nextSet()
-	qaWAExpectSet(t, "p2 (watching a2) after the give", set, afterGive)
+	qaWAExpectSet(t, "p2 (watching a2) after the addition", set, afterAddition)
 
-	appendEvents(t, tb.camp, qaWATaken("a1", "slash"))
-	afterTake := qaWASet(false,
+	appendEvents(t, tb.camp, qaWARemoved("a1", "slash"))
+	afterRemoval := qaWASet(false,
 		qaWAActor("a1", "Alda", "dodge", "parry"),
-		qaWAActor("a2", "Bram", "ward", "heal"))
+		qaWAActor("a2", "Bram", "heal", "ward"))
 	set, before = p1.nextSet()
-	qaWAExpectSet(t, "p1 after the take", set, afterTake)
+	qaWAExpectSet(t, "p1 after the removal", set, afterRemoval)
 	for _, f := range before {
-		if e := f.GetEvent(); e != nil && qaWAIsTaken("a1", "slash")(e) {
-			t.Fatal("p1 (watching a1) was sent the AbilityTaken before the set")
+		if e := f.GetEvent(); e != nil && qaWAIsRemoved("a1", "slash")(e) {
+			t.Fatal("p1 (watching a1) was sent the ReferenceRemoved before the set")
 		}
 	}
-	p1.untilEvent(qaWAIsTaken("a1", "slash"), "AbilityTaken of a1 after the set")
+	p1.untilEvent(qaWAIsRemoved("a1", "slash"), "ReferenceRemoved of a1 after the set")
 	set, _ = p2.nextSet()
-	qaWAExpectSet(t, "p2 (watching a2) after the take", set, afterTake)
+	qaWAExpectSet(t, "p2 (watching a2) after the removal", set, afterRemoval)
 
 	_, p3Set := qaWAOpen(t, tb, "p3", tb.pTok, "")
-	qaWAExpectSet(t, "a redial after the give and take", p3Set, afterTake)
+	qaWAExpectSet(t, "a redial after the addition and the removal", p3Set, afterRemoval)
 }
 
-// VTT-731: a give to a party member another player alone controls sends this
-// player none; a give to a shared party member reaches both; a give to a
-// party member nobody controls, or to a creature, re-sends nobody's set.
-func TestQAWatchableAbilitiesAGiveReachesOnlyThePlayersWhoControlThePartyMember(t *testing.T) {
+// VTT-1106: an ability added to a party member another player alone controls
+// sends this player none; to a shared one reaches both; to one nobody controls,
+// or to a creature, re-sends nobody's set.
+func TestQAWatchableAbilitiesAnAbilityAddedReachesOnlyThePlayersWhoControlThePartyMember(t *testing.T) {
 	tb := qaWANewTable(t)
 	p, _ := qaWAOpen(t, tb, "p", tb.pTok, "a1")
 	q, _ := qaWAOpen(t, tb, "q", tb.qTok, "a3")
 	r, _ := qaWAOpen(t, tb, "r", tb.rTok, "")
 	s, _ := qaWAOpen(t, tb, "s", tb.sTok, "")
 
-	appendEvents(t, tb.camp, qaWAGiven("a3", "zip"))
+	appendEvents(t, tb.camp, qaWAAdded("a3", "zip"))
 	set, _ := q.nextSet()
-	qaWAExpectSet(t, "Q after a give to a3", set, qaWASet(false,
-		qaWAActor("a2", "Bram", "ward", "heal"),
+	qaWAExpectSet(t, "Q after an addition to a3", set, qaWASet(false,
+		qaWAActor("a2", "Bram", "heal", "ward"),
 		qaWAActor("a3", "Cora", "zap", "zip")))
-	p.noSetWithin(500*time.Millisecond, "a give to a3, which only Q controls")
+	p.noSetWithin(500*time.Millisecond, "an addition to a3, which only Q controls")
 
-	appendEvents(t, tb.camp, qaWAGiven("a4", "jab"))
-	appendEvents(t, tb.camp, qaWAGiven("c1", "claw"))
-	p.noSetWithin(500*time.Millisecond, "a give to a4 nobody controls and to c1, a creature")
-	q.noSetWithin(100*time.Millisecond, "a give to a4 nobody controls and to c1, a creature")
+	appendEvents(t, tb.camp, qaWAAdded("a4", "jab"))
+	appendEvents(t, tb.camp, qaWAAdded("c1", "claw"))
+	p.noSetWithin(500*time.Millisecond, "an addition to a4 nobody controls and to c1, a creature")
+	q.noSetWithin(100*time.Millisecond, "an addition to a4 nobody controls and to c1, a creature")
 
-	// The barrier: a give to the shared a2 is the next set both players get.
-	appendEvents(t, tb.camp, qaWAGiven("a2", "mend"))
+	// The barrier: an addition to the shared a2 is the next set both players get.
+	appendEvents(t, tb.camp, qaWAAdded("a2", "mend"))
 	set, _ = p.nextSet()
-	qaWAExpectSet(t, "P after a give to the shared a2 (its first set since the give to a3)", set,
+	qaWAExpectSet(t, "P after an addition to the shared a2 (its first set since the one to a3)", set,
 		qaWASet(false,
-			qaWAActor("a1", "Alda", "slash", "dodge"),
-			qaWAActor("a2", "Bram", "ward", "heal", "mend")))
+			qaWAActor("a1", "Alda", "dodge", "slash"),
+			qaWAActor("a2", "Bram", "heal", "mend", "ward")))
 	set, _ = q.nextSet()
-	qaWAExpectSet(t, "Q after a give to the shared a2", set, qaWASet(false,
-		qaWAActor("a2", "Bram", "ward", "heal", "mend"),
+	qaWAExpectSet(t, "Q after an addition to the shared a2", set, qaWASet(false,
+		qaWAActor("a2", "Bram", "heal", "mend", "ward"),
 		qaWAActor("a3", "Cora", "zap", "zip")))
 
 	// The barrier for the bare sets: a new party member is their next set.
@@ -439,23 +483,23 @@ func TestQAWatchableAbilitiesAGiveReachesOnlyThePlayersWhoControlThePartyMember(
 		qaWAActor("a1", "Alda"), qaWAActor("a2", "Bram"), qaWAActor("a3", "Cora"),
 		qaWAActor("a4", "Dun"), qaWAActor("a5", "Eir"))
 	set, _ = r.nextSet()
-	qaWAExpectSet(t, "R's first set after every give", set, everyone)
+	qaWAExpectSet(t, "R's first set after every addition", set, everyone)
 	set, _ = s.nextSet()
-	qaWAExpectSet(t, "S's first set after every give", set, everyone)
+	qaWAExpectSet(t, "S's first set after every addition", set, everyone)
 	if tb.dm.sawAnySet() {
 		t.Fatal("the DM's connection was sent a WatchableChanged")
 	}
 }
 
-// VTT-731: a party member granted to a player enters their set with its ids.
+// VTT-1106: a party member granted to a player enters their set with its ids.
 func TestQAWatchableAbilitiesAGrantedPartyMemberEntersTheSetWithItsIds(t *testing.T) {
 	tb := qaWANewTable(t)
 	p, _ := qaWAOpen(t, tb, "p", tb.pTok, "")
 	tb.dm.must(qaWAGrant("a4", tb.pID, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER))
 	set, _ := p.nextSet()
 	qaWAExpectSet(t, "P after a grant of a4", set, qaWASet(false,
-		qaWAActor("a1", "Alda", "slash", "dodge"),
-		qaWAActor("a2", "Bram", "ward", "heal"),
+		qaWAActor("a1", "Alda", "dodge", "slash"),
+		qaWAActor("a2", "Bram", "heal", "ward"),
 		qaWAActor("a4", "Dun", "kick")))
 
 	r, _ := qaWAOpen(t, tb, "r", tb.rTok, "")

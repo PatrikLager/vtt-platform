@@ -11,6 +11,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/identity"
 	"github.com/PatrikLager/vtt-platform/internal/perceive"
+	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
 // Answer false for the DM and the agent alone: every other role is sent one
@@ -29,6 +30,7 @@ var errWatchEnded = errors.New("gateway: the campaign ended this seat's watch")
 // frames must leave in the order the seat changed (SPEC-011, SPEC-015).
 type seat struct {
 	c          *campaign.Campaign
+	rs         *rules.Ruleset
 	p          *identity.Participant
 	buffer     int
 	noProgress time.Duration
@@ -47,9 +49,9 @@ type seat struct {
 
 // openSeat subscribes p's connection: the world for the DM and the agent, else
 // the log named when p may watch it, or p's default (SPEC-015, VTT-339).
-func openSeat(c *campaign.Campaign, p *identity.Participant, named string, after int64,
+func openSeat(c *campaign.Campaign, rs *rules.Ruleset, p *identity.Participant, named string, after int64,
 	buffer int, noProgress time.Duration) (*seat, int64, error) {
-	s := &seat{c: c, p: p, buffer: buffer, noProgress: noProgress}
+	s := &seat{c: c, rs: rs, p: p, buffer: buffer, noProgress: noProgress}
 	if !watchesALog(p.Role) {
 		events, unsub, head, err := c.SubscribeWithNoProgressTimeout(after, buffer, noProgress)
 		if err != nil {
@@ -64,7 +66,7 @@ func openSeat(c *campaign.Campaign, p *identity.Participant, named string, after
 	}
 	s.wake, s.stopWake = wake, stop
 	actors := c.Actors()
-	s.watchable = watchable(p, actors)
+	s.watchable = watchable(p, actors, rs)
 	target, cursor := defaultViewpoint(p, actors), int64(0)
 	if named != "" && MayWatch(p, named, actors) == nil {
 		// Honour the cursor in the log it names alone (VTT-349).
@@ -113,7 +115,7 @@ func (s *seat) watch(actorID string, cursor int64) (int64, error) {
 
 // resolve keeps the shown log while p may watch it, else p's default (VTT-921).
 func (s *seat) resolve(actors map[string]*vttv1.Actor) string {
-	s.watchable = watchable(s.p, actors)
+	s.watchable = watchable(s.p, actors, s.rs)
 	if s.shown != "" && MayWatch(s.p, s.shown, actors) == nil {
 		return s.shown
 	}

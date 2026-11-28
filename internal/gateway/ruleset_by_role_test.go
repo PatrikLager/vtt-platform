@@ -26,7 +26,7 @@ type byRoleTable struct {
 }
 
 // newByRoleTable serves dnd45e-minimal over a campaign in which lera controls a
-// fighter and a scout of different sheets, bo a bare actor whose sheet names
+// fighter and a scout of different sheets, bo a bare actor whose sheet holds
 // none, and a goblin belongs to nobody.
 func newByRoleTable(t *testing.T) *byRoleTable {
 	t.Helper()
@@ -52,9 +52,12 @@ func newByRoleTable(t *testing.T) *byRoleTable {
 	}
 	party := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 	for _, a := range []*vttv1.Actor{
-		{ActorId: "fighter", Name: "Fighter", Kind: party, AbilityIds: []string{"rally", "longsword-strike"}},
-		{ActorId: "scout", Name: "Scout", Kind: party, AbilityIds: []string{"crossbow-shot", "rally"}},
-		{ActorId: "goblin", Name: "Goblin", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, AbilityIds: []string{"goblin-scimitar"}},
+		{ActorId: "fighter", Name: "Fighter", Kind: party, AbilityIds: []string{"rally", "longsword-strike"},
+			References: abilityRefs("powers", "rally", "longsword-strike")},
+		{ActorId: "scout", Name: "Scout", Kind: party, AbilityIds: []string{"crossbow-shot", "rally"},
+			References: abilityRefs("powers", "crossbow-shot", "rally")},
+		{ActorId: "goblin", Name: "Goblin", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, AbilityIds: []string{"goblin-scimitar"},
+			References: abilityRefs("powers", "goblin-scimitar")},
 		{ActorId: "bare", Name: "Bare", Kind: party},
 	} {
 		tb.append(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: a}}})
@@ -121,8 +124,8 @@ func abilityIDsOf(rs byRoleRuleset) []string {
 	return out
 }
 
-// VTT-691 VTT-118
-func TestAPlayerReadsTheAbilitiesTheirCharactersSheetsName(t *testing.T) {
+// VTT-1105 VTT-118
+func TestAPlayerReadsTheAbilitiesTheirCharactersSheetsHoldByReference(t *testing.T) {
 	tb := newByRoleTable(t)
 	if got, want := abilityIDsOf(tb.read("lera")), []string{"crossbow-shot", "longsword-strike", "rally"}; !slices.Equal(got, want) {
 		t.Errorf("lera reads %q, want the union of her characters' sheets in id order, %q", got, want)
@@ -132,7 +135,7 @@ func TestAPlayerReadsTheAbilitiesTheirCharactersSheetsName(t *testing.T) {
 	}
 }
 
-// VTT-691
+// VTT-1105
 func TestAPlayersReadFollowsAGrantAndARevocation(t *testing.T) {
 	tb := newByRoleTable(t)
 	tb.grant("goblin", "bo")
@@ -146,21 +149,21 @@ func TestAPlayersReadFollowsAGrantAndARevocation(t *testing.T) {
 	}
 }
 
-// VTT-691
-func TestAPlayersReadFollowsAGiveAndATake(t *testing.T) {
+// VTT-1105
+func TestAPlayersReadFollowsAReferenceToAnAbilityAddedAndRemoved(t *testing.T) {
 	tb := newByRoleTable(t)
 	if got := abilityIDsOf(tb.read("bo")); len(got) != 0 {
-		t.Errorf("before the give bo reads %q, want none", got)
+		t.Errorf("before the reference bo reads %q, want none", got)
 	}
-	tb.append(&vttv1.Envelope{Payload: &vttv1.Envelope_AbilityGiven{AbilityGiven: &vttv1.AbilityGiven{
-		ActorId: "bare", AbilityId: "rally"}}})
+	tb.append(&vttv1.Envelope{Payload: &vttv1.Envelope_ReferenceAdded{ReferenceAdded: &vttv1.ReferenceAdded{
+		ActorId: "bare", ReferenceId: "r", Reference: &vttv1.Reference{EntryId: "rally", Place: "powers"}}}})
 	if got, want := abilityIDsOf(tb.read("bo")), []string{"rally"}; !slices.Equal(got, want) {
-		t.Errorf("after the give bo reads %q, want %q", got, want)
+		t.Errorf("after the reference bo reads %q, want %q", got, want)
 	}
-	tb.append(&vttv1.Envelope{Payload: &vttv1.Envelope_AbilityTaken{AbilityTaken: &vttv1.AbilityTaken{
-		ActorId: "bare", AbilityId: "rally"}}})
+	tb.append(&vttv1.Envelope{Payload: &vttv1.Envelope_ReferenceRemoved{ReferenceRemoved: &vttv1.ReferenceRemoved{
+		ActorId: "bare", ReferenceId: "r"}}})
 	if got := abilityIDsOf(tb.read("bo")); len(got) != 0 {
-		t.Errorf("after the take bo reads %q", got)
+		t.Errorf("after the removal bo reads %q", got)
 	}
 }
 

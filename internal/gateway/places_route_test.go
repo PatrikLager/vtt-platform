@@ -111,11 +111,14 @@ func TestAPlaceIsServedWhetherItCopiesAndAPlaceNamingNoStateAnEmptyList(t *testi
 
 // VTT-1052
 func TestNoPlacesAreAnEmptyListForEveryRole(t *testing.T) {
-	tavern := loadTavernBrawl(t)
-	if len(tavern.Places) != 0 {
-		t.Fatalf("fixture: tavern-brawl declares %d places", len(tavern.Places))
+	bare, err := rules.Load(filepath.Join("..", "rules", "testdata", "valid-v2"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for name, rs := range map[string]*rules.Ruleset{"tavern-brawl": tavern, "nothing loaded": nil} {
+	if len(bare.Places) != 0 {
+		t.Fatalf("fixture: valid-v2 declares %d places", len(bare.Places))
+	}
+	for name, rs := range map[string]*rules.Ruleset{"valid-v2": bare, "nothing loaded": nil} {
 		tb := qacrServe(t, rs)
 		for _, role := range qacrRoles {
 			if got := string(tb.readRuleset(t, role)["places"]); got != "[]" {

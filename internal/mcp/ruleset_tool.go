@@ -12,8 +12,8 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"conditions, every property it declares (each with its key, its type, number or resource, the " +
 	"name the table calls it and what it means), and its abilities (range, targets, usage, and " +
 	"`description`, the ruleset's own words for what the ability does, absent when it gives none): " +
-	"every ability for the DM and the agent, and for a player only the abilities named by the " +
-	"sheets of the actors they control. An ability that draws an item answers `item`, the `place` " +
+	"every ability for the DM and the agent, and for a player only the abilities the sheets of " +
+	"the actors they control hold by reference. An ability that draws an item answers `item`, the `place` " +
 	"on a character's sheet it draws that item from and the `form` the item is of, and no `item` " +
 	"when it draws none; a use of it names, as use_ability's `referenceId`, the reference on the " +
 	"acting actor's sheet that it goes through, whose entry is the item. An ability whose targeting " +
@@ -22,8 +22,8 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"A number property's value, but for one a catalogue form " +
 	"lists (below), is under an actor's `attributes`, a resource property's under its " +
 	"`resources`, and the abilities an actor may use " +
-	"are the ids its sheet names (`abilityIds` in add_actor, `ability_ids` in get_state); " +
-	"use_ability refuses any other. It also answers, as `sheet`, how the ruleset lays out a " +
+	"are those its sheet holds by reference in a place that holds abilities (`references` in " +
+	"add_actor and get_state); use_ability refuses any other. It also answers, as `sheet`, how the ruleset lays out a " +
 	"character's sheet, to every role: its pages in order, each with its name and its named " +
 	"sections, each section saying by its `kind` what it shows: a list of property keys " +
 	"(`values`), the character's conditions (`conditions`), the usages whose abilities it shows " +

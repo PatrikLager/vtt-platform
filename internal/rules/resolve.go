@@ -215,8 +215,8 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		}
 	}
 
-	// Keep the refusal of a missing resource: two writers at once can leave a
-	// sheet naming a limited ability without the resource it spends (VTT-804).
+	// Keep the refusal of a missing resource: a sheet can hold a limited ability
+	// without the resource it spends (VTT-1110).
 	if ability.Usage.Limited != nil {
 		lu := ability.Usage.Limited
 		r, ok := caster.GetResources()[lu.Resource]

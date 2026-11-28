@@ -169,6 +169,7 @@ func (tb *qaruTable) boot() *qaruConn {
 			Attributes: map[string]int32{"brawn": 2, "grit": 1, "footing": 10},
 			Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 4}},
 			AbilityIds: []string{qaruStrike, "sober-up", "splash-of-water"},
+			References: abilityRefs("moves", qaruStrike, "sober-up", "splash-of-water"),
 		}}}}
 	}
 	for _, cmd := range []*vttv1.ClientCommand{

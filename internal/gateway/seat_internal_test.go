@@ -122,7 +122,7 @@ func TestNoEntryCausedByTheLossIsSent(t *testing.T) {
 	seatAppend(t, c, "t1", &vttv1.TokenPlaced{TokenId: "t1", SceneId: "s", ActorId: "a1",
 		Position: &vttv1.GridPosition{X: 1, Y: 1}})
 
-	s, head, err := openSeat(c, &identity.Participant{ID: "p-1", Role: identity.RolePlayer}, "", 0, 64, 0)
+	s, head, err := openSeat(c, nil, &identity.Participant{ID: "p-1", Role: identity.RolePlayer}, "", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func pumpUnderTest(t *testing.T, s *Server, p *identity.Participant, named strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub, _, err := openSeat(s.campaign, p, named, 0, 64, 0)
+	sub, _, err := openSeat(s.campaign, s.ruleset, p, named, 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +434,7 @@ func seatMove(tokenID string, x int32) *vttv1.ClientCommand {
 func TestAMoveRightAfterAGrantIsJudgedByTheNewCharacter(t *testing.T) {
 	s, c, p := seatServer(t)
 	seatRooms(t, c)
-	sub, _, err := openSeat(c, p, "", 0, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestAMoveRightAfterARevocationIsNotJudgedByTheLostCharacter(t *testing.T) {
 	seatRooms(t, c)
 	seatGrant(t, c, "ana", p.ID)
 	seatGrant(t, c, "bo", p.ID)
-	sub, _, err := openSeat(c, p, "", 0, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -479,7 +479,7 @@ func TestAMoveOnAConnectionOpenedOnALogIsJudgedByThatLog(t *testing.T) {
 	seatRooms(t, c)
 	seatGrant(t, c, "ana", p.ID)
 	seatGrant(t, c, "bo", p.ID)
-	sub, _, err := openSeat(c, p, "bo", 0, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "bo", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +496,7 @@ func TestAWakeWaitingAsASeatOpensKeepsTheCursorItNamed(t *testing.T) {
 	seatParty(t, c, "a1", p.ID)
 	seatAppend(t, c, "one", &vttv1.NarrationAdded{Text: "one"})
 	seatAppend(t, c, "two", &vttv1.NarrationAdded{Text: "two"})
-	sub, _, err := openSeat(c, p, "a1", 3, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "a1", 3, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -518,7 +518,7 @@ func TestASwitchRacingItsOwnLossSettlesOnTheDefault(t *testing.T) {
 	seatParty(t, c, "a1", p.ID)
 	seatParty(t, c, "b1", p.ID)
 	seatParty(t, c, "c1", p.ID)
-	sub, _, err := openSeat(c, p, "c1", 0, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "c1", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,7 +547,7 @@ func TestASeatThatMovesWhileItSubscribesAnswersTheHeadOfTheLogItShows(t *testing
 	seatAppend(t, c, "two", &vttv1.NarrationAdded{Text: "two"})
 	seatParty(t, c, "b1", p.ID)
 	seatParty(t, c, "c1", p.ID)
-	sub, _, err := openSeat(c, p, "c1", 0, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "c1", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -580,7 +580,7 @@ func TestASeatThatMovesWhileItSubscribesRecordsTheSetItSettledBy(t *testing.T) {
 	seatParty(t, c, "a1", p.ID)
 	seatParty(t, c, "b1", p.ID)
 	seatParty(t, c, "c1", p.ID)
-	sub, _, err := openSeat(c, p, "c1", 0, 64, 0)
+	sub, _, err := openSeat(c, nil, p, "c1", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -601,7 +601,7 @@ func TestASeatThatMovesWhileItSubscribesRecordsTheSetItSettledBy(t *testing.T) {
 func TestAnEntryTakenAsTheCredentialGoesIsNotSent(t *testing.T) {
 	s, c, p := seatServer(t)
 	seatParty(t, c, "a1", p.ID)
-	sub, head, err := openSeat(c, p, "", 0, 64, 0)
+	sub, head, err := openSeat(c, nil, p, "", 0, 64, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -686,7 +686,7 @@ func TestWatchableNamesEveryPartyMemberForAParticipantWhoControlsNothing(t *test
 		"pet": {ActorId: "pet", Name: "Pet", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, ControllerIds: []string{"dm-1"}},
 	}
 	got := ""
-	for _, a := range watchable(&identity.Participant{ID: "s-1", Role: identity.RoleSpectator}, actors).GetActors() {
+	for _, a := range watchable(&identity.Participant{ID: "s-1", Role: identity.RoleSpectator}, actors, nil).GetActors() {
 		got += a.GetActorId() + ":" + a.GetName() + " "
 	}
 	if got != "a1:Hero a2:Ash " {

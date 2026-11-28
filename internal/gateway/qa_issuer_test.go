@@ -42,6 +42,7 @@ func qaIssActor(id string, kind vttv1.ActorKind) *vttv1.Actor {
 			"stamina": {Current: 2, Max: 2},
 		},
 		AbilityIds: []string{"chair-swing", "fists", "sober-up", "splash-of-water"},
+		References: abilityRefs("moves", "chair-swing", "fists", "sober-up", "splash-of-water"),
 	}
 }
 

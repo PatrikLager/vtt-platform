@@ -314,7 +314,7 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-// Keep this decided per request through controls (VTT-691): a set kept between
+// Keep this decided per request through controls (VTT-1105): a set kept between
 // reads outlives a revocation.
 func (s *Server) abilitiesReadBy(p *identity.Participant) func(string) bool {
 	if runsTheTable(p.Role) {
@@ -329,7 +329,9 @@ func (s *Server) abilitiesReadBy(p *identity.Participant) func(string) bool {
 		}
 	}
 	return func(id string) bool {
-		return slices.ContainsFunc(mine, func(a *vttv1.Actor) bool { return rules.Offers(a, id) })
+		return slices.ContainsFunc(mine, func(a *vttv1.Actor) bool {
+			return slices.Contains(s.ruleset.AbilitiesOf(a.GetReferences()), id)
+		})
 	}
 }
 

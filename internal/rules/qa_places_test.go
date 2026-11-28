@@ -283,7 +283,7 @@ func TestQAPLNoPlacesWhenAbsentNullOrEmpty(t *testing.T) {
 			}
 		})
 	}
-	for _, dir := range []string{qaplTavernDir} {
+	for _, dir := range []string{"testdata/valid-v2"} {
 		rs, err := rules.Load(dir)
 		if err != nil {
 			t.Fatal(err)

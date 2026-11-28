@@ -28,7 +28,25 @@
         "fists",
         "sober-up",
         "splash-of-water"
-      ]
+      ],
+      "references": {
+        "chair-swing": {
+          "entry_id": "chair-swing",
+          "place": "moves"
+        },
+        "fists": {
+          "entry_id": "fists",
+          "place": "moves"
+        },
+        "sober-up": {
+          "entry_id": "sober-up",
+          "place": "moves"
+        },
+        "splash-of-water": {
+          "entry_id": "splash-of-water",
+          "place": "moves"
+        }
+      }
     },
     "act-latecomer": {
       "actor_id": "act-latecomer",
@@ -56,7 +74,25 @@
         "fists",
         "sober-up",
         "splash-of-water"
-      ]
+      ],
+      "references": {
+        "chair-swing": {
+          "entry_id": "chair-swing",
+          "place": "moves"
+        },
+        "fists": {
+          "entry_id": "fists",
+          "place": "moves"
+        },
+        "sober-up": {
+          "entry_id": "sober-up",
+          "place": "moves"
+        },
+        "splash-of-water": {
+          "entry_id": "splash-of-water",
+          "place": "moves"
+        }
+      }
     },
     "act-watcher": {
       "actor_id": "act-watcher",
@@ -84,7 +120,25 @@
         "fists",
         "sober-up",
         "splash-of-water"
-      ]
+      ],
+      "references": {
+        "chair-swing": {
+          "entry_id": "chair-swing",
+          "place": "moves"
+        },
+        "fists": {
+          "entry_id": "fists",
+          "place": "moves"
+        },
+        "sober-up": {
+          "entry_id": "sober-up",
+          "place": "moves"
+        },
+        "splash-of-water": {
+          "entry_id": "splash-of-water",
+          "place": "moves"
+        }
+      }
     }
   },
   "Conditions": {

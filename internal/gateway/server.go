@@ -268,7 +268,7 @@ func (s *Server) serve(ctx context.Context, conn *websocket.Conn, p *identity.Pa
 		defer s.onServeDone()
 	}
 
-	sub, catchUpHead, err := openSeat(s.campaign, p, named, after, s.buffer, s.noProgress)
+	sub, catchUpHead, err := openSeat(s.campaign, s.ruleset, p, named, after, s.buffer, s.noProgress)
 	if err != nil {
 		_ = conn.Close(websocket.StatusInternalError, "gateway: subscribe failed")
 		return

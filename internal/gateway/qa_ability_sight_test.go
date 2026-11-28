@@ -42,6 +42,9 @@ var qaasRulesetFiles = map[string]string{
       "name": "Guard",
       "description": "The fixture's guard."
     }
+  ],
+  "places": [
+    { "key": "november", "name": "November", "description": "The fixture's abilities.", "abilities": true }
   ]
 }`,
 	"guide.md": "# QA Sight\n",
@@ -162,7 +165,7 @@ func qaasOpen(t *testing.T, omit ...string) *qaasTable {
 			ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 				ActorId: f.id, Name: f.id, Kind: f.kind,
 				Attributes: map[string]int32{"knack": qaasKnack, "guard": qaasGuard},
-				AbilityIds: []string{"shot", "volley"},
+				AbilityIds: []string{"shot", "volley"}, References: abilityRefs("november", "shot", "volley"),
 			}},
 		}})
 		if f.controller != "" {

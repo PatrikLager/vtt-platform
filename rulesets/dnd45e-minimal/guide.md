@@ -38,8 +38,8 @@ the weapons and armor it has with it but is not using. `get_ruleset` lists
 the places and the catalogue, and a player's sheet lists what the three
 hold under "Equipment" on its "Character" page, each line naming its place,
 as "Longsword (Wielded)". A reference copies nothing of its entry: a
-longsword's numbers stay the catalogue's. Where a reference is decides no
-roll: `use_ability` reads no reference, so the fighter's
+longsword's numbers stay the catalogue's. Where a reference to an entry is
+decides no roll: no ability reads its entry, so the fighter's
 `crossbow-shot` rolls whether its crossbow is wielded or carried. Move it
 when the fiction does.
 
@@ -99,7 +99,7 @@ independent facts.
 conditions are on which actor, and fires `bloodied`/`dying` automatically
 off the `hp` resource's thresholds — but it never READS a condition
 anywhere inside `use_ability`'s resolution. A `dying` (0 hp) or `dazed`
-actor can still be the caster of any ability its sheet names, OR the
+actor can still be the caster of any ability its sheet holds, OR the
 target of any ability, with no rejection, no penalty, nothing: the
 platform will happily let a creature at 0 hp swing a weapon, or let a
 `dazed` actor act as many times as the DM calls `use_ability` for it.
@@ -271,7 +271,9 @@ outright (`mcp: invalid arguments for add_actor: ...`). Positioning is a
 SEPARATE call, `place_token`, made AFTER `add_actor` — see "Combat setup
 sequence" below. `abilityIds` names the abilities the actor has, each by
 its id in this ruleset; with this ruleset served, an id it does not hold
-refuses the whole command.
+refuses the whole command. `references` holds each of those abilities in
+`powers`, the reference's id the ability's id, and `use_ability` reads only
+those.
 
 (The statblocks below carried no `kind` from 2026-07-26, when they were
 written (`298f677`), until 2026-09-02. `kind` became mandatory at `8f130c8`
@@ -295,13 +297,14 @@ so they live directly IN the `attributes` map, alongside `str`/`dex`/
   "resources": {"hp": {"current": 8, "max": 8}},
   "abilityIds": ["goblin-scimitar"],
   "references": {"scimitar": {"entryId": "scimitar", "place": "wielded"},
-                 "leather-armor": {"entryId": "leather-armor", "place": "worn"}}
+                 "leather-armor": {"entryId": "leather-armor", "place": "worn"},
+                 "goblin-scimitar": {"entryId": "goblin-scimitar", "place": "powers"}}
 }
 ```
 
-**Ability lists:** the statblock's `abilityIds` names goblin-scimitar;
-`use_ability` refuses it any ability its sheet does not name, whoever calls
-it.
+**Ability lists:** the statblock's `abilityIds` names goblin-scimitar, and
+its `references` hold it in `powers`; `use_ability` refuses it any ability
+its sheet does not hold by reference in `powers`, whoever calls it.
 
 ### Goblin archer
 
@@ -316,12 +319,15 @@ it.
   "abilityIds": ["goblin-scimitar", "goblin-shortbow"],
   "references": {"shortbow": {"entryId": "shortbow", "place": "wielded"},
                  "leather-armor": {"entryId": "leather-armor", "place": "worn"},
-                 "scimitar": {"entryId": "scimitar", "place": "carried"}}
+                 "scimitar": {"entryId": "scimitar", "place": "carried"},
+                 "goblin-scimitar": {"entryId": "goblin-scimitar", "place": "powers"},
+                 "goblin-shortbow": {"entryId": "goblin-shortbow", "place": "powers"}}
 }
 ```
 
-**Ability lists:** the statblock names goblin-scimitar and goblin-shortbow;
-`use_ability` refuses it any other.
+**Ability lists:** the statblock names goblin-scimitar and goblin-shortbow,
+and holds each by reference in `powers`; `use_ability` refuses it any
+other.
 
 ### Human fighter
 
@@ -338,17 +344,23 @@ it.
                  "rally", "staggering-blow"],
   "references": {"longsword": {"entryId": "longsword", "place": "wielded"},
                  "chainmail": {"entryId": "chainmail", "place": "worn"},
-                 "crossbow": {"entryId": "crossbow", "place": "carried"}}
+                 "crossbow": {"entryId": "crossbow", "place": "carried"},
+                 "crossbow-shot": {"entryId": "crossbow-shot", "place": "powers"},
+                 "hunters-flurry": {"entryId": "hunters-flurry", "place": "powers"},
+                 "longsword-strike": {"entryId": "longsword-strike", "place": "powers"},
+                 "rally": {"entryId": "rally", "place": "powers"},
+                 "staggering-blow": {"entryId": "staggering-blow", "place": "powers"}}
 }
 ```
 
 **Ability lists:** the statblock names crossbow-shot, hunters-flurry,
-longsword-strike, rally and staggering-blow; `use_ability` refuses it any
-other. The `flurry_uses` **resource** is what `hunters-flurry` actually
-spends, and a sheet holds it exactly while it names `hunters-flurry`:
-`add_actor` refuses a sheet holding either without the other.
-The Human Fighter above is the only statblock in this guide that needs
-it; neither goblin statblock carries `flurry_uses`.
+longsword-strike, rally and staggering-blow, and holds each by reference in
+`powers`; `use_ability` refuses it any other. The `flurry_uses`
+**resource** is what `hunters-flurry` actually spends, and a sheet holds it
+exactly while it names `hunters-flurry`: `add_actor` refuses a sheet
+holding either without the other. The Human Fighter above is the only
+statblock in this guide that needs it; neither goblin statblock carries
+`flurry_uses`.
 
 ## Combat setup sequence
 

@@ -22,5 +22,23 @@
     "fists",
     "sober-up",
     "splash-of-water"
-  ]
+  ],
+  "references": {
+    "chair-swing": {
+      "entry_id": "chair-swing",
+      "place": "moves"
+    },
+    "fists": {
+      "entry_id": "fists",
+      "place": "moves"
+    },
+    "sober-up": {
+      "entry_id": "sober-up",
+      "place": "moves"
+    },
+    "splash-of-water": {
+      "entry_id": "splash-of-water",
+      "place": "moves"
+    }
+  }
 }

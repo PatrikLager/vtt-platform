@@ -267,7 +267,7 @@ func TestServerFrameWatchableChangedControlsNoneRoundTrip(t *testing.T) {
 
 // Keep one party member naming no ability: a set carries ids beside an actor
 // that has none.
-// VTT-731
+// VTT-1106
 func TestServerFrameWatchableChangedWithAbilityIdsRoundTrip(t *testing.T) {
 	roundTrip(t, "server_frame_watchable_changed_abilities.json", &vttv1.ServerFrame{})
 }

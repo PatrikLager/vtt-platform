@@ -44,5 +44,13 @@
       "default_max_expr": "2",
       "thresholds": []
     }
+  ],
+  "places": [
+    {
+      "key": "moves",
+      "name": "Moves",
+      "description": "The moves a patron knows how to pull in a brawl, each known once.",
+      "abilities": true
+    }
   ]
 }

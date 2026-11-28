@@ -153,7 +153,25 @@
           "fists",
           "sober-up",
           "splash-of-water"
-        ]
+        ],
+        "references": {
+          "chair-swing": {
+            "entryId": "chair-swing",
+            "place": "moves"
+          },
+          "fists": {
+            "entryId": "fists",
+            "place": "moves"
+          },
+          "sober-up": {
+            "entryId": "sober-up",
+            "place": "moves"
+          },
+          "splash-of-water": {
+            "entryId": "splash-of-water",
+            "place": "moves"
+          }
+        }
       }
     }
   },
@@ -187,7 +205,25 @@
           "fists",
           "sober-up",
           "splash-of-water"
-        ]
+        ],
+        "references": {
+          "chair-swing": {
+            "entryId": "chair-swing",
+            "place": "moves"
+          },
+          "fists": {
+            "entryId": "fists",
+            "place": "moves"
+          },
+          "sober-up": {
+            "entryId": "sober-up",
+            "place": "moves"
+          },
+          "splash-of-water": {
+            "entryId": "splash-of-water",
+            "place": "moves"
+          }
+        }
       }
     }
   },
@@ -271,17 +307,17 @@
         {
           "expression": "1d20 + @caster.brawn",
           "results": [
-            19
+            7
           ],
-          "total": 22
+          "total": 10
         }
       ],
-      "outcomeSummary": "Fists on act-patron: hit (22 vs 0)",
+      "outcomeSummary": "Fists on act-patron: hit (10 vs 0)",
       "outcomes": [
         {
           "targetId": "act-patron",
           "result": "hit",
-          "total": 22
+          "total": 10
         }
       ]
     }

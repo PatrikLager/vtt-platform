@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 )
 
@@ -54,30 +52,53 @@ func requireLastEntry(t *testing.T, what string, f *gwFixture, actorID string, h
 	}
 }
 
-// Keep a2's list out of byte order: the set must carry the sheet's order.
-// VTT-731
-func TestAPlayersSetCarriesTheAbilityIdsOfEachPartyMemberTheyControl(t *testing.T) {
-	f := newGWFixture(t)
-	appendEvents(t, f.campaign,
-		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", AbilityIds: []string{"heal", "dart"}}},
-		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
-			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
-		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "pet", Name: "Pet", AbilityIds: []string{"bite"}}},
-		&vttv1.ActorControlGranted{ActorId: "pet", ParticipantId: participantID(t, f, f.dmToken),
-			Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY})
-	appendEvents(t, f.campaign, &vttv1.AbilityGiven{ActorId: "a1", AbilityId: "slash"})
-
-	lera := f.watch(f.playerToken, 0, "")
-	lera.openWithAbilities("a1:slash a2:heal,dart", "a1")
+func heldAbility(actorID, referenceID, ability string) *vttv1.ReferenceAdded {
+	return &vttv1.ReferenceAdded{ActorId: actorID, ReferenceId: referenceID, Reference: byRefAbility(ability)}
 }
 
-// VTT-731
-func TestTheSetOfASpectatorCarriesNoAbilityIds(t *testing.T) {
-	f := newGWFixture(t)
+// Keep a1's reference ids out of its abilities' byte order, and hotel named
+// outside november alone.
+// VTT-1106
+func TestAPlayersSetCarriesTheAbilitiesEachControlledPartyMembersSheetHoldsByReferenceInByteOrder(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
 	appendEvents(t, f.campaign,
-		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", AbilityIds: []string{"heal"},
-			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER}})
-	appendEvents(t, f.campaign, &vttv1.AbilityGiven{ActorId: "a1", AbilityId: "slash"})
+		heldAbility("a1", "r1", "india"), heldAbility("a1", "r2", "golf"),
+		&vttv1.ReferenceAdded{ActorId: "a1", ReferenceId: "r3", Reference: &vttv1.Reference{EntryId: "hotel", Place: "mike"}},
+		&vttv1.ReferenceAdded{ActorId: "a1", ReferenceId: "r4", Reference: &vttv1.Reference{EntryId: "echo", Place: "mike"}},
+		&vttv1.AbilityGiven{ActorId: "a1", AbilityId: "hotel"},
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", References: map[string]*vttv1.Reference{
+			"z": byRefAbility("golf"), "a": byRefAbility("hotel"), "m": byRefAbility("golf")}}},
+		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
+			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "pet", Name: "Pet", References: map[string]*vttv1.Reference{
+			"r": byRefAbility("hotel")}}},
+		&vttv1.ActorControlGranted{ActorId: "pet", ParticipantId: participantID(t, f, f.dmToken),
+			Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY})
+
+	lera := f.watch(f.playerToken, 0, "")
+	lera.openWithAbilities("a1:golf,india a2:golf,hotel", "a1")
+}
+
+// VTT-1106
+func TestTheSetCarriesNoAbilitiesWhenNoRulesetIsServed(t *testing.T) {
+	f := newGWFixture(t)
+	appendEvents(t, f.campaign, heldAbility("a1", "r1", "golf"), &vttv1.AbilityGiven{ActorId: "a1", AbilityId: "golf"})
+	lera := f.watch(f.playerToken, 0, "")
+	lera.openWithAbilities("a1:", "a1")
+	lera.requireEntries(f, "a1's log at the opening", "a1", 0)
+	held := len(logOf(t, f, "a1"))
+	appendEvents(t, f.campaign, heldAbility("a1", "r2", "hotel"))
+	lera.requireEntries(f, "a1's log after a reference to an ability, with no set before it", "a1", held)
+	lera.quietAll(300 * time.Millisecond)
+}
+
+// VTT-1106
+func TestTheSetOfASpectatorCarriesNoAbilities(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
+	appendEvents(t, f.campaign,
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+			References: map[string]*vttv1.Reference{"r": byRefAbility("hotel")}}},
+		heldAbility("a1", "r1", "golf"))
 
 	w := f.watch(f.spectatorToken, 0, "")
 	if head := w.mustAny(); head.GetCatchUpHead() == nil {
@@ -86,58 +107,59 @@ func TestTheSetOfASpectatorCarriesNoAbilityIds(t *testing.T) {
 	requireAbilities(t, "the spectator's opening set", w.mustAny(), "a1: a2:")
 }
 
-// Keep a1 naming an ability: the granted participant's set must carry the ids
-// of the party member they control alone.
-// VTT-731 VTT-893
-func TestASpectatorGrantedAPartyMemberIsSentItsAbilityIds(t *testing.T) {
-	f := newGWFixture(t)
+// Keep a1 holding an ability: the set carries the granted party member's alone.
+// VTT-1106 VTT-893
+func TestASpectatorGrantedAPartyMemberIsSentItsAbilities(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
 	appendEvents(t, f.campaign,
-		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "c1", Name: "Corin", AbilityIds: []string{"ward"},
-			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER}})
-	appendEvents(t, f.campaign, &vttv1.AbilityGiven{ActorId: "a1", AbilityId: "slash"})
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "c1", Name: "Corin", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+			References: map[string]*vttv1.Reference{"r": byRefAbility("hotel")}}},
+		heldAbility("a1", "r1", "golf"))
 
 	w := f.watch(f.spectatorToken, 0, "")
 	w.openWithAbilities("a1: c1:", "")
 	appendEvents(t, f.campaign, &vttv1.ActorControlGranted{ActorId: "c1",
 		ParticipantId: participantID(t, f, f.spectatorToken), Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER})
-	requireAbilities(t, "the seat, after the grant", w.mustAny(), "c1:ward")
+	requireAbilities(t, "the seat, after the grant", w.mustAny(), "c1:hotel")
 	requireViewpoint(t, "after the grant's set", w.mustAny(), "c1")
 	w.requireEntries(f, "c1's log from its first entry", "c1", 0)
 	held := len(logOf(t, f, "c1"))
-	appendEvents(t, f.campaign, &vttv1.AbilityGiven{ActorId: "c1", AbilityId: "dart"})
-	requireAbilities(t, "the seat, after the give", w.mustAny(), "c1:ward,dart")
-	w.requireEntries(f, "c1's log after the give", "c1", held)
+	appendEvents(t, f.campaign, heldAbility("c1", "q", "golf"))
+	requireAbilities(t, "the seat, after the reference", w.mustAny(), "c1:golf,hotel")
+	w.requireEntries(f, "c1's log after the reference", "c1", held)
 	w.quietAll(300 * time.Millisecond)
 }
 
 // Keep a2 without a token: a1's log must be sent nothing of a2's change, so
 // a1's seat is told by the set alone.
-// VTT-731
-func TestAChangeToAControlledPartyMemberSendsEachOfTheirSeatsANewSetBeforeItsEntry(t *testing.T) {
-	f := newGWFixture(t)
+// VTT-1106
+func TestAChangeToAControlledPartyMembersAbilitiesSendsEachOfTheirSeatsANewSetBeforeItsEntry(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
 	appendEvents(t, f.campaign,
-		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", AbilityIds: []string{"heal"}}},
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", References: map[string]*vttv1.Reference{
+			"r-hotel": byRefAbility("hotel")}}},
 		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
 			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER})
 	onA1 := f.watch(f.playerToken, 0, "")
-	onA1.openWithAbilities("a1: a2:heal", "a1")
+	onA1.openWithAbilities("a1: a2:hotel", "a1")
 	onA1.requireEntries(f, "a1's log at the opening", "a1", 0)
 	onA2 := f.watch(f.playerToken, 0, "a2")
-	onA2.openWithAbilities("a1: a2:heal", "a2")
+	onA2.openWithAbilities("a1: a2:hotel", "a2")
 	onA2.requireEntries(f, "a2's log at the opening", "a2", 0)
+	dm := f.watch(f.dmToken, 0, "")
 
 	for _, c := range []struct {
-		change proto.Message
+		change *vttv1.ClientCommand
 		want   string
 		is     func(*vttv1.Envelope) bool
 	}{
-		{&vttv1.AbilityGiven{ActorId: "a2", AbilityId: "dart"}, "a1: a2:heal,dart",
-			func(e *vttv1.Envelope) bool { return e.GetAbilityGiven().GetAbilityId() == "dart" }},
-		{&vttv1.AbilityTaken{ActorId: "a2", AbilityId: "heal"}, "a1: a2:dart",
-			func(e *vttv1.Envelope) bool { return e.GetAbilityTaken().GetAbilityId() == "heal" }},
+		{addReferenceCmd("a2", "r-golf", "golf", "november", ""), "a1: a2:golf,hotel",
+			func(e *vttv1.Envelope) bool { return e.GetReferenceAdded().GetReferenceId() == "r-golf" }},
+		{removeReferenceCmd("a2", "r-hotel"), "a1: a2:golf",
+			func(e *vttv1.Envelope) bool { return e.GetReferenceRemoved().GetReferenceId() == "r-hotel" }},
 	} {
 		heldA1, heldA2 := len(logOf(t, f, "a1")), len(logOf(t, f, "a2"))
-		appendEvents(t, f.campaign, c.change)
+		changeAbility(t, dm, c.change)
 		requireAbilities(t, "the seat on a2, after the change", onA2.mustAny(), c.want)
 		requireLastEntry(t, "after the change", f, "a2", heldA2, c.is)
 		onA2.requireEntries(f, "a2's log after its set", "a2", heldA2)
@@ -150,9 +172,9 @@ func TestAChangeToAControlledPartyMemberSendsEachOfTheirSeatsANewSetBeforeItsEnt
 	}
 }
 
-// VTT-731
-func TestAGiveToAnotherPlayersPartyMemberSendsThisPlayerNoSet(t *testing.T) {
-	f := newGWFixture(t)
+// VTT-1106
+func TestAnAbilityAddedToAnotherPlayersPartyMemberSendsThisPlayerNoSet(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
 	appendEvents(t, f.campaign, partyMemberOf("p2", participantID(t, f, f.otherPlayerToken))...)
 	lera := f.watch(f.playerToken, 0, "")
 	lera.openWithAbilities("a1:", "a1")
@@ -162,9 +184,49 @@ func TestAGiveToAnotherPlayersPartyMemberSendsThisPlayerNoSet(t *testing.T) {
 	ivo.requireEntries(f, "p2's log at the opening", "p2", 0)
 
 	held := len(logOf(t, f, "a1"))
-	appendEvents(t, f.campaign, &vttv1.AbilityGiven{ActorId: "p2", AbilityId: "dart"})
-	requireAbilities(t, "Ivo's seat, after the give", ivo.mustAny(), "p2:dart")
-	appendEvents(t, f.campaign, &vttv1.NarrationAdded{Text: "the give changed nothing Lera controls"})
-	lera.requireEntries(f, "a1's log after the give and a narration", "a1", held)
+	appendEvents(t, f.campaign, heldAbility("p2", "r", "golf"))
+	requireAbilities(t, "Ivo's seat, after the reference", ivo.mustAny(), "p2:golf")
+	appendEvents(t, f.campaign, &vttv1.NarrationAdded{Text: "the reference changed nothing Lera controls"})
+	lera.requireEntries(f, "a1's log after the reference and a narration", "a1", held)
 	lera.quietAll(300 * time.Millisecond)
+}
+
+// Keep the closing reference to an ability: it proves the seats could be told.
+// VTT-1107
+func TestAReferenceCommandOnACatalogueEntrySendsNoParticipantANewSet(t *testing.T) {
+	f := newGWFixtureServing(t, byRefRuleset(t))
+	appendEvents(t, f.campaign,
+		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "a2", Name: "Quill", References: map[string]*vttv1.Reference{
+			"r-hotel": byRefAbility("hotel")}}},
+		&vttv1.ActorControlGranted{ActorId: "a2", ParticipantId: f.playerID,
+			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER})
+	onA1 := f.watch(f.playerToken, 0, "")
+	onA1.openWithAbilities("a1: a2:hotel", "a1")
+	onA1.requireEntries(f, "a1's log at the opening", "a1", 0)
+	onA2 := f.watch(f.playerToken, 0, "a2")
+	onA2.openWithAbilities("a1: a2:hotel", "a2")
+	onA2.requireEntries(f, "a2's log at the opening", "a2", 0)
+	dm := f.watch(f.dmToken, 0, "")
+
+	for _, c := range []struct {
+		cmd *vttv1.ClientCommand
+		is  func(*vttv1.Envelope) bool
+	}{
+		{addReferenceCmd("a2", "r", "delta", "mike", ""),
+			func(e *vttv1.Envelope) bool { return e.GetReferenceAdded().GetReferenceId() == "r" }},
+		{changeReferenceCmd("a2", "r", "kilo", "lima"),
+			func(e *vttv1.Envelope) bool { return e.GetReferenceChanged().GetPlace() == "kilo" }},
+		{removeReferenceCmd("a2", "r"),
+			func(e *vttv1.Envelope) bool { return e.GetReferenceRemoved().GetReferenceId() == "r" }},
+	} {
+		heldA2 := len(logOf(t, f, "a2"))
+		changeAbility(t, dm, c.cmd)
+		requireLastEntry(t, "after the change", f, "a2", heldA2, c.is)
+		onA2.requireEntries(f, "a2's log after the change, with no set before it", "a2", heldA2)
+		onA2.quietAll(300 * time.Millisecond)
+		onA1.quietAll(100 * time.Millisecond)
+	}
+	changeAbility(t, dm, addReferenceCmd("a2", "r-golf", "golf", "november", ""))
+	requireAbilities(t, "the seat on a2, after a reference to an ability", onA2.mustAny(), "a1: a2:golf,hotel")
+	requireAbilities(t, "the seat on a1, after a reference to an ability", onA1.mustAny(), "a1: a2:golf,hotel")
 }

@@ -2,12 +2,12 @@ package gateway
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/identity"
+	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
 // MayWatch reports whether p may watch actorID's log among actors (SPEC-015).
@@ -70,14 +70,14 @@ func defaultViewpoint(p *identity.Participant, actors map[string]*vttv1.Actor) s
 	return ids[0]
 }
 
-// watchable is every party member MayWatch accepts for p, by id (VTT-399, VTT-454).
-func watchable(p *identity.Participant, actors map[string]*vttv1.Actor) *vttv1.WatchableChanged {
+// watchable is each party member p may watch, by id (VTT-399, VTT-454, VTT-1106).
+func watchable(p *identity.Participant, actors map[string]*vttv1.Actor, rs *rules.Ruleset) *vttv1.WatchableChanged {
 	set := &vttv1.WatchableChanged{ControlsNoPartyMember: !controlsAPartyMember(p.ID, actors)}
 	for id, a := range actors {
 		if MayWatch(p, id, actors) == nil {
 			w := &vttv1.WatchableActor{ActorId: id, Name: a.GetName()}
-			if controls(a, p.ID) {
-				w.AbilityIds = slices.Clone(a.GetAbilityIds())
+			if rs != nil && controls(a, p.ID) {
+				w.AbilityIds = rs.AbilitiesOf(a.GetReferences())
 			}
 			set.Actors = append(set.Actors, w)
 		}

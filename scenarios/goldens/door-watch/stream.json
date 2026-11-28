@@ -81,7 +81,25 @@
           "fists",
           "sober-up",
           "splash-of-water"
-        ]
+        ],
+        "references": {
+          "chair-swing": {
+            "entryId": "chair-swing",
+            "place": "moves"
+          },
+          "fists": {
+            "entryId": "fists",
+            "place": "moves"
+          },
+          "sober-up": {
+            "entryId": "sober-up",
+            "place": "moves"
+          },
+          "splash-of-water": {
+            "entryId": "splash-of-water",
+            "place": "moves"
+          }
+        }
       }
     }
   },
@@ -140,7 +158,25 @@
           "fists",
           "sober-up",
           "splash-of-water"
-        ]
+        ],
+        "references": {
+          "chair-swing": {
+            "entryId": "chair-swing",
+            "place": "moves"
+          },
+          "fists": {
+            "entryId": "fists",
+            "place": "moves"
+          },
+          "sober-up": {
+            "entryId": "sober-up",
+            "place": "moves"
+          },
+          "splash-of-water": {
+            "entryId": "splash-of-water",
+            "place": "moves"
+          }
+        }
       }
     }
   },
@@ -199,17 +235,17 @@
         {
           "expression": "1d20 + @caster.brawn",
           "results": [
-            15
+            1
           ],
-          "total": 16
+          "total": 2
         }
       ],
-      "outcomeSummary": "Fists on act-hidden: hit (16 vs 0)",
+      "outcomeSummary": "Fists on act-hidden: hit (2 vs 0)",
       "outcomes": [
         {
           "targetId": "act-hidden",
           "result": "hit",
-          "total": 16
+          "total": 2
         }
       ]
     }
@@ -308,7 +344,25 @@
           "fists",
           "sober-up",
           "splash-of-water"
-        ]
+        ],
+        "references": {
+          "chair-swing": {
+            "entryId": "chair-swing",
+            "place": "moves"
+          },
+          "fists": {
+            "entryId": "fists",
+            "place": "moves"
+          },
+          "sober-up": {
+            "entryId": "sober-up",
+            "place": "moves"
+          },
+          "splash-of-water": {
+            "entryId": "splash-of-water",
+            "place": "moves"
+          }
+        }
       }
     }
   },

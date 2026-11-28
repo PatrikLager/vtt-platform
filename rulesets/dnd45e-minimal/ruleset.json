@@ -157,6 +157,12 @@
         "armor"
       ],
       "copies": true
+    },
+    {
+      "key": "powers",
+      "name": "Powers",
+      "description": "The powers a creature can use, each held once. The sheet lists each power under how often it can be used.",
+      "abilities": true
     }
   ],
   "sheet": [

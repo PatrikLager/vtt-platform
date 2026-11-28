@@ -35,7 +35,7 @@ func rookieAt(t *testing.T, f *rulesetFixture) {
 
 // Keep the probe after the refusal: its sequence is how the test sees that the
 // refused use appended nothing.
-// VTT-690
+// VTT-1103
 func TestAUseTheCastersSheetDoesNotNameIsRefusedForEveryRole(t *testing.T) {
 	for _, role := range []string{"dm", "agent", "player"} {
 		t.Run(role, func(t *testing.T) {
@@ -58,7 +58,7 @@ func TestAUseTheCastersSheetDoesNotNameIsRefusedForEveryRole(t *testing.T) {
 	}
 }
 
-// VTT-690
+// VTT-1103
 func TestAUseByAnActorTheCampaignDoesNotHoldIsLeftToResolve(t *testing.T) {
 	f := newRulesetFixture(t, true)
 	conn := f.dial(f.dmToken, 0)

@@ -696,13 +696,31 @@ func TestAddActorDocumentsTheAbilitiesItsSheetNames(t *testing.T) {
 	}
 }
 
-// VTT-701
-func TestUseAbilitySaysAUseTheSheetDoesNotNameIsRefused(t *testing.T) {
+// VTT-1108
+func TestUseAbilitySaysAUseTheSheetDoesNotHoldByReferenceIsRefusedAndWhatItsReferenceRefuses(t *testing.T) {
 	desc, _ := findTool(t, "use_ability")["description"].(string)
-	for _, want := range []string{"sheet names", "abilityIds", "any other ability is refused", "whatever your role"} {
+	for _, want := range []string{
+		"the acting actor's sheet holds by reference, in a place that holds abilities",
+		"A use of an ability the sheet does not hold by reference is refused, whatever your role",
+		"names, as referenceId, the reference on the sheet it goes through, whose entry is that item",
+		"naming no reference, a reference the sheet does not hold, one in another place than the ability draws from, " +
+			"or one whose entry is of another form than it draws",
+		"a reference named for an ability that draws none",
+	} {
 		if !strings.Contains(desc, want) {
 			t.Errorf("use_ability's description = %q, want it to say %q", desc, want)
 		}
+	}
+	for _, gone := range []string{"abilityIds", "sheet names"} {
+		if strings.Contains(desc, gone) {
+			t.Errorf("use_ability's description = %q, still saying %q", desc, gone)
+		}
+	}
+	props := findTool(t, "use_ability")["inputSchema"].(map[string]any)["properties"].(map[string]any)
+	targets, _ := props["targetIds"].(map[string]any)["description"].(string)
+	if want := "within the ability's range, which for an ability whose range is its item's is the value that " +
+		"item holds"; !strings.Contains(targets, want) {
+		t.Errorf("use_ability targetIds description = %q, want it to say %q", targets, want)
 	}
 }
 

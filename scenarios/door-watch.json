@@ -66,7 +66,25 @@
               "fists",
               "sober-up",
               "splash-of-water"
-            ]
+            ],
+            "references": {
+              "chair-swing": {
+                "entryId": "chair-swing",
+                "place": "moves"
+              },
+              "fists": {
+                "entryId": "fists",
+                "place": "moves"
+              },
+              "sober-up": {
+                "entryId": "sober-up",
+                "place": "moves"
+              },
+              "splash-of-water": {
+                "entryId": "splash-of-water",
+                "place": "moves"
+              }
+            }
           }
         }
       },
@@ -132,7 +150,25 @@
               "fists",
               "sober-up",
               "splash-of-water"
-            ]
+            ],
+            "references": {
+              "chair-swing": {
+                "entryId": "chair-swing",
+                "place": "moves"
+              },
+              "fists": {
+                "entryId": "fists",
+                "place": "moves"
+              },
+              "sober-up": {
+                "entryId": "sober-up",
+                "place": "moves"
+              },
+              "splash-of-water": {
+                "entryId": "splash-of-water",
+                "place": "moves"
+              }
+            }
           }
         }
       },
@@ -257,7 +293,25 @@
               "fists",
               "sober-up",
               "splash-of-water"
-            ]
+            ],
+            "references": {
+              "chair-swing": {
+                "entryId": "chair-swing",
+                "place": "moves"
+              },
+              "fists": {
+                "entryId": "fists",
+                "place": "moves"
+              },
+              "sober-up": {
+                "entryId": "sober-up",
+                "place": "moves"
+              },
+              "splash-of-water": {
+                "entryId": "splash-of-water",
+                "place": "moves"
+              }
+            }
           }
         }
       },

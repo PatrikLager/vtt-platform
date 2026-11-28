@@ -134,6 +134,7 @@ func newRulesetFixtureServing(t *testing.T, rs *rules.Ruleset) *rulesetFixture {
 			ActorId: "brawler", Name: "Brawler",
 			Attributes: map[string]int32{"brawn": 3, "grit": 1},
 			AbilityIds: []string{"fists"},
+			References: abilityRefs("moves", "fists"),
 		},
 	}})
 	mustAppend(t, c, "rf-seed-4", &vttv1.Envelope_ActorControlGranted{
@@ -298,7 +299,7 @@ func payloadKind(env *vttv1.Envelope) string {
 	}
 }
 
-// An unknown ability is refused by the sheet's check before Resolve (VTT-690);
+// An unknown ability is refused by the sheet's check before Resolve (VTT-1103);
 // keep it an ordinary ok=false, as the no-ruleset refusal is.
 // VTT-132
 func TestUseAbilityResolveValidationErrorIsCleanOkFalse(t *testing.T) {
@@ -403,7 +404,7 @@ func TestAThresholdRefusalReachesTheIssuerWithoutItsExpression(t *testing.T) {
 	}})
 	mustAppend(t, c, "th-3", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 		ActorId: "a", Name: "A", Resources: map[string]*vttv1.Resource{"pool_a": {Current: 5, Max: 10}},
-		AbilityIds: []string{"guard-stance"},
+		AbilityIds: []string{"guard-stance"}, References: abilityRefs("november", "guard-stance"),
 	}}})
 	mustAppend(t, c, "th-4", &vttv1.Envelope_TokenPlaced{TokenPlaced: &vttv1.TokenPlaced{
 		TokenId: "ta", SceneId: "s1", ActorId: "a", Position: &vttv1.GridPosition{X: 0, Y: 0},

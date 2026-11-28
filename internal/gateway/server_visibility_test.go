@@ -980,6 +980,7 @@ func newSightTable(t *testing.T) *sightTable {
 		&vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "archer", Name: "Archer", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 			Attributes: map[string]int32{"dex": 2}, AbilityIds: []string{"crossbow-shot"},
+			References: abilityRefs("powers", "crossbow-shot"),
 		}}},
 		&vttv1.Envelope_ActorControlGranted{ActorControlGranted: &vttv1.ActorControlGranted{
 			ActorId: "archer", ParticipantId: playerID, Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
@@ -1058,7 +1059,7 @@ func TestAnUnseenTargetAndAnAbsentOneAreAnsweredAlikeWhateverTheCommand(t *testi
 }
 
 // Keep sight's answer first, whatever the caster's sheet names.
-// VTT-690 VTT-472
+// VTT-1103 VTT-472
 func TestAPlayersUseAtAnUnseenTargetIsAnsweredBySightBeforeTheSheet(t *testing.T) {
 	tb := newSightTable(t)
 	named := tb.shoot(t, tb.playerToken, "crossbow-shot", "far")

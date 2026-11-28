@@ -51,7 +51,9 @@ func qarc2RulesetFiles(version string) map[string]string {
      "forms": ["zulu", "yankee"], "copies": true,
      "states": ["lima", "oscar"]},
     {"key": "kilo", "name": "Kilo", "description": "Holds once.",
-     "forms": ["zulu"]}
+     "forms": ["zulu"]},
+    {"key": "november", "name": "November", "description": "Holds abilities.",
+     "abilities": true}
   ]
 }`,
 		"abilities/stay.json": `{
@@ -342,15 +344,17 @@ func qarc2Cast(t *testing.T, tb *qarc2Table) {
 		{ActorId: "pc", Name: "Pea", Kind: party,
 			AbilityIds: []string{"stay"},
 			References: map[string]*vttv1.Reference{
-				"ref-m": qarc2Ref("echo", "kilo", ""),
-				"ref-p": qarc2Ref("echo", "mike", "lima"),
-				"ref-d": qarc2Ref("delta", "mike", "oscar"),
+				"ref-stay": qarc2Ref("stay", "november", ""),
+				"ref-m":    qarc2Ref("echo", "kilo", ""),
+				"ref-p":    qarc2Ref("echo", "mike", "lima"),
+				"ref-d":    qarc2Ref("delta", "mike", "oscar"),
 			}},
 		{ActorId: "npc", Name: "Nil", Kind: other},
 		{ActorId: "kin", Name: "Kin", Kind: other,
 			AbilityIds: []string{"stay"},
 			References: map[string]*vttv1.Reference{
-				"ref-k": qarc2Ref("echo", "mike", "lima"),
+				"ref-stay": qarc2Ref("stay", "november", ""),
+				"ref-k":    qarc2Ref("echo", "mike", "lima"),
 			}},
 		{ActorId: "twin", Name: "Twin", Kind: other,
 			References: map[string]*vttv1.Reference{
@@ -885,7 +889,7 @@ func qarc2IsEntry(kind string) func(*vttv1.ServerFrame) bool {
 	}
 }
 
-// VTT-1031, D22 and SPEC-015.
+// VTT-1107, D22 and SPEC-015.
 func TestQARC2NoReferenceCommandSendsAnyoneANewWatchableSet(t *testing.T) {
 	tb := qarc2Setup(t)
 	q := tb.dial(t, "rs", "quinn")
@@ -919,11 +923,7 @@ func TestQARC2NoReferenceCommandSendsAnyoneANewWatchableSet(t *testing.T) {
 			}
 		}
 	}
-	taken := &vttv1.Envelope{EventId: "qarc2-control", Payload: &vttv1.Envelope_AbilityTaken{
-		AbilityTaken: &vttv1.AbilityTaken{ActorId: "pc", AbilityId: "stay"}}}
-	if _, err := tb.c.Append(taken); err != nil {
-		t.Fatalf("control AbilityTaken: %v", err)
-	}
+	qarc2Accepted(t, tb, dm, "dm", qarc2Remove("pc", "ref-stay"))
 	q.waitFor(t, "the control's set", func(f *vttv1.ServerFrame) bool {
 		return f.GetWatchableChanged() != nil
 	})

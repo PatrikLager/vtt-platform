@@ -52,7 +52,7 @@ func TestGetRulesetReturnsTheRulesetRouteVerbatim(t *testing.T) {
 	}
 }
 
-// VTT-694
+// VTT-1109
 func TestGetRulesetSaysWhichAbilitiesEachRoleReads(t *testing.T) {
 	fs := newFakeServer(t, func(conn *websocket.Conn, cmd *vttv1.ClientCommand) {})
 	cs, cleanup := startSession(t, fs.wsURL())
@@ -66,7 +66,7 @@ func TestGetRulesetSaysWhichAbilitiesEachRoleReads(t *testing.T) {
 			continue
 		}
 		for _, want := range []string{"every ability for the DM and the agent",
-			"for a player only the abilities named by the sheets of the actors they control"} {
+			"for a player only the abilities the sheets of the actors they control hold by reference"} {
 			if !strings.Contains(tool.Description, want) {
 				t.Errorf("get_ruleset's description = %q, want it to say %q", tool.Description, want)
 			}

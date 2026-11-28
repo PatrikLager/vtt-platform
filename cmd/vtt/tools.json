@@ -41,7 +41,7 @@
         "actor": {
           "properties": {
             "abilityIds": {
-              "description": "Optional. The abilities this actor has, each by its id in the served ruleset (get_ruleset lists them). use_ability refuses this actor any ability its sheet does not name, so an actor that names none can use none. With a ruleset served, an id the ruleset does not hold refuses the whole command, and an empty id refuses it with or without one. With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command: give the actor that resource too.",
+              "description": "Optional. The abilities this actor has, each by its id in the served ruleset (get_ruleset lists them). use_ability does not read this list: it reads the abilities the sheet holds by reference in a place that holds abilities (references). With a ruleset served, an id the ruleset does not hold refuses the whole command, and an empty id refuses it with or without one. With a ruleset served, an ability that spends a resource the actor does not hold refuses the whole command: give the actor that resource too.",
               "items": {
                 "type": "string"
               },
@@ -292,7 +292,7 @@
     "name": "end_session"
   },
   {
-    "description": "Use an ability the acting actor's sheet names (its abilityIds) against explicit targets. A use of any other ability is refused, whatever your role.",
+    "description": "Use an ability the acting actor's sheet holds by reference, in a place that holds abilities (get_ruleset answers which places do), against explicit targets. A use of an ability the sheet does not hold by reference is refused, whatever your role. A use of an ability that draws an item names, as referenceId, the reference on the sheet it goes through, whose entry is that item. Refused, appending nothing: naming no reference, a reference the sheet does not hold, one in another place than the ability draws from, or one whose entry is of another form than it draws, and a reference named for an ability that draws none.",
     "inputSchema": {
       "properties": {
         "abilityId": {
@@ -306,7 +306,7 @@
           "type": "string"
         },
         "targetIds": {
-          "description": "The ACTOR ids of the creatures the ability is aimed at, never a token's id: a token is only where an actor stands on a scene, and an id that names no actor is refused. Each target must have a token in the caster's scene within the ability's range. A player's every target must be an actor the character judging their moves sees; any other is refused exactly as an id that names no actor is.",
+          "description": "The ACTOR ids of the creatures the ability is aimed at, never a token's id: a token is only where an actor stands on a scene, and an id that names no actor is refused. Each target must have a token in the caster's scene within the ability's range, which for an ability whose range is its item's is the value that item holds. A player's every target must be an actor the character judging their moves sees; any other is refused exactly as an id that names no actor is.",
           "items": {
             "type": "string"
           },

@@ -409,16 +409,17 @@ func TestQASFAddActorWithNoRulesetRefusesNeitherHalf(t *testing.T) {
 	s.wantAccepted(t, qaSFActor("qa-nr-orphan-bare", nil, map[string]*vttv1.Resource{"stamina": qaSFR(2, 2)}))
 }
 
-// TestQASFUseOverALogFoldedBeforeTheRuleIsStillRefused (VTT-804):
+// TestQASFUseOverALogFoldedBeforeTheRuleIsStillRefused (VTT-1110):
 // rules.Resolve's usage refusal stays, so an actor appended straight to the
-// log, past every entry point, naming a limited ability without its
-// resource is still refused the use ("has no resource ... required by
+// log, past every entry point, holding a limited ability by reference without
+// its resource is still refused the use ("has no resource ... required by
 // ability ...'s usage cost"), appending nothing.
 func TestQASFUseOverALogFoldedBeforeTheRuleIsStillRefused(t *testing.T) {
 	rs := qaSFRuleset(t, qaSFTavernDir)
 	actor := func(id string, abilities []string, res map[string]*vttv1.Resource) *vttv1.Envelope {
 		a := qaSFActor(id, abilities, res)
 		a.Attributes = map[string]int32{"brawn": 2, "grit": 1, "footing": 10}
+		a.References = abilityRefs("moves", abilities...)
 		return &vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: a}}}
 	}
 	token := func(tok, actorID string, x int32) *vttv1.Envelope {

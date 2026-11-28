@@ -3,6 +3,7 @@ package gateway_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -84,6 +85,9 @@ func qaRuleRulesetOnDisk(t *testing.T, res string, thresholds []map[string]any) 
 		"properties": []map[string]any{
 			{"key": "qa_attr", "type": "number", "name": "QA Number", "description": "A QA number."},
 			{"key": res, "type": "resource", "name": "QA Resource", "description": "A QA resource.", "thresholds": thresholds},
+		},
+		"places": []map[string]any{
+			{"key": "november", "name": "November", "description": "The QA abilities.", "abilities": true},
 		},
 	})
 	qaRuleWriteJSON(t, filepath.Join(dir, "conditions", "qa-mark.json"), map[string]any{"id": qaRuleMark, "name": "QA Mark"})
@@ -265,6 +269,14 @@ func qaRuleOK(t *testing.T, qc *qaRuleConn, cmd *vttv1.ClientCommand, wantSeq in
 	return res
 }
 
+func qaRuleHeld(ids ...string) map[string]*vttv1.Reference {
+	refs := map[string]*vttv1.Reference{}
+	for i, id := range ids {
+		refs[fmt.Sprintf("r%d", i)] = &vttv1.Reference{EntryId: id, Place: "november"}
+	}
+	return refs
+}
+
 func qaRuleBoard(t *testing.T, dm *qaRuleConn, resources map[string]*vttv1.Resource, abilityIDs ...string) {
 	t.Helper()
 	res := qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "board", Command: &vttv1.ClientCommand_LoadMap{
@@ -276,7 +288,7 @@ func qaRuleBoard(t *testing.T, dm *qaRuleConn, resources map[string]*vttv1.Resou
 	}
 	qaRuleOK(t, dm, qaRuleAdd("hero", &vttv1.Actor{
 		ActorId: qaRuleHero, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, Resources: resources,
-		AbilityIds: abilityIDs,
+		AbilityIds: abilityIDs, References: qaRuleHeld(abilityIDs...),
 	}), 2)
 	qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "place", Command: &vttv1.ClientCommand_PlaceToken{
 		PlaceToken: &vttv1.PlaceToken{
@@ -295,6 +307,7 @@ func qaRuleBoardWritten(t *testing.T, tb *qaRuleTable, dm *qaRuleConn, abilityID
 	if _, err := tb.camp.Append(&vttv1.Envelope{EventId: "qa-hero", Payload: &vttv1.Envelope_ActorAdded{
 		ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: qaRuleHero, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, AbilityIds: abilityIDs,
+			References: qaRuleHeld(abilityIDs...),
 		}},
 	}}); err != nil {
 		t.Fatalf("append the hero: %v", err)

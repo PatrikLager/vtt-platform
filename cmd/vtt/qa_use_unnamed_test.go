@@ -40,6 +40,10 @@ func qaUseMCPActor(id string, kind vttv1.ActorKind, abilities ...string) *vttv1.
 		Attributes: map[string]int32{"brawn": 3, "grit": 1, "footing": 10},
 		Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 100}},
 		AbilityIds: abilities,
+		References: map[string]*vttv1.Reference{},
+	}
+	for _, id := range abilities {
+		a.References[id] = &vttv1.Reference{EntryId: id, Place: "moves"}
 	}
 	if slices.Contains(abilities, "chair-swing") {
 		a.Resources["stamina"] = &vttv1.Resource{Current: 2, Max: 2}
@@ -272,7 +276,7 @@ func qaUseAbilityIdsDoc(t *testing.T, schema any) string {
 	return p.Description
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseTheAgentsToolReturnsTheRefusalAsAToolError(t *testing.T) {
 	tb := qaUseMCPBoot(t)
 	before := tb.head(t)
@@ -322,7 +326,7 @@ func TestQAUseTheAgentsToolLeavesAnActorTheCampaignDoesNotHoldToTheRulesEngine(t
 	}
 }
 
-// VTT-701
+// VTT-1108
 func TestQAUseTheServedUseAbilityDescriptionSaysAnUnnamedUseIsRefusedForEveryRole(t *testing.T) {
 	tb := qaUseMCPBoot(t)
 	tool, ok := qaUseServedTools(t, tb.cs)["use_ability"]
@@ -330,14 +334,14 @@ func TestQAUseTheServedUseAbilityDescriptionSaysAnUnnamedUseIsRefusedForEveryRol
 		t.Fatalf("use_ability is not served")
 	}
 	d := tool.Description
-	for _, frag := range []string{"sheet", "abilityIds", "refused", "whatever your role"} {
+	for _, frag := range []string{"sheet", "by reference", "refused", "whatever your role"} {
 		if !strings.Contains(d, frag) {
 			t.Errorf("use_ability description lacks %q: %q", frag, d)
 		}
 	}
 }
 
-// VTT-701
+// VTT-1108
 func TestQAUseTheCommittedToolTextsAreTheServedOnes(t *testing.T) {
 	tb := qaUseMCPBoot(t)
 	served := qaUseServedTools(t, tb.cs)

@@ -216,9 +216,13 @@ func (rs *Ruleset) Spends(abilityID string) (string, bool) {
 	return c.Usage.Limited.Resource, true
 }
 
-// Offers reports whether a's sheet names abilityID (VTT-690).
-func Offers(a *vttv1.Actor, abilityID string) bool {
-	return slices.Contains(a.GetAbilityIds(), abilityID)
+// UseFault answers that a's sheet holds cmd's ability by no reference in a place
+// that holds abilities, then ItemFault's answer, or nil (VTT-1103).
+func (rs *Ruleset) UseFault(a *vttv1.Actor, cmd *vttv1.UseAbility) error {
+	if !slices.Contains(rs.AbilitiesOf(a.GetReferences()), cmd.GetAbilityId()) {
+		return fmt.Errorf("gateway: use_ability: actor %q does not name ability %q", a.GetActorId(), cmd.GetAbilityId())
+	}
+	return rs.ItemFault(a, cmd)
 }
 
 // ItemFault answers the first way cmd's reference does not fit the item its

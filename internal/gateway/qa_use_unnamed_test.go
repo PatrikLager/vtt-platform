@@ -60,6 +60,7 @@ func qaUseActor(id string, kind vttv1.ActorKind, abilities ...string) *vttv1.Act
 			"stamina": {Current: 2, Max: 2},
 		},
 		AbilityIds: abilities,
+		References: abilityRefs("moves", abilities...),
 	}
 }
 
@@ -315,7 +316,7 @@ func qaUseResolved(t *testing.T, tb *qaUseTable, q *qaUseConn, actor, ability st
 
 var qaUseRoles = []string{"Dee", "Ada", "Pia"}
 
-// VTT-690
+// VTT-1103
 func TestQAUseEachRoleIsRefusedAnAbilityTheSheetDoesNotName(t *testing.T) {
 	for _, who := range qaUseRoles {
 		t.Run(who, func(t *testing.T) {
@@ -329,7 +330,7 @@ func TestQAUseEachRoleIsRefusedAnAbilityTheSheetDoesNotName(t *testing.T) {
 	}
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseAnActorNamingNoAbilityIsRefusedEveryOne(t *testing.T) {
 	tb := qaUseOpen(t, true)
 	q := qaUseDial(t, tb, "Dee")
@@ -339,7 +340,7 @@ func TestQAUseAnActorNamingNoAbilityIsRefusedEveryOne(t *testing.T) {
 	qaUseStillUsable(t, tb, q)
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseTheRefusedUsesWouldResolveForAnActorWhoseSheetNamesThem(t *testing.T) {
 	tb := qaUseOpen(t, true)
 	q := qaUseDial(t, tb, "Dee")
@@ -347,7 +348,7 @@ func TestQAUseTheRefusedUsesWouldResolveForAnActorWhoseSheetNamesThem(t *testing
 	qaUseResolved(t, tb, q, "twin", "fists", "patron")
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseEachRoleResolvesAUseTheSheetNames(t *testing.T) {
 	for _, who := range qaUseRoles {
 		t.Run(who, func(t *testing.T) {
@@ -358,7 +359,7 @@ func TestQAUseEachRoleResolvesAUseTheSheetNames(t *testing.T) {
 	}
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseAnAbilityTheRulesetDoesNotHoldIsRefusedAsUnnamed(t *testing.T) {
 	for _, who := range qaUseRoles {
 		t.Run(who, func(t *testing.T) {
@@ -374,7 +375,7 @@ func TestQAUseAnAbilityTheRulesetDoesNotHoldIsRefusedAsUnnamed(t *testing.T) {
 	qaUseRefused(t, tb, q, qaUseAbility("lurker", "kick", "lurker"), qaUseRefusal("lurker", "kick"))
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseAnEmptyAbilityIdIsRefusedAsUnnamed(t *testing.T) {
 	tb := qaUseOpen(t, true)
 	q := qaUseDial(t, tb, "Dee")
@@ -481,7 +482,7 @@ func TestQAUseNoRulesetAnswersBeforeTheSheet(t *testing.T) {
 	}
 }
 
-// VTT-690
+// VTT-1103
 func TestQAUseASheetNamingTheAbilityInAnotherSpellingDoesNotOfferIt(t *testing.T) {
 	tb := qaUseOpen(t, true)
 	q := qaUseDial(t, tb, "Dee")

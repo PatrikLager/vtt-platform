@@ -34,6 +34,14 @@
     "scimitar": {
       "entry_id": "scimitar",
       "place": "carried"
+    },
+    "goblin-scimitar": {
+      "entry_id": "goblin-scimitar",
+      "place": "powers"
+    },
+    "goblin-shortbow": {
+      "entry_id": "goblin-shortbow",
+      "place": "powers"
     }
   }
 }

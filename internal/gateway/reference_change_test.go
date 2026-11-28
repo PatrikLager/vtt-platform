@@ -49,7 +49,7 @@ func TestOnlyTheDMAndTheAgentMayAddChangeOrRemoveAReference(t *testing.T) {
 
 // Keep a2 without a token: a1's log is sent nothing of a2's sheet, so a1's
 // seat could be told of a change by a set alone.
-// VTT-1031
+// VTT-1107
 func TestNoReferenceCommandSendsAPlayerANewWatchableSet(t *testing.T) {
 	f := newGWFixture(t)
 	appendEvents(t, f.campaign,

@@ -26,6 +26,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/campaign"
 	"github.com/PatrikLager/vtt-platform/internal/gateway"
 	"github.com/PatrikLager/vtt-platform/internal/identity"
+	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
 // --- fixture -----------------------------------------------------------
@@ -108,6 +109,12 @@ const gwSeedHead int64 = 5
 
 func newGWFixture(t *testing.T) *gwFixture {
 	t.Helper()
+	return newGWFixtureServing(t, nil)
+}
+
+// newGWFixtureServing is newGWFixture serving rs, or none when nil.
+func newGWFixtureServing(t *testing.T, rs *rules.Ruleset) *gwFixture {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "campaign.db")
 
 	c, err := campaign.Open(path)
@@ -165,6 +172,9 @@ func newGWFixture(t *testing.T) *gwFixture {
 	}})
 
 	srv := gateway.New(c, ids)
+	if rs != nil {
+		srv = srv.WithRuleset(rs)
+	}
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
 

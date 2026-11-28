@@ -29,6 +29,10 @@
     "leather-armor": {
       "entry_id": "leather-armor",
       "place": "worn"
+    },
+    "goblin-scimitar": {
+      "entry_id": "goblin-scimitar",
+      "place": "powers"
     }
   }
 }

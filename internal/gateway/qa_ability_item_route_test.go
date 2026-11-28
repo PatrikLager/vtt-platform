@@ -358,7 +358,7 @@ func TestQAIRTheDMAndTheAgentReadEachAbilitysItemAndNoneWhereItNamesNone(t *test
 	}
 }
 
-// VTT-1098, VTT-691.
+// VTT-1098, VTT-1105.
 func TestQAIRAPlayerReadsTheItemOfEachAbilityTheyAreAnswered(t *testing.T) {
 	tb := qaIRServe(t, qaIRRuleset(t))
 	order, abilities := qaIRAbilities(t, qaIRRead(t, tb, identity.RolePlayer))

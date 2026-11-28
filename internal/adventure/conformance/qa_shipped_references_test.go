@@ -27,14 +27,14 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// Keep every content word out of this file (rule 5): each key is read from
-// the shipped files, reached from the scenario below.
+// Keep content words out of this file (rule 5): reach each key from qasrScenario.
 const qasrScenario = "adventure-night"
 
-// Derive this sha256 of a qasrD21Rendering by hand from D21 of
-// docs/superpowers/plans/2026-11-25-a-sheet-refers-to-the-catalogue.md,
-// never from the files it is held against.
-const qasrD21Digest = "c710270c5d6c35adf243201bb5710a3ca85cf1b33c513cfa48cf39a5a853d8f2"
+// Derive this sha256 by hand, never from the files it is held against: D21 of
+// docs/superpowers/plans/2026-11-25-a-sheet-refers-to-the-catalogue.md, then
+// D14's place holding abilities and the adventure's references to them, in
+// docs/superpowers/plans/2026-11-27-a-sheets-actions-come-through-its-references.md.
+const qasrD21Digest = "777be8cb683259dd74942d8b5453d9dbd1fabb92890d0acf0548f1147500363e"
 
 type qasrWorld struct {
 	root, rulesetsRoot, rulesetDir, advDir, goldensDir string
@@ -209,6 +209,27 @@ func qasrManifest(t *testing.T, w qasrWorld) []byte {
 	return b
 }
 
+func qasrEntryPlaces(rs *rules.Ruleset) []rules.Place {
+	var out []rules.Place
+	for _, p := range rs.Places {
+		if !p.Abilities {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func qasrEntryRefIDs(rs *rules.Ruleset, refs map[string]any) []string {
+	var ids []string
+	for id, r := range refs {
+		if p := rs.Place(r.(map[string]any)["place"].(string)); p == nil || !p.Abilities {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
 func qasrSorted(s []string) []string {
 	c := slices.Clone(s)
 	sort.Strings(c)
@@ -227,8 +248,9 @@ func qasrPlaceFaults(rs *rules.Ruleset, manifest []byte) []string {
 	if err := json.Unmarshal(manifest, &file); err != nil {
 		return []string{err.Error()}
 	}
-	if len(rs.Places) != 3 {
-		faults = append(faults, fmt.Sprintf("the ruleset declares %d places, D21 three", len(rs.Places)))
+	entries := qasrEntryPlaces(rs)
+	if len(entries) != 3 {
+		faults = append(faults, fmt.Sprintf("the ruleset declares %d places of entries, D21 three", len(entries)))
 	}
 	if len(file.Places) != len(rs.Places) {
 		faults = append(faults, fmt.Sprintf("loaded %d places, the file writes %d", len(rs.Places), len(file.Places)))
@@ -248,7 +270,7 @@ func qasrPlaceFaults(rs *rules.Ruleset, manifest []byte) []string {
 		faults = append(faults, fmt.Sprintf("the ruleset declares forms %v, D21's places hold two", formKeys))
 	}
 	shape := map[string][]string{}
-	for _, p := range rs.Places {
+	for _, p := range entries {
 		if len(p.States) != 0 {
 			faults = append(faults, fmt.Sprintf("place %q names states %v, D21 none", p.Key, p.States))
 		}
@@ -292,7 +314,7 @@ func qasrSectionFaults(rs *rules.Ruleset) []string {
 		faults = append(faults, fmt.Sprintf("section %q is the first of page %q, D21 after its existing ones", s.Name, pg.Name))
 	}
 	keys := make([]string, 0, len(rs.Places))
-	for _, p := range rs.Places {
+	for _, p := range qasrEntryPlaces(rs) {
 		keys = append(keys, p.Key)
 	}
 	if !slices.Equal(qasrSorted(s.Places), qasrSorted(keys)) {
@@ -388,7 +410,11 @@ func qasrReferenceFaults(rs *rules.Ruleset, adv *adventure.Adventure, files map[
 				faults = append(faults, fmt.Sprintf("actor %q: reference %q holds state %q, D21 none", a.ID, id, r.State))
 			}
 			e, pl := rs.Catalogue[r.EntryID], rs.Place(r.Place)
+			_, ability := rs.Compiled[r.EntryID]
 			switch {
+			case pl != nil && pl.Abilities && !ability:
+				faults = append(faults, fmt.Sprintf("actor %q: reference %q names ability %q, not in the ruleset", a.ID, id, r.EntryID))
+			case pl != nil && pl.Abilities:
 			case e == nil:
 				faults = append(faults, fmt.Sprintf("actor %q: reference %q names entry %q, not in the catalogue", a.ID, id, r.EntryID))
 			case pl == nil:
@@ -867,8 +893,10 @@ func TestQASRTheAdventureLoadsAndEveryReferenceFits(t *testing.T) {
 	anyActor := func(map[string]any) bool { return true }
 	firstRef := func(refs map[string]any) (string, map[string]any) {
 		ids := make([]string, 0, len(refs))
-		for id := range refs {
-			ids = append(ids, id)
+		for id, r := range refs {
+			if p := rs.Place(r.(map[string]any)["place"].(string)); p == nil || !p.Abilities {
+				ids = append(ids, id)
+			}
 		}
 		sort.Strings(ids)
 		return ids[0], refs[ids[0]].(map[string]any)
@@ -917,7 +945,10 @@ func TestQASRTheAdventureLoadsAndEveryReferenceFits(t *testing.T) {
 		path := qasrActorFile(t, c, func(refs map[string]any) bool {
 			for _, id := range slices.Sorted(maps.Keys(refs)) {
 				e := rs.Catalogue[refs[id].(map[string]any)["entry_id"].(string)]
-				for _, p := range rs.Places {
+				if e == nil {
+					continue
+				}
+				for _, p := range qasrEntryPlaces(rs) {
 					if !slices.Contains(p.Forms, e.Form) {
 						refID, to = id, p.Key
 						return true
@@ -939,7 +970,7 @@ func TestQASRTheAdventureLoadsAndEveryReferenceFits(t *testing.T) {
 		refID := ""
 		path := qasrActorFile(t, c, func(refs map[string]any) bool {
 			for id, r := range refs {
-				if p := rs.Place(r.(map[string]any)["place"].(string)); p != nil && !p.Copies {
+				if p := rs.Place(r.(map[string]any)["place"].(string)); p != nil && !p.Copies && !p.Abilities {
 					refID = id
 					return true
 				}
@@ -1002,13 +1033,11 @@ func TestQASRTheContentIsD21sAsWritten(t *testing.T) {
 	})
 	t.Run("a reference dropped", func(t *testing.T) {
 		faulted(t, func(c qasrWorld) {
-			path := qasrActorFile(t, c, func(refs map[string]any) bool { return len(refs) == 2 })
+			rs := qasrLoadRuleset(t, c)
+			path := qasrActorFile(t, c, func(refs map[string]any) bool { return len(qasrEntryRefIDs(rs, refs)) == 2 })
 			qasrEditJSON(t, path, func(v any) any {
 				refs := qasrObj(v, "references")
-				for id := range refs {
-					delete(refs, id)
-					break
-				}
+				delete(refs, qasrEntryRefIDs(rs, refs)[0])
 				return v
 			})
 		})
@@ -1082,6 +1111,9 @@ func TestQASRTheCompiledGoldenNamesEveryActorsReferences(t *testing.T) {
 		qasrEditJSON(t, path, func(v any) any {
 			for _, r := range qasrObj(v, "references") {
 				r := r.(map[string]any)
+				if at := rs.Place(r["place"].(string)); at != nil && at.Abilities {
+					continue
+				}
 				e := rs.Catalogue[r["entry_id"].(string)]
 				for _, p := range rs.Places {
 					if p.Key != r["place"] && p.Copies && slices.Contains(p.Forms, e.Form) {
@@ -1145,13 +1177,11 @@ func TestQASRTheScenarioGoldensAgreeWithCompileAndTheFold(t *testing.T) {
 	})
 	t.Run("the actor file moves a reference both goldens keep", func(t *testing.T) {
 		c := qasrCopy(t)
-		path := qasrActorFile(t, c, func(refs map[string]any) bool { return len(refs) == 2 })
+		rs := qasrLoadRuleset(t, c)
+		path := qasrActorFile(t, c, func(refs map[string]any) bool { return len(qasrEntryRefIDs(rs, refs)) == 2 })
 		qasrEditJSON(t, path, func(v any) any {
 			refs := qasrObj(v, "references")
-			for id := range refs {
-				delete(refs, id)
-				break
-			}
+			delete(refs, qasrEntryRefIDs(rs, refs)[0])
 			return v
 		})
 		_, adv := qasrLoad(t, c)

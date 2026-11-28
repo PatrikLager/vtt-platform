@@ -20,8 +20,10 @@ descriptions there are this ruleset's own account of each property, and this
 guide does not repeat them. In `add_actor` and in a statblock, a number
 property goes in `attributes` and a resource property in `resources`, with
 its current value and maximum, and `abilityIds` names the abilities the
-actor may use, each by its id (`get_ruleset` lists them): `use_ability`
-refuses it any other, so an actor that names none can use none.
+actor has, each by its id (`get_ruleset` lists them). `references` holds
+each of them in `moves`, the reference's id the ability's id: `use_ability`
+refuses an actor any ability its sheet does not hold by reference in
+`moves`, so an actor that holds none can use none.
 
 ## Conditions
 

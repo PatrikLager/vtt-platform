@@ -4150,6 +4150,14 @@
           "goblin-shortbow"
         ],
         "references": {
+          "goblin-scimitar": {
+            "entryId": "goblin-scimitar",
+            "place": "powers"
+          },
+          "goblin-shortbow": {
+            "entryId": "goblin-shortbow",
+            "place": "powers"
+          },
           "leather-armor": {
             "entryId": "leather-armor",
             "place": "worn"
@@ -4196,6 +4204,10 @@
           "goblin-scimitar"
         ],
         "references": {
+          "goblin-scimitar": {
+            "entryId": "goblin-scimitar",
+            "place": "powers"
+          },
           "leather-armor": {
             "entryId": "leather-armor",
             "place": "worn"
@@ -4254,9 +4266,29 @@
             "entryId": "crossbow",
             "place": "carried"
           },
+          "crossbow-shot": {
+            "entryId": "crossbow-shot",
+            "place": "powers"
+          },
+          "hunters-flurry": {
+            "entryId": "hunters-flurry",
+            "place": "powers"
+          },
           "longsword": {
             "entryId": "longsword",
             "place": "wielded"
+          },
+          "longsword-strike": {
+            "entryId": "longsword-strike",
+            "place": "powers"
+          },
+          "rally": {
+            "entryId": "rally",
+            "place": "powers"
+          },
+          "staggering-blow": {
+            "entryId": "staggering-blow",
+            "place": "powers"
           }
         }
       }
@@ -4365,9 +4397,9 @@
         {
           "expression": "(1d6 + @target.con)",
           "results": [
-            3
+            2
           ],
-          "total": 6
+          "total": 5
         }
       ],
       "outcomeSummary": "Rally on act-fighter"
@@ -4381,7 +4413,7 @@
     "resourceChanged": {
       "actorId": "act-fighter",
       "resource": "hp",
-      "delta": 6,
+      "delta": 5,
       "newValue": 28,
       "reason": "ability:rally:effect"
     }

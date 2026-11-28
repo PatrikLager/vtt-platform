@@ -41,6 +41,26 @@
     "crossbow": {
       "entry_id": "crossbow",
       "place": "carried"
+    },
+    "crossbow-shot": {
+      "entry_id": "crossbow-shot",
+      "place": "powers"
+    },
+    "hunters-flurry": {
+      "entry_id": "hunters-flurry",
+      "place": "powers"
+    },
+    "longsword-strike": {
+      "entry_id": "longsword-strike",
+      "place": "powers"
+    },
+    "rally": {
+      "entry_id": "rally",
+      "place": "powers"
+    },
+    "staggering-blow": {
+      "entry_id": "staggering-blow",
+      "place": "powers"
     }
   }
 }

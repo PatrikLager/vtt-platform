@@ -58,6 +58,10 @@ func qaReadMCPOpen(t *testing.T) *qaReadMCPTable {
 		{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "qa-hero", Name: "QA Hero", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 			AbilityIds: []string{"rally", "crossbow-shot"},
+			References: map[string]*vttv1.Reference{
+				"rally":         {EntryId: "rally", Place: "powers"},
+				"crossbow-shot": {EntryId: "crossbow-shot", Place: "powers"},
+			},
 		}}}},
 		{Payload: &vttv1.Envelope_ActorControlGranted{ActorControlGranted: &vttv1.ActorControlGranted{
 			ActorId: "qa-hero", ParticipantId: playerID, Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
@@ -159,7 +163,7 @@ func TestQAReadGetRulesetAsTheAgentReturnsEveryAbility(t *testing.T) {
 	}
 }
 
-// VTT-694
+// VTT-1109
 func TestQAReadGetRulesetDescriptionSaysWhichAbilitiesEachRoleReads(t *testing.T) {
 	q := qaReadMCPOpen(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

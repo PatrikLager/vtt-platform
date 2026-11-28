@@ -101,8 +101,16 @@ func (q *qaReadTable) qaReadAppend(env *vttv1.Envelope) {
 
 func (q *qaReadTable) qaReadAddActor(id string, kind vttv1.ActorKind, abilityIDs ...string) {
 	q.t.Helper()
+	refs := map[string]*vttv1.Reference{}
+	for i, ability := range abilityIDs {
+		ref := ability
+		if _, taken := refs[ref]; taken {
+			ref = fmt.Sprintf("%s-%d", ability, i)
+		}
+		refs[ref] = &vttv1.Reference{EntryId: ability, Place: "powers"}
+	}
 	q.qaReadAppend(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
-		Actor: &vttv1.Actor{ActorId: id, Name: "QA " + id, Kind: kind, AbilityIds: abilityIDs},
+		Actor: &vttv1.Actor{ActorId: id, Name: "QA " + id, Kind: kind, AbilityIds: abilityIDs, References: refs},
 	}}})
 }
 
@@ -198,7 +206,7 @@ func qaReadEveryAbility(rs *rules.Ruleset) []string {
 	return all
 }
 
-// VTT-691 VTT-118
+// VTT-1105 VTT-118
 func TestQAReadAPlayerReadsTheUnionOverTheActorsTheyControlInIdOrder(t *testing.T) {
 	q := qaReadOpen(t, qaReadLoadRuleset(t), nil)
 	q.qaReadInvite("qa-dm", identity.RoleDM)
@@ -217,7 +225,7 @@ func TestQAReadAPlayerReadsTheUnionOverTheActorsTheyControlInIdOrder(t *testing.
 	q.qaReadWantAbilities("qa-player-two", "hunters-flurry")
 }
 
-// VTT-691
+// VTT-1105
 func TestQAReadAPlayerControllingNoActorReadsNone(t *testing.T) {
 	q := qaReadOpen(t, qaReadLoadRuleset(t), nil)
 	q.qaReadInvite("qa-player", identity.RoleSpectator)
@@ -229,7 +237,7 @@ func TestQAReadAPlayerControllingNoActorReadsNone(t *testing.T) {
 	q.qaReadWantAbilities("qa-busy", "crossbow-shot", "rally")
 }
 
-// VTT-691
+// VTT-1105
 func TestQAReadSharedControlGivesEachControllerTheSharedSheet(t *testing.T) {
 	q := qaReadOpen(t, qaReadLoadRuleset(t), nil)
 	q.qaReadInvite("qa-first", identity.RoleSpectator)
@@ -246,7 +254,7 @@ func TestQAReadSharedControlGivesEachControllerTheSharedSheet(t *testing.T) {
 	q.qaReadWantAbilities("qa-second", "rally")
 }
 
-// VTT-691
+// VTT-1105
 func TestQAReadAGrantAndARevocationReachTheNextReadOnTheSameConnection(t *testing.T) {
 	q := qaReadOpen(t, qaReadLoadRuleset(t), nil)
 	q.qaReadInvite("qa-player", identity.RoleSpectator)
@@ -266,7 +274,7 @@ func TestQAReadAGrantAndARevocationReachTheNextReadOnTheSameConnection(t *testin
 	}
 }
 
-// VTT-691
+// VTT-1105
 func TestQAReadASheetAbilityTheRulesetDoesNotHoldIsNotInvented(t *testing.T) {
 	rs := qaReadLoadRuleset(t)
 	q := qaReadOpen(t, rs, nil)
@@ -289,7 +297,7 @@ func TestQAReadAnAbilityNamedTwiceIsReadOnce(t *testing.T) {
 	q.qaReadWantAbilities("qa-player", "crossbow-shot", "rally")
 }
 
-// VTT-691
+// VTT-1105
 func TestQAReadAPlayersAbilityIsTheSameEntryTheDMReads(t *testing.T) {
 	q := qaReadOpen(t, qaReadLoadRuleset(t), nil)
 	q.qaReadInvite("qa-player", identity.RoleSpectator)

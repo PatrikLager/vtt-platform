@@ -334,7 +334,7 @@ func TestAPromotionToAnyRoleButSpectatorIsRefusedAndAppendsNothing(t *testing.T)
 	msWantRoles(t, "VTT-899", tb.qaPRTable, tb.dmWho, tb.lera, "player")
 }
 
-// VTT-691
+// VTT-1105
 func TestASpectatorGrantedAPartyMemberReadsItsAbilities(t *testing.T) {
 	q := qaReadOpen(t, qaReadLoadRuleset(t), nil)
 	q.qaReadInvite("qa-robin", identity.RoleSpectator)

@@ -151,6 +151,7 @@ func setUpTavernBrawlActorsViaMCP(t *testing.T, cs *mcpsdk.ClientSession) {
 			"kind":       "ACTOR_KIND_PARTY_MEMBER",
 			"attributes": map[string]any{"brawn": 3, "grit": 1},
 			"abilityIds": []any{"fists"},
+			"references": map[string]any{"fists": map[string]any{"entryId": "fists", "place": "moves"}},
 		}}},
 		{"add_actor", map[string]any{"actor": map[string]any{
 			"actorId": "patron", "name": "Patron",
@@ -170,7 +171,7 @@ func setUpTavernBrawlActorsViaMCP(t *testing.T, cs *mcpsdk.ClientSession) {
 	}
 }
 
-// VTT-690
+// VTT-1103
 func TestMCPUseAbilityTheCastersSheetDoesNotNameIsAToolError(t *testing.T) {
 	rulesetDir, err := resolveRulesetDir("tavern-brawl")
 	if err != nil {
