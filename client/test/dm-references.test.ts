@@ -353,3 +353,19 @@ test("each reference's row shows its id, so two copies of one entry in one place
   expect(c.asked).toEqual(["Remove r-2: Echo Blade in Mike Rack from Lera? Its id and state go with it."]);
   expect(c.sent[0]!.command.value).toMatchObject({ actorId: "cat-twins", referenceId: "r-2" });
 });
+
+// VTT-1057
+test("an addition's boxes and a change's state box say what belongs in them and carry their classes, and Change reads Change", () => {
+  const c = console_(stateWith({ "cat-boxes": { name: "Lera", references: { "r-b": CARRIED["r-b"]! } } }));
+  const a = c.adder("cat-boxes");
+  const ch = c.changer("cat-boxes", "r-b");
+  expect([a.id!.placeholder, a.id!.className, a.state!.placeholder, a.state!.className,
+    ch.state!.placeholder, ch.state!.className, ch.change!.textContent])
+    .toEqual(["reference id", "reference-id", "state", "reference-state", "state", "reference-state", "Change"]);
+});
+
+// VTT-1058
+test("a reference's line offers its removal as Remove", () => {
+  const c = console_(stateWith({ "cat-remove-label": { name: "Lera", references: { "r-b": CARRIED["r-b"]! } } }));
+  expect(c.changer("cat-remove-label", "r-b").remove!.textContent).toBe("Remove");
+});

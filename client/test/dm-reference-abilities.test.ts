@@ -490,3 +490,18 @@ test("an addition missing a choice asks for an ability in a place that holds abi
     expect([actor, c.sent.length, c.notices]).toEqual([actor, 0, [`a reference needs an id, ${word} and a place`]]);
   }
 });
+
+// VTT-1139
+test("choosing no ability after a limited one hides the value fields, and the row draws again with none chosen", () => {
+  const st = stateWith({ "cab-blank": { name: "Lera" } });
+  const c = console_(st);
+  const a = c.adder("cab-blank");
+  c.choose("cab-blank", "november", "juliet");
+  expect(c.fields("cab-blank")).toEqual(["Romeo Reserve now", "Romeo Reserve max"]);
+  c.set(a.current!, "5");
+  c.set(a.entry!, "");
+  expect(c.fields("cab-blank")).toEqual([null, null]);
+  document.body.innerHTML = "";
+  const again = console_(st).adder("cab-blank");
+  expect([again.place!.value, again.entry!.value, visible(again.current), visible(again.max)]).toEqual(["november", "", false, false]);
+});

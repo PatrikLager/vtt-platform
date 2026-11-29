@@ -175,6 +175,21 @@ client/src/fold.ts  ConditionalExpression  offset=5  span=9  nth=1  copies=1  fa
     code: if (!sc.Tiles) sc.Tiles = emptyMap<Tile>();
     `if (!sc.Tiles) sc.Tiles = emptyMap<Tile>();` -> `if (false)` in the sceneSeen arm. `sc` can only be a Scene fold.ts's sceneCreated arm built, and that arm sets `Tiles: tiles`; with the condition pinned false the assignment that never happened still never happens, and the tile loop below writes into the same object either way. SAME VERDICT, DIFFERENT PREMISE, AND THE OLD PREMISE WAS FALSE (2026-08-25). This entry used to argue from "111 is the only writer to st.Scenes" alone, and that inference does not hold: a LOOKUP needs no writer. st.Scenes was an object literal, so `st.Scenes["hasOwnProperty"]` returned Object.prototype.hasOwnProperty — truthy, and a Scene in nothing but the type system — and this guard WAS reached, with `sc.Tiles` undefined. Measured against HEAD 9d9d9df by hand-applying the mutant: a sceneSeen naming that scene folds cleanly unmutated and throws `TypeError: undefined is not an object (evaluating 'sc.Tiles[key] = ...')` with the mutant applied. So this entry was excusing a KILLABLE mutant, which this file's header calls worse than an unadjudicated survivor. st.Scenes is a prototype-less dictionary now (state.ts's emptyMap), which is the half of the premise that was missing: a lookup can return only what a writer put there. The route is closed by a test rather than by argument — "sceneSeen for a scene that never arrived is refused, even when its id names a prototype member" (client/test/fold-rejections.test.ts) folds exactly that log and requires the FoldError. Re-verified after the fix by hand-applying the mutant again: 684 pass, 0 fail.
 
+# The full run on 86619cb found the three entries below, on byUTF8, which
+# orders a dump's map keys as Go orders their UTF-8 (VTT-1028).
+
+client/src/fold.ts  ConditionalExpression  offset=33  span=12  nth=1  copies=1  true
+    code: for (let i = 0; i < a.length && i < b.length;) {
+    byUTF8's bound on b, `i < b.length` -> `true`. The two differ only once `i` reaches `b.length` while `i < a.length`, which is when b is a proper prefix of a: there the original leaves the loop and returns `a.length - b.length`, a positive number, and the mutant reads `b.codePointAt(i)` as undefined, finds `x !== y`, and returns 1, because `x < undefined` is false. Every other pair returns the same number under both, and `x` is never undefined, since `i < a.length` still guards it. byUTF8 is private to fold.ts and its one caller is sortedMap's `Object.keys(m).sort(byUTF8)` (`git grep -n byUTF8 -- client/src` finds the definition and that call), and Array.prototype.sort reads a comparator's result only by its sign, so every key list sorts the same and every dump foldToDumpJSON writes is the same text. WHOEVER CALLS byUTF8 ANYWHERE BUT A SORT, OR READS ITS RESULT BEYOND ITS SIGN, RE-JUDGES THIS ENTRY AND THE NEXT: no gate asks.
+
+client/src/fold.ts  EqualityOperator  offset=33  span=12  nth=1  copies=1  i <= b.length
+    code: for (let i = 0; i < a.length && i < b.length;) {
+    byUTF8's bound on b, `i < b.length` -> `i <= b.length`. The loop runs one step further exactly when `i` equals `b.length` while `i < a.length`, which is the entry above's case, b a proper prefix of a: that step reads `b.codePointAt(i)` as undefined and returns 1 where the original returns `a.length - b.length`, positive too. On every other pair the bound is not what stops the loop and the two return the same number. Sorting, its one use, reads only the sign, as the entry above says, so every dump is the same text (VTT-1028).
+
+client/src/fold.ts  EqualityOperator  offset=21  span=5  nth=1  copies=1  x <= y
+    code: if (x !== y) return x < y ? -1 : 1;
+    byUTF8's choice of sign, `x < y` -> `x <= y`. The comparison runs only under `x !== y`, and `x` and `y` are both numbers there, two code points read at an index under both strings' lengths, so they are never equal and `<` and `<=` agree on every pair that reaches it. Equivalent by the guard alone, whatever byUTF8's caller does with the result.
+
 # --- client/src/view/dm.ts --------------------------------------------------
 #
 # 166 survivors -> 0 here by writing the messages, the payloads and the field
@@ -216,9 +231,10 @@ client/src/fold.ts  ConditionalExpression  offset=5  span=9  nth=1  copies=1  fa
 # String.prototype distinguisher, the source text because a test reading it
 # would pin a private key's spelling rather than any behaviour. The owner
 # ruled the eight equivalent on 2026-10-30, rather than refactoring the keys
-# so that a test could observe them. WHOEVER EDITS `sending` OR `unanswered`
-# RE-JUDGES ALL EIGHT BY HAND: their premise is there, not on the lines that
-# key them, and no gate asks (SPEC-020).
+# so that a test could observe them, and the ruling covers every key of this
+# shape, Delete note's below included. WHOEVER EDITS `sending` OR `unanswered`
+# RE-JUDGES BY HAND EVERY ENTRY BELOW ON A `sending` KEY: their premise is
+# there, not on the lines that key them, and no gate asks (SPEC-020).
 
 client/src/view/dm.ts  StringLiteral  offset=24  span=15  nth=1  copies=1  ""
     code: const say = sending(d, "add-narration", () => {
@@ -252,6 +268,14 @@ client/src/view/dm.ts  StringLiteral  offset=27  span=13  nth=1  copies=1  ""
     code: button("Save", sending(d, "upsert-note", () => {
     Save note. `sending` uses this key only as the member `unanswered.has`, `.add` and `.delete` name, and `unanswered` is private to dm.ts, never iterated and never sized. `""` is no other call's key: the other literal keys are non-empty and differ from each other, and every template key opens with a non-empty prefix. So Save note still holds back itself (VTT-523) and no other control (VTT-541), as under the original. What the eight share, and the reflective distinguishers, are in the block at the head of this section's entries.
 
+# The full run on 86619cb found the entry below, the same mutation on Delete
+# note's key, a control the console gained after 526885b. The block at the head
+# of this section's entries holds for it as for the eight.
+
+client/src/view/dm.ts  StringLiteral  offset=29  span=13  nth=1  copies=1  ""
+    code: button("Delete", sending(d, "delete-note", () => {
+    Delete note. `sending` uses this key only as the member `unanswered.has`, `.add` and `.delete` name, and `unanswered` is private to dm.ts, never iterated and never sized. `""` is no other call's key: the other literal keys are non-empty and differ from each other, and every template key opens with a non-empty prefix. So Delete note still holds back itself (VTT-960) and no other control (VTT-541), as under the original; applied by hand, it leaves `bun test client/test contract` passing whole. The button's label, "Delete", is not this mutant, and its own mutant is killed: the Delete note tests in client/test/dm-view.test.ts press the button found by that label. What the keys share, and the reflective distinguishers, are in the block at the head of this section's entries.
+
 # The full run of 2026-11-16 on 09c55a9 found the entry below, on the namer
 # the DM console builds. The run's other survivors there stood on the value
 # fields a give showed, which have left the console.
@@ -259,6 +283,23 @@ client/src/view/dm.ts  StringLiteral  offset=27  span=13  nth=1  copies=1  ""
 client/src/view/dm.ts  BooleanLiteral  offset=31  span=4  nth=1  copies=1  false
     code: const names = namer(d.st, [], true, d.abilities, d.properties, d.conditions, d.catalogue, d.places);
     The namer the console builds to name a condition on a removal button, an entry, an ability and a place in the Catalogue group, and the resource an addition's value fields and refusals name, its `dm` argument `true` -> `false`. The console reads nothing of the namer but `condition`, `entry`, `ability`, `place` and `resource` (`git grep -n 'names\.' client/src/view/dm.ts` finds those five), and each reads its own list alone, `conditions`, `catalogue`, `abilities`, `places` and `properties`: `dm` reaches only the namer's token and actor names and its `dm` member, and the console reads none of them. Built with either value, the namer runs the same lookups over State.Tokens and over the log, which is `[]` here, and neither throws. So every removal button names the condition, every Catalogue label, choice and question names the entry or the ability and the place, and every value field and refusal of an addition names the resource, as under the original (VTT-864, VTT-1057, VTT-1058, VTT-1139, VTT-1140, VTT-1157, VTT-1158, VTT-1159, VTT-1161). WHOEVER MAKES namer's `condition`, `entry`, `ability`, `place` OR `resource` DEPEND ON `dm`, DIRECTLY OR THROUGH ANYTHING THE NAMER BUILDS FROM IT, OR MAKES THE CONSOLE READ ANOTHER MEMBER OF ITS NAMER, RE-JUDGES THIS ENTRY: its premise is in client/src/view/naming.ts, and no gate asks.
+
+# The full run on 86619cb found the entries below, on the drafts that Delete
+# note, a Remove condition button and a reference's Remove clear once
+# answered, each sending from no box of its own. The run counted the last as
+# timed out; applied by hand, it leaves `bun test client/test contract` green.
+
+client/src/view/dm.ts  ArrayDeclaration  offset=44  span=2  nth=1  copies=1  ["Stryker was here"]
+    code: return { command: deleteNote(key), clears: [] };
+    The draft fields an accepted Delete note empties, `[]` -> `["Stryker was here"]`. `sending` hands the list to clearDraft, whose only act is `delete draft[f]`, and `draft` is private to dm.ts. No control keys a draft "Stryker was here": every key the console reads or writes is a lower-case word followed by a hyphen and more, the literal keys (`say-as`, `actor-json`, `note-visibility` and the rest) as much as the built ones (`describe-name:`, `add-reference-current:`, `change-reference-place:`, `grant-`, `grant-kind-` and the like, each followed by an id), and the mutant's key opens with a capital and holds spaces. So the delete finds no own key of that spelling and removes nothing, and every box and choice the console draws holds what it held under the original, `note-key` included (VTT-533, VTT-1074). A spy on the delete, or a Proxy around `draft`, sees the extra key; neither is an input to the console. WHOEVER ADDS OR RENAMES A DRAFT KEY IN dm.ts RE-JUDGES EVERY ENTRY OF THIS BLOCK, ON A `clears` LIST: their premise is the spelling of every key, and no gate asks.
+
+client/src/view/dm.ts  ArrayDeclaration  offset=57  span=2  nth=1  copies=1  ["Stryker was here"]
+    code: return { command: removeCondition(actor, c.ID), clears: [] };
+    The draft fields an accepted removal of a condition empties, `[]` -> `["Stryker was here"]`. The same premise as the entry above: clearDraft only deletes `draft["Stryker was here"]`, which no control keys, so every box and choice of every form holds what it held under the original (VTT-1074).
+
+client/src/view/dm.ts  ArrayDeclaration  offset=59  span=2  nth=1  copies=1  ["Stryker was here"]
+    code: return { command: removeReference(a.actorId, id), clears: [] };
+    The draft fields an accepted removal of a reference empties, `[]` -> `["Stryker was here"]`. The same premise as Delete note's entry above: clearDraft only deletes `draft["Stryker was here"]`, which no control keys, so every box and choice of every form, the removed reference's own change boxes and the addition's included, holds what it held under the original (VTT-1058, VTT-1074).
 
 # --- client/src/player.ts ----------------------------------------------------
 #
@@ -396,6 +437,12 @@ client/src/player.ts  MethodExpression  offset=46  span=12  nth=1  copies=1  tex
     code: return { kind: "whisper", name: name!, text: text!.trim() };
     `.trim()` dropped. The text is a suffix of the trimmed `t`, after a greedy `\s*`, so it has no whitespace at either end to strip.
 
+# The full run on 86619cb found the entry below, on the default page's places.
+
+client/src/player.ts  ArrayDeclaration  offset=29  span=2  nth=1  copies=1  ["Stryker was here"]
+    code: const declared = (places ?? []).map((p) => p.key).filter((key) => holding.has(key));
+    The default page's declared places when the window has none, `places ?? []` -> `places ?? ["Stryker was here"]`. The fallback is read only when `places` is undefined. Its one element is a string, and `.key` on a string is undefined, so the mapped list is `[undefined]`, and the filter keeps an element only when `holding.has` it. `holding` holds the places of the actor's references, each `actor.references[id]!.place`, a string: the fold writes a reference's place in three arms and nowhere else, the actorAdded arm (copyActor), the referenceAdded arm and the referenceChanged arm, each from the decoded contract's string field, `Reference.place` or `ReferenceChanged.place`, which protobuf-es never leaves undefined. So `declared` is `[]` under both, `undeclared` is the same list, and the page draws the same sections in the same order (VTT-1124). Only a state the fold cannot build, a reference whose place is undefined, tells them apart, and by the owner's rule of 2026-11-17 equivalent means no observation in a DOM a window can draw. WHOEVER READS AN ELEMENT OF THIS LIST BUT ITS `key`, OR LETS A REFERENCE'S PLACE BE UNDEFINED, RE-JUDGES THIS ENTRY.
+
 # --- client/src/view/player.ts -----------------------------------------------
 #
 # NOT client/src/player.ts above -- a different file, the view module for the
@@ -432,6 +479,12 @@ client/src/player.ts  MethodExpression  offset=46  span=12  nth=1  copies=1  tex
 client/src/view/player.ts  StringLiteral  offset=85  span=2  nth=1  copies=1  "Stryker was here!"
     code: return ui.selectedActorId || (controlledActors(st, me.participantId)[0]?.actorId ?? "");
     actingActor's fallback. In a folded state it is reached only when no actor is selected and controlledActors finds none, and then no reader tells "" from any other string. moveCommandFor returns null before it calls actingActor when controlledActors finds none. renderPlayerPanel hands it to doorButtonsFor, whose doorDirection refuses every role but a player, and for a player needs a token naming that actor whose actor in st.Actors lists the participant among its controllers. A window's state is the fold's: its actor map has no prototype (emptyMap) and holds each actor under its own actorId, and the fold refuses an actor with an empty id, a token for an actor it does not hold, a grant naming no participant and an actor added with controllers, so any actor doorDirection could accept is one controlledActors returns. Only a state the fold cannot build tells the two apart: an Actors prototype answering an id, a controller set holding "" for a participant id of "", an actor stored without its actorId. No window holds one, so no DOM does, and the mutant is equivalent by the owner's rule of 2026-11-17 that equivalent means no observation at all in the DOM, which the 2026-08-30 kill above predates. Do not kill it with such a state.
+
+# The full run on 86619cb found the entry below, on an offered button's title.
+
+client/src/view/player.ts  OptionalChaining  offset=72  span=21  nth=1  copies=1  layout.freeUsageName
+    code: b.title = buttonTitle(ab.description, costTitle(ab, actor, names, can, layout?.freeUsageName));
+    The free-usage name an offered button's title reads, `layout?.freeUsageName` -> `layout.freeUsageName`. The two differ only while `layout` is undefined, where the mutant throws. renderPlayerPanel's type allows no layout, but this line is reached only through `button`, which drawSection calls once for each offer of a section of abilities, and those offers are sheetFor's `offersFor(abilities, actor, places, catalogue)` with `places` the panel's `layout?.places`: with no layout `places` is undefined, `holdsAbilities` answers false for every reference, so no ability is offered (VTT-1120) and no button's title is computed. A probe that renders an actor holding an ability by reference in a place that holds abilities draws no titled button with no layout and one with the place in the layout. With a layout, `layout.` and `layout?.` read the same member. app.ts always hands the panel a layout, `{}` before the first ruleset answer. WHOEVER MAKES THE PANEL OFFER AN ABILITY WITH NO LAYOUT, OR CALLS `button` FROM ANOTHER PATH, RE-JUDGES THIS ENTRY.
 
 # --- client/src/view/spectator.ts --------------------------------------------
 #
