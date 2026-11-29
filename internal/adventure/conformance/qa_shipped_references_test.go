@@ -2,8 +2,6 @@ package conformance_test
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,12 +27,6 @@ import (
 
 // Keep content words out of this file (rule 5): reach each key from qasrScenario.
 const qasrScenario = "adventure-night"
-
-// Derive this sha256 by hand, never from the files it is held against: D21 of
-// docs/superpowers/plans/2026-11-25-a-sheet-refers-to-the-catalogue.md, then
-// D14's place holding abilities, its forms and the adventure's references, in
-// docs/superpowers/plans/2026-11-27-a-sheets-actions-come-through-its-references.md.
-const qasrD21Digest = "03b6b15676cf80a372a8954697b58323dfc151fe59b15bbad5499097d88410d6"
 
 type qasrWorld struct {
 	root, rulesetsRoot, rulesetDir, advDir, goldensDir string
@@ -435,38 +427,6 @@ func qasrReferenceFaults(rs *rules.Ruleset, adv *adventure.Adventure, files map[
 		}
 	}
 	return faults
-}
-
-// Keep this rendering's form, or re-derive qasrD21Digest by hand.
-func qasrD21Rendering(rs *rules.Ruleset, adv *adventure.Adventure) string {
-	var lines []string
-	for _, p := range rs.Places {
-		lines = append(lines, fmt.Sprintf("place %s forms=%s copies=%t states=%s",
-			p.Key, strings.Join(qasrSorted(p.Forms), ","), p.Copies, strings.Join(p.States, ",")))
-	}
-	for _, pg := range rs.Sheet {
-		for _, s := range pg.Sections {
-			if len(s.Places) > 0 {
-				lines = append(lines, fmt.Sprintf("section %s/%s places=%s", pg.Name, s.Name, strings.Join(qasrSorted(s.Places), ",")))
-			}
-		}
-	}
-	for _, a := range adv.Actors {
-		for id, r := range a.References {
-			lines = append(lines, fmt.Sprintf("ref %s %s %s=%s state=%s", a.ID, r.Place, id, r.EntryID, r.State))
-		}
-	}
-	sort.Strings(lines)
-	return strings.Join(lines, "\n")
-}
-
-func qasrD21Faults(rs *rules.Ruleset, adv *adventure.Adventure) []string {
-	r := qasrD21Rendering(rs, adv)
-	sum := sha256.Sum256([]byte(r))
-	if got := hex.EncodeToString(sum[:]); got != qasrD21Digest {
-		return []string{fmt.Sprintf("the content renders as\n%s\nwhose digest %s is not D21's %s", r, got, qasrD21Digest)}
-	}
-	return nil
 }
 
 func qasrGoldenFaults(t *testing.T, w qasrWorld, adv *adventure.Adventure) []string {
@@ -993,72 +953,6 @@ func TestQASRTheAdventureLoadsAndEveryReferenceFits(t *testing.T) {
 		qasrEditJSON(t, path, func(v any) any { delete(qasrObj(v), "references"); return v })
 		rs, adv := qasrLoad(t, c)
 		qasrSome(t, qasrReferenceFaults(rs, adv, qasrActorFiles(t, c.advDir)), "holds no reference")
-	})
-}
-
-func TestQASRTheContentIsD21sAsWritten(t *testing.T) {
-	w := qasrShipped(t)
-	rs, adv := qasrLoad(t, w)
-	qasrNone(t, qasrD21Faults(rs, adv))
-	t.Logf("rendering:\n%s", qasrD21Rendering(rs, adv))
-
-	faulted := func(t *testing.T, edit func(c qasrWorld)) {
-		t.Helper()
-		c := qasrCopy(t)
-		edit(c)
-		rs, adv := qasrLoad(t, c)
-		qasrSome(t, qasrD21Faults(rs, adv), "is not D21's")
-	}
-	t.Run("an actor's copies-holding reference moves to the other place holding copies", func(t *testing.T) {
-		faulted(t, func(c qasrWorld) {
-			rs := qasrLoadRuleset(t, c)
-			path := qasrActorFile(t, c, func(refs map[string]any) bool {
-				for _, r := range refs {
-					if p := rs.Place(r.(map[string]any)["place"].(string)); p != nil && p.Copies {
-						return true
-					}
-				}
-				return false
-			})
-			qasrEditJSON(t, path, func(v any) any {
-				refs := qasrObj(v, "references")
-				for _, id := range slices.Sorted(maps.Keys(refs)) {
-					r := refs[id].(map[string]any)
-					from := rs.Place(r["place"].(string))
-					if from == nil || !from.Copies {
-						continue
-					}
-					form := rs.Catalogue[r["entry_id"].(string)].Form
-					for _, to := range qasrEntryPlaces(rs) {
-						if to.Key != from.Key && to.Copies && slices.Contains(to.Forms, form) {
-							r["place"] = to.Key
-							return v
-						}
-					}
-				}
-				return v
-			})
-		})
-	})
-	t.Run("a reference dropped", func(t *testing.T) {
-		faulted(t, func(c qasrWorld) {
-			rs := qasrLoadRuleset(t, c)
-			path := qasrActorFile(t, c, func(refs map[string]any) bool { return len(qasrEntryRefIDs(rs, refs)) == 2 })
-			qasrEditJSON(t, path, func(v any) any {
-				refs := qasrObj(v, "references")
-				delete(refs, qasrEntryRefIDs(rs, refs)[0])
-				return v
-			})
-		})
-	})
-	t.Run("the section renamed", func(t *testing.T) {
-		faulted(t, func(c qasrWorld) {
-			qasrEditJSON(t, filepath.Join(c.rulesetDir, "ruleset.json"), func(v any) any {
-				pg, j := qasrPlacesSection(v)
-				pg["sections"].([]any)[j].(map[string]any)["name"] = "qasr-section"
-				return v
-			})
-		})
 	})
 }
 

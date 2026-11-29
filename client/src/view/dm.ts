@@ -602,7 +602,12 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
         [["", "choose a place"], ...placeKeys.map(placeChoice)]);
       const entry = choiceSelect("add-reference-entry", entryField, entryChoices(place.value));
       const state = input("state", stateField, "reference-state");
-      const values = [input("", currentField, "reference-resource"), input("", maxField, "reference-resource")] as const;
+      const values = [input("", currentField), input("", maxField)] as const;
+      const labels = values.map((f) => {
+        const l = el("label", "reference-resource");
+        l.append(el("span"), f);
+        return l;
+      });
       // VTT-1139 VTT-1159
       const lacking = (): string | undefined => {
         const usage = holdsAbilities(places, place.value) ? d.abilities.find((ab) => ab.id === entry.value)?.usage : undefined;
@@ -611,9 +616,9 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
       };
       const follow = () => {
         const asked = lacking();
-        values.forEach((f, i) => {
-          f.hidden = asked === undefined;
-          f.placeholder = asked === undefined ? "" : `${names.resource(asked)} ${i === 0 ? "now" : "max"}`;
+        labels.forEach((l, i) => {
+          l.hidden = asked === undefined;
+          l.firstChild!.textContent = asked === undefined ? "" : `${names.resource(asked)} ${i === 0 ? "now" : "max"}`;
         });
       };
       follow();
@@ -622,7 +627,7 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
         follow();
       });
       entry.addEventListener("change", follow);
-      row.append(refId, entry, place, state, ...values, button("Add", sending(d, `add-reference:${a.actorId}`, () => {
+      row.append(refId, place, entry, state, ...labels, button("Add", sending(d, `add-reference:${a.actorId}`, () => {
         const id = refId.value.trim();
         if (id === "" || entry.value === "" || place.value === "") {
           const chosen = holdsAbilities(places, place.value) ? "an ability" : "an entry";

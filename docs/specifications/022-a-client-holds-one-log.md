@@ -227,9 +227,12 @@ removal, by `client/test/dm-reference-abilities.test.ts` and
 sends the value of the resource a chosen ability spends that the sheet does
 not hold, by `client/test/dm-reference-abilities.test.ts`,
 `client/test/qa-console-ability.test.ts` and `client/test/commands.test.ts`
-(VTT-1139, VTT-1157 to VTT-1161); that the Events panel words a
-reference added, removed and changed, naming its entry and its place as of
-its event, by `client/test/events-panel-references.test.ts`,
+(VTT-1139, VTT-1157 to VTT-1161), and draws an actor's addition row with the
+place before the entry or ability and each value field labelled by its
+resource, by `client/test/dm-reference-abilities.test.ts` and
+`client/test/qa-console-row.test.ts` (VTT-1159, VTT-1165); that the Events
+panel words a reference added, removed and changed, naming its entry and its
+place as of its event, by `client/test/events-panel-references.test.ts`,
 `client/test/app.test.ts` and
 `client/test/qa-reference-events-panel.test.ts` (VTT-1030); that the DM
 console adds, changes and removes a sheet's references, asking before a
@@ -1270,54 +1273,56 @@ chosen; a state box showing the reference's state until another is typed;
 Change (`data-action` `change-reference`), which sends `changeReference` of
 the place chosen and the state trimmed, whole; and Remove (`data-action`
 `remove-reference`). While an addition is offered, the row then holds, in
-this order, a reference id box; a select of what the chosen place holds;
-a select of the window's places after a first option of no value labelled
-"choose a place"; a state box; a current box and a max box; and Add
-(`data-action` `add-reference`). The select of what the place holds offers,
-for a place the window's places mark as holding abilities, every ability
-of the window's list, in the list's order, one the sheet holds included,
-each labelled as the namer names an ability, after a first option of no
-value labelled "choose an ability" (VTT-1140), and for any other place, or
-none chosen, the window's entries, in the catalogue's order, each labelled
-as the namer names it, after one labelled "choose an entry"; a change of
-the place fills it again. The current box and the max box are shown
-exactly while the chosen place holds abilities and the chosen ability's
-`usage` spends a resource the actor's sheet, as the fold holds it, does
-not hold, and hidden otherwise; they follow each change of the place and
-of the choice without a repaint, and each takes as its placeholder the
-resource as `Namer.resource` names it, then " now" or " max" (VTT-1139,
-VTT-1159). Add with the trimmed id empty, or nothing chosen in either
-select, tells "a reference needs an id, an entry and a place", "an
-ability" in place of "an entry" while the chosen place holds abilities,
-through `DMDeps.notify` and sends nothing. With the value boxes shown, Add
-then reads each trimmed, an integer being an optional sign and digits that
-a 32-bit signed field can hold: a current that is not one, an empty one
-included, tells "Give <resource> a current value that is a whole number
-from -2147483648 to 2147483647.", and then a max that is neither empty nor
-one "Give <resource> a max that is a whole number from -2147483648 to
-2147483647, or leave it empty for none.", each sending nothing (VTT-1157,
-VTT-1158, VTT-1161). Otherwise Add sends `addReference` of the trimmed id,
-the entry or the ability chosen, the place, the trimmed state, an empty one
-included, and, with the value boxes shown, that resource under `resources`
-at the current and the max, an empty max as 0, none (VTT-1057, VTT-1139);
-with them hidden it sends no resources, whatever was typed for an earlier
-choice (VTT-1160); `addReference` in `client/src/commands.ts` takes the
-resources, none when it is handed none. What each of a row's boxes and
-selects holds is kept in `draft` under a key naming its field and the
-actor's id, and for a reference's line that reference's id too, and each
-box carries that key as its `data-field`. Remove asks first, through
-`DMDeps.confirm` and inside the press `sending` runs: "Remove <id>: <entry>
-in <place> from <actor>? Its id and state go with it.", named as the row
-names them, a reference to an ability by its ability; a no sends nothing,
-and a yes sends one
-`removeReference` naming the actor and the reference, and clears nothing
-(VTT-1058, VTT-1140). `app.ts` hands `DMDeps.catalogue` and `DMDeps.places`
-the catalogue and the places of the newest `/api/ruleset` read's answer,
-`DMDeps.abilities` its abilities, every ability the served ruleset holds
-for the DM and the agent (SPEC-012), and `DMDeps.properties` its
-properties, so with no ruleset served the group offers no ability. Whether
-the server accepts any of these, and what an addition's resources and a
-removal of a reference to an ability append, is SPEC-013's and SPEC-028's.
+this order, a reference id box; a select of the window's places after a
+first option of no value labelled "choose a place"; a select of what the
+chosen place holds; a state box; a current box and a max box, each inside a
+`label` (`reference-resource`) whose text, before the box, names what the
+box asks for; and Add (`data-action` `add-reference`) (VTT-1165). The select
+of what the place holds offers, for a place the window's places mark as
+holding abilities, every ability of the window's list, in the list's order,
+one the sheet holds included, each labelled as the namer names an ability,
+after a first option of no value labelled "choose an ability" (VTT-1140),
+and for any other place, or none chosen, the window's entries, in the
+catalogue's order, each labelled as the namer names it, after one labelled
+"choose an entry"; a change of the place fills it again. The current box and
+the max box are shown exactly while the chosen place holds abilities and the
+chosen ability's `usage` spends a resource the actor's sheet, as the fold
+holds it, does not hold, and hidden otherwise, each with its label; they
+follow each change of the place and of the choice without a repaint. Each
+label reads the resource as `Namer.resource` names it, then " now" or
+" max", and stays shown beside its box whatever is typed in it; neither box
+has a placeholder (VTT-1139, VTT-1159). Add with the trimmed id empty, or
+nothing chosen in either select, tells "a reference needs an id, an entry
+and a place", "an ability" in place of "an entry" while the chosen place
+holds abilities, through `DMDeps.notify` and sends nothing. With the value
+boxes shown, Add then reads each trimmed, an integer being an optional sign
+and digits that a 32-bit signed field can hold: a current that is not one,
+an empty one included, tells "Give <resource> a current value that is a
+whole number from -2147483648 to 2147483647.", and then a max that is
+neither empty nor one "Give <resource> a max that is a whole number from
+-2147483648 to 2147483647, or leave it empty for none.", each sending
+nothing (VTT-1157, VTT-1158, VTT-1161). Otherwise Add sends `addReference`
+of the trimmed id, the entry or the ability chosen, the place, the trimmed
+state, an empty one included, and, with the value boxes shown, that resource
+under `resources` at the current and the max, an empty max as 0, none
+(VTT-1057, VTT-1139); with them hidden it sends no resources, whatever was
+typed for an earlier choice (VTT-1160); `addReference` in
+`client/src/commands.ts` takes the resources, none when it is handed none.
+What each of a row's boxes and selects holds is kept in `draft` under a key
+naming its field and the actor's id, and for a reference's line that
+reference's id too, and each box carries that key as its `data-field`.
+Remove asks first, through `DMDeps.confirm` and inside the press `sending`
+runs: "Remove <id>: <entry> in <place> from <actor>? Its id and state go
+with it.", named as the row names them, a reference to an ability by its
+ability; a no sends nothing, and a yes sends one `removeReference` naming
+the actor and the reference, and clears nothing (VTT-1058, VTT-1140).
+`app.ts` hands `DMDeps.catalogue` and `DMDeps.places` the catalogue and the
+places of the newest `/api/ruleset` read's answer, `DMDeps.abilities` its
+abilities, every ability the served ruleset holds for the DM and the agent
+(SPEC-012), and `DMDeps.properties` its properties, so with no ruleset
+served the group offers no ability. Whether the server accepts any of these,
+and what an addition's resources and a removal of a reference to an ability
+append, is SPEC-013's and SPEC-028's.
 
 **The console's conditions.** `renderDMConsole` draws a "Remove condition"
 group whenever an actor of the world holds a condition: one button per
@@ -1662,4 +1667,4 @@ VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
 VTT-1026, VTT-1028, VTT-1030, VTT-1055, VTT-1057, VTT-1058, VTT-1074,
 VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1123, VTT-1124, VTT-1125,
 VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
-VTT-1161, VTT-1162.
+VTT-1161, VTT-1162, VTT-1165.

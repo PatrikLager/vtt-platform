@@ -109,13 +109,18 @@ function console_(st: State, o: Opts = {}) {
       set(adder(actorId).place!, place);
       set(adder(actorId).entry!, entry);
     },
-    /** Each value field's placeholder while shown, else null. */
+    /** The text of each value field's label while the field is shown, else null. */
     fields: (actorId: string) => [adder(actorId).current, adder(actorId).max].map((f) =>
-      f !== null && !f.hidden ? f.placeholder : null),
+      (visible(f) ? f!.closest("label")?.textContent ?? "" : null)),
     labels: (actorId: string) => Array.from(row(actorId)?.querySelectorAll(".reference-label") ?? [], (l) => l.textContent),
     remove: (actorId: string, referenceId: string) => row(actorId)!
       .querySelector<HTMLButtonElement>(`.reference-row[data-reference="${referenceId}"] [data-action="remove-reference"]`)!.click(),
   };
+}
+
+function visible(e: Element | null): boolean {
+  for (let n = e; n !== null; n = n.parentElement) if ((n as HTMLElement).hidden) return false;
+  return e !== null;
 }
 
 const options = (s: HTMLSelectElement | null) => Array.from(s?.options ?? [], (o) => [o.value, o.textContent]);
@@ -225,16 +230,45 @@ test("an ability that spends a resource the sheet lacks shows a current and a ma
   }
   c.set(c.adder("cab-show").place!, "november");
   expect([c.adder("cab-show").entry!.value, c.fields("cab-show")]).toEqual(["", [null, null]]);
-  expect([c.adder("cab-show").current!.placeholder, c.adder("cab-show").max!.placeholder]).toEqual(["", ""]);
+  const labelText = (f: HTMLInputElement | null) => f!.closest("label")!.textContent;
+  expect([labelText(c.adder("cab-show").current), labelText(c.adder("cab-show").max)]).toEqual(["", ""]);
   c.choose("cab-show", "november", "juliet");
   c.set(c.adder("cab-show").place!, "kilo");
   expect([c.adder("cab-show").entry!.value, c.fields("cab-show")]).toEqual(["", [null, null]]);
   c.set(c.adder("cab-show").place!, "november");
   expect([c.adder("cab-show").entry!.value, c.fields("cab-show")]).toEqual(["juliet", ["Romeo Reserve now", "Romeo Reserve max"]]);
-  expect(Array.from(c.row("cab-held")!.children).slice(-7).map((e) =>
-    e.tagName === "SELECT" ? (e as HTMLSelectElement).className : e.getAttribute("data-field") ?? e.textContent))
-    .toEqual(["add-reference-id:cab-held", "add-reference-entry", "add-reference-place", "add-reference-state:cab-held",
-      "add-reference-current:cab-held", "add-reference-max:cab-held", "Add"]);
+  expect([c.adder("cab-show").current!.placeholder, c.adder("cab-show").max!.placeholder]).toEqual(["", ""]);
+});
+
+// VTT-1165
+test("an actor's addition row draws the place chooser before the entry or ability chooser, then the state and the labelled value fields", () => {
+  const c = console_(stateWith({ "cab-order": { name: "Dorn" } }));
+  c.choose("cab-order", "november", "juliet");
+  const drawn = (e: Element) => (e.tagName === "SELECT" ? e.className
+    : e.tagName === "LABEL" ? `${e.textContent} [${e.querySelector("input")?.getAttribute("data-field")}]`
+      : e.getAttribute("data-field") ?? e.textContent);
+  expect(Array.from(c.row("cab-order")!.children, drawn)).toEqual(["Dorn", "add-reference-id:cab-order", "add-reference-place",
+    "add-reference-entry", "add-reference-state:cab-order", "Romeo Reserve now [add-reference-current:cab-order]",
+    "Romeo Reserve max [add-reference-max:cab-order]", "Add"]);
+});
+
+// VTT-1159
+test("a label beside each value field names its resource, by display name else key, and stays shown while something is typed", () => {
+  const st = stateWith({ "cab-label": { name: "Lera" } });
+  const c = console_(st);
+  const a = c.adder("cab-label");
+  c.choose("cab-label", "november", "juliet");
+  expect([a.current!.closest("label")?.tagName, a.max!.closest("label")?.tagName]).toEqual(["LABEL", "LABEL"]);
+  expect(a.current!.closest("label")).not.toBe(a.max!.closest("label"));
+  expect(c.fields("cab-label")).toEqual(["Romeo Reserve now", "Romeo Reserve max"]);
+  c.set(a.current!, "4");
+  c.set(a.max!, "9");
+  expect(c.fields("cab-label")).toEqual(["Romeo Reserve now", "Romeo Reserve max"]);
+  document.body.innerHTML = "";
+  const again = console_(st);
+  expect([again.adder("cab-label").current!.value, again.fields("cab-label")]).toEqual(["4", ["Romeo Reserve now", "Romeo Reserve max"]]);
+  again.set(again.adder("cab-label").entry!, "golf");
+  expect(again.fields("cab-label")).toEqual(["quebec now", "quebec max"]);
 });
 
 // VTT-1139 D16
