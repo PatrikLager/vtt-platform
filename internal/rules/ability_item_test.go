@@ -485,6 +485,11 @@ func TestAReachBoundToTheItemIsRefusedUnlessTheFormListsItAndOnlyTheRangeReadsIt
 		itemDoc{"kind": "resolution", "key": "swing", "roll": "1d20 + {reach}", "vs": "@target.footing",
 			"branches": []any{"hit", "miss"}})
 	contest["provides"] = []any{"swing"}
+	trailing := targetingAtom("trailing-reach", []any{intParam("reach"), intParam("lean")},
+		itemDoc{"kind": "targeting", "range": "{reach}", "max_targets": 1},
+		itemDoc{"kind": "resolution", "key": "swing", "roll": "1d20 + {lean} + {reach}", "vs": "@target.footing",
+			"branches": []any{"hit", "miss"}})
+	trailing["provides"] = []any{"swing"}
 	edge := itemDoc{"id": "edge-soak", "params": []any{intParam("edge")}, "provides": []any{}, "consumes": []any{},
 		"contributes": []any{itemDoc{"kind": "outcome", "key": nil, "branch": "always", "effects": []any{
 			itemDoc{"resource_change": itemDoc{"resource": "drink", "delta_expr": "{edge}"}}}}}}
@@ -514,6 +519,10 @@ func TestAReachBoundToTheItemIsRefusedUnlessTheFormListsItAndOnlyTheRangeReadsIt
 		{"a param a roll reads too", "juliet", "compose[0].bind.reach",
 			`binds @item.romeo, and atom "reach-contest" reads "reach" in another field too`,
 			contest, []any{compose("reach-contest", itemDoc{"reach": "@item.romeo"}), compose("drink-soak", itemDoc{"amount": "1"})}},
+		{"a param a roll reads after another param", "juliet", "compose[0].bind.reach",
+			`binds @item.romeo, and atom "trailing-reach" reads "reach" in another field too`,
+			trailing, []any{compose("trailing-reach", itemDoc{"reach": "@item.romeo", "lean": 1}),
+				compose("drink-soak", itemDoc{"amount": "1"})}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := itemBase(t)
