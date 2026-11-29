@@ -37,9 +37,11 @@ actor, both outside the reason it gives for a log it cannot fold, by
 `client/test/app.test.ts`, `client/test/spectator-view.test.ts`,
 `client/test/feed.test.ts`, `client/test/qa-events-panel.test.ts`,
 `client/test/qa-companion-first-sight.test.ts`,
-`client/test/qa-story-mechanical.test.ts` and
-`client/test/qa-reference-events-panel.test.ts` (VTT-445 to VTT-448,
-VTT-810, VTT-812, VTT-818, VTT-820, VTT-823, VTT-984, VTT-1029), and that
+`client/test/qa-story-mechanical.test.ts`,
+`client/test/qa-reference-events-panel.test.ts`,
+`client/test/sheet-news.test.ts` and `client/test/qa-sheet-news.test.ts`
+(VTT-445 to VTT-448, VTT-810, VTT-812, VTT-818, VTT-820, VTT-823, VTT-984,
+VTT-1154), and that
 the Events panel labels a move with its reason, by
 `client/test/spectator-view.test.ts`,
 `client/test/qa-move-reason.test.ts` and `client/test/qa-events-panel.test.ts`
@@ -161,30 +163,33 @@ no and one `remove_condition` on a yes, is held by
 `client/test/dm-view.test.ts`,
 `client/test/qa-remove-condition-asks-first.test.ts` and
 `client/e2e/conditions.spec.ts` (VTT-964, VTT-965). That the panel offers, for
-the actor it acts as, only the abilities of the window's list that the actor's
-sheet names, in a player's, a DM's and an agent's window, is held by
-`client/test/panel-offers.test.ts`, `client/test/qa-window-offers.test.ts`,
-`client/test/qa-ability-target.test.ts`, `client/test/qa-panel-say.test.ts`
-and `client/test/spectator-view.test.ts` (VTT-695); that a window reads
+the actor it acts as, each ability of the window's list that the actor's
+sheet holds by reference, once, or, for one that names an item, once for each
+reference the sheet holds in the item's place to an entry of the item's form,
+and no other, in a player's, a DM's and an agent's window, is held by
+`client/test/panel-item-offers.test.ts`, `client/test/panel-offers.test.ts`,
+`client/test/qa-window-offers.test.ts`,
+`client/test/qa-ability-target.test.ts`, `client/test/qa-panel-say.test.ts`,
+`client/test/qa-panel-by-reference.test.ts`,
+`client/test/sheet-news.test.ts`, `client/test/qa-sheet-news.test.ts` and
+`client/test/spectator-view.test.ts` (VTT-1120); that a target press sends
+the armed ability through the reference its button was drawn for and
+disarms, and that the targets reach as far as the ability's range or the
+armed reference's entry's value, by `client/test/panel-item-offers.test.ts`,
+`client/test/qa-ability-target.test.ts`,
+`client/test/qa-panel-by-reference.test.ts` and
+`client/test/commands.test.ts` (VTT-1123, VTT-1125); that a board click with
+an offered pair armed sends no move, and moves once the pair is disarmed or
+no longer offered, by `client/test/app.test.ts`,
+`client/test/panel-item-offers.test.ts`, `client/test/panel-offers.test.ts`,
+`client/test/player.test.ts` and
+`client/test/qa-panel-by-reference.test.ts` (VTT-1162); that a window reads
 `/api/ruleset` again when a player's set changes, or when a change of role
 makes it a player's window or stops it being one, and that its panel offers
 from its newest read's answer, by `client/test/app.test.ts`,
 `client/test/qa-console-perch.test.ts` and
-`client/test/qa-window-reread.test.ts` (VTT-712, VTT-753, VTT-920); and
-that the fold holds an actor's ability ids as its `actorAdded` gave them
-until a give or a take changes them and its dump writes them as
-`vtt state dump` does, by `client/test/fold-dump.test.ts` and
-`client/test/qa-actor-ability-ids.test.ts`, and the server's fold by
-`internal/engine/qa_actor_ability_ids_test.go` (VTT-704, VTT-705,
-VTT-737). That the fold gives and takes an ability as `engine.Apply` does,
-refusals included, and that a log of gives and takes dumps as
-`vtt state dump` prints it, is held by `client/test/fold-abilities.test.ts`,
-`client/test/qa-ability-change.test.ts` and `client/test/fold-parity.test.ts`,
-beside `internal/engine/ability_change_test.go`,
-`internal/engine/qa_ability_change_test.go`,
-`cmd/vtt/ability_change_dump_test.go` and
-`internal/harness/fold_golden_test.go` (VTT-715, VTT-717, VTT-720 to
-VTT-722, VTT-727); that the fold adds and removes a resource as
+`client/test/qa-window-reread.test.ts` (VTT-712, VTT-753, VTT-920). That
+the fold adds and removes a resource as
 `engine.Apply` does, refusals included, and that a log of them dumps as
 `vtt state dump` prints it, by `client/test/fold-resources.test.ts`,
 `client/test/qa-resource-change.test.ts` and
@@ -212,29 +217,31 @@ beside `internal/engine/ruleset_named_test.go`,
 VTT-987), and that the Story and the Events panel word it by the ruleset's
 name and its version, by `client/test/spectator-view.test.ts` and
 `client/test/app.test.ts` (VTT-985); that the
-Events panel words a give and a take, by
+Events panel words a resource added and removed, by
 `client/test/spectator-view.test.ts` and
-`client/test/qa-ability-change.test.ts` (VTT-813), and a resource added and
-removed, by `client/test/spectator-view.test.ts` and
-`client/test/qa-resource-change.test.ts` (VTT-814); that the DM console
-offers and sends both, by `client/test/dm-abilities.test.ts`,
-`client/test/qa-dm-abilities.test.ts`, `client/test/app.test.ts` and
-`client/test/command-surface.test.ts` (VTT-730), and asks for and sends a
-give's value, by `client/test/dm-abilities.test.ts`,
-`client/test/qa-give-value.test.ts` and `client/test/commands.test.ts`
-(VTT-788, VTT-789, VTT-805 to VTT-808); that the Events panel words a
+`client/test/qa-resource-change.test.ts` (VTT-814); that the DM console's
+Catalogue group offers the window's abilities for a place that holds
+abilities, shows a reference to one as its ability and asks before its
+removal, by `client/test/dm-reference-abilities.test.ts` and
+`client/test/qa-console-ability.test.ts` (VTT-1140), and shows, checks and
+sends the value of the resource a chosen ability spends that the sheet does
+not hold, by `client/test/dm-reference-abilities.test.ts`,
+`client/test/qa-console-ability.test.ts` and `client/test/commands.test.ts`
+(VTT-1139, VTT-1157 to VTT-1161); that the Events panel words a
 reference added, removed and changed, naming its entry and its place as of
 its event, by `client/test/events-panel-references.test.ts`,
 `client/test/app.test.ts` and
 `client/test/qa-reference-events-panel.test.ts` (VTT-1030); that the DM
 console adds, changes and removes a sheet's references, asking before a
 removal, by `client/test/dm-references.test.ts`,
+`client/test/dm-reference-abilities.test.ts`,
 `client/test/qa-reference-console.test.ts` and `client/test/app.test.ts`
 (VTT-1057, VTT-1058), and that an accepted command of the console clears
 no field of another of its forms, by `client/test/dm-view.test.ts`,
 `client/test/qa-remove-condition-asks-first.test.ts`,
-`client/test/dm-references.test.ts` and
-`client/test/qa-reference-console.test.ts` (VTT-1074); and that a player's
+`client/test/dm-references.test.ts`,
+`client/test/qa-reference-console.test.ts` and
+`client/test/qa-console-ability.test.ts` (VTT-1074); and that a player's
 window
 reads `/api/ruleset` again when a set changes a party member's ability ids
 and tells the player what changed, naming each ability by every list read
@@ -288,11 +295,16 @@ as the window's ruleset declares, by `client/test/panel-sheet.test.ts`,
 `client/test/qa-sheet-model.test.ts`,
 `client/test/sheet-place-names.test.ts`,
 `client/test/qa-reference-panel.test.ts`,
-`client/test/qa-reference-place-names.test.ts`, `client/test/app.test.ts` and
-`client/e2e/table.spec.ts` (VTT-836 to VTT-839, VTT-841 to VTT-846,
-VTT-1055, VTT-1056, VTT-1075); that a condition is
-named in its ruleset's words on a disc's dot, in the Story's and the Events
-panel's lines and on the DM console's removal buttons, by the newest read's
+`client/test/qa-reference-place-names.test.ts`,
+`client/test/panel-item-offers.test.ts`,
+`client/test/qa-panel-by-reference.test.ts`,
+`client/test/qa-ability-title.test.ts`, `client/test/app.test.ts` and
+`client/e2e/table.spec.ts` (VTT-836 to VTT-839, VTT-841, VTT-842, VTT-844,
+VTT-845, VTT-1055, VTT-1075, VTT-1121, VTT-1122, VTT-1124); that a
+condition is named in its ruleset's words on a disc's dot, in the Story's
+and the Events panel's lines and on the DM console's removal buttons, by
+the newest read's list, by `client/test/naming.test.ts`,
+`client/test/grid.test.ts`,
 list, by `client/test/naming.test.ts`, `client/test/grid.test.ts`,
 `client/test/spectator-view.test.ts`, `client/test/dm-view.test.ts`,
 `client/test/app.test.ts`, `client/test/qa-condition-names.test.ts`,
@@ -335,11 +347,13 @@ button is titled by its description and its cost line, by
 
 Principles 7, 11, 12, 13, 14, 20, 22, 23, 27 and 35 of `docs/blueprint.md`:
 
-- **7.** A grant, a revocation, a change of role, a give or a take reaches
-  the abilities a player's window offers without a reload.
+- **7.** A grant, a revocation, a change of role, and an ability added to
+  or removed from a party member's sheet, reach the abilities a player's
+  window offers without a reload.
 - **11.** A reader folds one log, from its first entry, and never splices two.
-- **12.** A player is told when a party member stops being theirs, and when
-  an ability is given to or taken from a party member they control.
+- **12.** A player is told when a party member stops being theirs, and,
+  with a ruleset served, when an ability is added to or removed from the
+  sheet of a party member they control.
 - **13.** `namer` never shows a token or an actor by its id, names a
   resource, a condition, a catalogue entry and a place its ruleset declares
   by its display name, and `describe` words every payload (VTT-474 to
@@ -353,9 +367,11 @@ Principles 7, 11, 12, 13, 14, 20, 22, 23, 27 and 35 of `docs/blueprint.md`:
   window's ruleset lays it out, and invents no grouping of its own; with a
   sheet or without, it writes no word of its own for an ability that spends
   no resource.
-- **27.** The panel offers a character only the abilities its sheet names,
-  and shows each catalogue entry its sheet refers to by the window's
-  catalogue, which the sheet names by id and never copies.
+- **27.** The panel offers a character only the abilities its sheet holds
+  by reference, an ability that names an item once for each reference the
+  sheet holds in the item's place to an entry of the item's form, and shows
+  each catalogue entry its sheet refers to by the window's catalogue, which
+  the sheet names by id and never copies.
 - **35.** An ability's button is titled by the ruleset's description of
   it, so a player can read what an ability does where they choose it, and a
   reference on the sheet by its entry's description.
@@ -414,9 +430,9 @@ payload; a `rulesetNamed` with no event id is an opening's or a resume's
 (SPEC-021), and the Story draws it too, by the owner's ruling OD-2 of
 2026-11-23, so a player's window shows which ruleset its log names
 (SPEC-026). It draws no
-`resourceChanged`, `abilityGiven`, `abilityTaken`, `resourceAdded`,
-`resourceRemoved`, `referenceAdded`, `referenceRemoved` or
-`referenceChanged` (VTT-1029), no `actorControlGranted` or
+`resourceChanged`, `resourceAdded`, `resourceRemoved`, `referenceAdded`,
+`referenceRemoved` or `referenceChanged` (VTT-1154), no
+`actorControlGranted` or
 `actorControlRevoked` (VTT-810), no `tokenPlaced`, `tokenMoved`,
 `tokenRemoved`, `tokenDescribed`, `sceneCreated`, `sceneSeen`,
 `noteUpserted`, `noteDeleted` or `adventureLoaded` (VTT-818), and no
@@ -550,9 +566,12 @@ longer play " and their names joined by " and ", each "an unnamed character"
 when its name is empty, and "." (VTT-605, VTT-606; the owner's ruling "Toast +
 rad i perch-vyn" of 2026-11-02). Any other window is told nothing.
 
-When a `WatchableChanged` changes the ability ids of party members the
-previous set also names, the `Session` hands each handler `onSheetChanged`
-registered one `SheetChange` per such party member, in the new set's order
+A `WatchableChanged` carries, as a controlled party member's ability ids,
+the abilities its sheet holds by reference, and none with no ruleset
+served (SPEC-015). When one changes the
+ability ids of party members the previous set also names, the `Session`
+hands each handler `onSheetChanged` registered one `SheetChange` per such
+party member, in the new set's order
 (`sheetChanges`): its id, the name the new set gives it, the ids the new set
 names that the previous did not, in the new set's order, and those the
 previous named that the new does not, in the previous set's order, each id
@@ -574,27 +593,11 @@ else by its id (VTT-733, VTT-734; the owner's rulings OD-3 and OD-5 of
 2026-11-14). Any other window shows nothing for such a set and issues no
 read for it (VTT-752).
 
-The fold, `client/src/fold.ts`, holds an actor's `abilityIds` as its
-`actorAdded` gave them, in their order, repeats included, and an empty list
-for an actor added with none (`copyActor`, into the state's `Actor`), until
-an `abilityGiven` or an `abilityTaken` changes them; a control grant, a
-control revoke and a resource change leave the list unchanged, as
-`engine.Apply` does (VTT-705, VTT-737). Its `abilityGiven` arm refuses an
-empty ability id, then an actor the fold does not hold, then an id the
-actor's list names, and otherwise sets the list to a new array ending with
-the id; its `abilityTaken` arm refuses an actor the fold does not hold, then
-an id the list does not name, and otherwise sets it to a new array holding
-no occurrence of the id, the others in their order. Each refusal is a
-`FoldError` in the client's own words, and the two arms refuse and change
-what `engine.Apply`'s do (SPEC-025), nothing else of the actor or the state
-included (VTT-715, VTT-717, VTT-720, VTT-721, VTT-722). `foldToDumpJSON`
-writes the list as `ability_ids`, after the actor's `kind`, in its order,
-and not at all when it is empty, as `vtt state dump` does (VTT-704), so the
-client's fold of a log of gives and takes dumps as `vtt state dump` prints
-it, its refusals included (VTT-727).
-
-Its `resourceAdded` arm refuses a resource name shorter than 1 or longer than
-128 bytes (SPEC-018), then an event with no value, then an actor the fold
+The fold, `client/src/fold.ts`, holds a sheet's abilities as its
+references (SPEC-028), which it keeps as below; its `Actor` has no other
+field naming an ability. Its `resourceAdded` arm refuses a resource name
+shorter than 1 or longer than 128 bytes (SPEC-018), then an event with no
+value, then an actor the fold
 does not hold, then a resource the actor already holds, and otherwise sets
 the actor's resources to a new map holding the resource at the event's
 current and max, whatever their numbers; its `resourceRemoved` arm refuses
@@ -619,13 +622,13 @@ otherwise sets them to a new map without it; and its `referenceChanged` arm
 refuses the same two, in that order, and otherwise sets them to a new map
 holding the reference at the entry it held and the event's place and state
 (`withReferences`). Each of these refusals of a reference, unlike the
-ability and resource arms' refusals, is a `FoldError` in `engine.Apply`'s
+resource arms' refusals, is a `FoldError` in `engine.Apply`'s
 words less their `engine: ` prefix, an id quoted as written where Go's `%q`
 escapes it; the three arms, and the `actorAdded` arm in what it refuses and
 keeps of a reference, refuse and change what `engine.Apply`'s do
 (SPEC-028), nothing else of the actor or the state included (VTT-1023 to
 VTT-1026). `foldToDumpJSON` writes an actor's references as `references`,
-after `ability_ids`, each with its `entry_id`, `place` and `state`, each
+after its `kind`, each with its `entry_id`, `place` and `state`, each
 left out when empty, and no `references` for an actor holding none, as
 `vtt state dump` does, so the client's fold of a log of references added,
 removed and changed dumps as `vtt state dump` prints it, its refusals
@@ -661,21 +664,52 @@ then an event with no position, then a non-empty `actorId` naming an actor
 the fold does not hold, as `engine.Apply`'s do (VTT-866).
 
 The panel offers abilities for the actor it acts as: a player's the party
-member they watch, a DM's and an agent's the actor its chip selects. It
-offers one button for each ability of the window's list that the actor's
-sheet names, and none for any other (`offered` and `sheetNames` in
-`client/src/player.ts`), in a player's, a DM's and an agent's window alike,
-by principle 27 and the owner's ruling of 2026-11-05 (VTT-695). Where each
-button stands is the sheet's (below): with a sheet declared, on the page
-whose section names its usage, ordered by section and then by the list's
-order; with none declared, in the "Abilities" section, in the list's order.
-With none offered it draws no "Abilities" heading. It draws
-target buttons only for a selection it offers, and a board click counts a
-selection as armed only when the acting actor's sheet names it
-(`moveCommandFor`). The window's list is the last one `/api/ruleset` gave
-the window's participant in answer to what was then the window's newest read
-(SPEC-012): every ability for a DM and an agent, and for a player those named
-by the sheets of the actors they control.
+member they watch, a DM's and an agent's the actor its chip selects.
+`offersFor` in `client/src/player.ts` answers what it offers, each an `Offer`
+of an ability and a reference id, from the window's list, the actor's sheet
+as the fold holds it, and the places and the catalogue of `layout` (below),
+in a player's, a DM's and an agent's window alike, by principle 27 and the
+owner's rulings of 2026-11-05 and 2026-11-27 (VTT-1120). An ability of the
+list is offered while a reference of the sheet, in a place the window's
+places mark as holding abilities (`holdsAbilities`), names its id (SPEC-028):
+one that names no item once, with no reference, and one that names an item
+once for each reference the sheet holds in the item's place whose entry the
+window's catalogue gives the item's form, through that reference, and not for
+a reference to an entry the catalogue does not hold. The offers follow the
+list's order and, for one ability, the reference ids in UTF-16 code unit
+order (VTT-1121). No other ability is offered, so a window that knows no
+place to hold abilities, before its first answer or with no ruleset served,
+offers none, and a reference removed, or moved out of the item's place, stops
+its offer once the fold holds the removal or the move. Where each button
+stands is the sheet's (below): with a sheet declared, on the page whose
+section names its usage, ordered by section and then in the offers' order;
+with none declared, in the "Abilities" section, in the offers' order. With
+none offered it draws no "Abilities" heading. The window's list is the last
+one `/api/ruleset` gave the window's participant in answer to what was then
+the window's newest read (SPEC-012): every ability for a DM and an agent, and
+for a player those the sheets of the actors they control hold by reference.
+
+A press of an offer's button arms its ability and its reference, kept in
+`PlayerUIState.selectedAbilityId` and `selectedReferenceId`, and a press of
+the armed one disarms it; the armed button is drawn `sel`. `armedOffer`
+answers the offer whose ability and reference the selection names, a
+selection with no reference read as one naming none, and nothing else: a pair
+the panel does not offer the acting actor, one whose reference was removed or
+moved among them, arms nothing (VTT-1162). While it answers an offer and the
+acting actor has a token, the panel draws "Targets (range <reach>)" and one
+target button per token on the acting token's scene at a Chebyshev distance
+of at most the reach, the acting token included, by token id
+(`targetableTokens`), each named as the panel's namer names a token. The
+reach is `reachOf`'s: the ability's `range`, or, for an ability whose
+`rangeFrom` names a key of its item, the value the armed reference's entry
+holds under that key in the window's catalogue, when that value is a number
+(VTT-1125, SPEC-012). With no reach it draws neither the heading nor a target
+button, and the button stays armed. A press of a target button sends one
+`use_ability` as the acting actor, the selected one, else the first the chips
+list, naming the armed ability, the target's actor and the armed reference,
+and disarms (VTT-1123); `useAbility` in `client/src/commands.ts` takes the
+reference id, and an ability that names no item is sent the empty one, which
+the wire carries as no `reference_id` (SPEC-007).
 
 `startSession` reads `/api/ruleset` in its start-up chain, after `/api/me`
 (`readRuleset`), and again through `rereadIfStale`, which it runs at every
@@ -687,18 +721,21 @@ actor of the last `WatchableChanged` set, in its order, by its id and the
 ability ids the set gives it, in their order; for any other window, the
 empty key. So a player's window reads again when a set changes which party
 members it names (VTT-920), or the ability ids of a party member it names
-(VTT-732), as at a give or a take to a party member the player controls
-(SPEC-015), and a window reads again when the role `/api/me` answers makes
-it a player's window or stops it being one (VTT-712); an equal set, a
-renamed set and a redial sent the same set issue no read, a set whose ids
+(VTT-732), as at an addition or a removal of a reference to an ability on
+the sheet of a party member the player controls (SPEC-015), and a window
+reads again when the role `/api/me` answers makes it a player's window or
+stops it being one (VTT-712); an equal set, a renamed set and a redial
+sent the same set issue no read, a set whose ids
 differ from the last only in their order issues one, and a window that is
 not a player's reads once, at start-up, until a grant makes it one, a set
-that changes ability ids included (VTT-752). A give or a take to an actor
-that is not a party member changes neither the set nor its flag, so it
-issues no read and tells nothing; no grant leaves a player holding such an
-actor, save two grants racing (SPEC-013), so, save that race, no player's
-list holds what its sheet alone names. The newest read's answer sets the
-window's abilities, from which the panel offers and the console gives, and its
+that changes ability ids included (VTT-752). An ability added to or
+removed from the sheet of an actor that is not a party member changes
+neither the set nor its flag, so it issues no read and tells nothing; no
+grant leaves a player holding such an actor, save two grants racing
+(SPEC-013), so, save that race, with a ruleset served an ability added to
+or removed from a sheet a player controls changes their set (SPEC-015).
+The newest read's answer sets the window's abilities, from which the panel
+offers and the console's Catalogue group offers additions, and its
 properties, and an answer to an older read arriving after it sets neither
 (VTT-753). Every answer, an older read's included, adds the abilities it gives
 to `everRead` in `client/src/app.ts`, kept by id, an answer arriving later
@@ -750,10 +787,18 @@ its `OpenDoors` does not hold open, or as covered by an object whose
 `BlocksMove` is set (`blocksMove` in `client/src/view/terrain.ts`;
 VTT-936). Any other click, with no ability
 armed, moves the watched one's token, if it has one, to that square
-(VTT-408, VTT-939); a selection the watched one's sheet does not name is not
-armed, so such a click moves (`client/test/qa-window-offers.test.ts`'s "a
-player's board click with a carried-over ability the sheet does not hold moves
-the watched token"). A click that sends nothing draws nothing either: no
+(VTT-408, VTT-939), and with one armed sends nothing, since
+`moveCommandFor` answers no move while `armedOffer` answers an offer of the
+panel's for the acting actor (VTT-1162). A selection the panel does not
+offer the watched one, one whose reference was removed or moved among them,
+is not armed, so such a click moves
+(`client/test/panel-item-offers.test.ts`'s "a pair the sheet does not hold
+arms nothing: no target is drawn and a board click moves",
+`client/test/qa-window-offers.test.ts`'s "a player's board click with a
+carried-over ability the sheet does not hold moves the watched token"). A
+DM's and an agent's board click with no door tool armed goes to
+`moveCommandFor` too, which moves the acting actor's token by the same
+rule (VTT-1162). A click that sends nothing draws nothing either: no
 command reaches the server, so no refusal comes back. A player's board click
 never sends `open_door` or `close_door`, whatever the window's arming bit
 holds: `onCell` hands it to `playerClickFor` alone, which answers nothing,
@@ -903,11 +948,11 @@ out or written `null` is no maximum (VTT-679).
 **What a command's answer leaves typed** (the owner's rulings "Ja, Say och
 alla formulär" and "Töm ändå", 2026-10-29). The console's controls that
 clear a field, Start session, Add actor, Remove actor, Add from JSON, Place
-token, Remove token, a row's Describe, Save note, a row's Grant, a row's
-Give, a Catalogue row's Add and a reference's Change, and the Say's Send and
-Enter in its `say-text`, each send through `sending` in
-`client/src/view/dm.ts`, and so do an ability's take chip, Delete note, a
-Remove condition button and a reference's Remove, which clear nothing. A
+token, Remove token, a row's Describe, Save note, a row's Grant, a
+Catalogue row's Add and a reference's Change, and the Say's Send and Enter
+in its `say-text`, each send through `sending` in `client/src/view/dm.ts`,
+and so do Delete note, a Remove condition button and a reference's Remove,
+which clear nothing. A
 player's panel's Send, and Enter in its `say-text`, send through `submit` in
 `renderPlayerPanel`. Both are handed `act` from `client/src/app.ts` as `send`:
 it resolves to the command's `CommandResult`, shows a refusal as the toast of
@@ -917,15 +962,15 @@ answer, what was typed for the command stays in its field and in `draft` or
 `PlayerUIState`. When the server accepts it (`ok`):
 - the console clears the drafts of the fields that fed the command, Save
   note's key, title and text, Delete note's key and the Say's `say-as`
-  excepted, and, for a row's Give, both its value fields whether or not they
-  fed it, and asks for a repaint through `DMDeps.rerender`, which `app.ts`
-  sets to `paint`. It empties no box on the page itself: the repaint draws
-  each of those fields anew, as with nothing typed: empty, the blank option,
-  for a Describe box the token's present text, or for a reference's Change
-  its present place and state (VTT-533). Remove actor is fed by `actor-id`
-  alone and Remove token by `token-id` alone, so the rest of their forms
-  stays as typed, and an accepted command clears no field of another of the
-  console's forms (VTT-1074);
+  excepted, and, for a Catalogue row's Add, both its value fields whether
+  or not they fed it, and asks for a repaint through `DMDeps.rerender`, which
+  `app.ts` sets to `paint`. It empties no box on the page itself: the repaint
+  draws each of those fields anew, as with nothing typed: empty, the blank
+  option, for a Describe box the token's present text, or for a reference's
+  Change its present place and state (VTT-533). Remove actor is fed by
+  `actor-id` alone and Remove token by `token-id` alone, so the rest of
+  their forms stays as typed, and an accepted command clears no field of
+  another of the console's forms (VTT-1074);
 - the panel empties `PlayerUIState.sayText` and the `say-text` box it read
   the line from, and asks for a repaint through its `rerender`, which
   `app.ts` sets to `paint` (VTT-520).
@@ -945,7 +990,6 @@ panel sent is unanswered, its Send and Enter in its `say-text` send nothing.
 The console keeps its locks in `unanswered`, beside `draft`, so they last
 across paints, one per control: keyed by the control's action, by the action
 and the row's token or actor id for a Describe or a Grant, by the action, the
-row's actor id and the ability's id for a Give or a take, by the action, the
 actor's id and the condition's id for a Remove condition button, by the
 action and the actor's id for a Catalogue row's Add, by the action, the
 actor's id and the reference's id for a reference's Change or Remove, and by
@@ -953,15 +997,15 @@ actor's id and the reference's id for a reference's Change or Remove, and by
 `add-narration`. So a command one of them sent holds back no other, another
 row's Describe or Grant, Remove actor beside Add actor and Delete note beside
 Save note included, though Add and Remove actor share `actor-id`, and Save and
-Delete note `note-key`, and a give unanswered holds back only that actor's
-give of that ability, a removal only that actor's button for that
-condition, and an addition, a change or a removal of a reference only
-itself; the Say's Send and Enter count as one (VTT-541). The panel's lock
-is `PlayerUIState.saying`, one for Send and Enter. A press the console's own
-checks refuse, or a line in which `readLine` finds nothing to send, in the
-console's Say or a player's panel, sends nothing and takes no lock. A lock is
-taken when the command is sent and freed at its answer, whatever it is, a
-socket's close included, or when the send's promise rejects.
+Delete note `note-key`, and a removal of a condition holds back only that
+actor's button for that condition, and an addition, a change or a removal
+of a reference only itself; the Say's Send and Enter count as one (VTT-541).
+The panel's lock is `PlayerUIState.saying`, one for Send and Enter. A press
+the console's own checks refuse, or a line in which `readLine` finds nothing
+to send, in the console's Say or a player's panel, sends nothing and takes no
+lock. A lock is taken when the command is sent and freed at its answer,
+whatever it is, a socket's close included, or when the send's promise
+rejects.
 
 **A press of one of those controls that sends draws nothing new before its
 answer** (VTT-524, VTT-536, VTT-961, VTT-967; the owner's ruling "Nej,
@@ -1003,10 +1047,14 @@ without it read as none (VTT-855).
   key the sheet does not hold draws nothing (VTT-841). A conditions section
   draws the character's conditions in the order the fold applied them,
   each a `.condition` named and titled by the ruleset, else named by its id
-  with no title (VTT-842). An abilities section draws a `.row` of the
-  buttons the panel offers whose usage one of its usages names, in the
-  window's list order, each labelled by the ability's name, else its id
-  (VTT-843, VTT-846). A places section draws the references the
+  with no title (VTT-842). An abilities section draws a `.row` of a
+  button for each offer whose ability's usage one of its usages names, in
+  the offers' order, the window's list order and then by reference id
+  (VTT-1121), each labelled by `offerLabel` in `client/src/view/player.ts`:
+  the ability's name, else its id, and, for an offer through a reference,
+  then " — " and the name the window's catalogue gives the reference's
+  entry, else the entry's id, an empty name read as none (VTT-1122). A
+  places section draws the references the
   character's sheet holds in the places it lists, in the order it lists
   them and then by reference id, compared with `<`, each a `.reference`
   reading its entry's name in the window's catalogue, else its entry's id,
@@ -1022,10 +1070,14 @@ without it read as none (VTT-855).
   that order, its values those of the window's properties in their order,
   then every key no property declares as that type, in key order, an
   attribute before a resource of one key, and after them a section for each
-  place that holds one of the character's references, the window's places
-  in their order and then each other place by key, named by the place's
-  name in the window's places, else its key, and drawn as a places section
-  listing that place alone; each section is left out when empty (VTT-1056).
+  place that holds one of the character's references and that the window's
+  places do not mark as holding abilities, the window's places in their
+  order and then each other place by key, named by the place's name in the
+  window's places, else its key, and drawn as a places section listing that
+  place alone; each section is left out when empty (VTT-1124). A window
+  that knows no place to hold abilities, with no ruleset served or before
+  its first answer, draws a place of abilities as any other, by its key. A
+  declared sheet shows no place that holds abilities (SPEC-028).
 - **Outside the page.** The target buttons, or "Click the board to move.",
   the door buttons and the Say form are drawn below the page on every page,
   so an ability armed on one page keeps its targets on another.
@@ -1072,11 +1124,11 @@ last gave (VTT-475, VTT-484, by the owner's rulings A-6 and K-1 of
 - **A resource** is named by `Namer.resource`: by the display name of the
   property `/api/ruleset` gives under its key as a `resource`, else by its
   key, and by its key while the window has no properties; a `number`
-  property names no resource (VTT-815, VTT-816). The console's value fields
-  of a give are named so, by a namer `renderDMConsole` builds from the
-  fold, the abilities, the properties, the conditions, the catalogue and
-  the places `DMDeps` hands it, with no log (VTT-806). A disc's resource
-  chip, which `tokensOnScene`
+  property names no resource (VTT-815, VTT-816). The value fields of the
+  console's Catalogue addition are named so, by a namer `renderDMConsole`
+  builds from the fold, the abilities, the properties, the conditions, the
+  catalogue and the places `DMDeps` hands it, with no log (VTT-1159). A
+  disc's resource chip, which `tokensOnScene`
   gives a disc only in a DM's and an agent's window (VTT-834), shows
   `current/max` and is titled so (`ResourceChip.label`, which
   `tokensOnScene` sets), and a token's chips stay sorted by key. The Events
@@ -1119,9 +1171,10 @@ A player's chips and the perch's buttons name a party member as the
 the fold holds it, each by its id when that name is empty (VTT-404); the
 panel's heading names its character as its chip does, else by the fold's
 name, else by its id (VTT-836). The naming above does not reach them, nor
-the actor of the console's Abilities and Catalogue rows and removal buttons,
-which the fold names (below), nor a condition or a reference on the panel's
-sheet, which `sheetFor` names (VTT-842, VTT-1055).
+the actor of the console's Catalogue rows and removal buttons, which the
+fold names (below), nor a condition or a reference on the panel's sheet,
+which `sheetFor` names (VTT-842, VTT-1055), nor the entry an offer's button
+names, which `offerLabel` names (VTT-1122).
 
 **The card.** Each disc carries a `.token-card`: the naming, then, in a DM's
 or an agent's window, "players see: " and what a player's window names the
@@ -1156,9 +1209,7 @@ panel alone. An ability's line is "<actor> used
 targets joined by ", ". It never reads `outcome_summary` or `rolls`, so it
 shows what was rolled and never the total that roll was compared with (VTT-477,
 by the owner's ruling of 2026-10-24 on the ability's line). On the Events
-panel alone, a give reads "<actor> can now use <ability>" and a take
-"<actor> can no longer use <ability>", the actor and the ability as the
-window names them (VTT-813), and a resource added reads "<actor> now has
+panel alone, a resource added reads "<actor> now has
 <resource> at <current>" and a resource removed "<actor> no longer has
 <resource>", the resource as `Namer.resource` names it (VTT-814), and a
 reference added reads "<actor> now holds <entry> in <place>", a reference
@@ -1172,8 +1223,10 @@ and the place the change sets; an addition carrying no reference and a
 removal `Namer.held` answers nothing for read the reference's id in place
 of "<entry> in <place>" and its state, and a change `Namer.held` answers
 nothing for reads it in place of "<entry>" (VTT-1030): the Story
-writes nothing from a sheet, by the owner's rulings of 2026-11-16. A whisper
-reads
+writes nothing from a sheet, by the owner's rulings of 2026-11-16. A
+reference to an ability is worded the same way, its ability named by its
+id, since `Namer.entry` looks it up in the window's catalogue, where no
+entry shares an ability's id (SPEC-027). A whisper reads
 "The DM whispers to ", its `to_actor_ids` named as the window names actors
 and joined by ", ", then ": " and its text, or its `from_actor_id` so named,
 " whispers to the DM: " and its text, and the Story draws it with the class
@@ -1200,38 +1253,71 @@ before "Remove condition", a "Catalogue" group of rows (`reference-actor`,
 `data-actor` the actor's id), by actor id compared with `<`: one for each
 actor of the world whose sheet holds a reference, and, while an addition is
 offered, which is while the window's catalogue holds an entry and its
-places a place, one for every actor of the world; with no row it draws no
+places a place, or its list an ability and its places one that holds
+abilities, one for every actor of the world; with no row it draws no
 group. A row is headed by the actor's name in the fold, else its id, and
 holds, for each reference its sheet holds, by id compared with `<`, a line
 (`data-reference` the id) labelled "<id>: <entry> in <place>", then
 " (<state>)" when its state is not empty, the entry and the place as the
-console's namer names them (above), so two copies of one entry in one place
-and state are told apart by their ids. The line holds a select of the
-window's places, in their order, each labelled as the namer names it, and
-the reference's own place by its key after them when the window's places
-do not hold it, showing that place until another is chosen; a state box
-showing the reference's state until another is typed; Change (`data-action`
-`change-reference`), which sends `changeReference` of the place chosen and
-the state trimmed, whole; and Remove (`data-action` `remove-reference`).
-While an addition is offered, the row then holds a reference id box; a
-select of the window's entries, in the catalogue's order, each labelled as
-the namer names it, after a first option of no value labelled "choose an
-entry"; a select of the window's places after one labelled "choose a
-place"; a state box; and Add (`data-action` `add-reference`). Add with the
-trimmed id empty, or no entry or no place chosen, tells "a reference needs
-an id, an entry and a place" through `DMDeps.notify` and sends nothing, and
-otherwise sends `addReference` of the trimmed id, the entry, the place and
-the trimmed state, an empty one included (VTT-1057). What each of a row's
-boxes and selects holds is kept in `draft` under a key naming its field and
-the actor's id, and for a reference's line that reference's id too, and
-each box carries that key as its `data-field`. Remove asks first, through
+console's namer names them (above), and, for a reference in a place the
+window's places mark as holding abilities, its ability in place of the
+entry, as the namer names an ability (VTT-1140), so two copies of one
+entry in one place and state are told apart by their ids. The line holds a
+select of the window's places, in their order, each labelled as the namer
+names it, and the reference's own place by its key after them when the
+window's places do not hold it, showing that place until another is
+chosen; a state box showing the reference's state until another is typed;
+Change (`data-action` `change-reference`), which sends `changeReference` of
+the place chosen and the state trimmed, whole; and Remove (`data-action`
+`remove-reference`). While an addition is offered, the row then holds, in
+this order, a reference id box; a select of what the chosen place holds;
+a select of the window's places after a first option of no value labelled
+"choose a place"; a state box; a current box and a max box; and Add
+(`data-action` `add-reference`). The select of what the place holds offers,
+for a place the window's places mark as holding abilities, every ability
+of the window's list, in the list's order, one the sheet holds included,
+each labelled as the namer names an ability, after a first option of no
+value labelled "choose an ability" (VTT-1140), and for any other place, or
+none chosen, the window's entries, in the catalogue's order, each labelled
+as the namer names it, after one labelled "choose an entry"; a change of
+the place fills it again. The current box and the max box are shown
+exactly while the chosen place holds abilities and the chosen ability's
+`usage` spends a resource the actor's sheet, as the fold holds it, does
+not hold, and hidden otherwise; they follow each change of the place and
+of the choice without a repaint, and each takes as its placeholder the
+resource as `Namer.resource` names it, then " now" or " max" (VTT-1139,
+VTT-1159). Add with the trimmed id empty, or nothing chosen in either
+select, tells "a reference needs an id, an entry and a place", "an
+ability" in place of "an entry" while the chosen place holds abilities,
+through `DMDeps.notify` and sends nothing. With the value boxes shown, Add
+then reads each trimmed, an integer being an optional sign and digits that
+a 32-bit signed field can hold: a current that is not one, an empty one
+included, tells "Give <resource> a current value that is a whole number
+from -2147483648 to 2147483647.", and then a max that is neither empty nor
+one "Give <resource> a max that is a whole number from -2147483648 to
+2147483647, or leave it empty for none.", each sending nothing (VTT-1157,
+VTT-1158, VTT-1161). Otherwise Add sends `addReference` of the trimmed id,
+the entry or the ability chosen, the place, the trimmed state, an empty one
+included, and, with the value boxes shown, that resource under `resources`
+at the current and the max, an empty max as 0, none (VTT-1057, VTT-1139);
+with them hidden it sends no resources, whatever was typed for an earlier
+choice (VTT-1160); `addReference` in `client/src/commands.ts` takes the
+resources, none when it is handed none. What each of a row's boxes and
+selects holds is kept in `draft` under a key naming its field and the
+actor's id, and for a reference's line that reference's id too, and each
+box carries that key as its `data-field`. Remove asks first, through
 `DMDeps.confirm` and inside the press `sending` runs: "Remove <id>: <entry>
 in <place> from <actor>? Its id and state go with it.", named as the row
-names them; a no sends nothing, and a yes sends one `removeReference`
-naming the actor and the reference, and clears nothing (VTT-1058). `app.ts`
-hands `DMDeps.catalogue` and `DMDeps.places` the catalogue and the places
-of the newest `/api/ruleset` read's answer. Whether the server accepts any
-of these is SPEC-013's and SPEC-028's.
+names them, a reference to an ability by its ability; a no sends nothing,
+and a yes sends one
+`removeReference` naming the actor and the reference, and clears nothing
+(VTT-1058, VTT-1140). `app.ts` hands `DMDeps.catalogue` and `DMDeps.places`
+the catalogue and the places of the newest `/api/ruleset` read's answer,
+`DMDeps.abilities` its abilities, every ability the served ruleset holds
+for the DM and the agent (SPEC-012), and `DMDeps.properties` its
+properties, so with no ruleset served the group offers no ability. Whether
+the server accepts any of these, and what an addition's resources and a
+removal of a reference to an ability append, is SPEC-013's and SPEC-028's.
 
 **The console's conditions.** `renderDMConsole` draws a "Remove condition"
 group whenever an actor of the world holds a condition: one button per
@@ -1239,46 +1325,9 @@ condition each actor holds (`data-action` `remove-condition`), labelled the
 actor's name in the fold, else its id, `: `, the condition as
 `Namer.condition` names it, and ` ✕`, which asks first (below) and on a
 yes sends `removeCondition` with the actor's and the condition's ids
-(VTT-864, VTT-965). Its namer is the one the value fields of a give are named
-by (above), and `app.ts` hands `DMDeps.conditions` the conditions of the
-newest `/api/ruleset` read's answer (VTT-865).
-
-**The console's abilities.** `renderDMConsole` draws, after "Remove condition"
-and before "Who controls what", an "Abilities" group whenever the world holds
-an actor: one row per actor of the world, by id compared with `<`
-(`data-actor`), headed by its name, else its id. A row holds one chip per
-distinct id the actor's sheet names, in the sheet's order, labelled the
-display name `DMDeps.abilities` gives it, else its id, and " ✕" (`data-action`
-`take-ability`, `data-ability` the id), which sends `takeAbility`. When
-`DMDeps.abilities` holds abilities the sheet does not name, the row then holds
-a select of those, in the list's order, each labelled its display name, else
-its id, after a first option of no value labelled "choose an ability", the
-choice kept in `draft` under `give-ability-` and the actor's id; a current
-field and a max field, kept in `draft` under `give-ability-current-` and
-`give-ability-max-` and the actor's id, as their `data-field`; and a Give
-button (`data-action` `give-ability`). The two fields are shown exactly
-while the chosen ability's `usage` spends a resource the actor's sheet does
-not hold, and hidden otherwise. They follow each change of the choice
-without a repaint, and each takes as its placeholder the resource named as
-`Namer.resource` names it, then " now" or " max" (VTT-788, VTT-806). Give
-with none chosen tells "Choose an ability to give first." through
-`DMDeps.notify` and sends nothing (VTT-730). With the fields shown, Give
-reads each trimmed, and an integer is an optional sign and digits that a
-32-bit signed field can hold. A current that is not one, an empty one
-included, tells "Give <resource> a current value that is a whole number from
--2147483648 to 2147483647.", and then a max that is neither empty nor one
-"Give <resource> a max that is a whole number from -2147483648 to
-2147483647, or leave it empty for none.", each sending nothing (VTT-789,
-VTT-805, VTT-808); otherwise Give sends `giveAbility` of the chosen ability
-with that resource under `resources` at the current and the max, an empty
-max as 0, none (VTT-788). With the fields hidden it sends no resources,
-whatever was typed for an earlier choice (VTT-807). Neither the select nor a
-button carries a `data-field`. `app.ts` hands `DMDeps.abilities` the abilities
-of the newest `/api/ruleset` answer, every ability the served ruleset holds
-for the DM and the agent (SPEC-012), and `DMDeps.properties` its
-properties, so with no ruleset served the console
-offers no give and still offers a take of each id a sheet names. Whether the
-server accepts either is SPEC-013's.
+(VTT-864, VTT-965). Its namer is the Catalogue group's (above), and
+`app.ts` hands `DMDeps.conditions` the conditions of the newest
+`/api/ruleset` read's answer (VTT-865).
 
 **The console's Remove actor asks first.** While no `remove_actor` it sent
 is unanswered, Remove actor pressed with an actor id that is not blank asks
@@ -1487,17 +1536,17 @@ each entry it is sent, and no switch.
   directly behind the run at a later event with nothing between, are left out
   with it, as when the world adds an id again as another, out of sight, as a
   party member with no attributes, resources or module data, which
-  `add_actor`'s description tells the agent never to do (VTT-390). An
-  `abilityGiven`, an `abilityTaken`, a `resourceAdded`, a `resourceRemoved`,
-  a `referenceAdded`, a `referenceRemoved` or a `referenceChanged` is no
-  part of a run, so where such a correction sends some, they end it:
+  `add_actor`'s description tells the agent never to do (VTT-390). A
+  `resourceAdded`, a `resourceRemoved`, a `referenceAdded`, a
+  `referenceRemoved` or a `referenceChanged` is no part of a run, so where
+  such a correction sends some, they end it:
   the conditions behind them are drawn, and they and the grants are not.
 - A party member whose sheet holds no attributes or module data, corrected at
   its first sight in a log that held it unseen, or in its own log when that
   log opens for it already a party member (SPEC-021, SPEC-016), draws no line
-  of its resources, its abilities, its references or its control; each
-  condition it holds is
-  a bare `conditionApplied` and is drawn, unless the correction sits directly
+  of its resources, its references, the abilities among them, or its
+  control; each condition it holds is a bare `conditionApplied` and is
+  drawn, unless the correction sits directly
   behind a run of the same actor (above). A run at a companion's first sight
   draws no line, and its token's arrival is a `tokenPlaced`: the board draws
   it, and the Story does not.
@@ -1508,14 +1557,19 @@ each entry it is sent, and no switch.
   character: nothing in the Story says it (the owner's ruling of
   2026-11-16). A taking back is told by the toast "You no longer play …"
   (`onPartyMembersLeft` in `client/src/app.ts`).
-- A page opened after a give or a take is told nothing of it, since its first
-  set hands over nothing (VTT-733), and a reload forgets the names earlier
-  answers gave.
-- No player's or spectator's window is told of a change to what a sheet
-  refers to: no set changes for it (SPEC-028) and the Story draws no line
-  of it, so no toast or line tells it, and a player sees it on the panel's
-  sheet of the character they look through once its log is sent the
-  change. Only the DM's and the agent's Events panel words it (above).
+- A page opened after an ability was added to or removed from a sheet is
+  told nothing of it, since its first set hands over nothing (VTT-733), and
+  a reload forgets the names earlier answers gave.
+- No player's or spectator's window is told of a change to a reference to
+  a catalogue entry: no set changes for it (VTT-1107, SPEC-015) and the
+  Story draws no line of it, so no toast or line tells it, and a player
+  sees it on the panel's sheet of the character they look through once its
+  log is sent the change, the panel then offering, or no longer offering,
+  an ability through that reference (above). With a ruleset served, an
+  addition or a removal of a reference that changes the abilities a party
+  member holds changes the set of each player who controls it, whose
+  window tells them (above, SPEC-015). Only the DM's and the agent's Events
+  panel words either (above).
 - A creature made a party member in a character log's sight is drawn no
   "<actor> is in the party" line, though the log held it as a creature until
   then: the run that introduces it whole is left out, and so is the
@@ -1584,31 +1638,28 @@ VTT-393, VTT-394, VTT-395, VTT-396, VTT-397, VTT-398, VTT-403, VTT-404,
 VTT-405, VTT-407, VTT-408, VTT-409, VTT-410, VTT-411, VTT-412, VTT-413,
 VTT-414, VTT-415, VTT-416, VTT-418, VTT-419, VTT-420, VTT-421, VTT-422,
 VTT-423, VTT-424, VTT-425, VTT-426, VTT-427, VTT-428, VTT-429, VTT-430,
-VTT-431, VTT-432, VTT-433, VTT-434, VTT-435, VTT-443, VTT-444,
-VTT-445, VTT-446, VTT-447, VTT-448,
-VTT-464, VTT-474, VTT-475, VTT-476, VTT-477, VTT-483,
-VTT-484, VTT-489, VTT-490, VTT-491, VTT-492, VTT-494, VTT-500, VTT-501,
-VTT-502, VTT-517, VTT-518, VTT-520, VTT-521, VTT-522, VTT-523, VTT-524,
-VTT-526, VTT-527, VTT-528, VTT-530, VTT-531, VTT-532, VTT-533, VTT-534,
-VTT-535, VTT-536, VTT-537, VTT-538, VTT-540, VTT-541, VTT-572, VTT-573,
-VTT-574, VTT-575, VTT-576, VTT-577, VTT-579, VTT-580, VTT-593, VTT-594,
-VTT-595, VTT-596, VTT-597, VTT-599, VTT-600, VTT-604, VTT-605, VTT-606,
-VTT-666, VTT-668, VTT-672, VTT-679,
-VTT-695, VTT-704, VTT-705, VTT-712, VTT-715, VTT-717, VTT-720,
-VTT-721, VTT-722, VTT-727, VTT-730, VTT-732, VTT-733, VTT-734,
-VTT-737, VTT-752, VTT-753, VTT-758, VTT-759, VTT-769, VTT-770,
-VTT-771, VTT-772, VTT-773, VTT-774, VTT-788, VTT-789, VTT-805,
-VTT-806, VTT-807, VTT-808, VTT-810, VTT-812, VTT-813, VTT-814,
-VTT-815, VTT-816, VTT-817, VTT-818, VTT-820, VTT-821,
-VTT-823, VTT-834, VTT-835, VTT-836, VTT-837, VTT-838, VTT-839,
-VTT-841, VTT-842, VTT-843, VTT-844, VTT-845, VTT-846, VTT-854, VTT-855,
-VTT-862, VTT-863, VTT-864, VTT-865, VTT-866, VTT-871, VTT-872, VTT-876,
-VTT-881, VTT-882, VTT-883, VTT-885, VTT-886, VTT-887, VTT-888,
-VTT-901, VTT-902, VTT-903, VTT-904, VTT-905, VTT-917, VTT-918,
-VTT-920, VTT-932, VTT-933, VTT-934, VTT-935, VTT-936, VTT-937, VTT-938,
-VTT-939, VTT-940, VTT-947, VTT-948, VTT-950, VTT-951, VTT-952, VTT-953,
-VTT-954, VTT-955, VTT-956, VTT-957, VTT-958, VTT-959, VTT-960, VTT-961,
-VTT-962, VTT-963, VTT-964, VTT-965, VTT-966, VTT-967, VTT-968, VTT-969,
-VTT-974, VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024,
-VTT-1025, VTT-1026, VTT-1028, VTT-1029, VTT-1030, VTT-1055, VTT-1056,
-VTT-1057, VTT-1058, VTT-1074, VTT-1075.
+VTT-431, VTT-432, VTT-433, VTT-434, VTT-435, VTT-443, VTT-444, VTT-445,
+VTT-446, VTT-447, VTT-448, VTT-464, VTT-474, VTT-475, VTT-476, VTT-477,
+VTT-483, VTT-484, VTT-489, VTT-490, VTT-491, VTT-492, VTT-494, VTT-500,
+VTT-501, VTT-502, VTT-517, VTT-518, VTT-520, VTT-521, VTT-522, VTT-523,
+VTT-524, VTT-526, VTT-527, VTT-528, VTT-530, VTT-531, VTT-532, VTT-533,
+VTT-534, VTT-535, VTT-536, VTT-537, VTT-538, VTT-540, VTT-541, VTT-572,
+VTT-573, VTT-574, VTT-575, VTT-576, VTT-577, VTT-579, VTT-580, VTT-593,
+VTT-594, VTT-595, VTT-596, VTT-597, VTT-599, VTT-600, VTT-604, VTT-605,
+VTT-606, VTT-666, VTT-668, VTT-672, VTT-679, VTT-712, VTT-732, VTT-733,
+VTT-734, VTT-752, VTT-753, VTT-758, VTT-759, VTT-769, VTT-770, VTT-771,
+VTT-772, VTT-773, VTT-774, VTT-810, VTT-812, VTT-814, VTT-815, VTT-816,
+VTT-817, VTT-818, VTT-820, VTT-821, VTT-823, VTT-834, VTT-835, VTT-836,
+VTT-837, VTT-838, VTT-839, VTT-841, VTT-842, VTT-844, VTT-845, VTT-854,
+VTT-855, VTT-862, VTT-863, VTT-864, VTT-865, VTT-866, VTT-871, VTT-872,
+VTT-876, VTT-881, VTT-882, VTT-883, VTT-885, VTT-886, VTT-887, VTT-888,
+VTT-901, VTT-902, VTT-903, VTT-904, VTT-905, VTT-917, VTT-918, VTT-920,
+VTT-932, VTT-933, VTT-934, VTT-935, VTT-936, VTT-937, VTT-938, VTT-939,
+VTT-940, VTT-947, VTT-948, VTT-950, VTT-951, VTT-952, VTT-953, VTT-954,
+VTT-955, VTT-956, VTT-957, VTT-958, VTT-959, VTT-960, VTT-961, VTT-962,
+VTT-963, VTT-964, VTT-965, VTT-966, VTT-967, VTT-968, VTT-969, VTT-974,
+VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
+VTT-1026, VTT-1028, VTT-1030, VTT-1055, VTT-1057, VTT-1058, VTT-1074,
+VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1123, VTT-1124, VTT-1125,
+VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
+VTT-1161, VTT-1162.

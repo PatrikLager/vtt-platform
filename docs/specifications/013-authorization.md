@@ -14,42 +14,41 @@ Accepted. Implemented by `internal/gateway/authz.go` (`commandRoles`,
 `internal/gateway/grant_validate.go`
 (`validateGrantActorControl`), `internal/gateway/add_actor_validate.go`
 (`validateAddActor`, `validateAddActorWith`, `validateAddActorSheet`,
-`sheetFault`), `internal/gateway/ability_validate.go`
-(`validateGiveAbility`), `internal/gateway/ability_change.go`
-(`handleGiveAbility`, `giveSheetFault`, `handleTakeAbility`, `orphanedBy`),
-`internal/gateway/note_validate.go` (`validateUpsertNote`),
+`sheetFault`), `internal/gateway/note_validate.go` (`validateUpsertNote`),
 `internal/gateway/convert.go` (`ToEvent`, `voice`),
 `internal/gateway/ruleset.go` (`handleUseAbility`'s refusal of a use the
-sheet does not name, and `rulesetNamed` for a take),
+sheet does not hold by reference, and `rulesetNamed`),
 `internal/gateway/reference_change.go` (`validateAddReference`,
-`handleReferenceChange`, `referenceSheetFault`, `referenceChangeFault`) and
+`handleReferenceChange`, `handleRemoveReference`, `removalBatch`,
+`orphanedBy`, `abilityOf`, `appendChange`, `referenceSheetFault`,
+`addResourcesFault`, `referenceChangeFault`) and
 `internal/gateway/server.go` (`answerCommand`, `authorize`,
 `handleSetViewpoint`, `handleCommand`, `handleSheetChange`, `validateForm`,
 `describeBlockage`, `doorSquare`, `reannounceControlChange`),
 with `perceive.SeesActor` and `rules.UnknownTarget` for the sight gate,
-`rules.Ruleset.SheetKeyFault`, `rules.Ruleset.SheetAbilityFault`,
-`rules.Ruleset.SheetSpendFault` and `rules.Ruleset.SheetReferenceFault` for
-`add_actor`'s sheet,
-`rules.Ruleset.SheetAbilityFault` and `rules.Ruleset.Spends` for a give,
-`rules.Ruleset.Spends` and `rules.Offers` for a take,
-`rules.Ruleset.ReferenceFault` and `rules.Ruleset.CopyFault` for an addition
-and a change of a reference,
-`rules.Offers` for the sheet's refusal of a use and
+`rules.Ruleset.SheetKeyFault`, `rules.Ruleset.SheetReferenceFault` and
+`rules.Ruleset.SheetSpendFault` for `add_actor`'s sheet,
+`rules.Ruleset.ReferenceFault`, `rules.Ruleset.CopyFault`,
+`rules.Ruleset.AbilitiesOf` and `rules.Ruleset.Spends` for an addition, a
+change and a removal of a reference,
+`rules.Ruleset.UseFault` and `rules.Ruleset.ItemFault` for the sheet's
+refusal of a use and
 `engine.State.IsDoor` for the door gate, against `internal/engine`'s
 `State`; pinned by `internal/gateway/authz_test.go`,
 `grant_validate_test.go`, `add_actor_validate_test.go`,
 `add_actor_fit_internal_test.go`, `qa_add_actor_keys_test.go`,
 `add_actor_abilities_internal_test.go`, `qa_add_actor_abilities_test.go`,
-`ability_change_authz_test.go`, `ability_change_internal_test.go`,
-`ability_change_command_test.go`, `qa_ability_change_command_test.go`,
-`ability_value_test.go`, `qa_ability_value_test.go`,
 `ruleset_named_test.go`, `qa_ruleset_named_use_test.go`,
 `add_actor_spend_test.go`, `qa_add_actor_spend_test.go`,
+`add_actor_by_reference_test.go`,
+`qa_add_actor_spend_by_reference_test.go`,
 `add_actor_item_value_internal_test.go`, `qa_add_actor_item_value_test.go`,
 `add_actor_references_internal_test.go`, `qa_add_actor_references_test.go`,
 `reference_change_test.go`, `reference_change_internal_test.go`,
-`qa_reference_commands_test.go`,
+`qa_reference_commands_test.go`, `reference_resource_internal_test.go`,
+`qa_reference_resource_test.go`,
 `use_ability_sheet_test.go`, `qa_use_unnamed_test.go`,
+`use_by_reference_test.go`, `qa_use_by_reference_test.go`,
 `note_validate_test.go`, `convert_test.go`, `server_test.go`,
 `server_visibility_test.go`, `server_internal_test.go`, `watch_test.go`,
 `seat_internal_test.go`, `viewpoint_test.go`, `qa_seat_test.go`,
@@ -80,8 +79,9 @@ Principles 6, 7, 10, 13, 20, 27 and 34 of `docs/blueprint.md`:
   refusal's text.
 - **20.** A player's move onto a square their party member cannot see is
   refused, and so is an ability aimed at an actor it does not see.
-- **27.** A use of an ability its actor's sheet does not name is refused,
-  for the DM, the agent and a player alike.
+- **27.** A use of an ability its actor's sheet does not hold by reference,
+  and a use whose reference does not fit the item its ability draws, are
+  refused, for the DM, the agent and a player alike.
 - **34.** The door tools say a door command is refused unless the square's
   tile is a door, and the door gate refuses it so, for every role.
 
@@ -109,8 +109,6 @@ may issue it:
 | `end_session` | yes | yes | no | no |
 | `use_ability` | yes | yes | `authorizeActorOwnership` | no |
 | `remove_condition` | yes | yes | `authorizeActorOwnership` | no |
-| `give_ability` | yes | yes | no | no |
-| `take_ability` | yes | yes | no | no |
 | `add_reference` | yes | yes | no | no |
 | `change_reference` | yes | yes | no | no |
 | `remove_reference` | yes | yes | no | no |
@@ -139,14 +137,12 @@ one of the player's. Removal authors the board and the cast, so
 `add_actor`'s: a player may remove neither a token nor an actor they control.
 `describe_token` holds `place_token`'s cells too: what a token is called and
 what its notes say are the DM's and the agent's to write (VTT-463; "Ja, ett
-eget kommando", the owner's ruling of 2026-10-24). `give_ability` and
-`take_ability` change which abilities a sheet names, so what a character can
-do, and are the DM's and the agent's alone: a player is refused either, an
-actor they control included, by the table before any player rule is asked,
-and `playerRules` holds no entry for either (VTT-716). `add_reference`,
-`change_reference` and `remove_reference` change what a sheet refers to and
-hold the same cells, and `playerRules` holds no entry for any of them
-(SPEC-028).
+eget kommando", the owner's ruling of 2026-10-24). `add_reference`,
+`change_reference` and `remove_reference` change what a sheet refers to,
+the abilities it holds among it, so what a character can do, and are the
+DM's and the agent's alone: a player is refused any of them, an actor they
+control included, by the table before any player rule is asked, and
+`playerRules` holds no entry for any of them (VTT-1049, SPEC-028).
 Granting control, promotion, removing a participant and the join door are
 the DM's and the agent's alone, since each confers or takes away standing at
 a table whose shared link admits spectators (SPEC-009, VTT-028, VTT-565).
@@ -274,11 +270,15 @@ square, a wall and a square no player can see included (VTT-158, VTT-379);
 they aim an ability at an actor no character sees (VTT-482). The table's
 cells, the checks `Authorize` runs for every role, the door gate, the
 validators and the sheet's refusal of a use bind them: they use, for any
-actor, only an ability its sheet names (VTT-690).
+actor, only an ability its sheet holds by reference, and an ability that
+draws an item only through a reference that fits it (VTT-1103, VTT-1090).
 
 **The command path.** `serve`'s read loop decodes each frame, re-resolves the
 participant through `identity.Lookup` (SPEC-009) and hands the command to
-`answerCommand` (SPEC-011 owns the loop). `answerCommand` has three arms: a
+`answerCommand` (SPEC-011 owns the loop). A frame that does not decode,
+one naming a command the contract does not hold among them, reaches no
+handler: the loop closes the connection as a malformed frame (SPEC-007,
+SPEC-011). `answerCommand` has three arms: a
 lookup error that is not a revocation refuses the command with `gateway:
 identity unavailable` (SPEC-009); `set_viewpoint` goes to
 `handleSetViewpoint`; every other command goes to `handleCommand`.
@@ -297,25 +297,22 @@ runs, in this order, and stops at the first refusal:
    `validateGrantActorControl` for a `grant_actor_control`;
    `validateAddActorWith` for an `add_actor`, which runs `validateAddActor`
    and then, in `validateAddActorSheet`, the actor's keys against the served
-   ruleset, an empty ability id with a ruleset served or none, its
-   ability ids against the served ruleset, its abilities against the
-   resources it holds, an empty reference id with a ruleset served or none,
-   and its references against the served ruleset; `validateGiveAbility` for
-   a `give_ability`, its resources when no ruleset is served, and otherwise
-   its ability id and the keys it carries against the served ruleset;
-   `validateAddReference` for an `add_reference`, its reference id, and with
-   a ruleset served its reference against the ruleset;
+   ruleset, an empty reference id with a ruleset served or none, its
+   references against the served ruleset, and the abilities they hold
+   against the resources it holds; `validateAddReference` for an
+   `add_reference`, its reference id, and with a ruleset served its
+   reference against the ruleset, with none any resources it carries;
    `validateUpsertNote` for an `upsert_note`; and nothing for any other
    command;
 5. for a `grant_actor_control`, the grantee step below (`granteeRefusal`);
-6. the dispatch of `use_ability`; of `give_ability`, `take_ability`,
-   `add_reference` and `change_reference`, through `handleSheetChange`; and
-   of `load_adventure`, `load_map`, `remove_actor`, `remove_participant`,
+6. the dispatch of `use_ability`; of `add_reference`, `change_reference`
+   and `remove_reference`, through `handleSheetChange`; and of
+   `load_adventure`, `load_map`, `remove_actor`, `remove_participant`,
    `promote_participant`, `set_join_door` and `rotate_join_link`, to their
    handlers, where `handleUseAbility` refuses a use with no ruleset served
-   and then the sheet's refusal below runs, `handleGiveAbility` reads a
-   give against the actor's sheet, and `handleReferenceChange` reads an
-   addition or a change of a reference against it (below);
+   and then the sheet's refusal below runs, `handleReferenceChange` reads an
+   addition or a change of a reference against the actor's sheet, and
+   `handleRemoveReference` makes a removal's batch (below);
 7. `ToEvent`, which makes every other command one envelope stamped with the
    participant's id and role;
 8. for a `TokenMoved`, the backfill of `SceneId` and `From` from the
@@ -368,8 +365,9 @@ names no actor, and appends nothing (VTT-472; A-10 in
 `docs/superpowers/notes/2026-10-22-alpha-one-findings.md`). It runs before
 `Resolve`, and an absent id is not seen either, so an unseen target and an
 absent one get the same answer whatever else the command carries: an unknown
-ability, an ability the actor's sheet does not name, a target named twice,
-more targets than the ability allows
+ability, an ability the actor's sheet does not hold by reference, a
+reference that does not fit the ability's item, a target named twice, more
+targets than the ability allows
 (`TestAPlayersUseAtAnUnseenTargetIsAnsweredBySightBeforeTheSheet`). A
 command whose every target is seen goes on to `handleUseAbility` (VTT-487),
 which answers the sheet's refusal below before `Resolve`. The eyes
@@ -378,20 +376,31 @@ that character's sight cannot be aimed at, not even by itself as caster.
 
 **The sheet's refusal of a use.** `handleUseAbility` first refuses a use
 with no ruleset served (SPEC-012). Then, when the snapshot `authorize` took
-holds the command's actor and `rules.Offers` answers that its `ability_ids`
-does not name the command's ability, it refuses with
-`gateway: use_ability: actor "<id>" does not name ability "<ability>"` and
-appends nothing, for the DM, the agent and a player alike (VTT-690); only
-then does it call `rules.Resolve`. An actor the snapshot does not hold is
-left to `Resolve`, whose refusal names the unknown actor
-(`TestAUseByAnActorTheCampaignDoesNotHoldIsLeftToResolve`). `Offers`
-compares ids byte for byte, and with a ruleset served no sheet names an id
-the ruleset does not hold (SPEC-025), so a use of an ability the ruleset
-does not hold, and of an empty id, by an actor the snapshot holds is
-answered with this refusal and not `Resolve`'s. It runs after `Authorize`,
-and for a player after the sight gate, so a player's use through an actor
-they do not control is answered by `authorizeActorOwnership`, and one at an
-unseen target as an absent target, whatever the sheet names.
+holds the command's actor, it asks `Ruleset.UseFault` of the actor and the
+command, and refuses with its error and appends nothing, for the DM, the
+agent and a player alike; only then does it call `rules.Resolve`.
+`UseFault` answers, first, a use of an ability the actor's sheet holds by
+no reference in a place that holds abilities (`AbilitiesOf` of its
+references), as `gateway: use_ability: actor "<id>" does not name ability
+"<ability>"` (VTT-1103); then `ItemFault`'s answer, for an ability that
+draws an item, a use naming no reference, a reference the sheet does not
+hold, one in another place than the item's and one whose entry is of
+another form, and, for an ability that draws none, a use naming a
+reference, each in words opening `rules: resolve: actor "<id>" uses
+ability "<ability>"` (VTT-1090, SPEC-028). A use refused here may so answer
+under either prefix. An actor the snapshot does not hold is left to
+`Resolve`, whose refusal names the unknown actor
+(`TestAUseByAnActorTheCampaignDoesNotHoldIsLeftToResolve`). `AbilitiesOf`
+compares ids byte for byte, so a use of any id the sheet holds by no such
+reference, an id the ruleset does not hold and an empty id among them, by
+an actor the snapshot holds is answered with the first refusal and not
+`Resolve`'s. `Resolve` asks `ItemFault` again, right after it finds the
+caster, and refuses a use of a limited ability whose resource the sheet
+does not hold, naming the actor, the resource and the ability (VTT-1110,
+SPEC-028). The refusal runs after `Authorize`, and for a player after the
+sight gate, so a player's use through an actor they do not control is
+answered by `authorizeActorOwnership`, and one at an unseen target as an
+absent target, whatever the sheet holds.
 
 **The door gate.** For an `open_door` or a `close_door` that `Authorize`
 accepts, from any role, `handleCommand` takes the command's scene id and
@@ -445,27 +454,22 @@ told about the controller. `validateAddActorWith` runs `validateAddActor`
 and then `validateAddActorSheet`, which reads an actor with an id: with a
 ruleset served, it refuses a key the ruleset does not declare, or declares
 as the other type, naming the actor, the map and the key (VTT-677), and then
-a key under `attributes` that a catalogue form lists (SPEC-025); then,
-with a ruleset served or none, an `ability_ids` holding an empty id, as
-`gateway: add_actor: actor "<id>": ability_ids: must not hold an empty id`
-(VTT-747); then, with a ruleset served, an `ability_ids` holding an id the
-ruleset does not hold, naming the actor and the first such id in byte order
-(VTT-750, SPEC-025); then, with a ruleset served, `SheetSpendFault`'s fault:
-a limited ability the sheet names whose resource it does not hold, or a
-resource it holds that some ability of the ruleset spends and no ability it
-names spends, naming the actor, the field and the key, ability ids before
-resources, each in byte order (VTT-775, SPEC-025); then its references, an
-empty reference id with a ruleset served or none and each reference
-against the served ruleset, in the order and the words SPEC-028 states.
-With none served it reads no
-key, refuses no non-empty ability id, reads no ability against a resource
-(VTT-675, VTT-746, VTT-778) and reads no reference against a ruleset
-(SPEC-028). `engine.Apply` refuses an
-`ActorAdded` that names a controller as well, and accepts one with no kind,
-which on a recorded event reads as not a party member; the kind refusal exists
-at the command boundary alone, and so does the refusal of an empty ability id
-in an `add_actor`, since `engine.Apply` accepts an `ActorAdded` whose list
-holds one. `validateUpsertNote` refuses an `upsert_note` whose `visibility` is
+a key under `attributes` that a catalogue form lists (SPEC-025); then, with
+a ruleset served or none, a reference whose id is empty (VTT-1111); then,
+with a ruleset served, each reference against the served ruleset and the
+copies rule (VTT-1112, VTT-1113), in the order and the words SPEC-028
+states; then, with a ruleset served, `SheetSpendFault`'s fault: a reference
+in a place that holds abilities naming a limited ability whose resource the
+sheet does not hold, under `references`, or a resource it holds that some
+ability of the ruleset spends and no ability it holds by reference spends,
+under `resources`, naming the actor, the field and the reference or the
+key, references before resources, each in byte order (VTT-1114, SPEC-025).
+With none served it reads no key, reads no reference against a ruleset and
+reads no ability against a resource (VTT-675, VTT-1041, VTT-1163).
+`engine.Apply` refuses an `ActorAdded` that names a controller as well, and
+accepts one with no kind, which on a recorded event reads as not a party
+member; the kind refusal exists at the command boundary alone.
+`validateUpsertNote` refuses an `upsert_note` whose `visibility` is
 `NOTE_VISIBILITY_UNSPECIFIED`, with a message naming `visibility`, and accepts
 every other value, so the enum may grow without a note being refused.
 `engine.Apply` accepts a `NoteUpserted` with no visibility, which the
@@ -500,89 +504,47 @@ back from a player by a revocation first (VTT-926). Two grants from two
 connections, each judged before the other lands, can leave one; a player who
 then holds no party member watches nobody (SPEC-015).
 
-**The give's validator.** `validateGiveAbility` runs where the three do, and
-its refusal does not wrap `ErrUnauthorized` either. Its refusals, and
-`giveSheetFault`'s below, read `gateway: give_ability: actor "<actor>":
-<field>: <reason>`, the field `ability_ids` or `resources` (VTT-800). With
-none served, it refuses a give carrying any `resources`, naming the first key
-in byte order (VTT-765), and reads nothing else, so a give from the DM or
-the agent carrying none to an actor the campaign holds of any non-empty id
-its sheet does not name is appended (VTT-766). With a ruleset served, it
-asks `SheetAbilityFault` of the give's one ability id and refuses an id the
-ruleset does not hold as `gateway: give_ability: actor "<actor>":
-ability_ids: names ability "<id>", which the ruleset does not hold`
-(VTT-718), an empty id among them, since a loaded ruleset holds none
-(SPEC-025); then a key under `resources` the ability does not spend, any key
-for an ability that spends none (`Spends`, VTT-763). It
-reads nothing of the snapshot, so it refuses either whether or not the
-campaign holds the actor, before the fold is asked. A `take_ability` has no
-validator: with a ruleset served no sheet names an id the ruleset does not
-hold (SPEC-025), and the fold refuses an id the sheet does not name.
-
-**What the give's handler reads of the snapshot.** With a ruleset served
-and an actor the snapshot holds, `giveSheetFault` refuses a carried key the
-sheet already holds (VTT-762), and then a limited ability whose resource the
-sheet does not hold, carried with no value, naming the ability and the
-resource (VTT-761), each under `resources`. An actor the snapshot does not
-hold is left to the fold. So a give from the DM or the agent is refused for
-the first of these that holds: an id the ruleset does not hold, a key the
-ability does not spend, a resource the sheet already holds, a resource the
-ability spends carried with no value, and then the fold's refusals
-(VTT-801).
-
-**What the take's handler reads of the snapshot.** With a ruleset served,
-`handleTakeAbility` puts first in the batch the `RulesetNamed` that
-`rulesetNamed` gives when the snapshot's log names no ruleset or another id
-or version than the one served (SPEC-026, VTT-988), and none when it names
-the served one's id and version (VTT-989). With a ruleset served
-and an actor the snapshot holds whose sheet names the taken ability,
-`orphanedBy` answers the resource that ability spends when the sheet holds
-it and no other id the sheet names spends it, and `handleTakeAbility`
-appends a `ResourceRemoved` of it after the `AbilityTaken` (VTT-991). With
-none served the take is the `AbilityTaken` alone (VTT-768, VTT-989); with
-one served and no such resource, it is the `AbilityTaken` after any
-`RulesetNamed`.
-
-**A give and a take.** A `give_ability` or a `take_ability` that `Authorize`
-and `validateForm` accept, and that its handler does not refuse, is one batch
-holding the `AbilityGiven` or `AbilityTaken` `ToEvent` makes, first in a
-give's batch and first after any `RulesetNamed` in a take's, carrying the
-command's actor and ability (SPEC-007), which
-`campaign.AppendBatch` folds whole or not at all. The fold's refusals, of an
-actor the campaign does not hold, of a give of an id the sheet already names
-or of an empty id, of a resource the actor already holds, which a give meets
-when two gives of abilities spending one resource the sheet lacks both carry
-it, each read before the other lands, and of a take of an id the sheet does
-not name (SPEC-025), reach the issuer as an ok=false result carrying the
-fold's text, and append nothing (VTT-717, VTT-720, VTT-721, VTT-722); the
-connection stays open.
-
-**An addition and a change of a reference.** `validateAddReference` runs
-where the three validators do, and its refusals do not wrap
-`ErrUnauthorized` either; it reads nothing of the snapshot, and a
-`change_reference` and a `remove_reference` have no validator.
-`handleSheetChange` hands an `add_reference` and a `change_reference` to
-`handleReferenceChange`, which first asks `referenceSheetFault` of the
-snapshot `authorize` took, then appends the one envelope `ToEvent` makes,
-and no `RulesetNamed`, through `campaign.Append`, answers its refusal, the
-fold's among them, as an ok=false result carrying its text, and otherwise
-answers ok=true with the sequence it assigned. A `remove_reference`
-reaches `ToEvent` and `campaign.Append` as every other command does. What
-the validator and `referenceSheetFault` read, in what order and in what
-words, with a ruleset served and with none, and what each leaves to the
+**An addition, a change and a removal of a reference.**
+`validateAddReference` runs where the three validators do, and its
+refusals do not wrap `ErrUnauthorized` either; it reads nothing of the
+snapshot, and a `change_reference` and a `remove_reference` have no
+validator. With no ruleset served it refuses an empty reference id and then
+any `resources` an addition carries (VTT-1130), and reads nothing else
+(VTT-1061). `handleSheetChange` hands an `add_reference` and a
+`change_reference` to `handleReferenceChange`, which first asks
+`referenceSheetFault` of the snapshot `authorize` took, then appends, in
+one batch through `appendChange` and `campaign.AppendBatch`, the envelope
+`ToEvent` makes and, for an addition, one `ResourceAdded` per resource it
+carries, and no `RulesetNamed` (VTT-1135). It hands a `remove_reference` to
+`handleRemoveReference`, which appends the `ReferenceRemoved` `ToEvent`
+makes in the batch `removalBatch` makes: with a ruleset served, for a
+reference the sheet holds in a place that holds abilities, any
+`RulesetNamed` SPEC-026 puts first, then the `ReferenceRemoved`, then a
+`ResourceRemoved` of the resource the ability spends when the sheet holds it
+and no ability the sheet still holds by reference spends it (`orphanedBy`,
+VTT-1132); otherwise the `ReferenceRemoved` alone (VTT-1134). Each answers
+its refusal, the fold's among them, as an ok=false result carrying its
+text, appending nothing, and otherwise ok=true with the batch's first
+sequence (VTT-1150). With a ruleset served, an addition from the DM or the
+agent whose reference id is not empty is refused for the first of these
+that holds: a reference that does not fit; a reference id the sheet already
+holds, which the fold refuses; a second reference to one entry in a place
+that holds an entry once; a key under `resources` the referenced ability
+does not spend; a resource the sheet already holds; a limited ability whose
+resource the sheet does not hold, not carried; and an actor the campaign
+does not hold, which the fold refuses (VTT-1147). What the validator and
+`referenceSheetFault` read, in what words, and what each leaves to the
 fold, are SPEC-028's.
 
 **What is dispatched, and what becomes one envelope.** `use_ability`
 (`handleUseAbility`), the sheet's refusal above aside, and `load_adventure`
 (`handleLoadAdventure`) are SPEC-012's; `load_map` (`handleLoadMap`) is
 SPEC-014's; `remove_actor` (`handleRemoveActor`) is SPEC-017's;
-`remove_participant` (`handleRemoval`) is SPEC-009's; `give_ability`
-(`handleGiveAbility`), `take_ability` (`handleTakeAbility`), and
-`add_reference` and `change_reference` (`handleReferenceChange`) are above;
-and SPEC-007 states what the `load_map`, `remove_actor`,
-`remove_participant`, `give_ability` and `take_ability` batches carry.
-Each of those handlers but `handleReferenceChange`, which appends one
-envelope through `campaign.Append`, appends a whole batch through
+`remove_participant` (`handleRemoval`) is SPEC-009's; `add_reference` and
+`change_reference` (`handleReferenceChange`) and `remove_reference`
+(`handleRemoveReference`) are above; and SPEC-007 states what the
+`load_map`, `remove_actor`, `remove_participant` and reference commands'
+batches carry. Each of those handlers appends a whole batch through
 `campaign.AppendBatch`, but a removal of a participant who controls no actor
 appends nothing, and its ok=true result carries no sequence.
 `promote_participant` (`handlePromotion`) is SPEC-009's and appends a batch
@@ -647,30 +609,28 @@ A client or tool author is bound by these:
   a square they remember and cannot see is refused.
 - A player aims an ability only at actors that party member sees; a target it
   does not see is answered as a target that names no actor.
-- An actor uses only the abilities its sheet names: a `use_ability` naming
-  any other is refused for every role, the DM's and the agent's included,
-  and an actor whose sheet names none can use none until it is given one.
-- Only the DM and the agent change which abilities a sheet names: an
-  `AbilityGiven` or an `AbilityTaken` alone changes the list (SPEC-025),
-  and `give_ability` and `take_ability`, which write them, hold `no` in the
-  player and spectator cells above. With a ruleset served, a give of an id the
-  ruleset does not hold is refused, a give of a limited ability whose resource
-  the sheet does not hold is refused unless it carries that resource's value,
-  and a take removes the resource the taken ability spends when no ability
-  left on the sheet spends it, save two writers at once (SPEC-025); with
-  none, a give carrying resources is refused, a give carrying none to an
-  actor the campaign holds of any non-empty id its sheet does not name is
-  appended, and a take removes no resource.
-- Only the DM and the agent change what a sheet refers to: `add_reference`,
-  `change_reference` and `remove_reference` hold `no` in the player and
-  spectator cells above, and each appends one envelope or nothing
-  (SPEC-028).
-- An `add_actor` whose `ability_ids` or `references` holds an empty id is
-  refused, with a ruleset served or none; with a ruleset served, so is one
-  whose sheet holds a key a catalogue form lists, names a limited ability
-  without the resource it spends, holds a resource some ability of the
-  ruleset spends that no ability it names spends, or holds a reference that
-  does not fit the ruleset (SPEC-025, SPEC-028).
+- An actor uses only the abilities its sheet holds by reference: a
+  `use_ability` naming any other is refused for every role, the DM's and
+  the agent's included, and an actor whose sheet holds none can use none
+  until one is added. An ability that draws an item is used only through a
+  reference the sheet holds in the item's place to an entry of its form,
+  and one that draws none through no reference.
+- Only the DM and the agent change what a sheet refers to, the abilities it
+  holds among it: `add_reference`, `change_reference` and
+  `remove_reference` hold `no` in the player and spectator cells above, and
+  each appends one batch or nothing (SPEC-028). With a ruleset served, an
+  addition of an ability the ruleset does not hold is refused, an addition
+  of a limited ability whose resource the sheet does not hold is refused
+  unless it carries that resource's value, and a removal of an ability takes
+  the resource it spends when no ability left on the sheet spends it, save
+  two writers at once (SPEC-028); with none, an addition carrying resources
+  is refused, and a removal takes no resource.
+- An `add_actor` whose `references` holds an empty id is refused, with a
+  ruleset served or none; with a ruleset served, so is one whose sheet holds
+  a key a catalogue form lists, holds a reference that does not fit the
+  ruleset, holds by reference a limited ability without the resource it
+  spends, or holds a resource some ability of the ruleset spends that no
+  ability it holds by reference spends (SPEC-025, SPEC-028).
 - A token's texts are written by the DM and the agent alone.
 - A player speaks as a named party member they control, or out of
   character; the server writes the name either line is shown under. The DM
@@ -720,8 +680,9 @@ VTT-157, VTT-158, VTT-159, VTT-160, VTT-161, VTT-162, VTT-231, VTT-261,
 VTT-344, VTT-379, VTT-463, VTT-472, VTT-482, VTT-487, VTT-495, VTT-496,
 VTT-497, VTT-498, VTT-499, VTT-503, VTT-506, VTT-565, VTT-587, VTT-588,
 VTT-589, VTT-590, VTT-601, VTT-602, VTT-603, VTT-608, VTT-609, VTT-675,
-VTT-677, VTT-690, VTT-716, VTT-718, VTT-746, VTT-747, VTT-750, VTT-761,
-VTT-762, VTT-763, VTT-765, VTT-766, VTT-768, VTT-775, VTT-778,
-VTT-800, VTT-801, VTT-867, VTT-868, VTT-880, VTT-891, VTT-892, VTT-894,
-VTT-895, VTT-899, VTT-900, VTT-906, VTT-913, VTT-915, VTT-924, VTT-925,
-VTT-926, VTT-927, VTT-928, VTT-988, VTT-989, VTT-991.
+VTT-677, VTT-867, VTT-868, VTT-880, VTT-891, VTT-892, VTT-894, VTT-895,
+VTT-899, VTT-900, VTT-906, VTT-913, VTT-915, VTT-924, VTT-925, VTT-926,
+VTT-927, VTT-928, VTT-1049, VTT-1090, VTT-1103, VTT-1110, VTT-1111,
+VTT-1112, VTT-1113, VTT-1114, VTT-1127, VTT-1128, VTT-1129, VTT-1130,
+VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1147, VTT-1148, VTT-1150,
+VTT-1163.

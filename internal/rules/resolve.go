@@ -10,121 +10,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 )
 
-// Resolve executes cmd (a UseAbility command) against rs and a read-only
-// snapshot of st, returning the ordered batch of event payloads for exactly
-// ONE campaign.AppendBatch call, or a clean error if cmd cannot be resolved
-// (see the validation order below). Resolve is PURE: it never mutates st,
-// never touches store/campaign, and is deterministic given rng — the same
-// (rs, st, cmd, rng-that-replays-the-same-sequence) always produces the
-// same ordered batch. Every returned *vttv1.Envelope has ONLY its Payload
-// set; Sequence, EventId, SessionId, ActorRole, ParticipantId, and
-// OccurredAt are left zero for the caller (campaign.AppendBatch / the
-// gateway) to stamp — matching gateway.ToEvent's convention for every other
-// command-to-event conversion in this codebase.
-//
-// # ONE execution path (Task 3, spec 5c §6-7)
-//
-// Resolve executes rs.Compiled ONLY — never an atom graph. A composition
-// compiles to its CompiledPower at Load via compile.go's atom-graph
-// flattening; Resolve then reads Compiled exclusively. Every rule below is
-// phrased in terms of a CompiledPower's Resolution/BranchOutcomes/Effects.
-//
-// # Validation (in order; each failure is a clean error — nothing returned)
-//
-//  1. actor: cmd's ability_id must be a key of rs.Compiled; cmd's actor_id
-//     must name an actor present in st.
-//  2. targets: cmd must name at least one target and no more than the
-//     ability's targeting.max_targets; every named target must be an actor
-//     present in st.
-//  3. stats: if the ability has a resolution, every '@' (attribute) ref its
-//     Roll or Vs expression carries is checked upfront (resource ('#')
-//     refs are NOT — see the outcome-list paragraph below, the same lazy
-//     treatment applies to any resource ref inside Roll/Vs too): a
-//     caster-scoped ref requires the caster to carry that attribute; a
-//     target-scoped ref requires EVERY named target to carry it (defenses
-//     live in the same generic Actor.Attributes map as attributes — the
-//     wire format has no separate defenses map, matching v1's Vs-as-
-//     defense-name convention exactly for a v1-adapted ability, whose Vs
-//     is always exactly one target-scoped ref).
-//  4. usage: if the ability is limited-use, the caster must already carry
-//     the named resource (resources are never created by Resolve — spec
-//     binding: "resource must already exist on the actor") and its current
-//     value must be at least the ability's cost.
-//  5. range: the caster must have a token placed (in ANY scene — that
-//     scene becomes "the active scene" for this resolution); every target
-//     must have a token in that SAME scene; the Chebyshev distance from the
-//     caster's token to each target's token must not exceed the ability's
-//     declared range. Range 0 therefore accepts only a target occupying the
-//     exact same grid cell as the caster (self-targeting abilities pass
-//     their own actor id as the target, which trivially satisfies this).
-//     An actor with no token anywhere, or a target with no token in the
-//     caster's scene, is the same "no-token/no-scene" clean error family.
-//
-// Outcome-list expression validity (an @/# reference a branch's outcome
-// list uses that the relevant actor happens not to carry, or a
-// resource_change naming a resource the target doesn't have) is
-// deliberately NOT part of the upfront validation pass above: a
-// resolution's two branches are mutually exclusive per target (decided by
-// comparing Roll's total against Vs's, both themselves deterministic given
-// rng), so checking only the branch that actually runs keeps Resolve's
-// error behavior exactly as deterministic as its event output —
-// EvalScoped's own "unknown attribute/resource" errors (expr.go) surface
-// these lazily, at the point of use, and Resolve aborts (returns nil, err)
-// the instant any such error occurs, so no partial batch is ever returned.
-//
-// # Execution
-//
-// Once validation passes: a limited-use ability's cost is spent first,
-// emitted as the leading ResourceChanged (before any per-target event).
-// Then, for each target in cmd order: if the ability has a resolution,
-// evaluate Roll (via EvalScoped, caster and target contexts both live),
-// THEN Vs (same two contexts) fresh for that target — a resolution total
-// >= its Vs total selects Branches[0], else Branches[1] (v1-adapted:
-// "hit"/"miss", ties included in Branches[0]/"hit", exactly v1's own
-// >= comparison) — and apply the winning branch's outcome list; then apply
-// the effect list unconditionally (effects always run, with or without a
-// resolution). Branch labels flow into AbilityUsed.outcome_summary
-// verbatim — testimony speaks the ruleset's own words, and a v1-adapted
-// ability's words are always "hit"/"miss". Outcomes apply against the
-// TARGET named in that slot — there is no separate "which actor" field on
-// an outcome; a self-cast ability names the caster as its own target, and
-// an outcome's expression may still reference the CASTER's state via an
-// explicit @caster./#caster. ref (v2 only — a v1-adapted outcome
-// expression is always target-scoped, matching v1's historical single-
-// actor evaluation). apply_condition/remove_condition outcomes are
-// idempotent: applying an already-present condition or removing an absent
-// one emits nothing (a no-op), rather than risking the engine reject the
-// whole atomic batch over a duplicate/absent condition event — this
-// mirrors the presence guard the spec mandates for threshold-driven
-// condition events (below), generalized to ability-outcome condition
-// events for the same reason.
-//
-// Finally, every (actor, resource) pair that changed value during this
-// resolution (usage spend, and/or any hit/miss/effect resource_change) has
-// its resource's declared thresholds evaluated, in the order those (actor,
-// resource) pairs FIRST CHANGED this resolution, then threshold declaration
-// order (matching evalThresholds' own doc — change-order, not resource
-// declaration order), against the actor's final
-// (post-every-change-in-this-batch) attributes/resources via single-context
-// Eval (thresholds are a single-actor position — spec §5 — unchanged by
-// Task 3): a threshold whose "when" expression evaluates non-zero applies
-// its condition if not already present; one with remove_when_false set
-// removes its condition, if present, once "when" evaluates zero.
-//
-// Every Roll/Vs/resource_change expression that actually invoked rng is
-// recorded as a Roll entry on the single AbilityUsed event, in evaluation
-// order (Roll, then Vs, then each hit/miss/effect resource_change that
-// rolls, all per target, in target order): Roll is ALWAYS recorded, even
-// when its expression happens not to contain dice (matching v1's original
-// attack-roll contract exactly); Vs and every resource_change are recorded
-// ONLY when they actually rolled (see resolve.go's evalRecordingScoped) —
-// this is precisely why a v1-adapted ability's Vs
-// ("@target.<defense>", never containing dice) never appears in
-// AbilityUsed.rolls, keeping every existing v1 golden byte-identical
-// through this path. AbilityUsed is always the first event of the
-// returned batch, followed by the usage-spend ResourceChanged (if any),
-// then every per-target outcome event in target order, then every
-// threshold-driven condition event.
+// Resolve answers the batch a use appends, or an error and none (SPEC-028).
 // Complexity: the resolution pipeline — guards, cost, roll, outcome,
 // envelopes. The branches are sequential stages sharing accumulated state,
 // which is what makes extraction cost more clarity than it buys.
@@ -176,16 +62,8 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		targets[tid] = a
 	}
 
-	// Stats: only what's UNCONDITIONALLY required (every '@' ref Roll/Vs
-	// carries, checked against whichever actor its scope names — the
-	// defense check for a v1-adapted ability is exactly this, since its Vs
-	// is always the single target-scoped ref "@target.<defense>") is
-	// validated upfront; hit/miss/effect outcome expressions are validated
-	// lazily as they execute (see the doc comment above). '#' (resource)
-	// refs are never checked here, matching v1's original attrRefs-only
-	// check — a resource ref inside Roll/Vs surfaces lazily too, via
-	// EvalScoped's own error, exactly like an outcome's resource ref
-	// always has.
+	// Check only Roll's and Vs's '@' refs here: a '#' ref and every outcome's
+	// refs are read as they are evaluated (SPEC-028).
 	checkAttrScopedRefs := func(refs []ScopedRef) error {
 		for _, ref := range refs {
 			if ref.Sigil != '@' {
@@ -464,21 +342,10 @@ func (r *resolveState) setCondition(actorID, condID string, present bool) {
 	r.condOverride[actorID][condID] = present
 }
 
-// applyOutcomes runs one outcome list (a compiled power's hit/connect/
-// pass-branch, miss/graze/fail-branch, or effect list) against actorID —
-// the TARGET named in the per-target slot Resolve is currently processing;
-// outcomes have no actor-selection field of their own (format.go), so the
-// TARGET of every outcome in the list is whichever target Resolve is
-// looping over when it calls this. casterID is threaded through
-// separately (Task 3): a resource_change's DeltaExpr is a two-actor
-// expression (EvalScoped) — a v1-adapted outcome is always target-scoped
-// (v1's historical single-actor evaluation, preserved), but a v2 outcome
-// may legitimately reference the CASTER's state too (e.g.
-// "0 - (@caster.vigor + 3)", proving_grounds' clash-damage atom), so both
-// contexts must be live regardless of format version. Returns the ordered
-// events the list produced (possibly none — apply/remove on an
-// already-in-that-state condition is a deliberate no-op, see Resolve's doc
-// comment) and any Roll entries recorded along the way.
+// applyOutcomes applies outcomes to actorID, the target of the slot being
+// resolved, reading casterID's values too, and answers their events and the
+// rolls they record; a condition already in the state it asks for appends
+// nothing (SPEC-028).
 func (r *resolveState) applyOutcomes(casterID, actorID string, outcomes []Outcome, abilityID, phase string) ([]*vttv1.Envelope, []*vttv1.AbilityUsed_Roll, error) {
 	var events []*vttv1.Envelope
 	var rolls []*vttv1.AbilityUsed_Roll
@@ -595,17 +462,9 @@ func (rr *recordingRoller) Roll(n, sides int) ([]int, int) {
 	return res, total
 }
 
-// evalRecordingScoped evaluates e (via EvalScoped — Task 3: Resolve
-// executes every ability, v1-adapted or v2-native, through EvalScoped
-// exclusively, so this is the ONLY dice-recording eval wrapper Resolve
-// uses now) and also returns every individual die result rolled while
-// doing so (nil if e contains no DICE node, or roller is nil — a nil
-// roller is passed straight to EvalScoped unwrapped, so EvalScoped's own
-// "dice requires a non-nil Roller" error still fires cleanly instead of a
-// nil-pointer panic inside recordingRoller). Used for every expression a
-// CompiledPower carries: Resolution.Roll (always recorded), Resolution.Vs
-// and every resource_change DeltaExpr (recorded only when dice actually
-// rolled — see Resolve's doc comment).
+// evalRecordingScoped evaluates e through EvalScoped and answers every die it
+// rolled (SPEC-028). Never wrap a nil roller: recordingRoller.Roll would panic
+// on it before EvalScoped refuses the die.
 func evalRecordingScoped(e *Expr, caster, target EvalContext, item map[string]int, roller Roller) (int, []int, error) {
 	if roller == nil {
 		total, err := EvalScoped(e, caster, target, item, nil)
@@ -653,7 +512,7 @@ func int32Checked(v int, what string) (int32, error) {
 	return int32(v), nil
 }
 
-// --- envelope builders (payload only — see Resolve's doc comment) ---
+// --- envelope builders: the payload alone (SPEC-028) ---
 
 func abilityUsedEnvelope(au *vttv1.AbilityUsed) *vttv1.Envelope {
 	return &vttv1.Envelope{Payload: &vttv1.Envelope_AbilityUsed{AbilityUsed: au}}
@@ -663,7 +522,7 @@ func resourceChangedEnvelope(actorID, resource string, delta, newValue int, reas
 	return &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: &vttv1.ResourceChanged{
 		// #nosec G115 -- callers guarantee int32 range, and the two paths do
 		// it differently: the outcome path routes both values through
-		// int32Checked immediately before calling (resolve.go:473,481); the
+		// int32Checked immediately before calling (applyOutcomes); the
 		// usage-spend path is deliberately exempt because cost <= current is
 		// already proven by the insufficient-resource guard and current is an
 		// int32 (see int32Checked's doc comment).

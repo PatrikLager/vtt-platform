@@ -9,8 +9,9 @@ arm 40 of `Envelope.payload`), `internal/rules/format.go`
 `internal/engine/apply.go` (`Apply`'s `RulesetNamed` arm) and
 `internal/engine/state.go` (`State`'s `RulesetID`, `RulesetVersion` and
 `RulesetName`, `Snapshot`), `internal/gateway/ruleset.go` (`rulesetNamed`,
-`handleUseAbility`) and `internal/gateway/ability_change.go`
-(`handleTakeAbility`), `internal/perceive/projection.go` (`classify`,
+`handleUseAbility`) and `internal/gateway/reference_change.go`
+(`handleRemoveReference`, `removalBatch`, `appendChange`),
+`internal/perceive/projection.go` (`classify`,
 `forwardable`), `internal/campaign/fanout.go` (`opening`, `resume`,
 `rulesetNamed`), `internal/harness/soak.go` (`statesEqual`),
 `client/src/state.ts` (`State`), `client/src/fold.ts` (`apply`'s
@@ -25,6 +26,7 @@ property tests by `internal/eventgen/model.go`'s `nameRuleset`. Pinned by
 `internal/gateway/qa_ruleset_named_use_test.go`,
 `internal/gateway/ruleset_test.go`'s
 `TestUseAbilityHitProducesBatchFirstSequence`,
+`internal/gateway/reference_resource_internal_test.go`,
 `internal/perceive/ruleset_named_internal_test.go`,
 `internal/perceive/qa_ruleset_named_test.go`,
 `internal/campaign/ruleset_named_log_test.go`,
@@ -49,8 +51,8 @@ Principles 2, 10, 11, 13, 16, 25 and 28 of `docs/blueprint.md`:
 - **2.** A change of ruleset is a further entry; nothing rewrites the
   outcomes the log already holds, those appended before the log names any
   ruleset included.
-- **10.** The entry is appended in the batch of the use or the take it
-  opens, and names the participant who issued that command.
+- **10.** The entry is appended in the batch of the use or the removal of
+  an ability it opens, and names the participant who issued that command.
 - **11.** Both folds refuse the same entries and hold the same ruleset after
   one, and `vtt state dump` and the client's dump print the same keys.
 - **13.** A window words the entry by the ruleset's display name and its
@@ -61,10 +63,11 @@ Principles 2, 10, 11, 13, 16, 25 and 28 of `docs/blueprint.md`:
 - **25.** A ruleset whose id, version or name the entry could not carry is
   refused when it loads (SPEC-024), so the entry naming a served ruleset
   always folds.
-- **28.** For each use, and each take appended with a ruleset served, that
-  follows the log's first `RulesetNamed`, the nearest one before it names
-  the ruleset and the version that decided it, and a change of either shows
-  as a further entry from which outcomes are decided under the new one.
+- **28.** For each use, and each removal of an ability appended with a
+  ruleset served, that follows the log's first `RulesetNamed`, the nearest
+  one before it names the ruleset and the version that decided it, and a
+  change of either shows as a further entry from which outcomes are decided
+  under the new one.
 
 ## How it works
 
@@ -76,8 +79,9 @@ its id, version and name are held to when it loads, are SPEC-024's
 
 **The entry.** `RulesetNamed` carries `ruleset_id` (field 1), `version`
 (field 2) and `name` (field 3), a ruleset's id, version and display name;
-it is arm 40 of `Envelope.payload` (SPEC-007). In a use's or a take's
-batch they are the served ruleset's, as its manifest declares them; in a
+it is arm 40 of `Envelope.payload` (SPEC-007). In a use's or an ability
+removal's batch they are the served ruleset's, as its manifest declares
+them; in a
 character log's opening or resume they are those the world's state names,
 which may be a ruleset the server no longer serves. Its three fields are
 bounded by both folds as SPEC-018's table states (VTT-974).
@@ -107,30 +111,35 @@ and name; otherwise nil. It compares neither the name nor any file of the
 ruleset, by the owner's ruling of 2026-11-23 that the version is the
 author's to keep true, so a ruleset served again under the id and the
 version the log last names, its name or its abilities changed, gains no
-entry (VTT-978). `handleUseAbility` and `handleTakeAbility` call it, and
-`git grep -n -E '\.rulesetNamed\(' -- '*.go' ':!*_test.go'` finds no other
+entry (VTT-978). `handleUseAbility` and `removalBatch` call it, and `git
+grep -n -E '\.rulesetNamed\(' -- '*.go' ':!*_test.go'` finds no other
 caller:
 - `handleUseAbility`, once the sheet's refusal (SPEC-013) and
   `rules.Resolve` have passed, puts the entry first in the batch `Resolve`
   returns, so the use appends in one batch the entry and then the outcome
   (VTT-975). With no ruleset served the use is refused before anything is
   resolved or written (VTT-132), and a use refused anywhere appends neither.
-- `handleTakeAbility`, with a ruleset served, puts the entry first, before
-  the `AbilityTaken` and any `ResourceRemoved` the ruleset's `Spends`
-  chooses (VTT-988, VTT-991): what a take removes is the ruleset's choice,
-  by the owner's ruling of 2026-11-24. With none served a take writes none
-  and removes no resource, whatever the log names, since no ruleset decides
-  anything of it (VTT-989, VTT-768).
+- `removalBatch`, for a `remove_reference` that `handleRemoveReference`
+  hands it, with a ruleset served, of a reference the actor's sheet holds in
+  a place that holds abilities, puts the entry first, before the
+  `ReferenceRemoved` and any `ResourceRemoved` the ruleset's `Spends`
+  chooses (VTT-1133, VTT-1148, VTT-1132): what the removal of an ability
+  takes is the ruleset's choice, by the owner's ruling of 2026-11-24. With
+  none served, for a reference that is not in a place holding abilities,
+  and for one the sheet does not hold, which the fold refuses, the batch is
+  the `ReferenceRemoved` alone, whatever the log names (VTT-1134,
+  VTT-1135). How the removal's batch is read is SPEC-028's.
 
 Each handler stamps the entry as it stamps the rest of its batch: an event
-id, the time, and the issuer's participant id and role (VTT-976, VTT-799);
+id, the time, and the issuer's participant id and role (VTT-976, VTT-1149);
 and `campaign.AppendBatch` writes the open session's id, or none. The batch
-folds whole or not at all, so a use or a take the fold refuses leaves no
+folds whole or not at all, so a use or a removal the fold refuses leaves no
 entry. The result carries the batch's first sequence, which is the entry's
-when one opens the batch (SPEC-007, VTT-137, VTT-992).
+when one opens the batch (SPEC-007, VTT-137, VTT-1150).
 
-**What writes none.** A `give_ability` writes none, whatever the log names,
-since what it writes is the DM's (VTT-990). No other command calls
+**What writes none.** An `add_reference` and a `change_reference` write
+none, whatever the log names, since what each writes is the DM's, the
+resources an addition carries included (VTT-1135). No other command calls
 `rulesetNamed`, `remove_condition`, `add_actor`, `load_map` and
 `load_adventure` among them, and nothing is written when the server boots:
 `composeServer` reads no ruleset id from the log, and the writers of a
@@ -141,14 +150,14 @@ since what it writes is the DM's (VTT-990). No other command calls
 `internal/eventgen`'s draw for property tests). So a
 campaign whose log names one ruleset id, served under a ruleset of another
 id whose sheets fit it (SPEC-025), is served (VTT-977), and its next use or
-take opens with the entry naming the ruleset served.
+removal of an ability opens with the entry naming the ruleset served.
 
 **Two at once.** The comparison reads the snapshot the command was judged
 against, and the fold accepts an entry naming what the state already names.
-So two first uses or takes after a change, each judged before the other
-lands, each append an entry naming the same ruleset. By the owner's ruling
-of 2026-10-21 on a near-theoretical edge case, this has no code, no test
-and no debt entry.
+So two first uses or removals of an ability after a change, each judged
+before the other lands, each append an entry naming the same ruleset. By the
+owner's ruling of 2026-10-21 on a near-theoretical edge case, this has no
+code, no test and no debt entry.
 
 **Who is sent it.** The DM's and the agent's connections are sent the world,
 the entry with its issuer (VTT-377, VTT-976). `classify` forwards a
@@ -191,8 +200,8 @@ VTT-984, VTT-985).
 
 - A path added to append an outcome a ruleset decides must call
   `rulesetNamed` and put its entry first in that batch. No gate makes it do
-  so; `rulesetNamed`'s doc comment names the use's and the take's batches
-  and points here.
+  so; `rulesetNamed`'s doc comment names the use's and an ability
+  removal's batches and points here.
 - Outcomes a log holds from before its first `RulesetNamed` name no ruleset,
   and stay so.
 - A correction a ruleset's author makes without changing `version` leaves no
@@ -203,9 +212,9 @@ VTT-984, VTT-985).
 - A switch of ruleset id is recorded, never refused; which ruleset a
   campaign is served under is the operator's, within what SPEC-025's fit
   refuses.
-- A server restarted under another ruleset, with no use or take after it,
-  adds nothing to the log.
-- A log whose eyes see none of the actors a use or a take names is still
+- A server restarted under another ruleset, with no use or removal of an
+  ability after it, adds nothing to the log.
+- A log whose eyes see none of the actors a use or a removal names is still
   sent the entry that opens its batch, at that point in its log: which
   ruleset is in force is the table's mechanical record, not the story,
   which principle 17 governs (the owner's ruling of 2026-11-24); the Story
@@ -221,4 +230,5 @@ VTT-984, VTT-985).
 
 VTT-970, VTT-971, VTT-972, VTT-974, VTT-975, VTT-976, VTT-977,
 VTT-978, VTT-979, VTT-980, VTT-981, VTT-982, VTT-983, VTT-984, VTT-985,
-VTT-986, VTT-987, VTT-988, VTT-989, VTT-990, VTT-991, VTT-992.
+VTT-986, VTT-987, VTT-1132, VTT-1133, VTT-1135, VTT-1148, VTT-1149,
+VTT-1150.

@@ -332,10 +332,8 @@ func TestParseIntegerOverflowMidExpression(t *testing.T) {
 	}
 }
 
-// TestParseDiceBounds pins the documented dice bounds (grammar doc:
-// count 1..100, sides 1..1000 — generous beyond any real tabletop need,
-// but bounded so Task 5's Roller is never asked for a billion-element
-// roll from something like "1000000000d1000000000").
+// TestParseDiceBounds pins the dice bounds, a count within minDiceCount and
+// maxDiceCount and sides within minDiceSides and maxDiceSides (SPEC-024).
 func TestParseDiceBounds(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -1022,17 +1020,9 @@ func TestParseBareDAloneAtStartStillErrors(t *testing.T) {
 	}
 }
 
-// TestParseDiceChainingHazardsDoNotPanic pins the fuzz-corpus "known
-// hazards" (1dd6, 1d1d1) to a concrete outcome rather than leaving them
-// solely to the fuzz target: both terminate cleanly with a ParseError,
-// never panicking. 1d1d1 was ORIGINALLY documented (and tested) as
-// succeeding right-associatively as 1d(1d1) — the P10 task-1 review's
-// controller ruling (item 3) overturned that: an unparenthesized dice
-// chain is now rejected outright (see TestParseDiceChainRejectedWithoutParens
-// and expr.go's grammar doc, "Dice chaining"), and "1d1d1" is exactly that
-// shape (lexer-fuses "1d1" first, then the trailing "d1" would chain onto
-// it) — so it is now the SAME ambiguous-chain ParseError, not a successful
-// parse.
+// TestParseDiceChainingHazardsDoNotPanic pins the fuzz corpus's hazards, 1dd6
+// and 1d1d1, to a ParseError and no panic: 1d1d1 is a dice chain not written
+// in parentheses (SPEC-024, TestParseDiceChainRejectedWithoutParens).
 func TestParseDiceChainingHazardsDoNotPanic(t *testing.T) {
 	if _, err := rules.Parse("1dd6"); err == nil {
 		t.Error(`Parse("1dd6"): want error (not a valid dice or identifier shape), got nil`)

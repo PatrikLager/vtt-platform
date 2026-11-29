@@ -7,10 +7,11 @@ Accepted, wholly replacing the decision this number held before. Implemented by
 `watch`, `resolve`, `recheck`, `admit`, `drop`, `close`, `perchBox`,
 `newPerchBox`, `set`, `take`, `judgedBy`, `canSee`) and
 `internal/gateway/viewpoint.go` (`MayWatch`, `ownPartyMember`,
-`controlsAPartyMember`, `defaultViewpoint`, `watchable`),
-called from `internal/gateway/server.go` (`serve`, `pump`, `pumpState` with
-`revoked`, `announce`, `tell`, `moved`, `onWake`, `onPerch` and `onEntry`,
-`queueFrame`, `answerCommand`, `handleSetViewpoint`, `handleCommand`) and
+`controlsAPartyMember`, `defaultViewpoint`, `watchable`, reading
+`rules.Ruleset.AbilitiesOf`), called from `internal/gateway/server.go`
+(`serve`, `pump`, `pumpState` with `revoked`, `announce`, `tell`, `moved`,
+`onWake`, `onPerch` and `onEntry`, `queueFrame`, `answerCommand`,
+`handleSetViewpoint`, `handleCommand`) and
 `authz.go` (`Authorize`, `roleIn`), over `internal/campaign`'s
 `SubscribeCharacter`, `SubscribeWithNoProgressTimeout`, `WatchAppends` and
 `Actors` and `internal/perceive`'s `CanSee`. Pinned by
@@ -18,7 +19,9 @@ called from `internal/gateway/server.go` (`serve`, `pump`, `pumpState` with
 `server_visibility_test.go`, `qa_seat_test.go`, `qa_move_gate_test.go`,
 `qa_promotion_rejudge_test.go`, `qa_promotion_queued_test.go`,
 `watchable_test.go`, `qa_watchable_test.go`, `watchable_abilities_test.go`,
-`qa_watchable_abilities_test.go`, `qa_player_perch_test.go`,
+`qa_watchable_abilities_test.go`, `qa_use_by_reference_test.go`,
+`reference_change_test.go`, `qa_reference_commands_test.go`,
+`qa_player_perch_test.go`,
 `qa_controls_none_test.go`, `role_internal_test.go`, `make_spectator_test.go`,
 `qa_role_from_log_test.go` and `authz_test.go`.
 
@@ -77,11 +80,15 @@ next time the pump judges the seat.
 **Whom a seat is told it may watch.** `watchable` is every party member
 `MayWatch` accepts for the participant, sorted by id, each with its name: for
 a spectator, every party member; for a player, those they control; for any
-other role, none. Each party member of the set that the participant controls
-(`controls`) carries a copy of the ability ids its sheet names, in the
-sheet's order, and every other carries none (VTT-731, by the owner's ruling
-OD-3 of 2026-11-14): a player is sent the ids of each party member of the
-set, and a spectator, who controls none, is sent none. What a window does
+other role, none. With a ruleset served, each party member of the set that
+the participant controls (`controls`) carries, as its `ability_ids`, the
+abilities its sheet holds by reference, as `rules.Ruleset.AbilitiesOf`
+answers them, in byte order and each once, and every other carries none;
+with none served, none carries any (VTT-1106, by the owner's ruling OD-3 of
+2026-11-14). The seat reads the ruleset the server serves, which `openSeat`
+is handed and keeps for every later judgment. A player is sent the ids of
+each party member of the set, and a spectator, who controls none, is sent
+none. What a window does
 with the ids is SPEC-022's: a window that is not a player's shows nothing for
 them and reads nothing (VTT-752). Its `controls_no_party_member` is true when
 the participant controls no party member (`controlsAPartyMember`, VTT-454),
@@ -91,8 +98,11 @@ for a log seat, and `resolve` records it again each time it judges the seat,
 by the actors then. `tell` queues it as a `WatchableChanged` unless it
 equals the last one the pump queued (`proto.Equal`), and never on a world
 seat, so a set whose flag alone has changed is sent again (VTT-455), and so is
-one whose only change is a controlled party member's ability ids, as at a give
-or a take (VTT-731). The pump calls `tell` at the opening, after its
+one whose only change is a controlled party member's abilities, as at an
+`add_reference` or a `remove_reference` of a reference to an ability
+(VTT-1106); an `add_reference`, a `change_reference` or a `remove_reference`
+of a reference to a catalogue entry changes no set, so it sends none
+(VTT-1107). The pump calls `tell` at the opening, after its
 credential lookup and before the opening `ViewpointChanged`, and in `moved`,
 after every judgment and, on a switch, after the credential is re-resolved,
 before the judgment's `ViewpointChanged`. So a seat is sent the set at its
@@ -100,12 +110,13 @@ opening (VTT-399) and again at each judgment that finds it changed (VTT-400,
 VTT-455), before any entry of the append that changed it, since `admit` takes
 a waiting wake before it sends an entry; appends whose wakes the pump takes as
 one are judged once, so a grant and its revocation judged together send no
-set, and neither do a give of an id and then its take. Otherwise a give or a
-take to a party member the participant controls sends each of their log seats a
-new set, whichever character the seat watches, before any
-entry of that append, and one to any other actor sends them none
-(VTT-731). A DM's or an agent's connection is sent
-none (VTT-401).
+set, and neither do an ability's reference added and then removed.
+Otherwise an ability added to or removed from the sheet of a party member
+the participant controls sends each of their log seats a new set, whichever
+character the seat watches, before any entry of that append, the
+`RulesetNamed` that opens a removal's batch included (SPEC-026), and one to
+any other actor sends them none (VTT-1106). A DM's or an agent's connection
+is sent none (VTT-401).
 
 **The open.** `openSeat` registers the append watch before it reads the actors,
 so an append that lands while the seat opens wakes it. When `log` names an
@@ -249,10 +260,10 @@ A client author, and whoever changes the code, are bound by these:
 - A promotion to spectator moves a seat only by the revocations it appends;
   a client learns of a move by its `ViewpointChanged`.
 - A client learns whom it may watch, whether its participant controls a
-  party member, and which abilities each party member it controls names, by
-  `WatchableChanged`, never from its log's roster. A set that has not
-  changed, in its actors, their ability ids or its flag, is not sent again,
-  a switch included.
+  party member, and which abilities each party member it controls holds by
+  reference, by `WatchableChanged`, never from its log's roster. A set that
+  has not changed, in its actors, their abilities or its flag, is not sent
+  again, a switch included, so a change to an item's reference sends none.
 
 ## Requirements
 
@@ -260,4 +271,4 @@ VTT-176, VTT-181, VTT-182, VTT-188, VTT-189, VTT-192, VTT-193, VTT-306,
 VTT-338, VTT-339, VTT-341, VTT-342, VTT-345, VTT-347, VTT-348, VTT-349,
 VTT-350, VTT-366, VTT-367, VTT-368, VTT-369, VTT-374, VTT-375, VTT-377,
 VTT-385, VTT-386, VTT-399, VTT-400, VTT-401, VTT-450, VTT-451, VTT-454,
-VTT-455, VTT-731, VTT-893, VTT-921, VTT-922, VTT-923.
+VTT-455, VTT-893, VTT-921, VTT-922, VTT-923, VTT-1106, VTT-1107.

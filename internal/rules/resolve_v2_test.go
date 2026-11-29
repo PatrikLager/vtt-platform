@@ -381,13 +381,9 @@ func vsDiceFixtureRuleset(t *testing.T) *rules.Ruleset {
 	}
 }
 
-// TestResolveV2VsExpressionWithDiceRecordsInOrder pins the binding's
-// explicit "vs-expression-with-dice case... pin vs-dice recording order"
-// requirement: Vs total depends on a die roll, that roll is recorded onto
-// AbilityUsed.rolls as its OWN entry (Resolution.Roll's own roll comes
-// FIRST, Vs's SECOND — "roll expr then vs expr" per Resolve's doc comment
-// and the task's binding ordering requirement), and the branch selected
-// genuinely depends on the vs roll's result (not just the attack roll's).
+// TestResolveV2VsExpressionWithDiceRecordsInOrder pins a vs whose total rolls:
+// its roll is recorded as an entry of its own after the resolution roll's
+// (SPEC-028), and the branch taken follows the vs roll's result.
 func TestResolveV2VsExpressionWithDiceRecordsInOrder(t *testing.T) {
 	rs := vsDiceFixtureRuleset(t)
 	st := newTestState()

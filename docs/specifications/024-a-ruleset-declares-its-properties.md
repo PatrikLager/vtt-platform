@@ -9,18 +9,31 @@ Accepted. Implemented by `internal/rules/format.go` (`Property`,
 `ShownUsage`, `Ruleset.FreeUsageName`, `CompiledPower.Description`),
 `internal/rules/load.go` (`formatVersion`,
 `formatVersionWant`, `checkFormatVersion`, `loadManifest`, `decodeStrict`,
-`checkPropertyKey`, `loadProperty`, `loadResourceDef`, `maxNameBytes`,
+`checkPropertyKey`, `reservedScopeWords`, `loadConditions`, `loadProperty`,
+`loadResourceDef`, `itemRefIn`, `hasScopedRef`, `maxNameBytes`,
 `checkManifestBounds`, `propertyTypes`, `checkPropertyRef`,
 `checkExprRefs`, `crossValidateResources`, `loadAtoms`,
 `validParamKinds`, `checkSheet`, `sheetShown`, `checkSection`,
 `ShownUsage.UnmarshalJSON`,
 `loadCompositions`),
 `internal/rules/compile.go`
-(`compilePower`, `bindAtom`, `compileEffects`, `compileTwoActorExpr`)
+(`compilePower`, `bindAtom`, `compileEffects`, `compileTwoActorExpr`,
+`checkAtomContributionKeys`, `buildAndSortDAG`, `contributionPhase`,
+`producePhaseForKey`, `consumePhaseForAtom`, `compileTargeting`),
+`internal/rules/expr.go` (`Parse`, `Eval`, `EvalScoped`, `Scope`,
+`parseScopeName`, `funcArity`, `maxExprDepth`, `minDiceCount`,
+`maxDiceCount`, `minDiceSides`, `maxDiceSides`, `Expr.Scopes`,
+`Expr.ScopedRefs`, `Expr.HasDice`)
 and the schemas `internal/rules/schema/ruleset.schema.json`,
 `atom.schema.json` and `ability.schema.json`. Pinned by
 `internal/rules/property_test.go`,
 `internal/rules/qa_property_format_test.go`, `internal/rules/load_test.go`,
+`internal/rules/expr_test.go`, `internal/rules/expr_fuzz_test.go`,
+`internal/rules/compile_test.go`'s `TestLoadInvalidV2Fixtures` and
+`TestCompileDeterministic`, `internal/rules/ability_item_test.go`'s
+`TestAPropertyKeyThatIsAScopeWordIsRefused` and
+`TestAConditionWhoseIDIsAScopeWordIsRefused`,
+`internal/rules/qa_ability_item_test.go`,
 `internal/rules/schema_test.go`, `internal/rules/declared_sheet_test.go`,
 `internal/rules/qa_declared_sheet_test.go`,
 `internal/rules/ruleset_version_test.go`,
@@ -28,9 +41,11 @@ and the schemas `internal/rules/schema/ruleset.schema.json`,
 `internal/rules/ability_description_test.go`,
 `internal/rules/qa_ability_description_test.go`,
 `internal/rules/forms_test.go` and `internal/rules/qa_forms_test.go` for a
-form's fields, `internal/rules/places_test.go` and
-`internal/rules/qa_places_test.go` for a place's fields and a section of
-places,
+form's fields, `internal/rules/places_test.go`,
+`internal/rules/qa_places_test.go`,
+`internal/rules/places_holding_abilities_test.go` and
+`internal/rules/qa_ability_places_test.go` for a place's fields and a
+section of places,
 `internal/rules/conformance/conformance_test.go`,
 `internal/rules/conformance/qa_shipped_descriptions_test.go` and
 `internal/rules/conformance/qa_shipped_catalogue_test.go`'s
@@ -38,7 +53,8 @@ places,
 Every ruleset under
 `rulesets/` is written in this format. How a character's sheet is read
 against the properties is SPEC-025, a ruleset's forms and its catalogue
-of entries are SPEC-027's, and its places SPEC-028's.
+of entries are SPEC-027's, and its places and an ability's item
+SPEC-028's.
 
 ## Principles served
 
@@ -51,7 +67,9 @@ Principles 13, 23, 24, 25, 27, 28 and 35 of `docs/blueprint.md`:
   game system's; how a character's sheet is laid out is the ruleset's too,
   and so is the word for an ability that spends no resource.
 - **24.** A property is a `number` or a `resource`, and a ruleset declares no
-  other kind.
+  other kind; an expression is read in one closed grammar, and a
+  composition runs in one fixed order of phases, so a ruleset runs nothing
+  the engine does not define.
 - **25.** A key a ruleset reads that no property declares, or reads as the
   other type, is refused when the ruleset loads, with the file, the field
   and the key named, and so is a declared `sheet` that does not fit the
@@ -110,18 +128,24 @@ ones the log's entry naming the ruleset has (SPEC-018, SPEC-026).
 `ruleset.schema.json` lists `version` as required, a string of at least one
 character whose description states its bound (VTT-986), and the
 descriptions of `id` and `name` state theirs (VTT-1022 for the id).
-`rulesets/dnd45e-minimal` and `rulesets/tavern-brawl` each declare
-`"version": "1"`. What the log makes of the version is SPEC-026's.
+`rulesets/dnd45e-minimal` declares `"version": "2"` and
+`rulesets/tavern-brawl` `"version": "1"`. What the log makes of the version
+is SPEC-026's.
 
 **A property.** Each entry of `properties` holds `key`, `type`, `name` and
 `description`. `rules.Ruleset.Properties` keeps them in the order the file
 declares them, each a `rules.Property`, and `Ruleset.Property(key)` returns
 the one under a key, or nil.
 - **`key`** is what an expression reads. `checkPropertyKey` refuses one that
-  is empty, that does not match `^[A-Za-z_][A-Za-z0-9_]*$`, that is
-  `caster` or `target`, or that an earlier property declares, whatever
-  either's type (VTT-612, VTT-626). `checkManifestBounds` bounds it at
-  `maxIDBytes` (SPEC-018).
+  is empty, that does not match `^[A-Za-z_][A-Za-z0-9_]*$`, that is a scope
+  word, `caster`, `target` or `item` (`reservedScopeWords`), as `property
+  key "<key>" is a reserved scope word (caster/target/item): "@<key>.x"
+  would read <key> as a scope`, or that an earlier property declares,
+  whatever either's type (VTT-612, VTT-1085). `loadConditions` refuses a
+  condition whose id is a scope word, naming the condition's file and `id`
+  (VTT-1086), so a binding of a condition parameter cannot stand in a
+  reference's scope. `checkManifestBounds` bounds a key at `maxIDBytes`
+  (SPEC-018).
 - **`type`** is `number` (`PropertyNumber`) or `resource`
   (`PropertyResource`); `loadProperty` refuses a type that is absent or
   any other string, naming it (VTT-611).
@@ -135,7 +159,12 @@ property's `Resource`, a `*rules.ResourceDef`; `Resource` is set exactly when
 the type is `resource`. A threshold requires `when`, `apply_condition` and
 `remove_when_false` (VTT-628), and its `apply_condition` names a declared
 condition (VTT-629). Neither `default_max_expr` nor a threshold's `when`
-holds dice, and neither holds a scoped reference (VTT-630). A
+holds dice, and neither holds a scoped reference (VTT-630): `loadResourceDef`
+refuses, after the expression parses, dice, as `must not contain dice`,
+then a reference to the item, as `reads <ref>, and <field> is a
+single-actor position, which reads no item`, and then any other scoped
+reference, as `must not contain a scoped reference`, each naming the
+field. A
 `number` property that holds either field is refused, naming the field
 (VTT-615); a field present as `null` reads as absent.
 
@@ -150,8 +179,13 @@ number property as `@key` and a resource property's current value as `#key`:
 bare in a single-actor position, a resource's `default_max_expr` and a
 threshold's `when`, and scoped as `@caster.key`, `@target.key`, `#caster.key`
 or `#target.key` in a two-actor one, a composed atom's `roll`, `vs` and
-`delta_expr` (VTT-630). Which keys a sheet may hold, and where it is read
-against the ruleset, is SPEC-025.
+`delta_expr` (VTT-630), where `compileTwoActorExpr` refuses a bare
+reference, as `bare reference <ref> not allowed here: this is a two-actor
+position`. In a two-actor position of an ability that names an item, an
+expression also reads a value of the item as `@item.key`, the value the
+entry of the use's reference holds; what an ability may read of its item,
+and what is refused, is SPEC-028's. Which keys a sheet may hold, and where
+it is read against the ruleset, is SPEC-025.
 
 **Where a key is checked.** `propertyTypes` maps each declared key to its
 type, and `checkPropertyRef` refuses a key no property declares (`references
@@ -175,9 +209,100 @@ only there is not checked.
 **An atom's parameters.** An atom parameter's kind is `int`, `expr`,
 `number`, `resource` or `condition` (`validParamKinds`, which `loadAtoms`
 checks), and `bindAtom` reads each binding by it. `int` takes a
-non-negative integer; `expr` takes an expression that parses, whose keys are
-checked where it is spliced in; `number` and `resource` name a property of
-that type; `condition` names a declared condition (VTT-629).
+non-negative integer, or, for the parameter an atom's targeting `range`
+names in an ability that names an item, `"@item.<key>"` (SPEC-028); `expr`
+takes an expression that parses, whose keys are checked where it is spliced
+in; `number` and `resource` name a property of that type; `condition` names
+a declared condition (VTT-629).
+
+**An expression.** `rules.Parse` reads an expression in this closed
+grammar, and refuses anything else as a `ParseError` naming the position:
+
+    expr    := term (('+'|'-') term)*
+    term    := factor (('*'|'/') factor)*
+    factor  := primary ('d' primary)?
+    primary := INT | DICE | ref | func | '(' expr ')'
+    DICE    := INT 'd' INT
+    ref     := ('@'|'#') (scope '.')? IDENT
+    scope   := 'caster' | 'target' | 'item'
+    func    := ('floor'|'max'|'min'|'half') '(' expr (',' expr)* ')'
+    IDENT   := [A-Za-z_][A-Za-z0-9_]*
+
+- **References.** `@` reads a number and `#` a resource's current value; no
+  expression reads a resource's maximum. A reference with no scope is
+  bare. An identifier a `.` follows is a scope only when it is exactly
+  `caster`, `target` or `item`, and any other is refused, as `unknown scope
+  "<word>" (valid scopes: caster, target, item)`; a `.` with no identifier
+  after it is refused, and `@caster` with no `.` is a bare reference to a
+  number named `caster`, which no property may be. `Parse` reads a bare or
+  a scoped reference in any position and checks no name against a ruleset:
+  `Scope` records each reference's scope, `ScopeNone` for a bare one,
+  `Expr.Scopes` and `Expr.ScopedRefs` answer them, and the loader refuses
+  what a position does not allow and a name the ruleset does not declare
+  (above).
+- **Dice.** `d` binds tighter than `*` and `/`, which bind tighter than `+`
+  and `-`, so `1d6+2` is `(1d6)+2` and `2*3d6` is `2*(3d6)`. A die's count
+  and its sides may each be any primary, so `(@caster.n)d(@item.sides)` and
+  `1d(@caster.faces)` are dice. A count or sides that is itself a die not
+  written in parentheses is refused, as `ambiguous dice chain: parenthesize
+  (e.g. (2d3)d4 or 2d(3d4))`, whether written `2d3d4` or `2 d 3 d 4`, and
+  `(2d3)d4` and `2d(3d4)` are read as written. A count lies within
+  `minDiceCount` and `maxDiceCount` and a side count within `minDiceSides`
+  and `maxDiceSides`: an operand written as an integer is checked when the
+  expression parses, any other when it is evaluated, naming the value.
+- **Tokenizing `d`.** Digits followed at once by `d` and a digit are one
+  die (`2d6`). Otherwise `d` starts an identifier, and right after a
+  complete primary an identifier that is `d`, or `d` and digits alone, is
+  the dice operator; anywhere else it is an ordinary identifier, so `@d6` is
+  a reference to `d6`, and a bare identifier not followed by `(` is refused,
+  as `unexpected identifier "<word>" (bare identifiers are only valid as
+  function calls: floor/max/min/half)`.
+- **Functions.** `max` and `min` take two arguments or more, and `floor`
+  and `half` exactly one (`funcArity`); any other name is refused, as
+  `unknown function "<name>"`.
+- **Numbers.** Arithmetic is on integers alone. `/` divides rounding down,
+  so `-7/2` is `-4`; `half(x)` is `floor(x/2)` and `floor(x)` is `x`.
+  There is no unary `-` or `+`. An integer literal Go's `int` cannot hold
+  is refused when the expression parses, and nesting deeper than
+  `maxExprDepth` as `expression nested too deeply (max <maxExprDepth>)`.
+  Division by zero is an error of the evaluation.
+- **Evaluation.** `rules.Eval` evaluates a single-actor position, and
+  refuses a scoped reference; `rules.EvalScoped` a two-actor one, and
+  refuses a bare reference, reading a `caster` or `target` reference from
+  that actor's values and an `item` reference from the values of the item
+  the ability is used with, refusing `#item`. A reference to a value the
+  values handed in do not hold is an error naming it. Dice roll through the
+  `Roller` handed in, and `Parse` rolls none. The loader refuses dice where
+  no roll is recorded, a resource's `default_max_expr` and a threshold's
+  `when` (above), so dice stand in a resolution's `roll` and `vs` and an
+  outcome's `delta_expr`, whose rolls `AbilityUsed` records (SPEC-028).
+
+**A composition's validity.** An ability composes atoms, each of which
+`provides` and `consumes` keys and contributes a targeting, a resolution or
+outcomes, and the loader holds a composition to two rules, the composition
+validity matrix's (a) key validity and (b) edge honor. (a):
+`checkAtomContributionKeys`, which `loadAtoms` runs on each atom, refuses a
+resolution whose key is not among the atom's `provides`, and an outcome of a
+branch whose key is not among its `consumes`, naming the atom's file and
+`contributes[<i>].key`; an `"always"` outcome carries no key, and a
+targeting none. So an outcome that reads a resolution's key holds an edge
+from the atom providing it. (b): `Resolve` runs a use's phases in one order,
+the targeting, read before any other, then the resolution's roll and vs,
+then the outcomes of the branch taken, then the `"always"` outcomes
+(`contributionPhase`, SPEC-028). `buildAndSortDAG` refuses a key provided by
+more than one atom, a consumed key no atom provides, a cycle, and an edge
+whose provider makes its key available only in a later phase than its
+consumer first needs it: a key a resolution provides is available at the
+resolution, and any other key an atom provides at the latest phase of its
+outcomes, or from the start for an atom that contributes no outcome
+(`producePhaseForKey`), and an atom first needs a key at the earliest phase
+of its contributions (`consumePhaseForAtom`). It orders the atoms by their
+edges, ties in compose order. `compileTargeting` requires one targeting
+contribution and `compileResolution` at most one resolution. A targeting's
+`range` is a number fixed when the ruleset loads, or, for a reach taken from
+the item, the key whose value the entry of the use's reference holds, read
+at each use (SPEC-028); its `max_targets` is a number fixed when the ruleset
+loads.
 
 **The sheet.** `sheet` is how a character's sheet is laid out: a list of
 pages, each with a `name` and its `sections`, each section with a `name`
@@ -204,15 +329,17 @@ the field by its path from `sheet`, as
   `conditions` `false`, or with an empty list (VTT-1019);
 - a key under `values` no property declares, and a `spends` of a key no
   resource property declares, an empty key among them (VTT-826), and a key
-  under `places` no place declares (VTT-1060);
+  under `places` no place declares (VTT-1060), and one naming a place that
+  holds abilities (VTT-1078, SPEC-028);
 - a key named more than once among the sections' `values`, a usage more
   than once among their `abilities`, and the conditions in more than one
   section (VTT-827), and a place more than once among their `places`
   (VTT-1060);
 - on the field `sheet`, naming the ability, an ability of the ruleset whose
   usage no section names, the first in id order (VTT-828), and then, naming
-  the place, a place of the ruleset no section shows, the first in declared
-  order (VTT-1020).
+  the place, a place of the ruleset that holds no abilities and that no
+  section shows, the first in declared order (VTT-1079): a place that holds
+  abilities stands in no section, its abilities shown by their usages.
 
 A key may stand both as a value and in the usage that spends it, a property
 need not stand at all, a `spends` of a resource no ability spends loads,
@@ -276,8 +403,14 @@ them.
   route's answer (SPEC-012) and the client, where `sheetFor` fails the
   typecheck until it handles the kind `SheetSection` names (SPEC-022).
 - A ruleset that declares a sheet shows every ability's usage and every
-  place in a section, so one that adds an ability of a new usage, or a
-  place, names it in a section.
+  place of entries in a section, so one that adds an ability of a new
+  usage, or a place of entries, names it in a section.
+- `caster`, `target` and `item` are words of the grammar, so a ruleset
+  names no property and no condition with one, and a new scope is a change
+  to `parseScopeName`, `reservedScopeWords`, every position check that
+  reads a scope, and `ruleset.schema.json`'s description of a property
+  key, which names `caster`, `target` and `item` and which no check holds
+  to `reservedScopeWords`.
 - A ruleset declares, as a property of the type it is read as, every key
   it reads in a resource's `default_max_expr` or a threshold's `when`, a
   cost, a `number` or `resource` binding, or an atom an ability composes.
@@ -289,8 +422,8 @@ them.
 
 ## Requirements
 
-VTT-610, VTT-611, VTT-612, VTT-613, VTT-614, VTT-615, VTT-616, VTT-626,
-VTT-628, VTT-629, VTT-630, VTT-824, VTT-826, VTT-827, VTT-828, VTT-829,
-VTT-847, VTT-848, VTT-849, VTT-850, VTT-856, VTT-857, VTT-858, VTT-970,
-VTT-971, VTT-972, VTT-986, VTT-1018, VTT-1019, VTT-1020, VTT-1022,
-VTT-1060.
+VTT-610, VTT-611, VTT-612, VTT-613, VTT-614, VTT-615, VTT-616, VTT-628,
+VTT-629, VTT-630, VTT-824, VTT-826, VTT-827, VTT-828, VTT-829, VTT-847,
+VTT-848, VTT-849, VTT-850, VTT-856, VTT-857, VTT-858, VTT-970, VTT-971,
+VTT-972, VTT-986, VTT-1018, VTT-1019, VTT-1022, VTT-1060, VTT-1078,
+VTT-1079, VTT-1085, VTT-1086.

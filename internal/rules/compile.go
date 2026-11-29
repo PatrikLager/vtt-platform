@@ -272,47 +272,7 @@ func bindName(path, field string, raw json.RawMessage) (string, error) {
 	return s, nil
 }
 
-// --- Composition validity matrix (spec §4; findings F1 + F3) -------------
-//
-// This block is the SINGLE definition of two interacting composition-
-// validity rules. loadAtoms' key-validity check (F1,
-// checkAtomContributionKeys) and buildAndSortDAG's edge-honor check (F3,
-// below) both derive from it — do not duplicate the reasoning elsewhere.
-//
-// (a) KEY VALIDITY (F1 — spec §4's third composition-validity clause,
-//
-//	"every contribution's key refers to a key the atom provides or
-//	consumes"):
-//
-//	   contribution kind             key field         must be in
-//	   -----------------             ---------         ----------
-//	   resolution                    Key               atom's provides
-//	   outcome (branch != "always")  OutcomeKey        atom's consumes
-//	   outcome (branch == "always")  OutcomeKey == nil — (exempt)
-//	   targeting                     (none)            —
-//
-//	Enforcing this fuses the provides/consumes graph and the key strings
-//	that route outcomes into ONE namespace: an outcome conditioned on a
-//	resolution key now MUST list that key in `consumes`, which
-//	guarantees the DAG carries the ordering edge from the resolution
-//	atom — the silent degradation to compose-list position (an outcome
-//	that routes correctly by name but has no dependency edge) is gone.
-//
-// (b) EDGE HONOR (F3 — spec §4, "execution order is the topological order
-//
-//	of the graph"). Resolve executes, per target, in a FIXED phase
-//	order: the resolution roll/vs (phaseResolution), then the winning
-//	branch's outcomes (phaseBranch), then the unconditional "always"
-//	outcomes (phaseEffects) — resolve.go. Targeting is a compile-time
-//	constant, produced before any runtime phase (phaseTargeting). A
-//	provides->consumes edge from provider P to consumer C is honorable
-//	iff the phase at which P makes the provided key's state available is
-//	no later than the phase at which C first needs it. buildAndSortDAG
-//	rejects any edge that inverts this — e.g. an "always"-outcome atom
-//	(phaseEffects) providing a key a branch-outcome atom (phaseBranch)
-//	consumes: the topo sort would place the provider first, but the
-//	fixed execution order runs the branch outcome earlier, so the
-//	declared dependency is unenforceable — rejected like a cycle.
+// Composition validity matrix, (a) key validity and (b) edge honor: SPEC-024.
 const (
 	phaseTargeting  = 0
 	phaseResolution = 1

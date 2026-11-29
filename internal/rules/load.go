@@ -453,7 +453,7 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 			return nil, fieldErr(path, field+".default_max_expr", err.Error())
 		}
 		if e.HasDice() {
-			return nil, fieldErr(path, field+".default_max_expr", "must not contain dice (v1: default_max_expr is evaluated without recording its rolls — see internal/rules/expr.go)")
+			return nil, fieldErr(path, field+".default_max_expr", "must not contain dice (v1: default_max_expr is evaluated without recording its rolls)")
 		}
 		if ref, ok := itemRefIn(e); ok {
 			return nil, fieldErr(path, field+".default_max_expr", fmt.Sprintf("reads %s, and default_max_expr is a single-actor position, which reads no item", ref))
@@ -483,7 +483,7 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 			return nil, fieldErr(path, thField+".when", err.Error())
 		}
 		if whenExpr.HasDice() {
-			return nil, fieldErr(path, thField+".when", "must not contain dice (v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract — see internal/rules/expr.go)")
+			return nil, fieldErr(path, thField+".when", "must not contain dice (v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract)")
 		}
 		if ref, ok := itemRefIn(whenExpr); ok {
 			return nil, fieldErr(path, thField+".when", fmt.Sprintf("reads %s, and threshold when is a single-actor position, which reads no item", ref))

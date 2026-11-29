@@ -26,43 +26,38 @@ world event, by `TestThreeRoleExitScenarioOverLiveWebSockets` in
 `tools/toolgen/main_test.go` (VTT-232); that `add_actor`'s schema requires a
 resource's `current` and not its `max`, by
 `TestAddActorRequiresAResourcesCurrentAndNotItsMax` in the same file and by
-`tools/toolgen/qa_add_actor_schema_test.go` (VTT-674); the abilities a
-sheet names, by `TestActorAddedWithAbilityIdsRoundTripsInItsOrder` and
-`TestAnActorsAbilityIdsAreAPlainListOfStrings` in
-`contract/roundtrip_test.go`, and their tools by
-`TestAddActorDocumentsTheAbilitiesItsSheetNames`,
-`TestAddActorSaysAnActorUsesOnlyTheAbilitiesItNames`,
-`TestAddActorSaysAnEmptyAbilityIdRefusesTheCommand` and
-`TestUseAbilitySaysAUseTheSheetDoesNotNameIsRefused` in
+`tools/toolgen/qa_add_actor_schema_test.go` (VTT-674); that the contract
+holds no ability list, no give and no take, and reserves their numbers, by
+`TestTheContractHoldsNoAbilityListOrItsEventsAndReservesTheirNumbers` and
+`TestTheContractHoldsNoGiveOrTakeAndReservesTheirNumbers` in
+`contract/contract_test.go` (VTT-1141, VTT-1102); a use naming its
+reference, by `TestUseAbilityNamingAReferenceRoundTrips` in
+`contract/roundtrip_test.go` and "a use_ability naming a reference
+round-trips with it" in `contract/events.test.ts` (VTT-1091), and its tool
+by `TestUseAbilityDocumentsItsReferenceAndDoesNotRequireIt` and
+`TestUseAbilitySaysAUseTheSheetDoesNotHoldByReferenceIsRefusedAndWhatItsReferenceRefuses`
+in `tools/toolgen/main_test.go` and by
+`tools/toolgen/qa_use_ability_reference_test.go` (VTT-1092, VTT-1108); the
+abilities a sheet holds by reference, in `add_actor`'s schema, by
+`TestAddActorSaysASheetHoldsAnAbilityAsAReference` and
+`TestAddActorSaysAnActorUsesOnlyTheAbilitiesItsSheetHoldsByReference` in
 `tools/toolgen/main_test.go`, by
 `tools/toolgen/qa_add_actor_abilities_doc_test.go`, and, for the texts
 `vtt mcp` serves, by `cmd/vtt/qa_campaign_abilities_fit_test.go` and
-`cmd/vtt/qa_use_unnamed_test.go` (VTT-700, VTT-701, VTT-729, VTT-749);
-the spend rule in `add_actor`'s schema, by
-`TestAddActorSaysASpentResourceIsHeldExactlyWhileAnAbilitySpendingItIsNamed`
+`cmd/vtt/qa_use_unnamed_test.go` (VTT-1119, VTT-1145); the spend rule in
+`add_actor`'s schema, by
+`TestAddActorSaysASpentResourceIsHeldExactlyWhileAnAbilitySpendingItIsHeldByReference`
 in `tools/toolgen/main_test.go` and
 `TestQASFAddActorToolSaysWhatTheSpendRuleRefuses` in
-`cmd/vtt/qa_serve_spend_test.go` (VTT-786); a
-give and a take, by `TestGiveAbilityCommandRoundTrip`,
-`TestGiveAbilityWithAValueCommandRoundTrip`,
-`TestTakeAbilityCommandRoundTrip`, `TestAbilityGivenEnvelopeRoundTrip`,
-`TestAbilityTakenEnvelopeRoundTrip`, `TestResourceAddedEnvelopeRoundTrip` and
-`TestResourceRemovedEnvelopeRoundTrip` in `contract/roundtrip_test.go`, their
-conversion by `internal/gateway/ability_change_internal_test.go`, their
-batches by `TestQAAVGiveCarriesTheResourceAtItsValue` and
-`TestQAAVTakeRemovesTheResourceNoOtherAbilitySpends` in
-`internal/gateway/qa_ability_value_test.go` (VTT-799), their
-tools' texts by
-`TestGiveAndTakeAbilitySayWhoMayWhatEachRefusesAndWhatChanges`
-and `TestGiveAndTakeAbilitySayEachControllingPlayerIsTold` in
-`tools/toolgen/main_test.go`, by
-`internal/gateway/qa_ability_change_command_test.go` and by
-`internal/gateway/qa_watchable_abilities_test.go` (VTT-785, VTT-735), and
-what the tools send by `internal/mcp/ability_change_tools_test.go` and
-`cmd/vtt/mcp_ability_change_e2e_test.go`;
-the ability ids a set carries, by
+`cmd/vtt/qa_serve_spend_test.go` (VTT-1146); the resource events, by
+`TestResourceAddedEnvelopeRoundTrip` and
+`TestResourceRemovedEnvelopeRoundTrip` in `contract/roundtrip_test.go`, and
+the batches of an addition and a removal of an ability that carry them, by
+`internal/gateway/reference_resource_internal_test.go` (VTT-1149,
+VTT-1150); the abilities a set carries, by
 `TestServerFrameWatchableChangedWithAbilityIdsRoundTrip` in
-`contract/roundtrip_test.go`; a token's
+`contract/roundtrip_test.go` and by
+`internal/gateway/qa_watchable_abilities_test.go`; a token's
 texts, the rewrite and an ability's outcomes, by
 `TestTokenPlacedWithTextEnvelopeRoundTrip`,
 `TestTokenDescribedEnvelopeRoundTrip`, `TestDescribeTokenCommandRoundTrip` and
@@ -91,23 +86,30 @@ by `TestAddWhisperCommandRoundTrip` and `TestWhisperAddedEnvelopeRoundTrip` in
 `contract/roundtrip_test.go`, and its tool by
 `TestAddWhisperSaysWhomItReachesAndHowToAnswer` (VTT-591); the ruleset the
 log names, by `TestRulesetNamedEnvelopeRoundTrip` in
-`contract/roundtrip_test.go`, and a take's batch opening with it, by
-`TestATakeNamesTheServedRulesetFirstWhenTheLogNamesNoneOrAnother` in
-`internal/gateway/ruleset_named_test.go` (VTT-988, VTT-992); a sheet's
+`contract/roundtrip_test.go`, and the batch of a removal of an ability
+opening with it, by
+`TestARemovalOfAnAbilityNamesTheServedRulesetFirstWhenTheLogNamesNoneOrAnother`
+in `internal/gateway/reference_resource_internal_test.go` (VTT-1133); a
+sheet's
 references, by `TestActorWithReferencesRoundTrip`,
 `TestReferenceAddedEnvelopeRoundTrip`,
 `TestReferenceRemovedEnvelopeRoundTrip` and
 `TestReferenceChangedEnvelopeRoundTrip` in `contract/roundtrip_test.go` and
 by `contract/qa_reference_roundtrip_test.go` (VTT-1027), their tools' texts
 by `TestAddActorSaysWhatASheetsReferencesAre`,
-`TestAddActorSaysWhatAReferenceRefuses` and
-`TestTheReferenceToolsSayWhatTheyChangeWhatTheyRefuseAndWhoMayUseThem` in
+`TestAddActorSaysWhatAReferenceRefuses`,
+`TestTheReferenceToolsSayWhatTheyChangeWhatTheyRefuseAndWhoMayUseThem` and
+`TestAddAndRemoveReferenceSayHowAnAbilityComesAndGoesWithItsResource` in
 `tools/toolgen/main_test.go` and by
-`internal/gateway/qa_reference_commands_test.go` (VTT-1051), what the tools
-require by `TestAReferenceRequiresItsEntryAndItsPlaceAndNotItsState` and
-`TestTheReferenceToolsRequireWhatTheyCannotDoWithout` there, and what they
-send by `internal/mcp/reference_tools_test.go` and
-`cmd/vtt/mcp_reference_change_e2e_test.go`; and that `add_actor`'s
+`internal/gateway/qa_reference_commands_test.go` (VTT-1136), what the tools
+require by `TestAReferenceRequiresItsEntryAndItsPlaceAndNotItsState`,
+`TestTheReferenceToolsRequireWhatTheyCannotDoWithout` and
+`TestAddReferenceDocumentsItsResourcesAndDoesNotRequireThem` there
+(VTT-1138), and what they send by `internal/mcp/reference_tools_test.go`,
+`TestAddReferenceArgumentsRefuseACurrentWithNoValueNamingTheActor` in
+`internal/mcp/resource_current_internal_test.go` (VTT-1137),
+`cmd/vtt/mcp_reference_change_e2e_test.go` and
+`cmd/vtt/mcp_reference_resource_e2e_test.go`; and that `add_actor`'s
 `attributes` says a key a catalogue form lists is refused, by
 `TestAddActorSaysAKeyACatalogueFormListsIsRefusedOnASheet` in
 `tools/toolgen/main_test.go` and by
@@ -117,9 +119,11 @@ check`.
 
 Both generator plugins are local, run through `buf.gen.yaml`, and pinned
 outside it: `protoc-gen-go` by go.mod's tool directive, `protoc-gen-es` by
-package.json and bun.lock. Three field numbers are absent from their oneofs — 11 and 16 from
-`ClientCommand.command`, 17 from `Envelope.payload` — and no `reserved`
-statement marks them.
+package.json and bun.lock. `ClientCommand.command` holds no arm numbered
+11, 16, 37 or 38, and `Envelope.payload` none numbered 17, 36 or 37;
+`ClientCommand` reserves 37 and 38 and `Envelope` 36 and 37, and `Actor`
+reserves 10, each by number and with no name, and no `reserved` statement
+marks 11, 16 or 17 (Evolution, below).
 
 What a client holds and offers, its window included, is SPEC-022's.
 
@@ -135,8 +139,8 @@ Principles 2, 5, 14 and 33 of `docs/blueprint.md`:
 - **2.** The contract offers no command that retracts or rewrites what the log
   already holds.
 - **5.** Evolution is by addition only, held by `check:breaking` from the day
-  `contract/RELEASED` exists; until then a removal is reported and allowed
-  (Evolution, below).
+  `contract/RELEASED` exists; until then a removal is reported and allowed,
+  and the number of what is removed is reserved (Evolution, below).
 - **14.** Choosing whose eyes to look through, `set_viewpoint`, appends
   nothing.
 - **33.** The WebSocket's commands, events and frames, and the MCP tools
@@ -175,10 +179,14 @@ annotation is what `tools/toolgen` reads, unless its manifest replaces a
 message's `required` list for one tool, wherever that tool's schema reaches
 the message (`fieldOverride.requiredOverride`). `add_actor`'s
 `vtt.v1.Resource` requires `current` alone, so a resource's `max` may be
-left out for none (VTT-674). `referenceOverride` makes a `vtt.v1.Reference`
-require `entryId` and `place` alone, in `add_actor` and `add_reference`,
-and `change_reference` requires `actorId`, `referenceId` and `place`, so a
-reference's `state` may be left out for none.
+left out for none (VTT-674), in `add_actor` and `add_reference`.
+`referenceOverride` makes a `vtt.v1.Reference` require `entryId` and
+`place` alone, in `add_actor` and `add_reference`, and `change_reference`
+requires `actorId`, `referenceId` and `place`, so a reference's `state` may
+be left out for none. `use_ability` requires `actorId`, `abilityId` and
+`targetIds`, so `referenceId` may be left out (VTT-1092), and
+`add_reference` requires `actorId`, `referenceId` and `reference`, so
+`resources` may be left out (VTT-1138).
 
 ### A token's texts and an ability's outcomes
 
@@ -203,82 +211,45 @@ it from the same roll, with the ability's display name and the compared total
 too, and stays whole ("utfallsraden står", the owner's ruling of
 2026-10-24).
 
-### The abilities a sheet names
+### The abilities a sheet holds
 
-`Actor` carries `ability_ids` (field 10), a plain `repeated string` whose
-JSON name is `abilityIds`: the ruleset's abilities the actor has, each by
-its id, in the order the writer gave them, a repeat kept. Which ids a sheet
-may name, and where they are read against the ruleset, is SPEC-025's; what a
-use, a read of the ruleset and the panel make of them is SPEC-013's,
-SPEC-012's and SPEC-022's. `add_actor`'s tool keeps `abilityIds` out of the
-actor's required fields and documents it as the actor's abilities by their
-ids in the served ruleset, says that `use_ability` refuses the actor any
-ability its sheet does not name, so one that names none can use none until
-`give_ability` gives it one, and that `give_ability` and `take_ability`
-change the list in play (VTT-729), that with a ruleset served an id the
-ruleset does not hold refuses the whole command (VTT-700), and that an
-empty id refuses it with or without one (VTT-749). With a ruleset served,
-its `abilityIds` says that an ability spending a resource the actor does not
-hold refuses the whole command, and its `resources` that so does a resource
-some ability of the ruleset spends that no ability the actor names spends
-(VTT-786). `use_ability`'s tool
-says it uses an ability the acting actor's sheet names, and that a use of
-any other is refused whatever the caller's role (VTT-701).
+`Actor` carries no list of abilities: a sheet holds an ability as a
+reference in a place that holds abilities, naming the ability by its id in
+the reference's `entry_id` (SPEC-028). An `add_actor` carries a sheet's
+abilities among its references, and in play `add_reference` and
+`remove_reference` add and remove them (below); with a ruleset served, a
+`change_reference` cannot (SPEC-028). Where a sheet's abilities are read
+against the ruleset, and what a use, a read of the ruleset and the panel
+make of them, are SPEC-025's, SPEC-028's, SPEC-013's, SPEC-012's and
+SPEC-022's.
 
-### Giving and taking an ability
+`add_actor`'s tool documents, under `references`, that a sheet holds an
+ability as a reference in a place that holds abilities, naming the ability
+by its id in the served ruleset as its `entryId`, and that with a ruleset
+served such a reference naming an ability the ruleset does not hold refuses
+the whole command (VTT-1119); that `use_ability` refuses an actor any
+ability its sheet holds by no reference, so an actor holding none can use
+none until one is added, and that `add_reference` and `remove_reference`
+change them in play (VTT-1145); and, with a ruleset served, that an actor
+holding by reference a limited ability without the resource it spends
+refuses the whole command, as its `resources` says of a resource some
+ability of the ruleset spends while no ability the actor holds by reference
+spends it (VTT-1146).
 
-`GiveAbility` and `TakeAbility`, arms 37 and 38 of `ClientCommand.command`,
-and `AbilityGiven` and `AbilityTaken`, arms 36 and 37 of `Envelope.payload`,
-each carry an `actor_id` (field 1) and an `ability_id` (field 2): one actor
-and one ability, by the owner's ruling OD-1 of 2026-11-14. `GiveAbility`
-also carries `resources` (field 3), a `map<string, Resource>` keyed as
-`Actor.resources` is: the resources the give brings. `ResourceAdded` and
-`ResourceRemoved`, arms 38 and 39 of `Envelope.payload`, each carry an
-`actor_id` (field 1) and a `resource` (field 2), the resource's name, and
-`ResourceAdded` a `value` (field 3), its current and max. `ToEvent`
-(`internal/gateway/convert.go`) makes a `give_ability` an `AbilityGiven`
-and a `take_ability` an `AbilityTaken`, copying `actor_id` and
-`ability_id`. What each event does to a sheet is SPEC-025's; who may send
-each command and what the gateway refuses, SPEC-013's; what a character log
-is sent of each, SPEC-016's.
+### A use and the reference it goes through
 
-A give and a take are each one batch through `campaign.AppendBatch`
-(`handleGiveAbility` and `handleTakeAbility` in
-`internal/gateway/ability_change.go`). A take's, with a ruleset served,
-opens with a `RulesetNamed` of it when SPEC-026 says one opens it
-(VTT-988); a give's never does (VTT-990). Then
-comes the ability event, then a give's `ResourceAdded` per resource it
-carries, in byte order of the names, at the value it carries, or a take's
-`ResourceRemoved` of the resource SPEC-025 says leaves with the ability
-(VTT-991). Each event of the batch carries the issuer's participant id and
-role (VTT-799), and the result carries the batch's first sequence, the
-entry's when one opens it (VTT-992).
-
-The `give_ability` and `take_ability` tools require `actorId` and
-`abilityId`, documented as the id of the actor whose sheet changes and the
-ability's id in the served ruleset. Each says it is the DM's and the
-agent's alone, what changes and what it refuses, appending nothing
-(VTT-785). `give_ability` says that an ability spending a resource the
-sheet does not hold is given with that resource's value under `resources`,
-its current required, 0 included, and its max optional, and that only the
-ability list and that resource change: its tokens, controllers, conditions,
-attributes and other resources stay as they are, so the agent changes what
-a character can do by it and not by `remove_actor` and `add_actor`. It
-refuses an actor the campaign does not hold, an ability its sheet already
-names and an empty ability id; with a ruleset served, an id the ruleset
-does not hold, an ability given without the value of a resource it spends
-that the sheet does not hold, a resource the sheet already holds and a
-resource the ability does not spend; with none served, any resources. Its
-`resources` says it is only for an ability that spends a resource the sheet
-does not hold, and then required, and that a current null or left out
-refuses the command. `take_ability` says that, with a ruleset served, the
-resource the ability spends leaves the sheet with it when no ability left
-on the sheet spends it, that no other resource leaves and nothing else
-about the actor changes, and that it refuses an actor the campaign does not
-hold and an ability its sheet does not name. Each says that each
-player who controls the actor while it is a party member is told
-(VTT-735), which `WatchableChanged` carries (below) and SPEC-022's window
-shows.
+`UseAbility` carries `actor_id` (field 1), `ability_id` (field 2),
+`target_ids` (field 3) and `reference_id` (field 4): the id of the
+reference on the actor's sheet whose entry is the item the ability draws,
+empty for an ability that draws none. What a use of each refuses, and how
+the resolution reads the reference's entry, are SPEC-028's and SPEC-013's;
+`AbilityUsed` names no reference. `use_ability`'s tool says it uses an
+ability the acting actor's sheet holds by reference, in a place that holds
+abilities, that a use of any other is refused whatever the caller's role,
+that a use of an ability that draws an item names as `referenceId` the
+reference it goes through, and what is refused of that reference, appending
+nothing (VTT-1108); it documents `referenceId` as only for an ability that
+draws an item, and does not require it (VTT-1092).
 
 ### A sheet's references
 
@@ -290,31 +261,66 @@ and `ChangeReference`, arms 39, 40 and 41 of `ClientCommand.command`, and
 43 of `Envelope.payload`, each carry an `actor_id` (field 1) and a
 `reference_id` (field 2); an addition also carries a `reference` (field 3),
 and a change a `place` (field 3) and a `state` (field 4), and no entry.
-`ToEvent` makes each command its event, copying every field. What a
-reference is, where a sheet's references are read against the ruleset, and
-what each command appends and refuses are SPEC-028's; who may send each,
-SPEC-013's; what a character log is sent of each, SPEC-016's; what a client
-holds and shows of them, SPEC-022's.
+`AddReference` also carries `resources` (field 4), a `map<string,
+Resource>` keyed as `Actor.resources` is: the resources an ability added
+brings. `ResourceAdded` and `ResourceRemoved`, arms 38 and 39 of
+`Envelope.payload`, each carry an `actor_id` (field 1) and a `resource`
+(field 2), the resource's name, and `ResourceAdded` a `value` (field 3),
+its current and max. `ToEvent` (`internal/gateway/convert.go`) makes each
+reference command its event, copying every field but an addition's
+`resources`, which `ReferenceAdded` does not carry.
+
+Each reference command appends one batch through `campaign.AppendBatch`.
+`handleReferenceChange` appends an addition's `ReferenceAdded` and then
+one `ResourceAdded` per resource it carries, in byte order of the names, at
+the value it carries, and a change's `ReferenceChanged` alone.
+`handleRemoveReference` appends the `ReferenceRemoved` in the batch
+`removalBatch` makes: with a ruleset served, for a reference to an ability,
+it opens with a `RulesetNamed` when SPEC-026 says one opens it (VTT-1133)
+and ends with a `ResourceRemoved` of the resource SPEC-028 says leaves with
+the ability (VTT-1132). Each event of a batch carries its own event id, one
+time and the issuer's participant id and role, the reference event before
+the resource event (VTT-1149), and the result carries the batch's first
+sequence, the entry's when one opens it (VTT-1150). What a reference is,
+where a sheet's references are read against the ruleset, and what each
+command appends and refuses are SPEC-028's; who may send each,
+SPEC-013's; what each event does to a sheet, SPEC-028's and SPEC-025's;
+what a character log is sent of each, SPEC-016's; what a client holds and
+shows of them, SPEC-022's.
 
 `add_actor`'s tool documents `references` as optional: the sheet's
-references to catalogue entries, each under a reference id the caller gives
-it, the sheet's own, so two sheets may use one id, each naming its entry by
-its id in the served ruleset's catalogue, the place on the sheet that holds
-it and its state there. It says which references refuse the whole command
-with a ruleset served, and that an empty reference id refuses it with a
-ruleset served or none (VTT-1051). Its `attributes` says that, with a
+references to catalogue entries and abilities, each under a reference id
+the caller gives it, the sheet's own, so two sheets may use one id, each
+naming its entry by its id in the served ruleset's catalogue, the place on
+the sheet that holds it and its state there, and an ability as the section
+above says. It says which references refuse the whole command with a
+ruleset served, and that an empty reference id refuses it with a ruleset
+served or none (VTT-1136). Its `attributes` says that, with a
 ruleset served, a key a catalogue form lists refuses the whole command
 (VTT-1014).
 
 The `add_reference`, `change_reference` and `remove_reference` tools each
 say what changes and that nothing else does, what each refuses with a
 ruleset served and with none, appending nothing, that no player is sent a
-message of the change and that whoever is sent the sheet sees it there, and
-that each is the DM's and the agent's alone (VTT-1051), where
-`give_ability`'s and `take_ability`'s say that each controlling player is
-told. `change_reference` says to send the place and the state whole, the
-place even when it stays, and that a reference keeps its entry, so naming
-another entry is a removal and an addition.
+message of a change to a reference to a catalogue entry and that whoever is
+sent the sheet sees it there, and that each is the DM's and the agent's
+alone. `add_reference`'s and `remove_reference`'s also say that, with a
+ruleset served, each player who controls the actor while it is a party
+member is told when an ability is added or removed, which `WatchableChanged`
+carries (below) and SPEC-022's window shows; that an ability spending a
+resource the sheet does not hold is added with that resource's value under
+`resources`, its current required, 0 included, and its max optional; which
+resource leaves with an ability removed; and that nothing else about the
+actor changes (VTT-1136). `add_reference`'s `resources` says it is only
+for a reference to an ability that spends a resource the sheet does not
+hold, and then required, and that any other resource, any with no ruleset
+served, and a current null or left out refuse the whole command; the MCP
+server refuses a current null or left out before it sends any command,
+naming the actor and the key, and passes a current of 0 (VTT-1137).
+`change_reference` says to send the place and the state whole, the place
+even when it stays, that a reference keeps its entry, so naming another
+entry is a removal and an addition, and that with a ruleset served a change
+cannot add or remove an ability.
 
 ### The ruleset the log names
 
@@ -322,8 +328,8 @@ another entry is a removal and an addition.
 (field 1), `version` (field 2) and `name` (field 3): a ruleset's id, its
 version and its display name, as its manifest declares them (SPEC-024). No
 command carries it: `commands.proto` names no `RulesetNamed`. The server
-writes it first in the batch of a
-`use_ability` or a `take_ability`, and into a character log's opening and
+writes it first in the batch of a `use_ability` or of a `remove_reference`
+of a reference to an ability, and into a character log's opening and
 resume; when it is written, what the fold holds after it and who is sent
 it are SPEC-026's, and the bounds on its fields SPEC-018's.
 
@@ -385,8 +391,8 @@ SO A CLIENT MUST NOT CORRELATE BY ARRIVAL POSITION. Correlate a result by its
 `request_id` and events by their sequence; a result's `sequence` field names the
 first world event that command produced, on every connection, a player's
 included (the owner's ruling "Bara fönstret", 2026-10-19), and for a
-`use_ability` or a `take_ability` whose batch opens with a `RulesetNamed`
-that is the entry's (SPEC-026). A player's or a
+`use_ability` or a `remove_reference` whose batch opens with a
+`RulesetNamed` that is the entry's (SPEC-026). A player's or a
 spectator's events are numbered by the character log they watch, so their
 sequences are that log's and never the world's, and each later
 `ViewpointChanged` restarts them at the new log's first entry. On a player's
@@ -448,9 +454,10 @@ are sent none.
 `WatchableChanged` names whom a player or a spectator may watch: one
 `WatchableActor` for each party member `MayWatch` accepts for the participant,
 carrying the actor's id and name, in id order (SPEC-015), and, for a party
-member the participant controls, the ability ids its sheet names, in the
-sheet's order, as `ability_ids` (field 3), which is empty for every other
-actor, by the owner's ruling OD-3 of 2026-11-14. Its `controls_no_party_member`
+member the participant controls, the ids of the abilities its sheet holds
+by reference, in byte order, as `ability_ids` (field 3), which is empty
+when no ruleset is served and for every other actor (VTT-1106), by the
+owner's ruling OD-3 of 2026-11-14. Its `controls_no_party_member`
 says whether the participant controls no party member, by the owner's ruling
 "Field on the list" of 2026-10-23. No grant leaves a player holding an actor
 that is not a party member, save two grants racing (SPEC-013), so the flag is
@@ -530,8 +537,17 @@ appends nothing (VTT-564, SPEC-009).
 
 `add_reference`, `change_reference` and `remove_reference` are refused for
 what SPEC-028 states, and a refusal appends nothing: the gateway's names
-the command, the actor and the field, `reference_id` or `references`, and
-the fold's is `engine.Apply`'s text (SPEC-013).
+the command, the actor and the field, `reference_id`, `references` or
+`resources`, and the fold's is `engine.Apply`'s text (SPEC-013).
+
+A frame naming a command the contract does not hold, `giveAbility` and
+`takeAbility` among them, is no command: `DecodeCommand`
+(`internal/gateway/codec.go`) reads it with `protojson.Unmarshal`, which
+refuses an unknown field, and the read loop closes the connection with
+`StatusPolicyViolation` and `gateway: malformed frame`, sending no
+`CommandResult` (SPEC-011). Through the MCP server neither is a tool: it
+registers the tools `tools.json` lists and those `GoRegisteredToolNames`
+names, and the MCP SDK answers a call naming any other `unknown tool`.
 
 `set_join_door`, `grant_actor_control`, `promote_participant` and
 `remove_participant` are DM and agent only. `revoke_actor_control` is open to a
@@ -542,9 +558,9 @@ player as well, who may revoke only control they themselves hold
 
 `remove_actor`, `load_map`, `remove_participant` and `promote_participant`
 each produce an ordered batch, accepted or rejected atomically through
-`campaign.AppendBatch`; so do
-`use_ability` and `load_adventure`, whose batches are SPEC-012's, and
-`give_ability` and `take_ability`, whose batches are above.
+`campaign.AppendBatch`; so do `use_ability` and `load_adventure`, whose
+batches are SPEC-012's, and `add_reference`, `change_reference` and
+`remove_reference`, whose batches are above.
 
 `remove_actor` emits one `TokenRemoved` per token of that actor, in token-id
 order, then the `ActorRemoved`. This is a correctness requirement rather than a
@@ -579,10 +595,18 @@ no actor and nothing is appended (VTT-898). It writes nothing to identity
 Additive changes only: new fields with new numbers, new messages, new oneof
 variants. Renames, deletions, and number or type changes are breaking.
 
-A retired field number is never reused. NOTHING ENFORCES THIS TODAY:
-`ClientCommand.command` has gaps at 11 and 16 and `Envelope.payload` at 17, and
-neither file carries a `reserved` statement, so `buf` cannot object if a future
-addition takes one of them. What the gaps were is not recorded in the schema.
+A retired field number is never reused. `ClientCommand` reserves 37 and 38,
+`Envelope` 36 and 37 and `Actor` 10, by number and with no name, so the
+compiler refuses a field added under one of them (VTT-1102, VTT-1141). NOTHING
+ENFORCES THIS FOR THE OTHER GAPS: `ClientCommand.command` has gaps at 11 and 16
+and `Envelope.payload` at 17, no `reserved` statement marks them, so `buf`
+cannot object if a future addition takes one of them. What those gaps were is
+not recorded in the schema.
+
+Before `contract/RELEASED` exists nothing keeps a removed command or event
+readable as a rule: by the owner's ruling of 2026-11-28 the platform keeps
+no backward compatibility before release, and a removed command is refused
+as a frame that does not decode (What a command refuses, above).
 
 `task check:breaking` runs `buf breaking` against `main` using FILE rules. It is
 triggered by `contract/RELEASED`: absent, it reports what `buf breaking` would
@@ -627,8 +651,8 @@ Those readers are not reading this record.
 ## Requirements
 
 VTT-184, VTT-232, VTT-473, VTT-479, VTT-480, VTT-505, VTT-559, VTT-560,
-VTT-561, VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-700, VTT-701,
-VTT-729, VTT-735, VTT-749, VTT-785, VTT-786, VTT-799, VTT-877, VTT-878,
+VTT-561, VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-877, VTT-878,
 VTT-894, VTT-895, VTT-896, VTT-897, VTT-898, VTT-899, VTT-900, VTT-913,
-VTT-926, VTT-988, VTT-990, VTT-991, VTT-992, VTT-1014, VTT-1027,
-VTT-1051.
+VTT-926, VTT-1014, VTT-1027, VTT-1091, VTT-1092, VTT-1102, VTT-1106,
+VTT-1108, VTT-1119, VTT-1132, VTT-1133, VTT-1136, VTT-1137, VTT-1138,
+VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150.

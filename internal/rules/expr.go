@@ -5,169 +5,10 @@ import (
 	"strconv"
 )
 
-// Expression grammar (v2 — CLOSED grammar, extended from v1 with scoped
-// references and expression-sized dice per spec §5; see spec §11 for why
-// further extensions beyond this are deliberately deferred):
-//
-//	expr    := term (('+'|'-') term)*
-//	term    := factor (('*'|'/') factor)*
-//	factor  := primary ('d' primary)?
-//	primary := INT | DICE | ref | func | '(' expr ')'
-//	DICE    := INT 'd' INT             (literal fast path: count in [1, 100], sides in [1, 1000], checked at parse time)
-//	ref     := ('@'|'#') (scope '.')? IDENT   ('@' = attribute, '#' = resource current)
-//	scope   := 'caster' | 'target'
-//	func    := ('floor'|'max'|'min'|'half') '(' expr (',' expr)* ')'
-//	IDENT   := [A-Za-z_][A-Za-z0-9_]*
-//
-// factor's optional trailing "'d' primary" is DICE's expression-sized form
-// (spec §5): count (the left primary) and sides (the right primary) may be
-// ANY primary — a ref, a parenthesized expr, a func call, or another dice —
-// not just an integer literal, e.g. '(@caster.dice_count)d(@caster.dice_faces)'
-// or '1d(@caster.dice_faces)'. 'd' binds at the factor level — tighter than
-// '*'/'/' and '+'/'-' — so '1d6+2' parses as '(1d6)+2', and '2*3d6' parses
-// as '2*(3d6)' (see TestEvalDicePrecedence, TestEvalDicePrecedenceDiscriminates).
-//
-// Dice chaining WITHOUT parentheses is a PARSE ERROR, not a nesting rule
-// (P10 task-1 review, controller ruling — an earlier draft of this grammar
-// right-recursed the sides operand, silently nesting an unparenthesized
-// chain; that is REJECTED now). The reason: a dice operand of a bare 'd'
-// may not itself be a bare dice — whether reached via literal fusion
-// ('2d3d4': the lexer fuses '2d3' first, so this would silently mean
-// '(2d3)d4') or via a further bare 'd' ('2 d 3 d 4' — identical modulo
-// whitespace, but this would silently mean '2d(3d4)', since parsePrimary
-// has no memory of how many spaces separated the tokens). The SAME
-// characters meaning two different things purely because of invisible
-// whitespace is exactly the implicit-contract class spec §2 decision 4
-// ("no new implicit contracts") bans, so BOTH shapes — and every
-// fused/spaced permutation of them — are a ParseError naming the
-// ambiguity: "ambiguous dice chain: parenthesize (e.g. (2d3)d4 or
-// 2d(3d4))" (see TestParseDiceChainRejectedWithoutParens). Parenthesized
-// forms remain fully legal and disambiguate exactly as written — '(2d3)d4'
-// and '2d(3d4)' each route their inner dice through parseExpr
-// (independently depth-guarded, see maxExprDepth), so wrapping in parens
-// is never merely cosmetic; it is what makes a multi-level dice expression
-// well-defined at all (see TestEvalDiceChainParenthesizedFormsDiscriminate
-// for a roller-call-recording proof that the two parenthesized forms
-// really do roll in a different order/shape, not just happen to total the
-// same). This rule also closes the CRITICAL stack-overflow hazard the
-// earlier right-recursive design had: rejecting an unparenthesized chain
-// happens the moment a SECOND 'd' is seen, independent of how long the
-// chain is — see TestParseRejectsDeepBareDiceChain — and parseFactor is,
-// independently, now depth-accounted exactly like parseExpr as a second,
-// redundant bound (defense in depth, not the primary fix).
-//
-// Bounds (count 1..100, sides 1..1000) apply everywhere, but WHEN they are
-// checked depends on how the operand was written: an operand that is a bare
-// INT token — whether via the old literal-fusion fast path ('2d6', unchanged
-// from v1) or a literal reached through the new factor-'d'-factor form
-// ('(1+1)d1001', '(101)d6') — gets its bounds check at PARSE time, exactly
-// as v1's pure-literal 'NdM' always did (see
-// TestParseExpressionSizedDiceLiteralBoundsStillAtParseTime). An operand
-// that is anything else (a ref, a paren-wrapped expression, a func call, a
-// nested dice) is not a known value until Eval/EvalScoped runs it, so ITS
-// bounds check defers to eval time, with a clean rules error naming the
-// COMPUTED value (see TestEvalDiceEvalTimeBounds) — see
-// minDiceCount/maxDiceCount/minDiceSides/maxDiceSides. Every integer
-// literal is also range-checked against Go's int type at parse time — an
-// out-of-range literal is a ParseError naming its position, never silently
-// clamped.
-//
-// Tokenizing 'd' (the ambiguity the task brief calls out directly: is 'd6'
-// after a digit run the start of a dice literal, or could "d6" ever be a
-// plain identifier?) is resolved in two layers:
-//
-//  1. lexNumber (the digit-run scanner) fuses an immediately-adjacent
-//     'd'+digit-run into a single DICE token ONLY when at least one digit
-//     follows 'd' with no intervening whitespace — i.e. only v1's exact
-//     literal shape ('2d6', '100d1000'). This is the unchanged v1 fast
-//     path: one token, parse-time bounds, no lookahead needed anywhere
-//     else. If 'd' is NOT followed by a digit (e.g. '1d(...)', '1d @x',
-//     bare '1d' at end of input), lexNumber does not consume 'd' at all —
-//     it returns just the digit run as a plain INT, leaving 'd' for the
-//     next token.
-//  2. Everywhere else, 'd' lexes as an ordinary identifier via the normal
-//     identifier scanner (maximal munch: 'd', 'd6', 'd100', and 'dice' all
-//     lex as single IDENT tokens, no different from any other identifier).
-//     The PARSER decides what an identifier token means based on WHERE it
-//     appears: parseFactor, having just parsed a primary, peeks at the
-//     next token — if it is an identifier that is either exactly "d" or
-//     matches 'd' followed by digits-only ('d6', 'd20', ...), THAT token is
-//     the dice operator (with, in the digits-only case, a fused literal
-//     sides count split back out of it). This repurposing can never
-//     invalidate a previously-valid v1 parse: a bare identifier in this
-//     exact position — immediately after a complete factor, not preceded by
-//     '@'/'#' — was ALREADY a parse error in v1 (bare identifiers are only
-//     legal as function calls, which require '(' next). An identifier like
-//     "d6" remains completely ordinary as a REF NAME ('@d6', '#d6')
-//     precisely because that code path (parsePrimary's '@'/'#' branches)
-//     consumes the identifier token directly as the ref's name and never
-//     returns through parseFactor's trailing-'d' check for THAT token — see
-//     TestParseBareDIdentifierStillAvailableAsRefName and
-//     TestParseBareDAloneAtStartStillErrors.
-//
-// Scoped refs (spec §5): a ref may be prefixed with an actor scope,
-// '@caster.vim' or '#target.vigor', naming which of EvalScoped's two actor
-// contexts (caster, target) the identifier resolves against; a ref with no
-// scope prefix ('@brawn') is bare, exactly like every v1 ref. Only the
-// exact lowercase words 'caster' and 'target' are valid scopes — anything
-// else before a '.' ('@self.x', '@foo.x') is a ParseError naming the
-// position of the offending word, and a '.' with no identifier after it
-// ('@caster.') is likewise a ParseError. An identifier that merely happens
-// to be spelled "caster" or "target" with NO following '.' is just a bare
-// ref of that name ('@caster' == the attribute literally named "caster"),
-// not a scope. Parse ACCEPTS a scoped or bare ref in every position — which
-// positions REQUIRE a scope (two-actor: resolution roll/vs, outcome
-// effects) and which FORBID one (single-actor: threshold when,
-// default_max_expr) is the v2 loader's job (Task 2), using Expr.Scopes() to
-// inspect what is present in a given expression. The interpreter enforces
-// its own half of this contract defensively, independent of the loader:
-// EvalScoped errors on any bare ref (an unscoped identifier has no way to
-// pick a context), and Eval errors on any scoped ref (a single-actor
-// position has no second context to resolve it against) — the loader
-// should already have rejected a wrong-position ref at load time, but
-// neither evaluator silently guesses if that check is ever bypassed.
-//
-// Arity beyond what the grammar production alone expresses (checked at
-// parse time, so it is part of the LOAD-time surface, not a runtime
-// surprise): max and min take 2 or more arguments; floor and half take
-// exactly 1. floor is provided for symmetry with a possible future
-// non-integer format — since this grammar is integer-only and '/' already
-// floors (see below), floor(x) is the identity function over its single
-// argument.
-//
-// Arithmetic is integer-only. '/' is floor division, not Go's
-// truncate-toward-zero division: floor(-7/2) = -4, not -3. half(x) is
-// sugar for floor(x/2), so half(-7) = -4 too. Both are pinned by negative-
-// operand tests (see TestEvalFloorDivisionNegative and
-// TestEvalHalfNegative in expr_test.go) — this is a deliberate, documented
-// choice, not an accident of Go's operator semantics.
-//
-// Dice (NdM, including its expression-sized form) are resolved through the
-// caller-supplied Roller at Eval/EvalScoped time; Parse never rolls
-// anything. NOTE (v1 load-time restriction, unchanged by v2): although the
-// grammar permits DICE anywhere a factor is legal, the loader (load.go)
-// REJECTS dice in the two expression positions that are evaluated without
-// recording their rolls onto AbilityUsed.rolls — a resource's
-// default_max_expr and a threshold's `when` — because a die there would draw
-// from the Roller unrecorded, breaking spec §2 decision 3's rolled-once-
-// recorded-forever testimony contract. Dice remain legal in attack rolls and
-// resource_change delta_expr, which ARE recorded. See Expr.HasDice.
-// A bare '@'-ref reads the attrs map passed to Eval (or, in EvalScoped, the
-// Attrs of whichever EvalContext its scope selects);
-// a bare '#'-ref reads the resources map the same way (a resource's CURRENT
-// value only — v1 has no way to reference a resource's max from inside an
-// expression). Refs are not resolved against a ruleset's declared names
-// until Load (load.go) — Parse is context-free and only checks
-// lexical/grammatical validity.
+// The expression grammar, its dice chaining, its tokenizing of 'd' and its
+// scopes: SPEC-024.
 
-// Scope identifies which actor context a ref resolves against in a
-// two-actor evaluation position (EvalScoped): ScopeCaster or ScopeTarget
-// for a ref written '@caster.x'/'@target.x' (or with '#'), ScopeNone for a
-// bare, unscoped ref ('@x') — legal only where the format allows a bare ref
-// to mean "this expression's sole owner" (v1's rule, and v2's single-actor
-// positions per spec §5). Recorded on every ref node at parse time;
-// Expr.Scopes() exposes it for the v2 loader's (Task 2) position-legality
-// checks.
+// Scope is the actor, or the item, a ref reads, ScopeNone for none (SPEC-024).
 type Scope int
 
 const (
@@ -459,8 +300,8 @@ func (e *ParseError) Error() string {
 	return fmt.Sprintf("rules: expr: parse error at position %d: %s", e.Pos, e.Msg)
 }
 
-// Parse parses s per the grammar documented above. Parse errors name the
-// byte position and the offending token/text (via *ParseError).
+// Parse reads s in the expression grammar (SPEC-024); a *ParseError names the
+// byte position and the offending token or text.
 func Parse(s string) (*Expr, error) {
 	p := &parser{lex: &lexer{src: s}}
 	if err := p.advance(); err != nil {
@@ -476,16 +317,8 @@ func Parse(s string) (*Expr, error) {
 	return &Expr{root: root, src: s}, nil
 }
 
-// Eval evaluates e against attrs (attribute name -> value), resources
-// (resource name -> current value), and roller (used for DICE nodes) — a
-// SINGLE-actor position (spec §5: threshold when, default_max_expr, and any
-// other position the format declares single-actor). Integer division
-// floors (see grammar doc above); division by zero and unresolved
-// identifiers are runtime errors, not panics. Every ref in e must be bare
-// (ScopeNone) — a scoped ref ('@caster.x') is a defense-in-depth eval error
-// naming the ref, since a single-actor position has no second context to
-// resolve it against (the v2 loader should already reject a scoped ref
-// here at load time; see Expr.Scopes).
+// Eval evaluates e in a single-actor position, every ref bare, reading attrs
+// and resources and rolling dice through roller (SPEC-024).
 func Eval(e *Expr, attrs map[string]int, resources map[string]int, roller Roller) (int, error) {
 	if e == nil || e.root == nil {
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
@@ -821,22 +654,10 @@ func (l *lexer) lexIdent() (token, error) {
 	return token{kind: tokIdent, pos: start, text: l.src[start:l.pos]}, nil
 }
 
-// lexNumber scans a leading integer and, if immediately followed by 'd'
-// AND at least one digit (checked via one-byte lookahead BEFORE committing
-// to consume 'd' — see expr.go's "Tokenizing 'd'" doc above), folds the
-// whole thing into a single DICE token (INT 'd' INT, the v1 literal fast
-// path — unchanged bounds/behavior). If 'd' is present but NOT followed by
-// a digit (e.g. '1d(...)', '1d @x', a bare '1d' at end of input), lexNumber
-// does NOT consume 'd' at all: it returns just the digit run as a plain
-// INT, leaving 'd' for the next token — where the parser's factor-level
-// dice-operator check (expr.go's "Tokenizing 'd'" doc, point 2) takes over,
-// because that 'd' is now the start of the NEW expression-sized dice form
-// (factor 'd' factor), not v1's pure-literal shape.
-//
-// Every integer literal parsed here (a bare INT, or either half of a
-// literal DICE) goes through strconv.Atoi and its error is checked — an
-// out-of-range literal (more digits than fit in an int) is a ParseError
-// naming the literal's position, never a silently-clamped value.
+// lexNumber scans a digit run, folds it with a 'd' and the digits right after
+// it into one DICE token whose bounds it checks, and leaves a 'd' no digit
+// follows for the next token (SPEC-024); a literal an int cannot hold is a
+// ParseError.
 func (l *lexer) lexNumber() (token, error) {
 	start := l.pos
 	for l.pos < len(l.src) && isDigit(l.src[l.pos]) {
@@ -979,24 +800,9 @@ var funcArity = map[string]struct {
 	"min":   {min: 2},
 }
 
-// parseFactor := primary ('d' primary)?
-//
-// The optional trailing "'d' primary" is DICE's expression-sized form
-// (spec §5) — see expr.go's grammar doc for the full "Tokenizing 'd'"
-// account of how this is distinguished from an ordinary identifier, and
-// the "Dice chaining" section for the controller ruling this function
-// enforces (P10 task-1 review, item 3): an unparenthesized dice chain is a
-// ParseError, not a nesting rule. In short: parsePrimary parses the left
-// operand; if the token immediately following it is an identifier shaped
-// like "d" or "d"+digits-only, that identifier IS the dice operator (never
-// a legal token in this position otherwise — see
-// TestParseBareDAloneAtStartStillErrors), and the sides operand is either
-// the fused literal digits (the "d"+digits case) or a SINGLE further
-// primary (the bare "d" case — deliberately parsePrimary, not a recursive
-// parseFactor call, so a bare 'd' can never itself absorb a further 'd').
-// Depth-accounted like parseExpr (defense in depth — see the grammar doc's
-// "Dice chaining" section for why this is no longer the primary guard
-// against unbounded recursion, ruling #3 is).
+// parseFactor := primary ('d' primary)?, refusing a dice chain not written in
+// parentheses; the sides of a bare 'd' are one primary, never a factor, so a
+// bare 'd' cannot absorb a further 'd' (SPEC-024).
 func (p *parser) parseFactor() (*Node, error) {
 	p.depth++
 	defer func() { p.depth-- }()
@@ -1041,13 +847,7 @@ func (p *parser) parseFactor() (*Node, error) {
 
 	var sides *Node
 	if digits == "" {
-		// Bare "d": consume it, then parse the sides operand as a SINGLE
-		// primary — never a recursive parseFactor call (that recursion,
-		// unguarded, was the CRITICAL stack-overflow hazard; see the
-		// grammar doc). This is what permits '1d(@caster.dice_faces)'
-		// (the parens route through parsePrimary's tokLParen branch,
-		// which is fine — parseExpr guards that recursion independently)
-		// while refusing to silently chain a further bare 'd'.
+		// Parse the sides as one primary, never a factor (SPEC-024).
 		if err := p.advance(); err != nil {
 			return nil, err
 		}
@@ -1104,21 +904,15 @@ func (p *parser) parseFactor() (*Node, error) {
 	return dice, nil
 }
 
-// ambiguousDiceChainError is the controller-ruling error (P10 task-1
-// review, item 3) for any unparenthesized dice chain. See parseFactor's
-// doc and expr.go's grammar doc ("Dice chaining") for the full rationale.
+// ambiguousDiceChainError refuses a dice chain not written in parentheses
+// (SPEC-024).
 func ambiguousDiceChainError(pos int) error {
 	return &ParseError{Pos: pos, Msg: "ambiguous dice chain: parenthesize (e.g. (2d3)d4 or 2d(3d4))"}
 }
 
-// diceOpSuffix reports whether an identifier token's text is the dice
-// operator: either exactly "d" (sides parsed separately, as a full factor —
-// see parseFactor) or "d" followed by one or more digits and NOTHING else
-// (a literal sides count fused into the identifier by lexIdent's maximal
-// munch — e.g. "d6", "d20"; see expr.go's "Tokenizing 'd'" doc). Returns
-// the digit substring (empty for the bare "d" case) and ok=true only for
-// these two shapes; any other identifier (including one merely starting
-// with 'd', like "dice" or "d6x") is not a dice operator at all.
+// diceOpSuffix reports whether an identifier's text is the dice operator, "d"
+// alone or "d" and digits alone, and answers those digits, none for a bare
+// "d"; any other identifier, "dice" or "d6x" among them, is none (SPEC-024).
 func diceOpSuffix(text string) (digits string, ok bool) {
 	if text == "d" {
 		return "", true
@@ -1134,24 +928,10 @@ func diceOpSuffix(text string) (digits string, ok bool) {
 	return "", false
 }
 
-// parsePrimary := INT | DICE | ref | func | '(' expr ')'
-// ref  := ('@'|'#') (scope '.')? IDENT
-//
-// This is v1's parseFactor body, renamed: it parses everything BELOW the
-// new dice-operator suffix (see parseFactor above), i.e. one atomic value
-// before any trailing 'd' is considered.
-//
-// Returns (node, viaParen, error): viaParen is true ONLY for the
-// '(' expr ')' branch. parseFactor uses it to distinguish "this value
-// happens to be a dice because of literal fusion or a preceding bare-'d'
-// application" (viaParen=false — illegal as a further, unparenthesized
-// dice operand, per the controller ruling in parseFactor's doc) from "this
-// value is a dice because the caller explicitly wrote parens around it"
-// (viaParen=true — always legal; parens are what resolve the ambiguity).
-//
-// NOTE: there is deliberately no unary '-' (or '+') case here — the
-// grammar is closed and has no unary-operator production (see expr.go's
-// top doc comment and TestParseRejectsUnaryMinus).
+// parsePrimary := INT | DICE | ref | func | '(' expr ')'. viaParen is true for
+// the parenthesized branch alone: parseFactor refuses a die as a dice operand
+// unless it was written in parentheses. The grammar has no unary operator
+// (SPEC-024, TestParseRejectsUnaryMinus).
 func (p *parser) parsePrimary() (*Node, bool, error) {
 	switch p.tok.kind {
 	case tokInt:

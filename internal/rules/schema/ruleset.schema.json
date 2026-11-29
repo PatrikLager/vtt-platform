@@ -51,7 +51,7 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-            "description": "What an expression reads: '@'+key for a number, '#'+key for a resource. Must match ^[A-Za-z_][A-Za-z0-9_]*$, the expression grammar's IDENT charset (internal/rules/expr.go), not kebab-case, since a hyphenated key would lex as subtraction (\"brawn-2\" -> \"brawn\" - 2); must not be \"caster\" or \"target\". At most 128 bytes of UTF-8."
+            "description": "What an expression reads: '@'+key for a number, '#'+key for a resource. Must match ^[A-Za-z_][A-Za-z0-9_]*$, the IDENT charset of the grammar SPEC-024 records, not kebab-case, since a hyphenated key would lex as subtraction (\"brawn-2\" -> \"brawn\" - 2); must not be \"caster\", \"target\" or \"item\". At most 128 bytes of UTF-8."
           },
           "type": {
             "type": "string",
@@ -73,7 +73,7 @@
           },
           "default_max_expr": {
             "type": "string",
-            "description": "A resource only. Optional expression (see internal/rules/expr.go grammar). Dice (NdM) are rejected at load time in v1: this expression is evaluated without recording its rolls, so a die here would draw from the Roller unrecorded."
+            "description": "A resource only. Optional expression, in the grammar SPEC-024 records. Dice (NdM) are rejected at load time in v1: this expression is evaluated without recording its rolls, so a die here would draw from the Roller unrecorded."
           },
           "thresholds": {
             "type": "array",

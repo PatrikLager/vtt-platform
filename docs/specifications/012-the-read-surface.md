@@ -11,15 +11,19 @@ Accepted. Implemented by `internal/gateway/metadata.go` (`authed`,
 `internal/gateway/adventure.go` (`handleLoadAdventure`) and
 `internal/gateway/server.go` (the `ruleset`, `roller`, `adventures` and
 `adventureGuides` fields of `Server`, `WithRuleset`, `WithAdventures`;
-`Handler` registers the routes, SPEC-011), with `rules.Offers` for what a
-sheet names (SPEC-025), fed by `cmd/vtt/serve_compose.go`'s
-`composeServer`, and read for the agent by `internal/mcp/ruleset_tool.go`
-(`registerRulesetTool`, `handleGetRuleset`, `getRulesetDescription`)
-through `readMetadata` in `internal/mcp/door_tools.go`; pinned by
+`Handler` registers the routes, SPEC-011), with
+`rules.Ruleset.AbilitiesOf` for the abilities a sheet holds by reference and
+`rules.Ruleset.UseFault` for a use the actor's sheet refuses (SPEC-028), fed
+by `cmd/vtt/serve_compose.go`'s `composeServer`, and read for the agent by
+`internal/mcp/ruleset_tool.go` (`registerRulesetTool`, `handleGetRuleset`,
+`getRulesetDescription`) through `readMetadata` in
+`internal/mcp/door_tools.go`; pinned by
 `internal/gateway/metadata_test.go`, `qa_me_503_test.go`,
 `adventure_test.go`, `ruleset_test.go`, `ruleset_properties_test.go`,
 `qa_ruleset_route_test.go`, `ruleset_by_role_test.go`,
-`qa_ruleset_by_role_test.go`, `use_ability_sheet_test.go`,
+`qa_ruleset_by_role_test.go`, `ruleset_read_by_reference_test.go`,
+`ability_item_route_test.go`, `qa_ability_item_route_test.go`,
+`use_ability_sheet_test.go`,
 `qa_use_unnamed_test.go`, `ruleset_named_test.go`,
 `qa_ruleset_named_use_test.go`, `artfile_internal_test.go`,
 `qa_art_root_test.go`, `sheet_route_test.go`, `qa_sheet_route_test.go`,
@@ -32,6 +36,8 @@ through `readMetadata` in `internal/mcp/door_tools.go`; pinned by
 `internal/mcp/qa_ruleset_catalogue_test.go`,
 `internal/mcp/qa_places_description_test.go`,
 `internal/mcp/qa_item_value_description_test.go`,
+`internal/mcp/qa_ruleset_item_description_test.go`,
+`internal/mcp/qa_get_ruleset_player_read_test.go`,
 `cmd/vtt/qa_get_ruleset_test.go`, `cmd/vtt/qa_ruleset_by_role_test.go` and,
 for the default cell size, `cmd/vtt/art_test.go`.
 
@@ -42,20 +48,21 @@ Principles 6, 7, 15 and 35 of `docs/blueprint.md`:
 - **6.** What a seat may read over HTTP is decided on the server, on every
   request, and never by a client hiding what it was sent.
 - **7.** Which abilities a participant reads is decided against their role
-  and the fold as they stand at each request, so a grant, a revocation, a
-  give or a take reaches their next read.
+  and the fold as they stand at each request, so a grant, a revocation, and
+  an ability's reference added to or removed from a sheet reach their next
+  read.
 - **15.** A piece of art is opened from the art directory on every request,
   and nothing is cached.
 - **35.** A ruleset is served as data to whoever may see each part of it: a
   summary of every ability, with the ruleset's description of it where it
-  gives one, to the DM and the agent, and to a player of each ability named by
-  the sheets of the actors they control; its conditions, every property it
-  declares with its display name and explanation, the layout of its sheet, its
-  name for an ability that spends no resource, its forms and its catalogue,
-  each entry with its explanation and its values, and the places on its sheet,
-  each with its explanation, to every role; its guide to the DM and the agent.
-  How an ability resolves, and what a resource carries beyond its words, is
-  not served.
+  gives one, to the DM and the agent, and to a player of each ability the
+  sheets of the actors they control hold by reference; its conditions, every
+  property it declares with its display name and explanation, the layout of
+  its sheet, its name for an ability that spends no resource, its forms and
+  its catalogue, each entry with its explanation and its values, and the
+  places on its sheet, each with its explanation, to every role; its guide to
+  the DM and the agent. How an ability resolves, and what a resource carries
+  beyond its words, is not served.
 
 ## How it works
 
@@ -126,10 +133,16 @@ route reveals nothing the caller did not prove by holding the token.
 
 **What `/api/ruleset` answers.** `handleRuleset` writes `rulesetJSON`: the
 ruleset's `id` and `name`, `abilities` as `abilityJSON` (`id`, `name`,
-`description`, `range`, `maxTargets` and `usage`, which is `usageJSON` with
-`kind` `atWill`, or `kind` `resource` with `resource` and `cost`;
-`description` is the ruleset's description of the ability, VTT-851, and an
-ability whose ruleset declares none has no such field, VTT-852), `conditions`
+`description`, `range` or `rangeFrom`, `maxTargets`, `usage`, which is
+`usageJSON` with `kind` `atWill`, or `kind` `resource` with `resource` and
+`cost`, and `item`; `description` is the ruleset's description of the
+ability, VTT-851, and an ability whose ruleset declares none has no such
+field, VTT-852; an ability whose targeting `range` is its item's answers
+`rangeFrom`, the key of its item's value that it reads, and no `range`, and
+any other answers its `range`, 0 included, and no `rangeFrom`, VTT-1100; an
+ability that names an item answers `item`, its `place` and its `form`, and
+one that names none answers no `item`, VTT-1098; what an item is, and where
+a reach taken from it is read, is SPEC-028's), `conditions`
 as `conditionJSON` (`id`, `name`, `description`), `resources` as the keys of
 the ruleset's resource properties (VTT-631), and `properties` as
 `propertyJSON`, each property's `key`, `type`, `name` and `description`
@@ -152,24 +165,32 @@ key the entry holds a value under, after what it extends, to that value, and
 `{}` when it holds none, since `rules.Load` gives every entry a non-nil
 `Values` (VTT-1005, SPEC-027); no entry's `extends` is served. `places` is its
 places as `placeJSON`, in declared order, each with its `key`, `name`,
-`description`, `forms`, the form keys it lists, in order, `copies` and
-`states`, in order, `[]` when it names none (VTT-1052, SPEC-028). Each of the
+`description`, `forms`, the form keys it lists, in order, `[]` for a place
+that holds abilities and never null, `abilities`, true for a place that
+holds abilities and false for any other, on every place, `copies` and
+`states`, in order, `[]` when it names none (VTT-1052, VTT-1099, SPEC-028).
+Each of the
 three is `[]` when no ruleset is loaded or the loaded one declares none. A
 resource's `default_max_expr` and thresholds are not served. Which abilities
 it writes is decided on every request by `abilitiesReadBy`, from the
 participant `authed` returned: for the DM and the agent, every ability
 `rules.Ruleset.Compiled` holds (VTT-693); for anyone else, each ability that
-`rules.Offers` finds named by the sheet of an actor of `campaign.State()`
-whose controllers include them (`controls`), whatever the actor's kind
-(VTT-691), so none for a spectator, who controls none (VTT-692), and none,
-with status 200, when the state is nil, as it is for a poisoned campaign. It
-reads the stored role only to tell the DM and the agent apart
-(`runsTheTable`): what anyone else reads follows from what they control. It
-reads the sheets of `campaign.State()` at each request and keeps nothing
-between requests, so an ability given to or taken from an actor a player
-controls is in or out of that player's next answer, as a grant or a revocation
-is (`TestAPlayersReadFollowsAGiveAndATake`). An id a sheet names that
-`Compiled` does not hold is not written. `conditions`, `resources`,
+`rules.Ruleset.AbilitiesOf` answers for the references of an actor of
+`campaign.State()` whose controllers include them (`controls`), which is
+each ability that actor's sheet holds by reference in a place that holds
+abilities, whether or not the item the ability names is there, whatever the
+actor's kind (VTT-1105), so none for a spectator, who controls none
+(VTT-692), and none, with status 200, when the state is nil, as it is for a
+poisoned campaign. It reads the stored role only to tell the DM and the
+agent apart (`runsTheTable`): what anyone else reads follows from what they
+control. It reads the sheets of `campaign.State()` at each request and keeps
+nothing between requests, so an ability whose reference an `add_reference`
+adds to, or a `remove_reference` removes from, the sheet of an actor a
+player controls is in or out of that player's next answer, as a grant or a
+revocation is
+(`TestAPlayersReadFollowsAReferenceToAnAbilityAddedAndRemoved`). An id a
+reference names that `Compiled` does not hold is not written.
+`conditions`, `resources`,
 `properties`, `sheet`, `freeUsageName`, `forms`, `catalogue` and `places` are
 every role's (VTT-710, VTT-619, VTT-631, VTT-831, VTT-859, VTT-1004, VTT-1005,
 VTT-1052): the sheet names property keys, usages and places, never an ability,
@@ -195,8 +216,15 @@ A 200 whose body is JSON is returned verbatim as the tool's text content
 never as content (VTT-633). `readMetadata` sends through
 `http.DefaultClient`, which follows a redirect. `getRulesetDescription` says
 that the DM and the agent read every ability and a player only the
-abilities named by the sheets of the actors they control (VTT-694), and
-that it answers, as `sheet`, the ruleset's pages of named sections, what
+abilities the sheets of the actors they control hold by reference
+(VTT-1109), and that an actor may use only those and `use_ability` refuses
+any other; that an ability that draws an item answers `item`, the place on
+a sheet it draws the item from and the item's form, and no `item` when it
+draws none, and that a use of it names, as `use_ability`'s `referenceId`,
+the reference it goes through, whose entry is the item; that an ability
+whose targeting range is its item's answers `rangeFrom` in place of
+`range`, and any other its `range` and no `rangeFrom` (VTT-1101); that it
+answers, as `sheet`, the ruleset's pages of named sections, what
 each shows by its `kind`, and `[]` when it declares none (VTT-833); that
 each ability carries `description`, the ruleset's own words for what it
 does, absent when it gives none (VTT-853); that it answers, as
@@ -208,8 +236,10 @@ ruleset's order with its key, name, description and `properties`, and, as
 `form` and `values`, its numbers keyed by property after what it extends,
 each `[]` when the ruleset declares none (VTT-1006); that it answers, to
 every role, as `places`, each place in the ruleset's order with its key,
-name, description, `forms`, `copies` and `states`, `states` `[]` when the
-place names none and `places` `[]` when the ruleset declares none, and
+name, description, `abilities`, true for a place that holds abilities,
+`forms`, `[]` in such a place, `copies` and `states`, `states` `[]` when the
+place names none and `places` `[]` when the ruleset declares none (VTT-1101),
+and
 that a section of the kind `places` shows the references in the places it
 lists, each by its key (VTT-1054); and that a key a catalogue form lists
 names a value of the form's entries and is refused on a sheet, `add_actor`
@@ -360,10 +390,14 @@ A client author is bound by these:
 - `[]` is an empty table, a 403 on a guide says the caller's role does not
   read it, and a 404 on a guide, which only the DM and the agent are
   answered, is "no guide"; none is an error the UI should raise.
-- A player reads only the abilities named by the sheets of the actors they
-  control, and a spectator none, so what a player reads can change with a
-  grant, a revocation, a give or a take; when the browser client reads it
-  again is SPEC-022's.
+- A player reads only the abilities the sheets of the actors they control
+  hold by reference, and a spectator none, so what a player reads can change
+  with a grant, a revocation, and an `add_reference` or a `remove_reference`
+  of an ability, and never with an item's reference; when the browser client
+  reads it again is SPEC-022's.
+- An ability that answers `rangeFrom` answers no reach of its own: its reach
+  is the value, under that key, of the entry a use's reference names, which
+  `catalogue` serves (SPEC-028).
 - What a property means is read from `/api/ruleset`'s `properties`, or
   `get_ruleset`, and not from a guide (SPEC-024), how a sheet is laid out
   from its `sheet`, and where it holds references from its `places`
@@ -390,7 +424,8 @@ VTT-112, VTT-113, VTT-114, VTT-116, VTT-118, VTT-119, VTT-120,
 VTT-121, VTT-122, VTT-123, VTT-124, VTT-125, VTT-126, VTT-127, VTT-128,
 VTT-129, VTT-130, VTT-131, VTT-132, VTT-133, VTT-134, VTT-135, VTT-136,
 VTT-137, VTT-578, VTT-581, VTT-619, VTT-620, VTT-621, VTT-631, VTT-632,
-VTT-633, VTT-682, VTT-691, VTT-692, VTT-693, VTT-694, VTT-702, VTT-709,
-VTT-710, VTT-711, VTT-831, VTT-832, VTT-833, VTT-851, VTT-852, VTT-853,
-VTT-859, VTT-860, VTT-889, VTT-975, VTT-976, VTT-1004, VTT-1005,
-VTT-1006, VTT-1052, VTT-1053, VTT-1054.
+VTT-633, VTT-682, VTT-692, VTT-693, VTT-702, VTT-709, VTT-710, VTT-711,
+VTT-831, VTT-832, VTT-833, VTT-851, VTT-852, VTT-853, VTT-859, VTT-860,
+VTT-889, VTT-975, VTT-976, VTT-1004, VTT-1005, VTT-1006, VTT-1052,
+VTT-1053, VTT-1054, VTT-1098, VTT-1099, VTT-1100, VTT-1101, VTT-1105,
+VTT-1109.

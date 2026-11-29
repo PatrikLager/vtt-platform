@@ -33,7 +33,6 @@ Pinned by `internal/store/character_log_test.go`,
 `character_subscribe_test.go`, `qa_character_subscribe_test.go`,
 `append_watch_test.go`, `qa_append_watch_test.go`,
 `every_log_told_test.go`, `character_log_oracle_test.go`,
-`ability_reopen_test.go`, `qa_ability_reopen_test.go`,
 `resource_reopen_test.go`, `reference_reopen_test.go`,
 `qa_reference_reopen_test.go`, `ruleset_named_log_test.go`,
 `qa_ruleset_named_log_test.go` and `poison_internal_test.go`, by
@@ -116,8 +115,8 @@ resuming
 event place what it sees on its present square and correct each held actor in
 sight, or withdraw and introduce afresh one that is reshaped (SPEC-016). A
 new actor added under an old id continues that id's log, and is withdrawn and
-introduced afresh, or corrected, by the comparison SPEC-016 states (VTT-783,
-VTT-784).
+introduced afresh, or corrected, by the comparison SPEC-016 states (VTT-1151,
+VTT-1152).
 
 **A creature a player runs.** By the owner's rulings, of 2026-08-23 for a
 creature charmed into a player's service and of 2026-10-19 for one they summon
@@ -173,13 +172,11 @@ entries and resumes the anchors are rewritten against. `Open` reads every
 stored log, folds it, and refuses a log that does not fold, naming the actor
 (VTT-327). An active log's decision resumes as `perceive.Resume(eyes, fold,
 world)` (SPEC-016), so a reopen introduces nothing the log holds (VTT-324), a
-log that holds a party member's ability ids in another order than the world's
-sheet included (`TestACampaignReopenedAfterAGiveResumesEveryLog`,
-`TestQAAbilityReopenResumesALogHoldingTheIdsInAnotherOrder`), as is one
-written while a party member's resources were added and removed
+log written while a party member's resources were added and removed
+included
 (`TestACampaignReopenedAfterResourcesAddedAndRemovedResumesEveryLog`), and
-one written while a party member's references were added, changed and
-taken off
+one written while a party member's references were added, changed and taken
+off
 (`TestACampaignReopenedAfterReferencesAddedChangedAndRemovedResumesEveryLog`,
 `TestQARCACampaignReopenedAfterReferenceChangesResumesEveryLog`, VTT-1036). No
 entry is changed or removed once written (VTT-326): `grep -rln

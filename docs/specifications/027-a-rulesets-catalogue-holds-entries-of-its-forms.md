@@ -33,10 +33,10 @@ Principles 13, 23, 24, 25, 27 and 35 of `docs/blueprint.md`:
   so whoever is shown one can be told it in the table's words.
 - **23.** Forms and entries are the ruleset's: `internal/rules` knows a
   form only as a key listing `number` properties and an entry only as
-  integers under those keys, so `weapon` and `armor` are
-  `rulesets/dnd45e-minimal`'s words, and no non-test Go under `internal/`
-  or `cmd/` holds either (`git grep -n -i -E 'weapon|armou?r' -- internal
-  cmd ':!*_test.go'` prints nothing).
+  integers under those keys, so `melee_weapon`, `ranged_weapon` and `armor`
+  are `rulesets/dnd45e-minimal`'s words, and no non-test Go under
+  `internal/` or `cmd/` holds any of them (`git grep -n -i -E
+  'weapon|armou?r' -- internal cmd ':!*_test.go'` prints nothing).
 - **24.** An entry holds integers under keys its form lists and nothing a
   ruleset runs, and `extends` is resolved when the ruleset loads, a cycle
   refused, so no chain of entries makes the loader loop.
@@ -46,8 +46,9 @@ Principles 13, 23, 24, 25, 27 and 35 of `docs/blueprint.md`:
   refused when the ruleset loads, with the file and the field named.
 - **27.** An entry is declared once, in the ruleset, and one that extends
   another names it, its values resolved at each load, so a correction to an
-  entry reaches every entry that extends it, and every sheet that refers
-  to it by its id (SPEC-028).
+  entry reaches every entry that extends it, every sheet that refers to it
+  by its id, and every use of an ability made through such a reference
+  (SPEC-028).
 - **35.** Every form and every entry is served as data, with its
   description, to every role (SPEC-012).
 
@@ -149,12 +150,14 @@ what it holds, so neither admits the `null` the loader reads as absent for
 `forms`, a form's `properties`, `extends` and `values`.
 
 **The shipped rulesets.** `rulesets/dnd45e-minimal` declares the forms
-`weapon` and `armor`, each over `number` properties it declares for them, and
-a catalogue of its weapons and armor, no entry extending another (`git grep -n
-extends -- rulesets/` prints nothing); `rulesets/tavern-brawl` declares no
-form and has no `catalogue/`. The places `rulesets/dnd45e-minimal` declares
-for its weapons and armor, and the references the actors of
-`adventures/goblin-ambush` hold to its entries, are SPEC-028's.
+`melee_weapon`, `ranged_weapon` and `armor`, each over `number` properties it
+declares for them, a melee weapon's listing its `reach` and a ranged
+weapon's its `range`, and a catalogue of its weapons and armor, no entry
+extending another (`git grep -n extends -- rulesets/` prints nothing);
+`rulesets/tavern-brawl` declares no form and has no `catalogue/`. The places
+`rulesets/dnd45e-minimal` declares for its weapons and armor, the references
+the actors of `adventures/goblin-ambush` hold to its entries, and the
+abilities that read the weapon they are made with, are SPEC-028's.
 `TestConformanceOverRulesetsGlob` loads every ruleset under `rulesets/`. A
 shipped entry's description holds no digit, in the sense SPEC-024 states for
 an ability's (VTT-1007): `checkShippedDescriptions`, which
@@ -165,23 +168,27 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 
 ## Consequences
 
-- No ability reads an entry: a sheet refers to one by its id alone, and no
-  ability reads a reference (SPEC-028); outside `internal/rules/load.go`,
-  `handleRuleset` reads `Ruleset.Forms` and `Ruleset.Catalogue`,
-  `formKeyFault` `Ruleset.Forms` and `ReferenceFault` `Ruleset.Catalogue`
-  (`git grep -n -E '\.(Catalogue|Forms)([^A-Za-z]|$)' -- '*.go'
-  ':!*_test.go'`, which also prints `ReferenceFault`'s and
-  `handleRuleset`'s reads of a place's `Forms`). So
-  an entry's values decide no outcome: `rulesets/dnd45e-minimal`'s weapons'
-  numbers stand both in their entries and in the bindings of the abilities
-  that use them, a use rolls the binding, and no test holds the two equal:
-  none names `proficiency`, `damage_dice`, `damage_die` or `armor_bonus`
-  (`git grep -l -E 'damage_dice|damage_die|proficiency|armor_bonus' --
-  '*_test.go' '*.test.ts'` prints nothing), and `qascValueFaults`, in
-  `qa_shipped_catalogue_test.go`, compares a shipped entry's loaded values,
-  `range` among them, only with the entry's own file, and
-  `qaRRCheckCatalogue`, in `internal/gateway/qa_ruleset_route_test.go`, the
-  values `/api/ruleset` serves only with the loaded ones.
+- An ability that names an item reads the values of the entry its use's
+  reference names, after what the entry extends (SPEC-028), so an entry's
+  values decide the outcomes of the uses made through it, and an ability
+  that names no item reads no entry. `rulesets/dnd45e-minimal`'s attacks
+  read their attack bonus, their damage dice and their reach from the
+  weapon they are made with, so those numbers stand in its entries alone
+  (VTT-1143): `git grep -n -E '"prof": [0-9]|1d[0-9]+ *\+' --
+  rulesets/dnd45e-minimal/abilities` prints only Rally's recovery, and `git
+  grep -n -E '"(reach|distance)": [0-9]' --
+  rulesets/dnd45e-minimal/abilities` only Rally's reach, Rally naming no
+  item. Outside `internal/rules/load.go`, `handleRuleset` reads
+  `Ruleset.Forms` and `Ruleset.Catalogue`, `formKeyFault` and `itemScopeOf`
+  `Ruleset.Forms`, and `ReferenceFault`, `ItemFault`, `Resolve` and the
+  conformance suite's smoke pass `Ruleset.Catalogue` (`git grep -n -E
+  '\.(Catalogue|Forms)([^A-Za-z]|$)' -- '*.go' ':!*_test.go'`, which also
+  prints `ReferenceFault`'s, `itemScopeOf`'s and `handleRuleset`'s reads
+  of a place's `Forms`).
+- A ruleset whose ability names an item ships an entry of the item's form,
+  and every entry of that form holds each key the ability reads, after what
+  it extends; an entry corrected to drop one refuses the ruleset at its
+  next load (SPEC-028).
 - A property a form lists is a key no sheet holds: a sheet holding one
   under `attributes` is refused where it enters (SPEC-025).
 - The format gives a form no visibility, so every participant is served
@@ -207,8 +214,10 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 - The browser client types both lists and reads the catalogue alone: it
   names an entry a sheet refers to by it on the panel's sheet, in the
   Events panel and in the DM console, which offers its entries for an
-  addition, and the panel titles one by its entry's description
-  (SPEC-022); nothing in `client/src` reads a form (`git grep -n -w forms
+  addition, the panel titles one by its entry's description, and an offer
+  of an ability used through a reference reads its entry's form, its name
+  and, for a reach taken from the item, its value (SPEC-022); nothing in
+  `client/src` reads the ruleset's list of forms (`git grep -n -w forms
   -- client/src` prints only the `forms` of `RulesetMeta` and of `PlaceDef`
   and a comment of `client/src/view/dm.ts` on the console's forms).
 

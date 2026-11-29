@@ -1394,3 +1394,11 @@ silent`. Closing it needs the description to name `item`, and VTT-1085's
 evidence to read the schema's words against the reserved scope words.
 Recorded 2026-11-29 by the implementation report of
 `docs/superpowers/specs/2026-11-27-a-sheets-actions-come-through-its-references-design.md`.
+
+**Half closed** by Task 14 of that ticket's plan, which brings the
+specifications to the present: the description now says a key "must not be
+"caster", "target" or "item"". What stays open: no check binds the
+schema's words to `reservedScopeWords` in `internal/rules/load.go`, so a
+scope word added to the grammar leaves the description false and nothing
+goes red. Closing it needs VTT-1085's evidence to read the schema's words
+against `reservedScopeWords`. Recorded 2026-11-29.
