@@ -351,8 +351,7 @@ tasks:
       Stryker has no bun test-runner plugin, so it drives `bun test` as an
       opaque command and reads the exit code; coverageAnalysis is off because
       the command runner cannot do per-test filtering. Config is
-      stryker.conf.json -- note ignorePatterns, which excludes a symlinked
-      adventures directory that Stryker's sandbox copy cannot follow.
+      stryker.conf.json.
 
       ON macOS 26 STRYKER RUNS IN A LINUX CONTAINER (Patrik's call,
       2026-08-03), and the reason is a KERNEL BUG, not a trade. macOS 26.x

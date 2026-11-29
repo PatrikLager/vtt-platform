@@ -54,7 +54,6 @@
     "tools/**",
     "contract/gen/go/**",
     "contract-spike/**/*.go",
-    "adventures/**",
     "docs/**",
     ".superpowers/**"
   ]

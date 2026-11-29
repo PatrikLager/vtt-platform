@@ -1402,3 +1402,22 @@ schema's words to `reservedScopeWords` in `internal/rules/load.go`, so a
 scope word added to the grammar leaves the description false and nothing
 goes red. Closing it needs VTT-1085's evidence to read the schema's words
 against `reservedScopeWords`. Recorded 2026-11-29.
+
+**Nothing checks that Stryker's sandbox holds the files the client's tests
+read.** `ac618a7` added `client/test/sheet-place-names.test.ts`, which imports
+`adventures/goblin-ambush/actors/act-fighter.json`, and listed that file
+among the report's hashed inputs in `tools/ts-mutation-inputs.py`, while
+`stryker.conf.json`'s `ignorePatterns` kept `adventures/**` out of the
+sandbox. Every automatic run and `task check` run `bun test` in the real
+tree, so only the owner's full run met it, and its initial test run failed.
+Recipe: put `"adventures/**",` back in `stryker.conf.json`'s
+`ignorePatterns`, between `"contract-spike/**/*.go",` and `"docs/**",`;
+`task check` stays green, and `task check:ts-mutation:full` fails its initial
+test run on that import. `tools/ts_mutation_inputs_test.py`'s
+`test_every_path_the_client_writes_outside_client_is_hashed` collects every
+path a client test reads outside `client/` and holds each as hashed, never as
+present in the sandbox. Labels: `spec silent`. Closing it needs a row, and an
+assertion beside that test that no such path falls under an `ignorePatterns`
+entry; that is gate work, paused since 2026-08-27. Recorded 2026-11-29 by the
+full Stryker run of
+`docs/superpowers/specs/2026-11-27-a-sheets-actions-come-through-its-references-design.md`.
