@@ -335,8 +335,9 @@ tasks:
       The client's full mutation run: Stryker over the `mutate` list of
       stryker.conf.json, then the stamp, then the verdict. It is not a step of
       `task check`, and it runs when the owner asks for it (SPEC-023, the
-      owner's rule of 2026-10-26). It starts the client's tests, `bun test
-      --bail` over client/test, once per mutant.
+      owner's rule of 2026-10-26). It runs the client's tests once per mutant
+      through stryker-tests.sh: one `bun test --bail` per group, up to the
+      first group a test fails in.
 
       In order. tools/ts-mutation-report.py snapshots the tree BEFORE Stryker
       starts -- its input hash, the commit checked out, and whether a file the
@@ -351,7 +352,9 @@ tasks:
       Stryker has no bun test-runner plugin, so it drives `bun test` as an
       opaque command and reads the exit code; coverageAnalysis is off because
       the command runner cannot do per-test filtering. Config is
-      stryker.conf.json.
+      stryker.conf.json; its command, stryker-tests.sh, runs the tests in the
+      groups stryker-test-order.txt lists, the quickest killers first, then
+      every file it does not list.
 
       ON macOS 26 STRYKER RUNS IN A LINUX CONTAINER (Patrik's call,
       2026-08-03), and the reason is a KERNEL BUG, not a trade. macOS 26.x

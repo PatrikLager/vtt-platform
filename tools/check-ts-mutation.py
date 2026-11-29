@@ -17,11 +17,14 @@ this gate exists alongside check:ts-coverage rather than instead of it.
 
 Why Stryker's command runner
 ----------------------------
-Stryker has no bun test-runner plugin, so it runs `bun test --bail
---only-failures client/test` as an opaque command and reads the exit code.
-The cost is no per-test filtering: every mutant is handed the whole suite,
-and `--bail` ends a run at its first failing test. `coverageAnalysis: "off"`
-is mandatory with the command runner, not a tuning choice.
+Stryker has no bun test-runner plugin, so it runs `sh stryker-tests.sh` as an
+opaque command and reads the exit code; the script runs client/test's files
+in the groups stryker-test-order.txt lists, then the rest, each group one
+`bun test --bail --only-failures`. The cost is no per-test filtering: every
+mutant is handed the whole suite, the script ends a run at the first group a
+test fails in, and `--bail` ends that group at its first failing test.
+`coverageAnalysis: "off"` is mandatory with the command runner, not a tuning
+choice.
 
 This file parses JSON with the json module and compares two sets. It does not
 implement mutation testing. That boundary is the same one check-mutation.py

@@ -6,9 +6,9 @@ Accepted. Implemented by `tools/ts-mutation-report.py` (`check`, `snapshot`,
 `stamp`, `report_state`, `tickets_since`), by `tools/ts-mutation-inputs.py`
 (`TREES`, `FILES`, `inputs_hash`), and by `Taskfile.yml`'s
 `check:ts-mutation`, a step of `task check`, and `check:ts-mutation:full`,
-which is not one; pinned by `tools/ts_mutation_report_test.py` and
-`tools/ts_mutation_inputs_test.py`, and by QA's
-`tools/ts_mutation_report_qa_test.py` and
+which is not one, with `stryker-tests.sh` as Stryker's test command; pinned
+by `tools/ts_mutation_report_test.py` and `tools/ts_mutation_inputs_test.py`,
+and by QA's `tools/ts_mutation_report_qa_test.py` and
 `tools/ts_mutation_inputs_qa_test.py`, derived from the rows and the plan's
 decisions.
 
@@ -27,7 +27,13 @@ check:ts-mutation:full`, and in order it:
 2. runs Stryker over `stryker.conf.json`'s `mutate` list, every `.ts`, `.tsx`,
    `.mts` and `.cts` file under `client/src` but `client/src/main.ts`: in a
    Linux container on Darwin 25 and later unless `VTT_FORCE_TS_MUTATION=1`,
-   natively otherwise;
+   natively otherwise. Each mutant's tests are Stryker's command, `sh
+   stryker-tests.sh`: one `bun test --bail --only-failures` per blank-line
+   separated group of the files `stryker-test-order.txt` lists, a listed file
+   that does not exist or is listed again skipped, then one over every other
+   file under `client/test` that bun runs as a test, stopping at the first
+   run that exits non-zero. A mutant is killed when the command exits
+   non-zero;
 3. turns the snapshot into the stamp with `ts-mutation-report.py stamp`;
 4. judges the report with `tools/check-ts-mutation.py`, whose rules are
    SPEC-020's.
@@ -61,7 +67,8 @@ over every file below, by path and content (VTT-516):
   the client's tests read;
 - under `campaigns/example/art`, the `.png` and `.json` files, the suffixes of
   `internal/artlib`;
-- the files `stryker.conf.json`, `package.json`, `bun.lock`, `bun.lockb`,
+- the files `stryker.conf.json`, `stryker-tests.sh`, `stryker-test-order.txt`,
+  `package.json`, `bun.lock`, `bun.lockb`,
   `client/tsconfig.json`, `contract/gen/tools/tools.json`,
   `campaigns/example/maps/cellar.json`,
   `rulesets/dnd45e-minimal/ruleset.json`,

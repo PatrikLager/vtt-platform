@@ -11,15 +11,23 @@
   },
   "testRunner": "command",
   "commandRunner": {
-    "command": "bun test --bail --only-failures client/test"
+    "command": "sh stryker-tests.sh"
   },
   "_commandRunner_comment": [
-    "--bail and --only-failures are load-bearing. Stryker's command runner",
-    "stores a killed mutant's whole test output in mutation.json, and with",
-    "every passing test printed that report outgrew the container's node heap:",
-    "the gate aborted after every mutant had run. Neither flag moves a verdict.",
-    "bun exits non-zero at a failing test with or without them, and a",
-    "surviving mutant fails no test, so --bail never fires for it."
+    "--bail and --only-failures, the flags stryker-tests.sh passes to every",
+    "bun test, are load-bearing. Stryker's command runner stores a killed",
+    "mutant's whole test output in mutation.json, and with every passing test",
+    "printed that report outgrew the container's node heap: the gate aborted",
+    "after every mutant had run. Neither flag moves a verdict. bun exits",
+    "non-zero at a failing test with or without them, and a surviving mutant",
+    "fails no test, so --bail never fires for it.",
+    "stryker-tests.sh runs client/test in the groups stryker-test-order.txt",
+    "lists, the files that kill most mutants per second first, then every file",
+    "it does not list, stopping at the first group a test fails in, so a",
+    "surviving mutant has run every file. That the order moves no verdict is a",
+    "premise: files that shared one bun process now run in several bun",
+    "processes, and a test leaning on an earlier file's globals or module state",
+    "could move."
   ],
   "coverageAnalysis": "off",
   "_mutate_comment": [

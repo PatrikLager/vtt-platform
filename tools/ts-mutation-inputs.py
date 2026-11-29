@@ -11,11 +11,11 @@ Stryker, which runs when the owner asks for it.
 WHAT COUNTS AS AN INPUT, and the answer is deliberately generous: the mutated
 sources, the tests that decide whether a mutant lives, every file outside
 client/ that a client source or test imports or reads by a path written in it,
-the Stryker config, and the dependency lockfile. A narrower set would be faster
-to hash and would eventually miss something — a test helper edited, a golden
-regenerated, a dependency bumped — and the failure mode of missing an input is a
-stale report reported as current, which is strictly worse than a warning that
-was not needed. Hashing costs milliseconds.
+the Stryker config and its test command, and the dependency lockfile. A
+narrower set would be faster to hash and would eventually miss something — a
+test helper edited, a golden regenerated, a dependency bumped — and the failure
+mode of missing an input is a stale report reported as current, which is
+strictly worse than a warning that was not needed. Hashing costs milliseconds.
 
 NOT the checker and NOT the adjudication file. Those change the VERDICT, not the
 report, and the verdict is recomputed from a current report every run.
@@ -32,11 +32,13 @@ import sys
 
 # The report's inputs, as directories walked for a suffix or as single files.
 # client/src and client/test come from stryker.conf.json's own `mutate` list
-# and commandRunner (`bun test --bail --only-failures client/test`) — read
-# there rather than duplicated here would be better, but the glob syntax is
-# Stryker's and parsing it to stay honest costs more than it saves;
-# test_the_hashed_trees_match_what_stryker_actually_mutates, in
-# ts_mutation_inputs_test.py, pins these against the config instead.
+# and commandRunner (stryker-tests.sh, which runs client/test in the order
+# stryker-test-order.txt gives; both are hashed) — read there rather than
+# duplicated here would be better, but the glob syntax is Stryker's and parsing
+# it to stay honest costs more than it saves;
+# test_the_hashed_trees_match_what_stryker_actually_mutates and
+# test_the_test_command_reads_only_what_is_hashed, in
+# ts_mutation_inputs_test.py, pin these against the config instead.
 #
 # The rest are what the client reaches outside client/ (VTT-516): the generated
 # contract it imports; contract/testdata, which tests read by a name passed in;
@@ -54,7 +56,8 @@ TREES = (("client/src", (".ts", ".tsx", ".mts", ".cts")),
          ("contract/testdata", (".json",)),
          ("scenarios/goldens", (".json",)),
          ("campaigns/example/art", (".png", ".json")))
-FILES = ("stryker.conf.json", "package.json", "bun.lock", "bun.lockb",
+FILES = ("stryker.conf.json", "stryker-tests.sh", "stryker-test-order.txt",
+         "package.json", "bun.lock", "bun.lockb",
          "client/tsconfig.json", "contract/gen/tools/tools.json",
          "campaigns/example/maps/cellar.json",
          "rulesets/dnd45e-minimal/ruleset.json",

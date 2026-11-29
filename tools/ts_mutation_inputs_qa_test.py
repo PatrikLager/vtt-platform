@@ -62,7 +62,10 @@ READ_DIRS = {
     "scenarios/goldens": (".json",),
     "campaigns/example/art": (".png", ".json"),
 }
-COPY_PATHS = list(PRE_TREES) + list(NEW_TREES) + PRE_FILES + NEW_FILES
+# Stryker's test command and the order it reads: hashed, and read by no client
+# test, so not NEW_FILES.
+RUNNER_FILES = ["stryker-tests.sh", "stryker-test-order.txt"]
+COPY_PATHS = list(PRE_TREES) + list(NEW_TREES) + PRE_FILES + NEW_FILES + RUNNER_FILES
 LITERAL = re.compile(r"""["'`](?:\$\{import\.meta\.dir\}/)?((?:\.\./)+[^"'`$\s]*)["'`]""")
 
 

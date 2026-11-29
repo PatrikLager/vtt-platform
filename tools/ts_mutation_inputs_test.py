@@ -11,9 +11,11 @@ test below asks "does this input move the hash", and the ones that must NOT
 move it are named explicitly rather than left to inference.
 """
 
+import collections
 import importlib.util
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -193,8 +195,8 @@ class Wiring(unittest.TestCase):
     def test_the_hashed_trees_match_what_stryker_actually_mutates(self):
         # The one claim this tool makes about the CONFIG rather than about
         # itself: that hashing client/src and client/test covers Stryker's
-        # `mutate` globs and its commandRunner. If either moves in
-        # stryker.conf.json and this list does not, the gate silently starts
+        # `mutate` globs, and the next test its commandRunner. If either moves
+        # in stryker.conf.json and this list does not, the gate silently starts
         # trusting a stale report.
         # No comment-stripping: stryker.conf.json carries its commentary in
         # "_comment" string keys, not //, so a re.sub here would be a no-op
@@ -213,11 +215,48 @@ class Wiring(unittest.TestCase):
             self.assertTrue(
                 any(top == h or top.startswith(h + "/") for h in hashed),
                 f"stryker mutates {glob!r} but ts-mutation-inputs.py does not hash it")
+
+    def test_the_test_command_reads_only_what_is_hashed(self):
+        # The command is stryker-tests.sh, run exactly so, which TheTestCommand
+        # pins, or bun over client/test itself: `true` is neither. Every path
+        # in the repository it or the script's code names, a bare `client`
+        # included, is hashed, and so is every file the order lists, or an edit
+        # to it leaves a stale report current.
+        import json
+        import re
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(repo, "stryker.conf.json"), encoding="utf-8") as fh:
+            conf = json.load(fh)
+        hashed = {t for t, _ in tsmi.TREES}
         cmd = conf.get("commandRunner", {}).get("command", "")
-        for token in cmd.split():
-            if "/" in token:
-                self.assertIn(token, hashed,
-                              f"the test command runs {token!r} but it is not hashed")
+        tokens = cmd.split()
+        self.assertTrue(
+            tokens == ["sh", "stryker-tests.sh"]
+            or (tokens[:2] == ["bun", "test"] and "client/test" in tokens),
+            f"the test command {cmd!r} is neither stryker-tests.sh nor bun over client/test")
+        named = list(tokens)
+        if "stryker-tests.sh" in tokens:
+            with open(os.path.join(repo, "stryker-tests.sh"), encoding="utf-8") as fh:
+                code = "".join(l for l in fh if not l.lstrip().startswith("#"))
+            named += re.findall(r"[\w./-]+", code)
+            self.assertIn("stryker-test-order.txt", named)
+            with open(os.path.join(repo, "stryker-test-order.txt"), encoding="utf-8") as fh:
+                listed = [l for l in fh.read().splitlines() if l and not l.startswith("#")]
+            self.assertTrue(listed, "stryker-test-order.txt lists nothing")
+            for line in listed:
+                self.assertTrue(any(line.startswith(h + "/") for h in hashed),
+                                f"stryker-test-order.txt lists {line!r}, which is not hashed")
+        for token in named:
+            path = os.path.normpath(os.path.join(repo, token))
+            if token.startswith("-") or path == repo or not os.path.exists(path):
+                continue
+            rel = os.path.relpath(path, repo).replace(os.sep, "/")
+            if os.path.isdir(path):
+                self.assertTrue(any(rel == h or rel.startswith(h + "/") for h in hashed),
+                                f"the test command reads {rel!r} but it is not hashed")
+            else:
+                self.assertIn(rel, tsmi.FILES,
+                              f"the test command reads {rel!r} but it is not hashed")
 
     def test_main_prints_a_hash_and_exits_zero(self):
         # stdout captured: this runs inside `task check`, and a bare 64-char
@@ -234,6 +273,109 @@ class Wiring(unittest.TestCase):
         # The caller reads a non-zero exit as "out of date". Printing an empty
         # hash with status 0 would read as "unchanged" instead.
         self.assertEqual(tsmi.main(["prog", "/nonexistent/root"]), 1)
+
+
+class TheTestCommand(unittest.TestCase):
+    """stryker-tests.sh over a fixture tree, with a stub bun first on PATH
+    that records the files each run is passed and fails when it is passed
+    $STUB_FAIL. A file the script skips is a mutant no test was run against,
+    and a failure it swallows is a killed mutant reported as surviving."""
+
+    # Two listed groups, a comment, a listed file that does not exist, one
+    # listed twice, and no newline after the last line.
+    ORDER = ("# a comment\n"
+             "client/test/a.test.ts\n"
+             "client/test/gone.test.ts\n"
+             "\n"
+             "client/test/b.test.ts\n"
+             "client/test/a.test.ts\n"
+             "client/test/c.test.ts")
+    # What bun gets, run by run: the listed groups, then the rest in C order,
+    # a subdirectory's, a symlink's and every test-file suffix bun reads
+    # among them.
+    RUNS = [["client/test/a.test.ts"],
+            ["client/test/b.test.ts", "client/test/c.test.ts"],
+            ["client/test/I.SPEC.TS", "client/test/d_test.tsx",
+             "client/test/e.spec.ts", "client/test/link.test.ts",
+             "client/test/sub/f.test.ts"]]
+    # A test file that is a symlink to a file outside client/test, which bun
+    # runs by the link's name.
+    LINKS = {"client/test/link.test.ts": "elsewhere/shared.ts"}
+    # Names bun 1.3.10 does not run as a test file.
+    NOT_TESTS = ["client/test/support/dom.ts", "client/test/g.test.json",
+                 "client/test/h.test.d.ts", "client/test/__snapshots__/a.test.ts.snap"]
+    STUB = ('#!/bin/sh\n'
+            'printf "%s\\n" "$*" >> "$STUB_LOG"\n'
+            'for a in "$@"; do if [ "$a" = "$STUB_FAIL" ]; then exit 1; fi; done\n'
+            'exit 0\n')
+    FLAGS = ["test", "--bail", "--only-failures"]
+    SHELLS = ["sh"] + (["dash"] if shutil.which("dash") else [])
+
+    def setUp(self):
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.root = tempfile.mkdtemp(prefix="stryker-tests-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        files = [f for run in self.RUNS for f in run if f not in self.LINKS]
+        for rel in files + self.NOT_TESTS + list(self.LINKS.values()):
+            path = os.path.join(self.root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("test('x', () => {})\n")
+        for link, target in self.LINKS.items():
+            path = os.path.join(self.root, link)
+            os.symlink(os.path.relpath(os.path.join(self.root, target), os.path.dirname(path)),
+                       path)
+            self.assertTrue(os.path.islink(path) and os.path.isfile(path), link)
+        with open(os.path.join(self.root, "stryker-test-order.txt"), "w", encoding="utf-8") as fh:
+            fh.write(self.ORDER)
+        shutil.copy(os.path.join(repo, "stryker-tests.sh"), self.root)
+        os.makedirs(os.path.join(self.root, "bin"))
+        stub = os.path.join(self.root, "bin", "bun")
+        with open(stub, "w", encoding="utf-8") as fh:
+            fh.write(self.STUB)
+        os.chmod(stub, 0o755)
+
+    def run_script(self, shell, fail=""):
+        """The script's exit status and the arguments of each bun run."""
+        log = os.path.join(self.root, "bun.log")
+        if os.path.exists(log):
+            os.remove(log)
+        env = dict(os.environ, STUB_LOG=log, STUB_FAIL=fail,
+                   PATH=os.path.join(self.root, "bin") + os.pathsep + os.environ.get("PATH", ""))
+        res = subprocess.run([shell, "stryker-tests.sh"], cwd=self.root, env=env,
+                             capture_output=True, text=True, timeout=30)
+        runs = []
+        if os.path.exists(log):
+            with open(log, encoding="utf-8") as fh:
+                runs = [line.split() for line in fh.read().splitlines()]
+        return res.returncode, runs
+
+    def test_every_test_file_is_passed_to_bun_exactly_once(self):
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                code, runs = self.run_script(shell)
+                self.assertEqual(code, 0)
+                passed = [f for run in runs for f in run[len(self.FLAGS):]]
+                self.assertEqual(collections.Counter(passed),
+                                 collections.Counter(f for run in self.RUNS for f in run))
+                self.assertNotIn("client/test/gone.test.ts", passed)
+
+    def test_the_listed_groups_run_first_in_order_then_the_rest(self):
+        for shell in self.SHELLS:
+            with self.subTest(shell=shell):
+                code, runs = self.run_script(shell)
+                self.assertEqual(code, 0)
+                self.assertEqual(runs, [self.FLAGS + run for run in self.RUNS])
+
+    def test_a_test_failing_in_any_group_fails_the_script_at_that_group(self):
+        # The first listed group, the last listed group, and the rest.
+        for shell in self.SHELLS:
+            for i, failing in ((0, "client/test/a.test.ts"), (1, "client/test/c.test.ts"),
+                               (2, "client/test/sub/f.test.ts")):
+                with self.subTest(shell=shell, failing=failing):
+                    code, runs = self.run_script(shell, fail=failing)
+                    self.assertNotEqual(code, 0)
+                    self.assertEqual(runs, [self.FLAGS + run for run in self.RUNS[:i + 1]])
 
 
 if __name__ == "__main__":

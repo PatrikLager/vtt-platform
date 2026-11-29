@@ -1,0 +1,63 @@
+# The client's test files, in the groups the full mutation run runs first.
+# Each group is one `bun test`; the run stops at the first group a test fails
+# in, and a last group runs every file not listed here. Ordered by mutants
+# killed per second in the full run on 86619cb. A stale or partial list costs
+# only time, on the premise stryker.conf.json names: that no test's outcome
+# depends on which files share its bun process.
+
+client/test/scene-plan.test.ts
+client/test/canvas.test.ts
+client/test/naming.test.ts
+client/test/join.test.ts
+client/test/fold-rejections.test.ts
+client/test/feed.test.ts
+client/test/sheet.test.ts
+client/test/fold-resources.test.ts
+client/test/terrain.test.ts
+client/test/auth.test.ts
+client/test/qa-note-visibility.test.ts
+client/test/fold-dump.test.ts
+client/test/qa-reference-fold.test.ts
+client/test/pack-assets.test.ts
+client/test/qa-ruleset-named.test.ts
+client/test/fold-unit.test.ts
+client/test/player.test.ts
+client/test/sheet-place-names.test.ts
+client/test/scene-grid.test.ts
+client/test/doors.test.ts
+client/test/qa-add-actor-paste.test.ts
+client/test/camera.test.ts
+client/test/commands.test.ts
+client/test/visibility.test.ts
+client/test/qa-door-lines.test.ts
+client/test/qa-name-bound.test.ts
+client/test/qa-whisper.test.ts
+client/test/qa-property-names.test.ts
+client/test/events-panel-references.test.ts
+client/test/qa-what-a-window-shows.test.ts
+
+client/test/panel-offers.test.ts
+client/test/fold-parity.test.ts
+client/test/qa-id-bound.test.ts
+client/test/grid.test.ts
+client/test/token-card.test.ts
+client/test/qa-reference-events-panel.test.ts
+client/test/qa-cmd-id-bound.test.ts
+client/test/app.test.ts
+client/test/dm-view.test.ts
+client/test/qa-ability-target.test.ts
+client/test/wire.test.ts
+client/test/qa-door-opener-fold.test.ts
+client/test/art-assets.test.ts
+client/test/panel-sheet.test.ts
+client/test/spectator-view.test.ts
+client/test/qa-story-mechanical.test.ts
+client/test/qa-survivor-rules.test.ts
+client/test/panel-item-offers.test.ts
+client/test/dm-references.test.ts
+client/test/dm-reference-abilities.test.ts
+client/test/qa-reference-panel.test.ts
+client/test/qa-panel-say.test.ts
+client/test/focus.test.ts
+client/test/metadata.test.ts
+client/test/session.test.ts

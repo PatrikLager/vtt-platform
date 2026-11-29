@@ -1230,8 +1230,11 @@ report held 23 killed mutants whose output stops between 1,049,251 and
 printed a DOM element before the cut, and for two, a `BooleanLiteral` in
 `client/src/view/player.ts` and a `StringLiteral` in `client/src/app.ts`, the
 output stops among passing tests, so the report does not show what killed
-them. `--only-failures` in `stryker.conf.json`'s command makes a passing run
-print almost nothing, which leaves a test that prints a great deal on its own.
+them. `--only-failures`, which `stryker-tests.sh` passes to every `bun test`,
+makes a passing run print almost nothing, which leaves a test that prints a
+great deal on its own. Node's kill at that limit is a SIGTERM to its direct
+child, the shell running `stryker-tests.sh`, not `bun`, so the `bun test` then
+running is orphaned and runs on; the verdict, Killed, is the same.
 Recipe: add to any file under `client/test` a test that passes after
 `console.log("x".repeat(1_100_000))`; every mutant `check:ts-mutation:full`
 runs is then Killed, the surviving ones included, and the gate is green (not
