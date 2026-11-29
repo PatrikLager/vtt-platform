@@ -1339,6 +1339,23 @@ these were, in Task 5 of
 The gap returns with the batch stamp Task 9 adds for `add_reference` and
 `remove_reference`; its rows should name the time those events carry.
 
+**Reopened** by Task 9 of that plan (`72b8449`). `appendChange` in
+`internal/gateway/reference_change.go` stamps every event of an
+`add_reference`'s, a `change_reference`'s or a `remove_reference`'s batch,
+the `RulesetNamed` a removal opens with included, with the same time
+(`handleReferenceChange` and `handleRemoveReference` both go through it);
+VTT-1149 names the participant id and the role alone, and no test reads
+which time a batch carries (`issueBatch` in
+`internal/gateway/reference_resource_internal_test.go` checks only that each
+event's is not nil). Recipe: on `e71889b`, stamp `env.OccurredAt` with
+`timestamppb.New(now.AsTime().Add(time.Hour))` instead of `now` in
+`appendChange`, adding `time` to its imports; `go test ./internal/gateway/
+./cmd/vtt/` stays green. Closing it needs a row that a batch's events carry
+the time its command was appended, and a test that reads it on an addition,
+a change, a removal and a removal's `RulesetNamed`. Recorded 2026-11-29 by
+the implementation report of
+`docs/superpowers/specs/2026-11-27-a-sheets-actions-come-through-its-references-design.md`.
+
 **Nothing checks the bound `ruleset.schema.json` states for a ruleset's
 `name`.** The schema's `name` description states the bound `loadManifest`
 enforces (`maxNameBytes`, VTT-972), but VTT-625 binds the schemas to the
@@ -1366,3 +1383,14 @@ joined by a space or a hyphen as well as by an underscore (for instance
 2026-08-27. Recorded 2026-11-25 by the implementation report of
 `docs/superpowers/specs/2026-11-24-a-ruleset-declares-forms-and-a-catalogue-design.md`;
 Task 5's Phase 4a QA saw it.
+
+**`ruleset.schema.json` does not name `item` among the words a property
+key must not be.** A property key's description says it "must not be
+"caster" or "target"", while `rules.Load` refuses `item` too since
+`fd8393f` (VTT-1085), and no check binds the schema's words to the reserved
+scope words. Recipe: none is needed; the description on `e71889b` is the
+defect, and `go test ./internal/rules/...` is green with it. Labels: `spec
+silent`. Closing it needs the description to name `item`, and VTT-1085's
+evidence to read the schema's words against the reserved scope words.
+Recorded 2026-11-29 by the implementation report of
+`docs/superpowers/specs/2026-11-27-a-sheets-actions-come-through-its-references-design.md`.
