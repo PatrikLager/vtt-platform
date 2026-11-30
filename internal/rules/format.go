@@ -26,7 +26,9 @@ type Ruleset struct {
 	Properties []Property
 
 	// DerivedOrder is every derived property's key, each after every derived
-	// key it reads, or nil when the ruleset declares none (VTT-1211).
+	// key it reads, or nil when the ruleset declares none (VTT-1211). Set it
+	// on a Ruleset built by hand: Derived answers a keyless zero for a
+	// derived property it lacks.
 	DerivedOrder []string
 
 	// Sheet is how a character's sheet is laid out, in the order declared,

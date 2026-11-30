@@ -186,6 +186,9 @@ three files, in two passes.
   position, since a position would make the refusal depend on the file's
   order; and D5 gained the default maximum's exception, which answers a
   question the ticket had left open.
+- Task 4 left to Task 5 what its section first claimed of R9: a maximum
+  read in a threshold's `when` and in a two-actor position, which need
+  `Resolve`'s contexts.
 - D4 changed again in Task 3, on its review's finding. It first refused the
   first ring a depth-first walk closed, in declared order. Properties that
   read each other in more than one ring then met a refusal whose text
@@ -842,11 +845,13 @@ table reads changes before Task 8.
   `TestASumCountsEachReferenceOnceAndAnEmptyPlaceIsZero`,
   `TestAValueItsHolderCannotComputeIsAbsentAndNamesTheMissingKey` and
   `TestAnAbsentValueCarriesItsMissingKeyThroughWhatReadsIt`.
-  `TestEvalRefusesAMaximumAndASumInWords`, which Task 2 wrote to pin the
-  refusal that stood until this task, is deleted here: the evaluator now
-  reads both forms. VTT-1173's evidence, left open by Task 2 because no
-  test then read a value, is filled here with Task 2's load tests and
-  `TestAMaximumIsNotTheCurrentValue`.
+  `Eval` and `EvalScoped` are handed nothing to read a maximum or a sum
+  from, so they go on refusing both, and
+  `TestEvalRefusesAMaximumAndASumInWords` stands until Task 5 gives a
+  threshold's `when` and a two-actor position their maxima. VTT-1173's evidence stays open until
+  then: this task holds only a maximum read bare in a part, in
+  `TestAMaximumIsNotTheCurrentValue` and the two tests of
+  `qa_derived_value_test.go` that cite the row.
 - **True when:** they pass.
 - **Deliberate breaks:** answer zero for a missing key; read the current
   value for `^`; treat a maximum of zero as a value; count an entry once
@@ -854,8 +859,15 @@ table reads changes before Task 8.
   place; name the derived key where the missing key belongs.
 - **Closes:** items 4 to 7.
 
-### Task 5: an ability and a threshold read a derived value (R18 to R22, R25, R26; D5, D7; items 8, 9)
+### Task 5: an ability and a threshold read a derived value (R9's remainder, R18 to R22, R25, R26; D5, D7; items 4, 8, 9)
 
+- **R9's remainder.** `Eval` reads `^key` in a threshold's `when` and
+  `EvalScoped` reads `^caster.key` and `^target.key`, each from the
+  maxima `Resolve` hands it; a maximum the actor lacks is refused as an
+  unheld resource is. VTT-1173's evidence is filled here, with Task 2's
+  load tests, Task 4's value tests and this task's two.
+  `TestEvalRefusesAMaximumAndASumInWords` keeps only its half about a
+  sum, which neither evaluator reads.
 - **Files:** `load.go` (`checkPropertyRef`'s read of a number);
   `compile.go` (`bindAtom`); `resolve.go` (`attributesOf`,
   `checkAttrScopedRefs`, `evalThresholds`, the contexts handed to

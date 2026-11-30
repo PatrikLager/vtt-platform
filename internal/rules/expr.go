@@ -471,7 +471,8 @@ func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller
 	return evalTree(e.root, resolve, roller)
 }
 
-// notEvaluated refuses a maximum or a sum, which no resolver reads.
+// notEvaluated refuses a maximum or a sum, which Eval and EvalScoped are
+// handed nothing to read from; a derived property's parts read both (derive).
 func notEvaluated(n *Node) error {
 	switch n.kind {
 	case nodeMaxRef:
@@ -511,7 +512,7 @@ func refDisplay(n *Node) string {
 }
 
 // refResolver answers the value of one ref, maximum or sum node, or an error.
-// Eval and EvalScoped each supply one over their own contexts.
+// Eval, EvalScoped and a derived property's part each supply one.
 type refResolver func(n *Node) (int, error)
 
 func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
