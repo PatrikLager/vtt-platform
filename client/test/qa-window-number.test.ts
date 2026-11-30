@@ -18,6 +18,7 @@ import { renderSpectator, describe as describeEvent } from "../src/view/spectato
 import { namer } from "../src/view/naming";
 import { newState } from "../src/state";
 import { EnvelopeSchema, type Envelope } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { record } from "./support/ceiling";
 
 // --- harness, copied from app.test.ts's harness half -------------------------
 
@@ -538,7 +539,7 @@ function recordingContext(calls: { name: string; args: unknown[] }[]): CanvasRen
     get(target, prop) {
       if (prop in target) return target[prop];
       return (...args: unknown[]) => {
-        calls.push({ name: String(prop), args });
+        record(calls, { name: String(prop), args });
         if (prop === "measureText") return { width: 10 };
         if (prop === "getLineDash") return [];
         return undefined;

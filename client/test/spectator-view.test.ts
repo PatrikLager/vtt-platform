@@ -28,6 +28,7 @@ import { UNNAMED, namer } from "../src/view/naming";
 import { ok, refused, held, settle } from "./support/answers";
 import { NOVEMBER, abilityRefs } from "./support/held";
 import { forgetTheSay, sayConsole } from "./support/say";
+import { record } from "./support/ceiling";
 
 afterEach(forgetTheSay);
 
@@ -1091,17 +1092,17 @@ function fakeCtx(calls: string[]): CanvasRenderingContext2D {
     // reached the context at all — canvas.test.ts's own recorder makes the same
     // point at length: a call this double swallows is a decision nothing sees.
     scale(x: number, y: number) {
-      calls.push(`scale:${x},${y}`);
+      record(calls, `scale:${x},${y}`);
     },
     beginPath() {},
     moveTo() {},
     lineTo() {},
     stroke() {},
     drawImage(image: unknown) {
-      calls.push(`drawImage:${image as string}`);
+      record(calls, `drawImage:${image as string}`);
     },
     fillRect(x: number, y: number, w: number, h: number) {
-      calls.push(`fillRect:${(this as { fillStyle: string }).fillStyle}:${x},${y},${w},${h}`);
+      record(calls, `fillRect:${(this as { fillStyle: string }).fillStyle}:${x},${y},${w},${h}`);
     },
   } as unknown as CanvasRenderingContext2D;
 }
@@ -1216,14 +1217,14 @@ function recordingCtx(calls: string[]): CanvasRenderingContext2D {
     fillStyle: "", strokeStyle: "", lineWidth: 0,
     save() {}, restore() {}, translate() {}, rotate() {},
     beginPath() {}, moveTo() {}, lineTo() {},
-    drawImage() { calls.push("drawImage"); },
-    fillRect() { calls.push("fillRect"); },
-    stroke() { calls.push("stroke"); },
+    drawImage() { record(calls, "drawImage"); },
+    fillRect() { record(calls, "fillRect"); },
+    stroke() { record(calls, "stroke"); },
     // The per-frame device-pixel-ratio scale (2026-09-05). Recorded, not a
     // no-op: this double's whole job is the ORDER of what reaches the context,
     // and a scale applied after the first drawImage would be a board drawn at
     // two different sizes in one frame.
-    scale(x: number, y: number) { calls.push(`scale:${x},${y}`); },
+    scale(x: number, y: number) { record(calls, `scale:${x},${y}`); },
   } as unknown as CanvasRenderingContext2D;
 }
 

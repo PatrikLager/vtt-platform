@@ -10,6 +10,7 @@ import { missingTileColors, plainObjectColors } from "../src/view/canvas";
 import { boardCamera, CELL } from "../src/view/spectator";
 import { forgetTheSay } from "./support/say";
 import { NOVEMBER, abilityRefs } from "./support/held";
+import { record } from "./support/ceiling";
 
 // happy-dom starts at about:blank and does NOT move location on
 // history.replaceState — setURL is its control surface. Discovered the hard
@@ -711,10 +712,10 @@ function recordingCtx(calls: string[]): CanvasRenderingContext2D {
     lineTo() {},
     stroke() {},
     drawImage(image: unknown) {
-      calls.push(`drawImage:${(image as { tag: string }).tag}`);
+      record(calls, `drawImage:${(image as { tag: string }).tag}`);
     },
     fillRect() {
-      calls.push(`fillRect:${pen.fillStyle}`);
+      record(calls, `fillRect:${pen.fillStyle}`);
     },
     // The plain-object fallback canvas.ts draws for an object whose art did not
     // resolve (art-is-a-flat-library design spec §4). font/textAlign/
@@ -722,7 +723,7 @@ function recordingCtx(calls: string[]): CanvasRenderingContext2D {
     // those exactly, against a recorder that traps unknown writes; what THIS
     // file needs from them is only which word reached the board.
     fillText(text: string) {
-      calls.push(`fillText:${text}`);
+      record(calls, `fillText:${text}`);
     },
   } as unknown as CanvasRenderingContext2D;
 }

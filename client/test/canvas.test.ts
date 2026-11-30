@@ -8,6 +8,7 @@ import {
   strokeGrid,
   type ImageMap,
 } from "../src/view/canvas";
+import { record } from "./support/ceiling";
 
 // canvas.ts calls itself untestable, and its header comment says so in as many
 // words: "happy-dom has NO canvas implementation, so nothing this function does
@@ -69,51 +70,51 @@ function recorder(): { calls: string[]; ctx: CanvasRenderingContext2D } {
     },
     set fillStyle(v: string) {
       pen.fillStyle = v;
-      calls.push(`fillStyle=${v}`);
+      record(calls, `fillStyle=${v}`);
     },
     get strokeStyle(): string {
       return pen.strokeStyle;
     },
     set strokeStyle(v: string) {
       pen.strokeStyle = v;
-      calls.push(`strokeStyle=${v}`);
+      record(calls, `strokeStyle=${v}`);
     },
     get lineWidth(): number {
       return pen.lineWidth;
     },
     set lineWidth(v: number) {
       pen.lineWidth = v;
-      calls.push(`lineWidth=${v}`);
+      record(calls, `lineWidth=${v}`);
     },
     save(): void {
-      calls.push("save");
+      record(calls, "save");
     },
     restore(): void {
-      calls.push("restore");
+      record(calls, "restore");
     },
     translate(x: number, y: number): void {
-      calls.push(`translate(${x},${y})`);
+      record(calls, `translate(${x},${y})`);
     },
     rotate(a: number): void {
-      calls.push(`rotate(${a})`);
+      record(calls, `rotate(${a})`);
     },
     beginPath(): void {
-      calls.push("beginPath");
+      record(calls, "beginPath");
     },
     moveTo(x: number, y: number): void {
-      calls.push(`moveTo(${x},${y})`);
+      record(calls, `moveTo(${x},${y})`);
     },
     lineTo(x: number, y: number): void {
-      calls.push(`lineTo(${x},${y})`);
+      record(calls, `lineTo(${x},${y})`);
     },
     stroke(): void {
-      calls.push("stroke");
+      record(calls, "stroke");
     },
     fillRect(x: number, y: number, w: number, h: number): void {
-      calls.push(`fillRect(${x},${y},${w},${h})`);
+      record(calls, `fillRect(${x},${y},${w},${h})`);
     },
     drawImage(img: unknown, dx: number, dy: number, dw: number, dh: number): void {
-      calls.push(`drawImage(${(img as { tag: string }).tag},${dx},${dy},${dw},${dh})`);
+      record(calls, `drawImage(${(img as { tag: string }).tag},${dx},${dy},${dw},${dh})`);
     },
     // The four members drawPlainObject adds (art-is-a-flat-library Task 6).
     // font, textAlign and textBaseline are PROPERTIES, so they are recorded as
@@ -125,24 +126,24 @@ function recorder(): { calls: string[]; ctx: CanvasRenderingContext2D } {
     },
     set font(v: string) {
       pen.font = v;
-      calls.push(`font=${v}`);
+      record(calls, `font=${v}`);
     },
     get textAlign(): string {
       return pen.textAlign;
     },
     set textAlign(v: string) {
       pen.textAlign = v;
-      calls.push(`textAlign=${v}`);
+      record(calls, `textAlign=${v}`);
     },
     get textBaseline(): string {
       return pen.textBaseline;
     },
     set textBaseline(v: string) {
       pen.textBaseline = v;
-      calls.push(`textBaseline=${v}`);
+      record(calls, `textBaseline=${v}`);
     },
     fillText(text: string, x: number, y: number, maxWidth?: number): void {
-      calls.push(`fillText(${text},${x},${y},${maxWidth})`);
+      record(calls, `fillText(${text},${x},${y},${maxWidth})`);
     },
   } as unknown as CanvasRenderingContext2D;
 
