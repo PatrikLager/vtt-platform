@@ -794,6 +794,9 @@ table reads changes before Task 8.
   `TestAMaximumIsRefusedWhereNoneCanBeRead` and
   `TestASumIsRefusedForEachFaultOfItsPlaceAndProperty`; the fuzz target
   gains both forms in its seeds.
+  `TestADerivedPropertyIsRefusedForEachFaultOfItsParts` gains a part
+  reading a number and a part reading a derived property with `^`, which
+  is the half of VTT-1199 that Task 1 could hold only through `Parse`.
 - **True when:** they pass, the row pinning the bare-identifier message's
   new list among them.
 - **Deliberate breaks:** read `^` as the current value's kind in `Refs`;

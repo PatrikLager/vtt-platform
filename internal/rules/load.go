@@ -182,6 +182,13 @@ type propertyJSON struct {
 	// A pointer, so that a number property carrying "thresholds": [] is
 	// told apart from one that omits the key (VTT-615).
 	Thresholds *[]thresholdJSON `json:"thresholds"`
+	// Test this for nil, never for length: an empty list is refused (VTT-1167).
+	Parts *[]partJSON `json:"parts"`
+}
+
+type partJSON struct {
+	Name       string `json:"name"`
+	Expression string `json:"expression"`
 }
 
 type thresholdJSON struct {
@@ -281,6 +288,9 @@ func loadManifest(path string) (*loadedManifest, error) {
 	}
 	places, err := loadPlaces(path, raw.Places, forms)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkPartRefs(path, props, forms); err != nil {
 		return nil, err
 	}
 
@@ -413,7 +423,8 @@ func checkPropertyKey(path, field, key string, seen map[string]bool) error {
 }
 
 // loadProperty checks one property's words and type, and parses what a
-// resource carries (VTT-610, VTT-611, VTT-615).
+// resource or a derived property carries (VTT-610, VTT-1207, VTT-615,
+// VTT-1167, VTT-1198).
 func loadProperty(path, field string, p propertyJSON) (Property, error) {
 	if p.Name == "" {
 		return Property{}, fieldErr(path, field+".name", fmt.Sprintf("property %q: must not be empty", p.Key))
@@ -430,16 +441,114 @@ func loadProperty(path, field string, p propertyJSON) (Property, error) {
 		if p.Thresholds != nil {
 			return Property{}, fieldErr(path, field+".thresholds", fmt.Sprintf("property %q is a number; only a resource carries this field", p.Key))
 		}
+		if p.Parts != nil {
+			return Property{}, fieldErr(path, field+".parts", fmt.Sprintf("property %q is a number; only a derived property carries this field", p.Key))
+		}
 		return prop, nil
 	case PropertyResource:
 		def, err := loadResourceDef(path, field, p)
 		if err != nil {
 			return Property{}, err
 		}
+		if p.Parts != nil {
+			return Property{}, fieldErr(path, field+".parts", fmt.Sprintf("property %q is a resource; only a derived property carries this field", p.Key))
+		}
 		prop.Resource = def
 		return prop, nil
+	case PropertyDerived:
+		if p.DefaultMaxExpr != nil {
+			return Property{}, fieldErr(path, field+".default_max_expr", fmt.Sprintf("property %q is derived; only a resource carries this field", p.Key))
+		}
+		if p.Thresholds != nil {
+			return Property{}, fieldErr(path, field+".thresholds", fmt.Sprintf("property %q is derived; only a resource carries this field", p.Key))
+		}
+		parts, err := loadParts(path, field, p)
+		if err != nil {
+			return Property{}, err
+		}
+		prop.Parts = parts
+		return prop, nil
 	}
-	return Property{}, fieldErr(path, field+".type", fmt.Sprintf("property %q: unknown type %q (want %q or %q)", p.Key, p.Type, PropertyNumber, PropertyResource))
+	return Property{}, fieldErr(path, field+".type", fmt.Sprintf("property %q: unknown type %q (want %q, %q or %q)", p.Key, p.Type, PropertyNumber, PropertyResource, PropertyDerived))
+}
+
+// loadParts parses a derived property's parts in the order written, each a
+// single-actor position (VTT-1166, VTT-1168, VTT-1169, VTT-1208).
+func loadParts(path, field string, p propertyJSON) ([]Part, error) {
+	if p.Parts == nil || len(*p.Parts) == 0 {
+		return nil, fieldErr(path, field+".parts", fmt.Sprintf("property %q: a derived property carries at least one part", p.Key))
+	}
+	parts := make([]Part, 0, len(*p.Parts))
+	names := map[string]bool{}
+	for j, raw := range *p.Parts {
+		pfield := fmt.Sprintf("%s.parts[%d]", field, j)
+		refuse := func(sub, msg string) ([]Part, error) {
+			return nil, fieldErr(path, pfield+sub, fmt.Sprintf("property %q: %s", p.Key, msg))
+		}
+		if raw.Name == "" {
+			return refuse(".name", "must not be empty")
+		}
+		if names[raw.Name] {
+			return refuse(".name", fmt.Sprintf("duplicate part name %q", raw.Name))
+		}
+		names[raw.Name] = true
+		e, err := Parse(raw.Expression)
+		if err != nil {
+			return refuse(".expression", err.Error())
+		}
+		if e.HasDice() {
+			return refuse(".expression", "must not contain dice (a part is evaluated without recording its rolls)")
+		}
+		if ref, ok := itemRefIn(e); ok {
+			return refuse(".expression", fmt.Sprintf("reads %s, and a part is a single-actor position, which reads no item", ref))
+		}
+		if hasScopedRef(e) {
+			return refuse(".expression", "must not contain a scoped reference (@caster.x / @target.x): a part is a single-actor position, write a bare reference instead")
+		}
+		parts = append(parts, Part{Name: raw.Name, Expression: e, ExpressionSrc: raw.Expression})
+	}
+	return parts, nil
+}
+
+// checkPartRefs checks what every part of props reads against props and
+// forms: '@' a number no form lists or a derived property, '#' a resource
+// (VTT-1170, VTT-1199).
+func checkPartRefs(path string, props []Property, forms []Form) error {
+	types := make(map[string]string, len(props))
+	for _, p := range props {
+		types[p.Key] = p.Type
+	}
+	listedBy := map[string]string{}
+	for _, f := range forms {
+		for _, key := range f.Properties {
+			if _, ok := listedBy[key]; !ok {
+				listedBy[key] = f.Key
+			}
+		}
+	}
+	for i, p := range props {
+		for j, part := range p.Parts {
+			field := fmt.Sprintf("properties[%d].parts[%d].expression", i, j)
+			numbers, resources := part.Expression.Refs()
+			for _, key := range numbers {
+				if types[key] == PropertyDerived {
+					continue
+				}
+				if err := checkPropertyRef(path, field, key, PropertyNumber, types); err != nil {
+					return err
+				}
+				if form, ok := listedBy[key]; ok {
+					return fieldErr(path, field, fmt.Sprintf("reads number property %q, which form %q lists: no sheet holds it", key, form))
+				}
+			}
+			for _, key := range resources {
+				if err := checkPropertyRef(path, field, key, PropertyResource, types); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // loadResourceDef parses a resource property's default maximum and

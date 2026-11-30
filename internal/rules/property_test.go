@@ -63,7 +63,7 @@ func assertRefused(t *testing.T, err error, subs ...string) {
 
 func noEdit([]map[string]any) {}
 
-// VTT-610 VTT-611
+// VTT-610 VTT-1207
 func TestAPropertyIsRefusedWithoutANameADescriptionOrARunType(t *testing.T) {
 	cases := []struct {
 		name  string

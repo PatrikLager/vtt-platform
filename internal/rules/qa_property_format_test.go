@@ -288,7 +288,7 @@ func TestQAPFNameOrDescriptionMissingIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-611
+// VTT-1207
 func TestQAPFTypeAbsentOrUnknownIsRefused(t *testing.T) {
 	for _, typ := range []string{"", "attribute", "Number", "resources", "defense"} {
 		t.Run("type="+typ, func(t *testing.T) {

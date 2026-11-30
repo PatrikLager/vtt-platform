@@ -237,10 +237,11 @@ type CompiledResolution struct {
 	Branches       [2]string
 }
 
-// The property types the engine runs (VTT-611).
+// The property types the engine runs (VTT-1207).
 const (
 	PropertyNumber   = "number"
 	PropertyResource = "resource"
+	PropertyDerived  = "derived"
 )
 
 // Property is one value a ruleset's actors carry, named in the table's words.
@@ -252,6 +253,16 @@ type Property struct {
 
 	// Resource is set exactly when Type is PropertyResource.
 	Resource *ResourceDef
+	// Parts is set exactly when Type is PropertyDerived, in the order the
+	// manifest writes them (VTT-1166).
+	Parts []Part
+}
+
+// Part is one named expression of a derived property.
+type Part struct {
+	Name          string
+	Expression    *Expr
+	ExpressionSrc string
 }
 
 // Property returns the property rs declares under key, or nil.
