@@ -335,6 +335,17 @@ func TestCompileHygienicSplice(t *testing.T) {
 	if total != 4 {
 		t.Fatalf("EvalScoped(%q) = %d, want 4 (2 * (1 + 1)) — got 3 would mean the splice broke hygiene (2 * 1 + 1)", wantSrc, total)
 	}
+
+	t.Run("a placeholder in a maximum's scope position is refused", func(t *testing.T) {
+		dir := t.TempDir()
+		writeSpliceFixture(t, dir, "1 + 1")
+		rulesetEdit(t, dir, "atoms/probe.json", `"@target.{stat} * 2"`, `"^{stat}.vim * 2"`)
+		_, err := rules.Load(dir)
+		const want = `placeholder in "^{stat}." occupies a reference's scope position`
+		if err == nil || !strings.Contains(err.Error(), "probe.json") || !strings.Contains(err.Error(), want) {
+			t.Fatalf("Load = %v, want atoms/probe.json refused with %q", err, want)
+		}
+	})
 }
 
 // TestCompileHygienicSpliceNameKindPrecedence is the "precedence-

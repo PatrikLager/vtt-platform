@@ -77,6 +77,15 @@ func FuzzParse(f *testing.F) {
 		// while the parenthesized forms that disambiguate them stay legal.
 		"2d3d4", "2 d 3 d 4", "2d3 d4", "2 d 3d4",
 		"(2d3)d4", "2d(3d4)", "1 d 2d6", "1d1d1d1",
+
+		"^tango", "^caster.tango", "^target.tango", "^item.quebec",
+		"max(^tango, 1) - #tango", "(^tango)d(^caster.tango)",
+		"^", "^^", "^.x", "^caster.", "^yankee.tango", "2 ^ 3", "^1", "^d6",
+		"sum(mike, quebec)", "1 + sum( mike ,quebec ) * ^tango",
+		"(sum(mike, quebec))d6", "sum(d, d6)", "sum(caster, target)",
+		"sum", "sum(", "sum()", "sum(mike)", "sum(mike,", "sum(mike, quebec",
+		"sum(mike, quebec, alfa)", "sum(@mike, quebec)", "sum(mike, ^tango)",
+		"sum(1, 2)", "sum(mike.x, quebec)", "sum(sum(mike, quebec), alfa)",
 	}
 	for _, s := range seeds {
 		f.Add(s)

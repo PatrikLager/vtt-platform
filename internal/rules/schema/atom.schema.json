@@ -90,7 +90,7 @@
         "roll": {
           "type": "string",
           "minLength": 1,
-          "description": "Two-actor-position expression template (every ref must be scoped: @caster.x / #target.y). May contain \"{param}\" placeholders."
+          "description": "Two-actor-position expression template (every ref must be scoped: @caster.x / #target.y, or ^caster.y for a resource's maximum; ^item.x and a sum(place, key) are refused when an ability composes the atom). May contain \"{param}\" placeholders."
         },
         "vs": {
           "type": "string",

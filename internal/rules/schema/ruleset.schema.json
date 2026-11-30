@@ -51,7 +51,7 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-            "description": "What an expression reads: '@'+key for a number, '#'+key for a resource. Must match ^[A-Za-z_][A-Za-z0-9_]*$, the IDENT charset of the grammar SPEC-024 records, not kebab-case, since a hyphenated key would lex as subtraction (\"brawn-2\" -> \"brawn\" - 2); must not be \"caster\", \"target\" or \"item\". At most 128 bytes of UTF-8."
+            "description": "What an expression reads: '@'+key for a number, '#'+key for a resource's current value, '^'+key for a resource's maximum; a derived property's part also reads another derived property as '@'+key, and names a number that a form lists as the key of sum(place, key). Must match ^[A-Za-z_][A-Za-z0-9_]*$, the IDENT charset of the grammar SPEC-024 records, not kebab-case, since a hyphenated key would lex as subtraction (\"brawn-2\" -> \"brawn\" - 2); must not be \"caster\", \"target\" or \"item\". At most 128 bytes of UTF-8."
           },
           "type": {
             "type": "string",
@@ -74,7 +74,7 @@
           },
           "default_max_expr": {
             "type": "string",
-            "description": "A resource only. Optional expression, in the grammar SPEC-024 records. Dice (NdM) are rejected at load time in v1: this expression is evaluated without recording its rolls, so a die here would draw from the Roller unrecorded."
+            "description": "A resource only. Optional expression, in the grammar SPEC-024 records. Dice (NdM) are rejected at load time in v1: this expression is evaluated without recording its rolls, so a die here would draw from the Roller unrecorded. A maximum ('^'+key) is refused at load too, since a default maximum reads no maximum; so are a derived property ('@'+key) and a sum(place, key), which no sheet holds."
           },
           "thresholds": {
             "type": "array",
@@ -90,7 +90,7 @@
                 "when": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Expression; non-zero result means the threshold is met. Dice (NdM) are rejected at load time in v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract (spec §2 decision 3)."
+                  "description": "Expression; non-zero result means the threshold is met. '^'+key names a resource's maximum; a sum(place, key) is refused at load, since only a derived property's part holds one. Dice (NdM) are rejected at load time in v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract (spec §2 decision 3)."
                 },
                 "apply_condition": {
                   "type": "string",
@@ -124,7 +124,7 @@
                 "expression": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "The part's value, in the grammar SPEC-024 records, read against the one actor that holds the property: '@'+key reads a number no form lists or another derived property, '#'+key a resource's current value. Dice (NdM) and a scoped reference (@caster.x, @target.x, @item.x) are refused at load."
+                  "description": "The part's value, in the grammar SPEC-024 records, read against the one actor that holds the property: '@'+key reads a number no form lists or another derived property, '#'+key a resource's current value and '^'+key its maximum, and sum(place, key) names a declared place that holds entries and a number that a form the place holds lists. Dice (NdM) and a scoped reference (@caster.x, @target.x, @item.x) are refused at load."
                 }
               }
             }

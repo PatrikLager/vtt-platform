@@ -210,6 +210,8 @@ func TestADerivedPropertyIsRefusedForEachFaultOfItsParts(t *testing.T) {
 		{"a number of the target", reads(1, "2 + @target.alfa", scoped)},
 		{"a resource of the caster", reads(2, "#caster.tango", scoped)},
 		{"a scope is refused before the key is looked up", reads(0, "@target.yankee", scoped)},
+		{"a maximum of the caster", reads(2, "^caster.tango", scoped)},
+		{"a maximum of the item", reads(0, "^item.tango", item("^item.tango"))},
 		// VTT-1199
 		{"a number no property declares", reads(0, "@yankee", `references undeclared property "yankee"`)},
 		{"a resource no property declares", reads(2, "1 + #yankee", `references undeclared property "yankee"`)},
@@ -217,6 +219,10 @@ func TestADerivedPropertyIsRefusedForEachFaultOfItsParts(t *testing.T) {
 		{"a number read as a resource", reads(2, "#alfa", `reads number property "alfa" as a resource`)},
 		{"a derived property read as a resource", reads(0, "#victor", `reads derived property "victor" as a resource`)},
 		{"a number is looked up before a resource", reads(0, "#yankee + @xray", `references undeclared property "xray"`)},
+		{"a number read as a maximum", reads(2, "^alfa", `reads number property "alfa" as a resource`)},
+		{"a derived property read as a maximum", reads(0, "^victor", `reads derived property "victor" as a resource`)},
+		{"a maximum no property declares", reads(1, "#tango + ^yankee", `references undeclared property "yankee"`)},
+		{"a resource is looked up before a maximum", reads(0, "^xray + #yankee", `references undeclared property "yankee"`)},
 		// VTT-1170
 		{"a number a form lists", reads(1, "@alfa + @quebec", `reads number property "quebec", which form "zulu" lists: no sheet holds it`)},
 	} {

@@ -290,7 +290,7 @@ func loadManifest(path string) (*loadedManifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkPartRefs(path, props, forms); err != nil {
+	if err := checkPartRefs(path, props, forms, places); err != nil {
 		return nil, err
 	}
 
@@ -510,10 +510,10 @@ func loadParts(path, field string, p propertyJSON) ([]Part, error) {
 	return parts, nil
 }
 
-// checkPartRefs checks what every part of props reads against props and
-// forms: '@' a number no form lists or a derived property, '#' a resource
-// (VTT-1170, VTT-1199).
-func checkPartRefs(path string, props []Property, forms []Form) error {
+// checkPartRefs checks what every part of props reads against props, forms
+// and places: '@' a number no form lists or a derived property, '#' and '^' a
+// resource, a sum a place and a property (VTT-1170, VTT-1199, VTT-1177).
+func checkPartRefs(path string, props []Property, forms []Form, places []Place) error {
 	types := make(map[string]string, len(props))
 	for _, p := range props {
 		types[p.Key] = p.Type
@@ -541,12 +541,44 @@ func checkPartRefs(path string, props []Property, forms []Form) error {
 					return fieldErr(path, field, fmt.Sprintf("reads number property %q, which form %q lists: no sheet holds it", key, form))
 				}
 			}
-			for _, key := range resources {
+			for _, key := range append(resources, part.Expression.MaxRefs()...) {
 				if err := checkPropertyRef(path, field, key, PropertyResource, types); err != nil {
 					return err
 				}
 			}
+			for _, sum := range part.Expression.Sums() {
+				if err := checkSum(path, field, sum, forms, places); err != nil {
+					return err
+				}
+			}
 		}
+	}
+	return nil
+}
+
+// checkSum refuses a sum unless it names a declared place that holds entries
+// and a property that a form the place holds lists (VTT-1177).
+func checkSum(path, field string, sum SumRef, forms []Form, places []Place) error {
+	// Keep these refusals ifs, never a switch (tools/mutation-scope.md).
+	at := slices.IndexFunc(places, func(p Place) bool { return p.Key == sum.Place })
+	if at < 0 {
+		return fieldErr(path, field, fmt.Sprintf("sums over place %q, which the ruleset does not declare", sum.Place))
+	}
+	if places[at].Abilities {
+		return fieldErr(path, field, fmt.Sprintf("sums over place %q, which holds abilities", sum.Place))
+	}
+	for _, f := range forms {
+		if slices.Contains(places[at].Forms, f.Key) && slices.Contains(f.Properties, sum.Key) {
+			return nil
+		}
+	}
+	return fieldErr(path, field, fmt.Sprintf("sums property %q over place %q, and no form that place holds lists it", sum.Key, sum.Place))
+}
+
+// sumOutsideAPart refuses e at path/field when it holds a sum (VTT-1178).
+func sumOutsideAPart(path, field string, e *Expr) error {
+	if sums := e.Sums(); len(sums) > 0 {
+		return fieldErr(path, field, fmt.Sprintf("holds %s, and only a derived property's part holds a sum", sums[0]))
 	}
 	return nil
 }
@@ -560,6 +592,12 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 		e, err := Parse(*p.DefaultMaxExpr)
 		if err != nil {
 			return nil, fieldErr(path, field+".default_max_expr", err.Error())
+		}
+		if err := sumOutsideAPart(path, field+".default_max_expr", e); err != nil {
+			return nil, err
+		}
+		if r, ok := maxRefIn(e); ok {
+			return nil, fieldErr(path, field+".default_max_expr", fmt.Sprintf("reads %s, and a default maximum reads no maximum", r))
 		}
 		if e.HasDice() {
 			return nil, fieldErr(path, field+".default_max_expr", "must not contain dice (v1: default_max_expr is evaluated without recording its rolls)")
@@ -590,6 +628,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 		whenExpr, err := Parse(th.When)
 		if err != nil {
 			return nil, fieldErr(path, thField+".when", err.Error())
+		}
+		if err := sumOutsideAPart(path, thField+".when", whenExpr); err != nil {
+			return nil, err
 		}
 		if whenExpr.HasDice() {
 			return nil, fieldErr(path, thField+".when", "must not contain dice (v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract)")
@@ -1108,7 +1149,7 @@ func checkPropertyRef(path, field, key, want string, types map[string]string) er
 }
 
 // checkExprRefs checks every '@' ref in e against the number properties and
-// every '#' ref against the resource properties.
+// every '#' and '^' ref against the resource properties.
 func checkExprRefs(path, field string, e *Expr, types map[string]string) error {
 	if e == nil {
 		return nil
@@ -1119,7 +1160,7 @@ func checkExprRefs(path, field string, e *Expr, types map[string]string) error {
 			return err
 		}
 	}
-	for _, r := range resources {
+	for _, r := range append(resources, e.MaxRefs()...) {
 		if err := checkPropertyRef(path, field, r, PropertyResource, types); err != nil {
 			return err
 		}
@@ -1138,6 +1179,9 @@ func crossValidateResources(rs *Ruleset) error {
 			continue
 		}
 		field := fmt.Sprintf("properties[%d]", i)
+		if err := noDerivedRead(rulesetPath, field+".default_max_expr", p.Resource.DefaultMaxExpr, types); err != nil {
+			return err
+		}
 		if err := checkExprRefs(rulesetPath, field+".default_max_expr", p.Resource.DefaultMaxExpr, types); err != nil {
 			return err
 		}
@@ -1152,6 +1196,35 @@ func crossValidateResources(rs *Ruleset) error {
 		}
 	}
 	return nil
+}
+
+// noDerivedRead refuses a default maximum e that reads a derived property
+// (VTT-1174).
+func noDerivedRead(path, field string, e *Expr, types map[string]string) error {
+	if e == nil {
+		return nil
+	}
+	numbers, _ := e.Refs()
+	for _, key := range numbers {
+		if types[key] == PropertyDerived {
+			return fieldErr(path, field, fmt.Sprintf("reads derived property %q, and a default maximum reads only what a sheet holds", key))
+		}
+	}
+	return nil
+}
+
+// maxRefIn answers e's first '^' ref as written.
+func maxRefIn(e *Expr) (string, bool) {
+	for _, r := range e.ScopedRefs() {
+		if r.Sigil != '^' {
+			continue
+		}
+		if r.Scope == ScopeNone {
+			return "^" + r.Name, true
+		}
+		return "^" + scopeName(r.Scope) + "." + r.Name, true
+	}
+	return "", false
 }
 
 func toSet(items []string) map[string]bool {
@@ -1198,10 +1271,10 @@ var placeholderRe = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 var placeholderWholeFieldRe = regexp.MustCompile(`^\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 
 // scopePositionPlaceholderRe matches a "{param}" placeholder occupying a
-// ref's SCOPE position — directly between a sigil ('@'/'#') and the '.'
+// ref's SCOPE position — directly between a sigil ('@'/'#'/'^') and the '.'
 // that introduces the ref name, e.g. "@{who}.vim". See
 // checkNoScopePositionPlaceholder (finding F2).
-var scopePositionPlaceholderRe = regexp.MustCompile(`[@#]\{[A-Za-z_][A-Za-z0-9_]*\}\.`)
+var scopePositionPlaceholderRe = regexp.MustCompile(`[@#^]\{[A-Za-z_][A-Za-z0-9_]*\}\.`)
 
 // reservedScopeWords are the scope words (expr.go's parseScopeName). No
 // property key or condition id may be one: "@item.x" reads item as a scope,

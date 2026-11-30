@@ -79,6 +79,8 @@ const (
 	nodeResourceRef
 	nodeBinOp
 	nodeFunc
+	nodeMaxRef
+	nodeSum
 )
 
 // Node is one AST node of a parsed expression. Only the fields relevant to
@@ -97,7 +99,7 @@ type Node struct {
 	// how the dice was written or how deeply its operands nest.
 	diceCount, diceSides *Node
 
-	// nodeAttrRef, nodeResourceRef
+	// nodeAttrRef, nodeResourceRef, nodeMaxRef; nodeSum's property key
 	ident string
 	scope Scope // ScopeNone for a bare (unscoped) ref — see Scope's doc.
 
@@ -108,6 +110,41 @@ type Node struct {
 	// nodeFunc
 	funcName string
 	args     []*Node
+
+	// nodeSum
+	place string
+}
+
+// children answers the nodes directly under n, in the order a walk reads them.
+func (n *Node) children() []*Node {
+	switch n.kind {
+	case nodeBinOp:
+		return []*Node{n.left, n.right}
+	case nodeFunc:
+		return n.args
+	case nodeDice:
+		return []*Node{n.diceCount, n.diceSides}
+	}
+	return nil
+}
+
+// walk calls visit on every node of e, a dice node's count and sides
+// included, parents first and in the order written.
+func (e *Expr) walk(visit func(n *Node)) {
+	if e == nil || e.root == nil {
+		return
+	}
+	var down func(n *Node)
+	down = func(n *Node) {
+		if n == nil {
+			return
+		}
+		visit(n)
+		for _, c := range n.children() {
+			down(c)
+		}
+	}
+	down(e.root)
 }
 
 // Expr is a parsed expression: the AST root plus the original source text
@@ -129,7 +166,8 @@ func (e *Expr) String() string {
 // Refs returns the distinct '@' and '#' identifiers anywhere in e, a dice
 // node's count and sides included, in first-occurrence order; a scoped and a
 // bare ref to one name are one entry. The loader checks each against the
-// ruleset's properties (checkExprRefs); Parse knows no declared key.
+// ruleset's properties (checkExprRefs); Parse knows no declared key. A '^'
+// identifier is MaxRefs', never a resource here.
 func (e *Expr) Refs() (attrs []string, resources []string) {
 	if e == nil || e.root == nil {
 		return nil, nil
@@ -188,7 +226,7 @@ func (e *Expr) Scopes() []Scope {
 			return
 		}
 		switch n.kind {
-		case nodeAttrRef, nodeResourceRef:
+		case nodeAttrRef, nodeResourceRef, nodeMaxRef:
 			out = append(out, n.scope)
 		case nodeBinOp:
 			walk(n.left)
@@ -207,7 +245,7 @@ func (e *Expr) Scopes() []Scope {
 }
 
 // ScopedRef is one ref occurrence exactly as ScopedRefs walks it: which
-// sigil ('@' or '#'), which Scope (ScopeNone for bare), and which name.
+// sigil ('@', '#' or '^'), which Scope (ScopeNone for bare), and which name.
 type ScopedRef struct {
 	Sigil byte
 	Scope Scope
@@ -240,6 +278,8 @@ func (e *Expr) ScopedRefs() []ScopedRef {
 			out = append(out, ScopedRef{Sigil: '@', Scope: n.scope, Name: n.ident})
 		case nodeResourceRef:
 			out = append(out, ScopedRef{Sigil: '#', Scope: n.scope, Name: n.ident})
+		case nodeMaxRef:
+			out = append(out, ScopedRef{Sigil: '^', Scope: n.scope, Name: n.ident})
 		case nodeBinOp:
 			walk(n.left)
 			walk(n.right)
@@ -253,6 +293,44 @@ func (e *Expr) ScopedRefs() []ScopedRef {
 		}
 	}
 	walk(e.root)
+	return out
+}
+
+// MaxRefs returns the distinct '^' identifiers anywhere in e, in
+// first-occurrence order, a scoped and a bare ref to one name one entry. Refs
+// answers none of them: a maximum is not a current value (VTT-1173).
+func (e *Expr) MaxRefs() []string {
+	var out []string
+	seen := map[string]bool{}
+	e.walk(func(n *Node) {
+		if n.kind == nodeMaxRef && !seen[n.ident] {
+			seen[n.ident] = true
+			out = append(out, n.ident)
+		}
+	})
+	return out
+}
+
+// SumRef is one sum(place, key) as Sums walks it.
+type SumRef struct {
+	Place string
+	Key   string
+}
+
+// String renders s as the grammar writes it.
+func (s SumRef) String() string {
+	return "sum(" + s.Place + ", " + s.Key + ")"
+}
+
+// Sums returns every sum(place, key) occurrence in e, in the order written.
+// A sum is no ref: Refs, MaxRefs, ScopedRefs and Scopes answer none.
+func (e *Expr) Sums() []SumRef {
+	var out []SumRef
+	e.walk(func(n *Node) {
+		if n.kind == nodeSum {
+			out = append(out, SumRef{Place: n.place, Key: n.ident})
+		}
+	})
 	return out
 }
 
@@ -324,6 +402,9 @@ func Eval(e *Expr, attrs map[string]int, resources map[string]int, roller Roller
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
 	}
 	resolve := func(n *Node) (int, error) {
+		if err := notEvaluated(n); err != nil {
+			return 0, err
+		}
 		if n.scope != ScopeNone {
 			return 0, fmt.Errorf("rules: expr: scoped reference %s not allowed here: Eval is a single-actor position, write a bare reference instead", refDisplay(n))
 		}
@@ -355,6 +436,9 @@ func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
 	}
 	resolve := func(n *Node) (int, error) {
+		if err := notEvaluated(n); err != nil {
+			return 0, err
+		}
 		if n.scope == ScopeItem {
 			return itemValue(n, item)
 		}
@@ -387,6 +471,17 @@ func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller
 	return evalTree(e.root, resolve, roller)
 }
 
+// notEvaluated refuses a maximum or a sum, which no resolver reads.
+func notEvaluated(n *Node) error {
+	switch n.kind {
+	case nodeMaxRef:
+		return fmt.Errorf("rules: expr: %s reads a maximum, which is not evaluated here", refDisplay(n))
+	case nodeSum:
+		return fmt.Errorf("rules: expr: %s is a sum over a place, which is not evaluated here", SumRef{Place: n.place, Key: n.ident})
+	}
+	return nil
+}
+
 func itemValue(n *Node, item map[string]int) (int, error) {
 	if n.kind != nodeAttrRef {
 		return 0, fmt.Errorf("rules: expr: resource reference %s not allowed: an item holds number values only", refDisplay(n))
@@ -398,13 +493,16 @@ func itemValue(n *Node, item map[string]int) (int, error) {
 	return v, nil
 }
 
-// refDisplay renders n (a nodeAttrRef or nodeResourceRef) back into
-// expression syntax for error messages: "@brawn", "#pool_a",
-// "@caster.vim", "#target.vigor".
+// refDisplay renders n (a nodeAttrRef, nodeResourceRef or nodeMaxRef) back
+// into expression syntax for error messages: "@brawn", "#pool_a",
+// "@caster.vim", "#target.vigor", "^pool_a".
 func refDisplay(n *Node) string {
 	sigil := "@"
-	if n.kind == nodeResourceRef {
+	switch n.kind {
+	case nodeResourceRef:
 		sigil = "#"
+	case nodeMaxRef:
+		sigil = "^"
 	}
 	if n.scope == ScopeNone {
 		return sigil + n.ident
@@ -412,13 +510,8 @@ func refDisplay(n *Node) string {
 	return sigil + scopeName(n.scope) + "." + n.ident
 }
 
-// refResolver resolves one ref node (nodeAttrRef or nodeResourceRef) to its
-// numeric value, or returns an error. Eval and EvalScoped each supply a
-// resolver closure over their own context(s); evalTree's walk — arithmetic,
-// functions, and dice (including a dice's count/sides sub-expressions,
-// which may themselves contain refs) — is otherwise IDENTICAL between the
-// two entry points, so there is exactly one place that implements "how an
-// expression evaluates" regardless of which position invoked it.
+// refResolver answers the value of one ref, maximum or sum node, or an error.
+// Eval and EvalScoped each supply one over their own contexts.
 type refResolver func(n *Node) (int, error)
 
 func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
@@ -426,7 +519,7 @@ func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
 	case nodeInt:
 		return n.intValue, nil
 
-	case nodeAttrRef, nodeResourceRef:
+	case nodeAttrRef, nodeResourceRef, nodeMaxRef, nodeSum:
 		return resolve(n)
 
 	case nodeDice:
@@ -537,6 +630,7 @@ const (
 	tokIdent
 	tokAt
 	tokHash
+	tokCaret
 	tokDot
 	tokLParen
 	tokRParen
@@ -617,6 +711,9 @@ func (l *lexer) next() (token, error) {
 	case c == '#':
 		l.pos++
 		return token{kind: tokHash, pos: start, text: "#"}, nil
+	case c == '^':
+		l.pos++
+		return token{kind: tokCaret, pos: start, text: "^"}, nil
 	case c == '.':
 		l.pos++
 		return token{kind: tokDot, pos: start, text: "."}, nil
@@ -790,6 +887,10 @@ func (p *parser) parseTerm() (*Node, error) {
 	return left, nil
 }
 
+// sumName is the word of sum(place, key), which takes two keys and no
+// expression: keep it out of funcArity.
+const sumName = "sum"
+
 var funcArity = map[string]struct {
 	exact int // exact >= 1 means "exactly this many"; 0 means "use min"
 	min   int
@@ -960,6 +1061,10 @@ func (p *parser) parsePrimary() (*Node, bool, error) {
 		n, err := p.parseRef(tokHash)
 		return n, false, err
 
+	case tokCaret:
+		n, err := p.parseRef(tokCaret)
+		return n, false, err
+
 	case tokIdent:
 		n, err := p.parseFuncCall()
 		return n, false, err
@@ -985,17 +1090,21 @@ func (p *parser) parsePrimary() (*Node, bool, error) {
 	}
 }
 
-// parseRef parses ('@'|'#') (scope '.')? IDENT, sigilKind tokAt or tokHash
-// selecting nodeAttrRef or nodeResourceRef. An identifier a '.' follows must be
-// a scope word (parseScopeName), or the ParseError names its position; with no
-// '.', the ref is bare.
+// parseRef parses ('@'|'#'|'^') (scope '.')? IDENT, sigilKind tokAt, tokHash
+// or tokCaret selecting nodeAttrRef, nodeResourceRef or nodeMaxRef. An
+// identifier a '.' follows must be a scope word (parseScopeName), or the
+// ParseError names its position; with no '.', the ref is bare.
 func (p *parser) parseRef(sigilKind tokenKind) (*Node, error) {
 	sigilPos := p.tok.pos
 	sigilName := "@"
 	nodeKindForSigil := nodeAttrRef
-	if sigilKind == tokHash {
+	switch sigilKind {
+	case tokHash:
 		sigilName = "#"
 		nodeKindForSigil = nodeResourceRef
+	case tokCaret:
+		sigilName = "^"
+		nodeKindForSigil = nodeMaxRef
 	}
 	if err := p.advance(); err != nil {
 		return nil, err
@@ -1038,7 +1147,10 @@ func (p *parser) parseFuncCall() (*Node, error) {
 		return nil, err
 	}
 	if p.tok.kind != tokLParen {
-		return nil, &ParseError{Pos: namePos, Msg: fmt.Sprintf("unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half)", name)}
+		return nil, &ParseError{Pos: namePos, Msg: fmt.Sprintf("unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum)", name)}
+	}
+	if name == sumName {
+		return p.parseSum()
 	}
 	arity, known := funcArity[name]
 	if !known {
@@ -1078,4 +1190,39 @@ func (p *parser) parseFuncCall() (*Node, error) {
 	}
 
 	return &Node{kind: nodeFunc, funcName: name, args: args}, nil
+}
+
+// parseSum parses the '(' IDENT ',' IDENT ')' after the word sum: a place's
+// key and a property's key, neither an expression.
+func (p *parser) parseSum() (*Node, error) {
+	if err := p.advance(); err != nil { // consume '('
+		return nil, err
+	}
+	if p.tok.kind != tokIdent {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("sum expects a place's key, found %s", describeTok(p.tok))}
+	}
+	place := p.tok.text
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokComma {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected ',' after sum's place, found %s", describeTok(p.tok))}
+	}
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokIdent {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("sum expects a property's key, found %s", describeTok(p.tok))}
+	}
+	key := p.tok.text
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokRParen {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected ')', found %s", describeTok(p.tok))}
+	}
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	return &Node{kind: nodeSum, place: place, ident: key}, nil
 }

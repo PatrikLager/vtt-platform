@@ -833,6 +833,11 @@ table reads changes before Task 8.
   `TestASumCountsEachReferenceOnceAndAnEmptyPlaceIsZero`,
   `TestAValueItsHolderCannotComputeIsAbsentAndNamesTheMissingKey` and
   `TestAnAbsentValueCarriesItsMissingKeyThroughWhatReadsIt`.
+  `TestEvalRefusesAMaximumAndASumInWords`, which Task 2 wrote to pin the
+  refusal that stood until this task, is deleted here: the evaluator now
+  reads both forms. VTT-1173's evidence, left open by Task 2 because no
+  test then read a value, is filled here with Task 2's load tests and
+  `TestAMaximumIsNotTheCurrentValue`.
 - **True when:** they pass.
 - **Deliberate breaks:** answer zero for a missing key; read the current
   value for `^`; treat a maximum of zero as a value; count an entry once

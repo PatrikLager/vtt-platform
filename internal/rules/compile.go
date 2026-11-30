@@ -228,8 +228,12 @@ func bindAtom(rs *Ruleset, path string, idx int, atom *AtomDef, bind map[string]
 			if err := json.Unmarshal(raw, &s); err != nil || s == "" {
 				return nil, nil, fieldErr(path, field, "must be a non-empty string (an expression)")
 			}
-			if _, perr := Parse(s); perr != nil {
+			bound, perr := Parse(s)
+			if perr != nil {
 				return nil, nil, fieldErr(path, field, fmt.Sprintf("invalid expression: %v", perr))
+			}
+			if err := sumOutsideAPart(path, field, bound); err != nil {
+				return nil, nil, err
 			}
 			textBindings[p.Name] = "(" + s + ")"
 
@@ -613,13 +617,17 @@ func substTemplate(raw string, bindings map[string]string) string {
 }
 
 // compileTwoActorExpr parses a fully-substituted resolution roll/vs or
-// outcome delta_expr and checks it for a two-actor position: every ref
-// carries a scope, an item ref fits the ability's item (VTT-1083, VTT-1084),
-// and any other '@' ref names a number property and a '#' ref a resource one.
+// outcome delta_expr and checks it for a two-actor position: it holds no sum
+// (VTT-1178), every ref carries a scope, an item ref fits the ability's item
+// (VTT-1083, VTT-1084, VTT-1200), and any other '@' ref names a number
+// property and a '#' or '^' ref a resource one.
 func compileTwoActorExpr(path, field, substituted string, types map[string]string, scope *itemScope) (*Expr, error) {
 	e, err := Parse(substituted)
 	if err != nil {
 		return nil, fieldErr(path, field, err.Error())
+	}
+	if err := sumOutsideAPart(path, field, e); err != nil {
+		return nil, err
 	}
 	for _, r := range e.ScopedRefs() {
 		if r.Scope == ScopeNone {
@@ -631,9 +639,9 @@ func compileTwoActorExpr(path, field, substituted string, types map[string]strin
 			}
 			continue
 		}
-		want := PropertyNumber
-		if r.Sigil == '#' {
-			want = PropertyResource
+		want := PropertyResource
+		if r.Sigil == '@' {
+			want = PropertyNumber
 		}
 		if err := checkPropertyRef(path, field, r.Name, want, types); err != nil {
 			return nil, err
@@ -697,7 +705,7 @@ func (s *itemScope) read(path, field string, r ScopedRef) error {
 	if s == nil {
 		return fieldErr(path, field, fmt.Sprintf("reads %s, and the ability names no item", shown))
 	}
-	if r.Sigil == '#' {
+	if r.Sigil != '@' {
 		return fieldErr(path, field, fmt.Sprintf("reads %s, and an item holds number values only", shown))
 	}
 	if !slices.Contains(s.keys, r.Name) {
