@@ -81,6 +81,7 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		FormatVersion: manifest.FormatVersion,
 		Version:       manifest.Version,
 		Properties:    manifest.properties,
+		DerivedOrder:  manifest.derivedOrder,
 		Forms:         manifest.forms,
 		Places:        manifest.places,
 		Conditions:    conditions,
@@ -214,6 +215,7 @@ type loadedManifest struct {
 	freeUsageName string
 	forms         []Form
 	places        []Place
+	derivedOrder  []string
 }
 
 // checkFormatVersion refuses any format_version but "3" (VTT-616). It reads
@@ -293,10 +295,15 @@ func loadManifest(path string) (*loadedManifest, error) {
 	if err := checkPartRefs(path, props, forms, places); err != nil {
 		return nil, err
 	}
+	derivedOrder, err := checkDerived(path, props)
+	if err != nil {
+		return nil, err
+	}
 
 	return &loadedManifest{
 		ID: raw.ID, Name: raw.Name, FormatVersion: raw.FormatVersion, Version: raw.Version, properties: props,
 		path: path, sheet: raw.Sheet, freeUsageName: freeUsageName, forms: forms, places: places,
+		derivedOrder: derivedOrder,
 	}, nil
 }
 
@@ -554,6 +561,80 @@ func checkPartRefs(path string, props []Property, forms []Form, places []Place) 
 		}
 	}
 	return nil
+}
+
+// checkDerived refuses the derived properties that read each other, and
+// otherwise returns their keys, each after every derived key it reads
+// (VTT-1171, VTT-1172, VTT-1211). Call it after checkPartRefs: a part's other
+// faults are refused before a ring.
+func checkDerived(path string, props []Property) ([]string, error) {
+	var keys []string
+	for _, p := range props {
+		if p.Type == PropertyDerived {
+			keys = append(keys, p.Key)
+		}
+	}
+	// Keep reads to derived keys: the order below waits on every key in it.
+	reads, readBy := map[string][]string{}, map[string][]string{}
+	for _, p := range props {
+		for _, part := range p.Parts {
+			numbers, _ := part.Expression.Refs()
+			for _, key := range numbers {
+				if slices.Contains(keys, key) {
+					reads[p.Key] = append(reads[p.Key], key)
+					readBy[key] = append(readBy[key], p.Key)
+				}
+			}
+		}
+	}
+	// Keep the byte order: of several groups the lowest key's is refused,
+	// and that key is its group's lowest (VTT-1172).
+	for _, key := range slices.Sorted(slices.Values(keys)) {
+		read := reached(key, reads)
+		if !read[key] {
+			continue
+		}
+		reading := reached(key, readBy)
+		group := slices.DeleteFunc(slices.Sorted(maps.Keys(read)), func(k string) bool { return !reading[k] })
+		return nil, fieldErr(path, "properties", fmt.Sprintf(
+			"property %q: is in a cycle of derived properties reading each other: %q", key, group))
+	}
+
+	var order []string
+	placed := map[string]bool{}
+	waits := func(key string) bool {
+		return slices.ContainsFunc(reads[key], func(read string) bool { return !placed[read] })
+	}
+	for len(order) < len(keys) {
+		// Keep the break: the first declared key free to come next comes next.
+		for _, key := range keys {
+			if placed[key] || waits(key) {
+				continue
+			}
+			placed[key] = true
+			order = append(order, key)
+			break
+		}
+	}
+	return order, nil
+}
+
+// reached answers every key a walk from key along edges meets, key itself
+// only when the walk comes back to it.
+func reached(key string, edges map[string][]string) map[string]bool {
+	met := map[string]bool{}
+	var walk func(at string)
+	walk = func(at string) {
+		for _, next := range edges[at] {
+			// Keep the check: without it a ring never ends the walk.
+			if !met[next] {
+				met[next] = true
+				walk(next)
+			}
+		}
+	}
+	walk(key)
+	return met
 }
 
 // checkSum refuses a sum unless it names a declared place that holds entries

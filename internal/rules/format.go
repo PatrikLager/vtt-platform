@@ -25,6 +25,10 @@ type Ruleset struct {
 	// Load refuses a key declared twice (VTT-612).
 	Properties []Property
 
+	// DerivedOrder is every derived property's key, each after every derived
+	// key it reads, or nil when the ruleset declares none (VTT-1211).
+	DerivedOrder []string
+
 	// Sheet is how a character's sheet is laid out, in the order declared,
 	// or nil when the ruleset declares none (VTT-824).
 	Sheet []SheetPage

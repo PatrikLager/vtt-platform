@@ -186,6 +186,11 @@ three files, in two passes.
   position, since a position would make the refusal depend on the file's
   order; and D5 gained the default maximum's exception, which answers a
   question the ticket had left open.
+- D4 changed again in Task 3, on its review's finding. It first refused the
+  first ring a depth-first walk closed, in declared order. Properties that
+  read each other in more than one ring then met a refusal whose text
+  moved with the file's order and left members unnamed, against VTT-1171
+  and VTT-1172. It now refuses the whole group, chosen by its lowest key.
 - Rows this work makes false are withdrawn, each with a successor, in the
   task that changes the code: VTT-611 in Task 1, since `derived` becomes
   a type; VTT-841 and VTT-1124 in Task 9, since the panel then draws a
@@ -443,22 +448,26 @@ Read in `~/dev/RPTool/maptool` on 2026-11-30.
    - **Forced by** items 1, 2 and 5 and principle 25.
 4. **D4. Derived values that read each other.**
    - A part reads another derived value as `@key`, as it reads a number.
-   - **The cycle, at load.** `checkDerived` walks the derived properties
-     in declared order, each one's reads in part order and, within a part,
-     in `Expr.Refs`' first-occurrence order, depth first. The first
-     property it meets again on its own path closes a ring. It refuses on
-     the field `properties`, which names no position in the file, for the
-     ring's key lowest in byte order, as
-     `property "<key>": is in a cycle of derived properties reading each
-     other: [<keys>]`, the keys sorted in byte order, which is how
-     `cycleErr` names a cycle of `extends` (VTT-1003). A property reading
-     itself is a ring of one.
+   - **The cycle, at load.** What is refused is a whole group of derived
+     properties that read each other, directly or through others, a
+     property reading itself being a group of one. `checkDerived` tries
+     the derived keys in byte order and refuses the first that reaches
+     itself along reads; its group is every key it reaches that also
+     reaches it. So the group refused is the one holding the lowest key,
+     and neither the file's order nor the order of parts decides anything.
+     It refuses on the field `properties`, which names no position in the
+     file, as `property "<key>": is in a cycle of derived properties
+     reading each other: [<keys>]`, `<key>` the group's lowest and the
+     keys sorted in byte order, which is how `cycleErr` names a cycle of
+     `extends` (VTT-1003). A property that reads into a group and is not
+     read back is no member, and neither is one the group reads that reads
+     nothing back.
    - **The order, at load.** With no ring, `Load` keeps the derived keys
      in an order in which each comes after every derived key it reads,
      ties in declared order. `Ruleset.Derived` computes in that order, so
      a read of another derived value finds it computed or absent.
-   - **Forced by** item 3. The walk's order and the sorted keys are what
-     make the refusal the same on every load.
+   - **Forced by** item 3. Trying the keys in byte order and naming the
+     group sorted are what make the refusal the same on every load.
 5. **D5. An expression that reads a number reads a derived value the same
    way.**
    - `checkPropertyRef` asked for a number accepts a derived key where it
@@ -815,9 +824,9 @@ table reads changes before Task 8.
   without being in it) and
   `TestARingsRefusalIsTheSameHoweverTheFileOrdersIt`.
 - **True when:** they pass.
-- **Deliberate breaks:** drop the visited path; name the ring in walk
-  order instead of byte order; refuse on the first-declared key instead
-  of the lowest; and, for the order, compute in declared order and see
+- **Deliberate breaks:** drop the memory of what a walk has met; name the
+  group unsorted; try the keys in declared order instead of byte order;
+  name only the first cycle closed; and, for the order, compute in declared order and see
   Task 4's chained test fail.
 - **Closes:** item 3.
 
