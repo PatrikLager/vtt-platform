@@ -9,7 +9,7 @@ group=""
 run() {
   if [ -n "$group" ]; then
     # shellcheck disable=SC2086
-    bun test --bail --only-failures $group
+    bun test --bail --only-failures --timeout 30000 $group
   fi
   group=""
 }

@@ -28,11 +28,11 @@ check:ts-mutation:full`, and in order it:
    `.mts` and `.cts` file under `client/src` but `client/src/main.ts`: in a
    Linux container on Darwin 25 and later unless `VTT_FORCE_TS_MUTATION=1`,
    natively otherwise. Each mutant's tests are Stryker's command, `sh
-   stryker-tests.sh`: one `bun test --bail --only-failures` per blank-line
-   separated group of the files `stryker-test-order.txt` lists, a listed file
-   that does not exist or is listed again skipped, then one over every other
-   file under `client/test` that bun runs as a test, stopping at the first
-   run that exits non-zero. A mutant is killed when the command exits
+   stryker-tests.sh`: one `bun test --bail --only-failures --timeout 30000`
+   per blank-line separated group of the files `stryker-test-order.txt` lists,
+   a listed file that does not exist or is listed again skipped, then one over
+   every other file under `client/test` that bun runs as a test, stopping at
+   the first run that exits non-zero. A mutant is killed when the command exits
    non-zero;
 3. turns the snapshot into the stamp with `ts-mutation-report.py stamp`;
 4. judges the report with `tools/check-ts-mutation.py`, whose rules are

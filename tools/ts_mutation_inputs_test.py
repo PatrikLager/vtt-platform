@@ -308,7 +308,7 @@ class TheTestCommand(unittest.TestCase):
             'printf "%s\\n" "$*" >> "$STUB_LOG"\n'
             'for a in "$@"; do if [ "$a" = "$STUB_FAIL" ]; then exit 1; fi; done\n'
             'exit 0\n')
-    FLAGS = ["test", "--bail", "--only-failures"]
+    FLAGS = ["test", "--bail", "--only-failures", "--timeout", "30000"]
     SHELLS = ["sh"] + (["dash"] if shutil.which("dash") else [])
 
     def setUp(self):
