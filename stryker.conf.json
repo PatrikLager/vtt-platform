@@ -48,7 +48,13 @@
   ],
   "tempDirName": ".stryker-tmp",
   "concurrency": 4,
-  "timeoutMS": 20000,
+  "timeoutMS": 60000,
+  "_timeoutMS_comment": [
+    "A mutant that times out is counted as killed, so the limit must leave a",
+    "survivor room to run every test file while the other runners share the",
+    "machine; a limit a survivor can reach hides it as a kill. Stryker sets the",
+    "limit as the dry run's net time times timeoutFactor, plus this and an overhead."
+  ],
   "ignorePatterns": [
     "test-results/**",
     "playwright-report/**",
