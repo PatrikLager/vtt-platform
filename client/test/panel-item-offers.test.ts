@@ -196,7 +196,7 @@ test("a button reads its ability's name, else id, and through a reference an em 
   expect(labels(el)).toEqual(["golf — echo", "golf — Foxtrot", "hotel"]);
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared, no section is drawn for a place the window knows to hold abilities", () => {
   const refs = { ...HELD, "o-hotel": { entryId: "hotel", place: "oscar", state: "" } };
   const names = (places: PlaceDef[] | undefined, sheetPages: SheetPage[] | undefined) =>

@@ -270,7 +270,7 @@ test("a section with nothing to show is left out with its heading", () => {
   expect(el.textContent).not.toContain("Missing");
 });
 
-// VTT-1124
+// VTT-1218
 test("no sheet: one page of Values, Conditions, Abilities, no tab", () => {
   const r = new Rig(actor("a1", "Ann", { attributes: { str: 3 }, holds: ["x"] }));
   r.abilities = [ab("x", "Slash", { kind: "atWill" })];
@@ -284,7 +284,7 @@ test("no sheet: one page of Values, Conditions, Abilities, no tab", () => {
   }
 });
 
-// VTT-1124
+// VTT-1218
 test("no sheet: each section with nothing to show is left out", () => {
   const r = new Rig(actor("a1", "Ann"));
   expect(names(r.draw())).toEqual([]);
@@ -295,7 +295,7 @@ test("no sheet: each section with nothing to show is left out", () => {
   expect(names(r.draw())).toEqual(["Values"]);
 });
 
-// VTT-1124
+// VTT-1218
 test("no sheet: values in the properties' order", () => {
   const r = new Rig(
     actor("a1", "Ann", {
@@ -307,7 +307,7 @@ test("no sheet: values in the properties' order", () => {
   expect(texts(within(section(r.draw(), "Values"), ".value"))).toEqual(["Zed 2", "Em 1/2", "Ay 1"]);
 });
 
-// VTT-1124
+// VTT-1218
 test("no sheet: by key, an attribute before a resource of the same key", () => {
   const r = new Rig(
     actor("a1", "Ann", {
@@ -325,7 +325,7 @@ test("no sheet: by key, an attribute before a resource of the same key", () => {
   ]);
 });
 
-// VTT-841
+// VTT-1217
 test("a value is the display name and value, titled by the description", () => {
   const r = stdRig();
   const vs = within(section(r.draw(), "Zed"), ".value");
@@ -336,7 +336,7 @@ test("a value is the display name and value, titled by the description", () => {
   expect(hp[0]?.title).toBe("life");
 });
 
-// VTT-841
+// VTT-1217
 test("a key the ruleset does not declare as that type is named by its key", () => {
   const r = stdRig();
   r.properties = [prop("str", "resource", "Strength", "melee"), prop("hp", "number", "Health", "life")];

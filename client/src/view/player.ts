@@ -4,7 +4,7 @@
 // Offer every token in range, your own included: the ruleset format has no
 // target kind, and the server refuses an illegal use.
 
-import type { Ability, CatalogueEntry, ConditionDef, Me, PlaceDef, Property, SheetPage } from "../metadata";
+import type { Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage } from "../metadata";
 import type { Actor, State } from "../state";
 import {
   affordable, armedOffer, controlledActors, offersFor, reachOf, readLine, sheetFor, targetableTokens, type Offer, type ShownSection,
@@ -67,6 +67,12 @@ export function actingActor(st: State, me: Me, ui: PlayerUIState): string {
   return ui.selectedActorId || (controlledActors(st, me.participantId)[0]?.actorId ?? "");
 }
 
+/** drawnActor is the id of the actor the panel draws, "" with none to list (VTT-1196). */
+export function drawnActor(st: State, me: Me, ui: PlayerUIState, switcher?: Switcher): string {
+  const mine = switcher ? switcher.actors : controlledActors(st, me.participantId);
+  return mine.length === 0 ? "" : ui.selectedActorId || mine[0]!.actorId;
+}
+
 export function renderPlayerPanel(
   st: State,
   me: Me,
@@ -78,6 +84,7 @@ export function renderPlayerPanel(
   notify?: (msg: string) => void,
   properties?: Property[],
   layout?: PanelLayout,
+  derived?: readonly DerivedValue[],
 ): HTMLElement {
   const names = namer(st, [], me.role === "dm" || me.role === "agent", abilities, properties);
   const wrap = el("section", "player");
@@ -87,7 +94,7 @@ export function renderPlayerPanel(
     wrap.appendChild(el("p", "empty", "You do not control an actor yet."));
     return wrap;
   }
-  const actorId = ui.selectedActorId || mine[0]!.actorId;
+  const actorId = drawnActor(st, me, ui, switcher);
   const actor = st.Actors[actorId];
   const chip = mine.find((a) => a.actorId === actorId);
   // VTT-836
@@ -118,7 +125,7 @@ export function renderPlayerPanel(
   }
 
   const pages = sheetFor(actor, st.Conditions[actorId] ?? [], abilities, properties, layout?.conditions, layout?.sheet,
-    layout?.catalogue, layout?.places);
+    layout?.catalogue, layout?.places, derived);
   const page = pages.find((p) => p.name === ui.page) ?? pages[0]!;
   if (pages.length > 1) {
     const tabs = el("div", "tabs");
@@ -258,13 +265,17 @@ function costTitle(ab: Ability, actor: Actor, names: Namer, can: boolean, freeUs
   return `${names.resource(key)}${amount}, costs ${ab.usage.cost ?? 0}${can ? "" : " — not enough"}`;
 }
 
-// VTT-839 VTT-841 VTT-842 VTT-1055 VTT-1121
+// VTT-839 VTT-842 VTT-1055 VTT-1121 VTT-1194 VTT-1217
 function drawSection(s: ShownSection, button: (o: Offer) => HTMLElement): HTMLElement {
   switch (s.kind) {
     case "values": {
       const list = el("div", "values");
       for (const v of s.values) {
-        const n = el("span", "value", `${v.name} ${v.text}`);
+        const n = v.parts ? el("span", "value derived") : el("span", "value", `${v.name} ${v.text}`);
+        if (v.parts) {
+          n.appendChild(el("span", "total", `${v.name} ${v.text}`));
+          for (const part of v.parts) n.appendChild(el("span", "part", `${part.name} ${part.text}`));
+        }
         if (v.title !== "") n.title = v.title;
         list.appendChild(n);
       }

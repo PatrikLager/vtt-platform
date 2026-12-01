@@ -653,7 +653,7 @@ async function settle() {
   await new Promise((r) => setTimeout(r, 0));
 }
 
-const FOLD_FAILED = "Cannot derive state from the log: ";
+const FOLD_FAILED = "Cannot fold the log: ";
 
 type Role = "dm" | "agent" | "player" | "spectator";
 const ROLES: Role[] = ["dm", "agent", "player", "spectator"];

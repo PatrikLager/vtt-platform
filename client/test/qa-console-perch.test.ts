@@ -592,7 +592,7 @@ describe("a window's perch", () => {
     expect(perches(w)).toBe(true);
     w.ev({ actorAdded: { actor: { actorId: "act-x", name: "X", kind: "ACTOR_KIND_PARTY_MEMBER", controllerIds: ["p-1"] } } });
     await settle();
-    expect(w.root.textContent).toContain("Cannot derive state");
+    expect(w.root.textContent).toContain("Cannot fold the log");
     expect(perches(w)).toBe(false);
     expect(await switchButtons(w)).toEqual([]);
   });
@@ -643,7 +643,7 @@ describe("a player's switch buttons", () => {
     await settle();
     w.ev({ actorAdded: { actor: { actorId: "act-x", name: "X", kind: "ACTOR_KIND_PARTY_MEMBER", controllerIds: ["p-1"] } } });
     await settle();
-    expect(w.root.textContent).toContain("Cannot derive state");
+    expect(w.root.textContent).toContain("Cannot fold the log");
     expect(await switchButtons(w)).toEqual([]);
   });
 });

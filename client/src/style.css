@@ -139,7 +139,7 @@ h3 { margin: 0 0 2px; font-size: 14px; }
 }
 .player .chip.sel { border-color: var(--accent); color: var(--accent); }
 .player .chip:disabled { opacity: .4; cursor: not-allowed; }
-/* The sheet's tabs, values and conditions (VTT-837, VTT-841, VTT-842). */
+/* The sheet's tabs, values and conditions (VTT-837, VTT-842, VTT-1194, VTT-1217). */
 .player .tabs { display: flex; gap: 2px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .player .tab {
   background: none; color: var(--dim); border: 1px solid transparent; border-bottom: none;
@@ -149,6 +149,8 @@ h3 { margin: 0 0 2px; font-size: 14px; }
 .player .values, .player .conditions, .player .references { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
 .player .value, .player .condition, .player .reference { font-size: 13px; }
 .player .value[title], .player .condition[title], .player .reference[title] { cursor: help; }
+.player .value.derived { display: flex; flex-direction: column; }
+.player .value .part { color: var(--dim); font-size: 12px; padding-left: 8px; }
 .hint { color: var(--dim); font-size: 12px; margin: 0 0 8px; }
 .say { display: flex; gap: 6px; }
 .say input {

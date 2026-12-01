@@ -169,7 +169,7 @@ test("a DM hands a second character over, and the player keeps both across a rec
     await expect(panel.getByRole("button", { name: "Bram" })).toHaveClass("chip sel", { timeout: 10_000 });
     await expect(panel.getByRole("button", { name: "Ash" })).toHaveClass("chip");
     await expect(player.locator(`[data-token-id="tok-${SECOND}"]`)).toBeVisible({ timeout: 10_000 });
-    await expect(player.getByText("Cannot derive state")).toHaveCount(0);
+    await expect(player.getByText("Cannot fold the log")).toHaveCount(0);
     await player.screenshot(shot("h6b-player-switches-to-bram"));
 
     // A reload comes back on Bram, who is not first by id: Ash is the default.
@@ -184,7 +184,7 @@ test("a DM hands a second character over, and the player keeps both across a rec
     await expect(panel.getByRole("button", { name: "Ash" })).toHaveClass("chip sel", { timeout: 10_000 });
     await expect(panel.getByRole("button", { name: "Bram" })).toHaveClass("chip");
     await expect(player.locator(`[data-token-id="tok-${FIRST}"]`)).toBeVisible({ timeout: 10_000 });
-    await expect(player.getByText("Cannot derive state")).toHaveCount(0);
+    await expect(player.getByText("Cannot fold the log")).toHaveCount(0);
     await player.screenshot(shot("h6c-player-back-on-ash"));
 
     // --- beat 4: the player leaves, and the table is told ----------------

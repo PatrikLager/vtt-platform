@@ -22,13 +22,25 @@ export interface ConditionDef {
   description: string;
 }
 
-/** Property is one property in the ruleset's words (VTT-619). */
+/** Part is one part of a derived property, as the ruleset wrote it (VTT-1190). */
+export interface Part {
+  name: string;
+  expression: string;
+}
+
+/** Property is one property in the ruleset's words, a derived one with its parts (VTT-619, VTT-1190). */
 export interface Property {
   key: string;
-  type: "number" | "resource";
+  type: "number" | "resource" | "derived";
   name: string;
   description: string;
+  parts?: Part[];
 }
+
+/** DerivedValue is one derived property's value for an actor: a total with its parts, or why it is absent (VTT-1191). */
+export type DerivedValue =
+  | { key: string; total: number; parts: { name: string; value: number }[] }
+  | { key: string; why: string; missing?: string; noMaximum?: boolean; fault?: string };
 
 /** SheetUsage picks the abilities a sheet's section shows (VTT-831). */
 export type SheetUsage = { kind: "atWill" } | { kind: "resource"; resource: string };
@@ -166,9 +178,10 @@ export interface MapsResponse {
   cellPx: number;
 }
 
-async function getJSON<T>(base: string, path: string, token: string): Promise<T | null> {
+async function getJSON<T>(base: string, path: string, token: string, signal?: AbortSignal): Promise<T | null> {
   const resp = await fetch(base + path, {
     headers: { Authorization: `Bearer ${token}` },
+    signal: signal ?? null,
   });
   switch (resp.status) {
     case 200:
@@ -226,6 +239,37 @@ export async function fetchAdventures(base: string, token: string): Promise<Adve
 export async function fetchMaps(base: string, token: string): Promise<MapMeta[]> {
   const body = await getJSON<MapsResponse>(base, "/api/maps", token);
   return body?.maps ?? [];
+}
+
+/** DERIVED_READ_LIMIT_MS is how long a read of /api/derived may take before it is a failed read. */
+export const DERIVED_READ_LIMIT_MS = 10_000;
+
+function wellFormed(v: unknown): v is DerivedValue {
+  if (typeof v !== "object" || v === null) return false;
+  const d = v as { key?: unknown; total?: unknown; parts?: unknown; why?: unknown };
+  if (typeof d.key !== "string") return false;
+  if (!("total" in d)) return typeof d.why === "string";
+  return Number.isFinite(d.total) && Array.isArray(d.parts) && d.parts.every((part: unknown) => {
+    if (typeof part !== "object" || part === null) return false;
+    const one = part as { name?: unknown; value?: unknown };
+    return typeof one.name === "string" && Number.isFinite(one.value);
+  });
+}
+
+/**
+ * fetchDerived reads actorId's derived values, or null for a read that failed,
+ * outlasted its limit, answers for another actor or is malformed (VTT-1197).
+ */
+export async function fetchDerived(base: string, token: string, actorId: string): Promise<DerivedValue[] | null> {
+  try {
+    const path = `/api/derived?actor=${encodeURIComponent(actorId)}`;
+    const limit = AbortSignal.timeout(DERIVED_READ_LIMIT_MS);
+    const body = await getJSON<{ actor?: unknown; derived?: unknown }>(base, path, token, limit);
+    if (body?.actor !== actorId || !Array.isArray(body.derived)) return null;
+    return body.derived.every(wellFormed) ? body.derived : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchRulesetGuide(base: string, token: string): Promise<string | null> {

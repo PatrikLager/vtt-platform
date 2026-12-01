@@ -485,7 +485,7 @@ test("qaPBR: an item ability armed through a reference that does not fit it offe
 
 const CONDS: ConditionDef[] = [{ id: "quebec", name: "Quebec Mark", description: "" }];
 
-// VTT-1124
+// VTT-1218
 test("qaPBR: with no sheet the page is Values, Conditions, Abilities, then each place not known to hold abilities", () => {
   const ada = adaHolding(["hotel", "juliet", "golf"]);
   const st = world(ada);
@@ -509,7 +509,7 @@ test("qaPBR: with no sheet the page is Values, Conditions, Abilities, then each 
   }
 });
 
-// VTT-1124
+// VTT-1218
 test("qaPBR: with no ruleset the page draws each place holding a reference by key, abilities' place included", () => {
   const refs: Record<string, Reference> = {};
   refs["n-golf"] = ref("golf", "november");

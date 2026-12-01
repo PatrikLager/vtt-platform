@@ -6,7 +6,9 @@
 // firing commands that will bounce, not to enforce anything.
 
 import type { Actor, ActorCondition, State, Token } from "./state";
-import type { Ability, CatalogueEntry, ConditionDef, Me, PlaceDef, Property, SheetPage, SheetUsage } from "./metadata";
+import type {
+  Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage, SheetUsage,
+} from "./metadata";
 import type { Point } from "./commands";
 
 /** The actors this participant controls. */
@@ -81,12 +83,13 @@ export function reachOf(o: Offer): number | undefined {
   return typeof v === "number" ? v : undefined;
 }
 
-/** ShownValue is one value as the sheet shows it: named, written and titled. */
+/** ShownValue is one value as the sheet shows it: named, written and titled, a derived one with its parts (VTT-1194). */
 export interface ShownValue {
   key: string;
   name: string;
   text: string;
   title: string;
+  parts?: { name: string; text: string }[];
 }
 
 /** ShownCondition is one condition as the sheet shows it. */
@@ -119,7 +122,7 @@ export interface ShownPage {
   sections: ShownSection[];
 }
 
-// VTT-841
+// VTT-1217
 function shownValue(actor: Actor, key: string, type: "number" | "resource", properties: readonly Property[]): ShownValue | undefined {
   const held = type === "number" ? actor.attributes[key] : actor.resources[key];
   if (held === undefined) return undefined;
@@ -128,8 +131,19 @@ function shownValue(actor: Actor, key: string, type: "number" | "resource", prop
   return { key, name: p?.name || key, text, title: p?.description ?? "" };
 }
 
-function heldValues(actor: Actor, key: string, properties: readonly Property[]): ShownValue[] {
-  return [shownValue(actor, key, "number", properties), shownValue(actor, key, "resource", properties)]
+// VTT-1194 VTT-1195
+function derivedValue(p: Property, derived: readonly DerivedValue[] | undefined): ShownValue | undefined {
+  const v = derived?.find((x) => x.key === p.key);
+  if (p.type !== "derived" || v === undefined || !("total" in v)) return undefined;
+  const parts = v.parts.map((part) => ({ name: part.name, text: String(part.value) }));
+  return { key: p.key, name: p.name || p.key, text: String(v.total), title: p.description, parts };
+}
+
+function namedValues(
+  actor: Actor, key: string, properties: readonly Property[], derived: readonly DerivedValue[] | undefined,
+): ShownValue[] {
+  const computed = properties.filter((p) => p.key === key).map((p) => derivedValue(p, derived));
+  return [shownValue(actor, key, "number", properties), shownValue(actor, key, "resource", properties), ...computed]
     .filter((v): v is ShownValue => v !== undefined);
 }
 
@@ -158,7 +172,7 @@ function shows(s: ShownSection): boolean {
 /**
  * sheetFor is the character's sheet as the panel draws it: the declared pages
  * and sections in order, each left out when empty, or with none declared the
- * default page (VTT-839, VTT-841, VTT-842, VTT-1055, VTT-1121, VTT-1124).
+ * default page (VTT-839, VTT-842, VTT-1055, VTT-1121, VTT-1194, VTT-1217, VTT-1218).
  */
 export function sheetFor(
   actor: Actor,
@@ -169,6 +183,7 @@ export function sheetFor(
   sheet: readonly SheetPage[] | undefined,
   catalogue?: readonly CatalogueEntry[],
   places?: readonly PlaceDef[],
+  derived?: readonly DerivedValue[],
 ): ShownPage[] {
   const props = properties ?? [];
   const shownConditions = conditions.map((c): ShownCondition => {
@@ -189,7 +204,7 @@ export function sheetFor(
   if (!sheet || sheet.length === 0) {
     const values: ShownValue[] = [];
     for (const p of props) {
-      const v = shownValue(actor, p.key, p.type, props);
+      const v = p.type === "derived" ? undefined : shownValue(actor, p.key, p.type, props);
       if (v) values.push(v);
     }
     for (const key of [...new Set([...Object.keys(actor.attributes), ...Object.keys(actor.resources)])].sort()) {
@@ -198,6 +213,10 @@ export function sheetFor(
         const v = shownValue(actor, key, type, props);
         if (v) values.push(v);
       }
+    }
+    for (const p of props) {
+      const v = derivedValue(p, derived);
+      if (v) values.push(v);
     }
     const sections: ShownSection[] = [
       { name: "Values", kind: "values", values },
@@ -218,7 +237,7 @@ export function sheetFor(
     sections: page.sections.map((s): ShownSection => {
       switch (s.kind) {
         case "values":
-          return { name: s.name, kind: "values", values: s.values.flatMap((k) => heldValues(actor, k, props)) };
+          return { name: s.name, kind: "values", values: s.values.flatMap((k) => namedValues(actor, k, props, derived)) };
         case "conditions":
           return { name: s.name, kind: "conditions", conditions: shownConditions };
         case "abilities":

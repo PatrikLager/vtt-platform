@@ -1,5 +1,5 @@
 // Session ties the wire to the fold: it accumulates the log it is sent and
-// derives state from it.
+// folds it into state.
 //
 // Re-fold the whole log on every event: fold's apply mutates the state it is
 // handed, so an incremental apply that throws would leave ingest no last good
@@ -41,7 +41,7 @@ function sheetChanges(before: readonly WatchableActor[], after: readonly Watchab
 export class Session {
   private readonly wire: Wire;
   private log: Envelope[] = [];
-  private derived: State = newState();
+  private folded: State = newState();
   private changeHandlers: (() => void)[] = [];
   private leftHandlers: ((left: readonly WatchableActor[]) => void)[] = [];
   private sheetHandlers: ((changes: readonly SheetChange[]) => void)[] = [];
@@ -74,7 +74,7 @@ export class Session {
   }
 
   get state(): State {
-    return this.derived;
+    return this.folded;
   }
 
   /**
@@ -122,10 +122,8 @@ export class Session {
   }
 
   /**
-   * The replayed log, in arrival order. The story feed and the event ticker
-   * render from the LOG rather than from derived state, because state has no
-   * memory of narration or of what happened in which order — that is the
-   * whole point of keeping the log around after folding it.
+   * The log held, in arrival order. Render the Story and the ticker from it,
+   * never from folded state, which keeps no narration and no order.
    */
   get events(): readonly Envelope[] {
     return this.log;
@@ -224,7 +222,7 @@ export class Session {
   // log is in flight is a board nobody is behind.
   private empty(): void {
     this.log = [];
-    this.derived = newState();
+    this.folded = newState();
     this.fail = "";
     for (const fn of this.changeHandlers) fn();
   }
@@ -232,7 +230,7 @@ export class Session {
   private ingest(e: Envelope): void {
     this.log.push(e);
     try {
-      this.derived = fold(this.log);
+      this.folded = fold(this.log);
     } catch (err) {
       // Deliberately NOT falling back to a partially-applied state: if the
       // log cannot be folded, the client does not know the true board, and

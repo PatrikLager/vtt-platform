@@ -13,12 +13,14 @@ import { Auth } from "./auth";
 import { Session, type SheetChange } from "./session";
 import type { WireStatus } from "./wire";
 import { renderSpectator } from "./view/spectator";
-import { renderPlayerPanel, moveCommandFor, playerClickFor, type PanelLayout, type PlayerUIState } from "./view/player";
+import {
+  renderPlayerPanel, drawnActor, moveCommandFor, playerClickFor, type PanelLayout, type PlayerUIState, type Switcher,
+} from "./view/player";
 import { doorCommandFor } from "./view/doors";
 import {
   fetchMe, fetchRuleset, fetchAdventures, fetchAdventureGuide, fetchMaps,
-  fetchJoinLink, fetchParticipants,
-  type Ability, type AdventureMeta, type Me, type JoinLink, type Roster, type MapMeta, type Property,
+  fetchJoinLink, fetchParticipants, fetchDerived,
+  type Ability, type AdventureMeta, type DerivedValue, type Me, type JoinLink, type Roster, type MapMeta, type Property,
 } from "./metadata";
 import { renderDMConsole } from "./view/dm";
 import { sheetNews } from "./view/naming";
@@ -167,6 +169,40 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
   let properties: Property[] | undefined;
   // VTT-845 VTT-1055
   let layout: PanelLayout = {};
+  // Keep the answer out of State and the log, and undefined while its read is
+  // unanswered or failed: the panel then draws no derived row (VTT-1197).
+  let derived: DerivedValue[] | undefined;
+  let derivedKey = "";
+  let derivedActor = "";
+  // Count every change of the key, a change back included: an answer sent
+  // before one is never drawn (VTT-1197).
+  let derivedSheet = 0;
+  // Hold one read in flight at most (VTT-1219).
+  let derivedInFlight = false;
+  const readDerived = () => {
+    const sent = derivedSheet;
+    derivedInFlight = true;
+    void fetchDerived(location.origin, token, derivedActor).then((values) => {
+      derivedInFlight = false;
+      if (sent !== derivedSheet) {
+        if (derivedKey !== "") readDerived();
+        return;
+      }
+      derived = values ?? undefined;
+      paint();
+    });
+  };
+  // Key the read on the drawn actor's whole sheet, never its id alone (VTT-1196).
+  const readDerivedIfStale = (actorId: string) => {
+    const a = session.state.Actors[actorId];
+    const key = a ? JSON.stringify([a.actorId, a.attributes, a.resources, a.references]) : "";
+    if (key === derivedKey) return;
+    derivedKey = key;
+    derivedSheet += 1;
+    derivedActor = actorId;
+    derived = undefined;
+    if (key !== "" && !derivedInFlight) readDerived();
+  };
   let adventures: AdventureMeta[] = [];
   let maps: MapMeta[] = [];
   let joinLink: JoinLink | null = null;
@@ -345,10 +381,9 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       root.replaceChildren();
       const p = document.createElement("p");
       p.className = "fatal";
-      // A fold error means the client cannot derive the true board. Saying so
-      // is the honest option: rendering a plausible-looking wrong board would
-      // invite a player to act on a position that never existed.
-      p.textContent = `Cannot derive state from the log: ${failure}`;
+      // Never draw a board from a log that does not fold: a player would act
+      // on a position that never existed.
+      p.textContent = `Cannot fold the log: ${failure}`;
       root.appendChild(p);
       return;
     }
@@ -363,10 +398,13 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       ui.selectedAbilityId = "";
     }
     const watchable = session.watchable;
+    const switcher: Switcher | undefined = isPlayer ? { actors: watchable, onSwitch: (id) => void switchTo(id) } : undefined;
+    // Call it from every paint, never from a frame alone: a DM's choice of
+    // actor repaints with no frame, and a window with no panel must hold none.
+    readDerivedIfStale(canAct ? drawnActor(session.state, me!, ui, switcher) : "");
     renderSpectator(root, session.state, [...session.events], status, {
       panel: canAct
-        ? renderPlayerPanel(session.state, me!, abilities, ui, act, paint,
-          isPlayer ? { actors: watchable, onSwitch: (id) => void switchTo(id) } : undefined, notify, properties, layout)
+        ? renderPlayerPanel(session.state, me!, abilities, ui, act, paint, switcher, notify, properties, layout, derived)
         : undefined,
       console: isDM
         ? renderDMConsole({

@@ -211,7 +211,7 @@ test("an unfoldable log replaces the board with the reason, not a plausible wron
   sock.deliver(envelope(1, { tokenMoved: { tokenId: "ghost", sceneId: "s", to: { x: 1, y: 1 } } }));
   await settle();
 
-  expect(r.textContent).toContain("Cannot derive state from the log");
+  expect(r.textContent).toContain("Cannot fold the log");
   expect(r.textContent).toContain("ghost");
   expect(r.querySelector(".fatal")).not.toBeNull();
   session?.close();
@@ -3339,7 +3339,7 @@ test("a switch to a log that opens a session and a scene the first held shows th
     seedBram(sock);
     await settle();
 
-    expect(r.textContent).not.toContain("Cannot derive state from the log");
+    expect(r.textContent).not.toContain("Cannot fold the log");
     expect(s!.state.Scenes["s1"]?.Name).toBe("Crypt");
     expect(s!.state.Tokens["t2"]).toBeDefined();
     expect(s!.state.Tokens["t1"]).toBeUndefined();
@@ -3401,7 +3401,7 @@ test("a redial the gateway opens on another log, or on the held log from its fir
     if (opensOn === "a2") seedBram(redial);
     else seedTable(redial);
     await settle();
-    expect(r.textContent).not.toContain("Cannot derive state from the log");
+    expect(r.textContent).not.toContain("Cannot fold the log");
     expect(s!.events).toHaveLength(5);
     return { s, r };
   };
@@ -3431,7 +3431,7 @@ test("a redial the gateway opens on the held log after its cursor keeps what was
   redial.deliver(envelope(6, { tokenMoved: { tokenId: "t1", sceneId: "s1", to: { x: 3, y: 3 } } }));
   await settle();
 
-  expect(r.textContent).not.toContain("Cannot derive state from the log");
+  expect(r.textContent).not.toContain("Cannot fold the log");
   expect(s!.events).toHaveLength(6);
   expect(s!.state.Scenes["s1"]?.Name).toBe("Hall");
   expect(s!.state.Tokens["t1"]).toMatchObject({ X: 3, Y: 3 });
@@ -4496,7 +4496,7 @@ test("the ruleset's properties reach the chip and the cost, and the Story draws 
   s?.close();
 });
 
-// VTT-1055 VTT-1124 VTT-1057
+// VTT-1055 VTT-1218 VTT-1057
 test("a ruleset answer's catalogue and places reach the player panel and the DM console", async () => {
   for (const role of ["player", "dm"]) {
     localStorage.setItem("vtt.token", "tok");

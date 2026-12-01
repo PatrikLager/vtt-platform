@@ -76,7 +76,7 @@ test("a section with nothing to show for the character is left out, and its page
   expect(outline(bare)).toEqual([["Front", []], ["Back", []]]);
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared, one page of Values, Conditions and Abilities", () => {
   for (const sheet of [undefined, []]) {
     const pages = sheetFor(actor(), applied("dazed"), ABILITIES, PROPS, CONDS, sheet, undefined, [NOVEMBER]);
@@ -84,7 +84,7 @@ test("with no sheet declared, one page of Values, Conditions and Abilities", () 
   }
 });
 
-// VTT-1124
+// VTT-1218
 test("the undeclared page leaves out each section with nothing to show", () => {
   const pages = sheetFor(actor({ references: {} }), [], ABILITIES, PROPS, CONDS, undefined, undefined, [NOVEMBER]);
   expect(outline(pages)).toEqual([["", [["Values", "values"]]]]);
@@ -92,7 +92,7 @@ test("the undeclared page leaves out each section with nothing to show", () => {
     .toEqual([["", []]]);
 });
 
-// VTT-1124
+// VTT-1218
 test("the undeclared page's values follow the properties' order, then undeclared keys by key", () => {
   const a = actor({
     attributes: { zeal: 1, wit: 4, grit: 2, aim: 7 },
@@ -104,7 +104,7 @@ test("the undeclared page's values follow the properties' order, then undeclared
   ]);
 });
 
-// VTT-1124 VTT-841
+// VTT-1218 VTT-1217
 test("with no properties, the undeclared page draws each key the actor holds once, its own name included", () => {
   const a = actor({ attributes: {}, resources: { undefined: { current: 1, max: 2 }, vigor: { current: 3, max: 10 } } });
   const values = sheetFor(a, [], ABILITIES, undefined, CONDS, undefined, undefined, [NOVEMBER])[0]!.sections[0]!;
@@ -114,7 +114,7 @@ test("with no properties, the undeclared page draws each key the actor holds onc
   ]);
 });
 
-// VTT-841
+// VTT-1217
 test("a value reads as its property's name and value, titled by its description", () => {
   const front = sheetFor(actor(), [], ABILITIES, PROPS, CONDS, SHEET, undefined, [NOVEMBER])[0]!;
   const life = front.sections[0]!;
@@ -124,7 +124,7 @@ test("a value reads as its property's name and value, titled by its description"
   expect(numbers.kind === "values" && numbers.values[0]).toEqual({ key: "wit", name: "Wit", text: "4", title: "How quick one is." });
 });
 
-// VTT-841
+// VTT-1217
 test("a key the ruleset does not declare as that type is named by its key, with no title", () => {
   const props: Property[] = [{ key: "wit", type: "resource", name: "Wit Pool", description: "Not a number." }];
   for (const p of [props, undefined]) {
@@ -136,7 +136,7 @@ test("a key the ruleset does not declare as that type is named by its key, with 
   }
 });
 
-// VTT-841
+// VTT-1217
 test("a key the character's sheet does not hold draws nothing", () => {
   const front = sheetFor(actor({ resources: { sparks: { current: 1, max: 2 } } }), [], ABILITIES, PROPS, CONDS, SHEET, undefined, [NOVEMBER])[0]!;
   expect(front.sections.map((s) => s.name)).toEqual(["Moves", "Costly"]);
@@ -240,7 +240,7 @@ test("a section of places holding none of the character's references is left out
   }
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared, a section per place holding a reference follows Abilities, in the window's order of places", () => {
   const references = { ...abilityRefs("jab"), "r-a": CARRIED["r-a"]!, "r-b": CARRIED["r-b"]! };
   for (const sheet of [undefined, []]) {
@@ -252,7 +252,7 @@ test("with no sheet declared, a section per place holding a reference follows Ab
   }
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared, a place the window does not hold follows those it holds, by key, named by its key", () => {
   const references = { "r-a": { ...CARRIED["r-a"]!, place: "mike" }, "r-b": { ...CARRIED["r-b"]!, place: "kilo" } };
   const names = (places: PlaceDef[] | undefined) =>
@@ -261,7 +261,7 @@ test("with no sheet declared, a place the window does not hold follows those it 
   for (const places of [undefined, []]) expect(names(places)).toEqual(["Values", "kilo", "mike"]);
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared, a place's section holds its references by reference id, named and titled as declared", () => {
   const pages = sheetFor(actor({ references: CARRIED }), [], [], PROPS, CONDS, undefined, CATALOGUE, PLACES);
   const mike = pages[0]!.sections.find((s) => s.name === "Mike Rack");
@@ -271,7 +271,7 @@ test("with no sheet declared, a place's section holds its references by referenc
   ]);
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared, a character holding no reference is drawn no place's section", () => {
   const pages = sheetFor(actor(), applied("dazed"), ABILITIES, PROPS, CONDS, undefined, CATALOGUE, PLACES);
   expect(outline(pages)).toEqual([["", [["Values", "values"], ["Conditions", "conditions"], ["Abilities", "abilities"]]]]);

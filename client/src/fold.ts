@@ -39,15 +39,8 @@ import {
 } from "./state";
 
 /**
- * fold applies envelopes in order and returns the derived state.
- *
- * ONE PASS, and there is no second one to add back: the log only goes forward
- * (Patrik, 2026-08-30, and the spec 2026-08-30-retraction-leaves-design). This
- * function used to look ahead first, for retraction markers that could cancel
- * an earlier envelope; nothing can now, so every envelope in the stream is
- * live and state is simply those envelopes applied in the order they were
- * written. A fold that has to know the future before it can trust the past is
- * the shape retraction forced, and it left with it.
+ * fold applies envelopes in order and returns the folded state. Keep it one
+ * pass: the log only goes forward, so no later envelope cancels an earlier.
  */
 export function fold(envelopes: Envelope[]): State {
   const st = newState();
@@ -347,26 +340,9 @@ function apply(st: State, env: Envelope): void {
       return;
     }
     case "tokenHidden": {
-      // PROJECTION-ONLY (visibility spec §4.2): a viewer is being told a
-      // token left their view. Deleting an absent token is deliberately NOT
-      // an error — deleting a map key that is already gone is naturally a
-      // no-op, and nothing about tokenHidden's own shape (spec §5: a bare
-      // token_id) requires refusing a second one. Unlike sceneSeen, whose
-      // idempotency spec §5 derives structurally from carrying the whole
-      // current visible set every time, tokenHidden's comes from the
-      // operation itself: the projection may legitimately re-send a hide —
-      // recomputed visibility that already excluded the token, at-least-once
-      // delivery — and this arm mirrors apply.go's TokenHidden case so
-      // whichever language folds a re-sent hide, the outcome agrees.
-      //
-      // Verified, not assumed: a thrown FoldError here would not merely fail
-      // this one event. session.ts's Session.ingest re-folds the ENTIRE
-      // accumulated log on every new event (see its own doc comment on why),
-      // and the log is append-only, so a poisoned entry would recur on
-      // every future fold call — freezing this viewer's derived state for
-      // the rest of the session, not just skipping one redraw. That is the
-      // concrete shape of the "worst failure" spec §8 warns a strict fold
-      // would produce here.
+      // Never refuse a token already gone: the projection may re-send a hide,
+      // and a FoldError recurs on every later fold of this log, freezing the
+      // folded state. Mirror apply.go's TokenHidden case.
       delete st.Tokens[p.value.tokenId];
       return;
     }
@@ -491,7 +467,7 @@ function apply(st: State, env: Envelope): void {
     }
     case "narrationAdded": {
       // Validates but does not mutate: narration lives in the log, and the
-      // derived state has no field for it. A malformed one still fails the
+      // folded state has no field for it. A malformed one still fails the
       // fold, because the server would never have accepted it.
       const v = p.value;
       checkLen("narration text", v.text, 1, 8192);
@@ -533,7 +509,7 @@ function apply(st: State, env: Envelope): void {
     case "abilityUsed":
       checkLen("ability id", p.value.abilityId, 1, 128);
       return;
-    // Recorded on the log, no effect on derived state; an unknown variant is
+    // Recorded on the log, no effect on folded state; an unknown variant is
     // skipped, as the server's own replay skips it.
     case "attackRolled":
     default:

@@ -140,7 +140,7 @@ test("a spectator chooses a shoulder and is shown that log", async ({ page }) =>
   await expect(perch.locator(".perched-on")).toHaveText("Perched on: Human Fighter", { timeout: 10_000 });
   await expect(page.locator(".feed .mechanical")).not.toHaveCount(0, { timeout: 10_000 });
   await expect(page.locator(".ticker")).toHaveCount(0);
-  await expect(page.getByText("Cannot derive state")).toHaveCount(0);
+  await expect(page.getByText("Cannot fold the log")).toHaveCount(0);
   await page.screenshot(shot("04b-spectator-on-a-shoulder"));
 
   // Leaving the shoulder empties the board: no log follows to start it again.

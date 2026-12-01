@@ -252,14 +252,14 @@ test("a log that could not fold is discarded at a switch, and the next log's boa
   deliverAll(sock, leraLog("p-other"));
   sock.deliver(entry("lera", 8, { tokenMoved: { tokenId: "ghost", sceneId: "hall", to: { x: 2, y: 2 } } }));
   await settle();
-  expect(text(r)).toContain("Cannot derive state from the log");
+  expect(text(r)).toContain("Cannot fold the log");
 
   sock.deliver(vc(BRAM));
   deliverAll(sock, bramLog("p-other"));
   await settle();
 
   expect(r.querySelector(".fatal")).toBeNull();
-  expect(text(r)).not.toContain("Cannot derive state from the log");
+  expect(text(r)).not.toContain("Cannot fold the log");
   expect(text(r)).toContain("Rain on the roof.");
   s.close();
 });
@@ -289,7 +289,7 @@ test("an entry of sequence 1 clears the reason a log could not fold", async () =
   deliverAll(sock, leraLog("p"));
   sock.deliver(entry("lera", 8, { tokenMoved: { tokenId: "ghost", sceneId: "hall", to: { x: 2, y: 2 } } }));
   await settle();
-  expect(text(r)).toContain("Cannot derive state from the log");
+  expect(text(r)).toContain("Cannot fold the log");
 
   deliverAll(sock, leraRestarted());
   await settle();

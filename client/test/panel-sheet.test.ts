@@ -140,7 +140,7 @@ test("a selection no character answers to draws no heading, and one no chip name
   expect(Array.from(unchipped.node().querySelectorAll("h2"), (h) => h.textContent)).toEqual(["Bram"]);
 });
 
-// VTT-839 VTT-841
+// VTT-839 VTT-1217
 test("a page draws its sections in order, headed by name, values in the section's order", () => {
   const p = draw({ ui: { page: "Back" } });
   const values = Array.from(p.node().querySelectorAll(".value"), (v) => [v.textContent, v.getAttribute("title")]);
@@ -157,7 +157,7 @@ test("a section with nothing to show for the character draws no heading", () => 
   expect(draw({ st }).h3()).toEqual(["Moves", "Costly"]);
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared the panel draws no tab and one page of Values, Conditions and Abilities", () => {
   for (const sheet of [undefined, []]) {
     const p = draw({ layout: { sheet, conditions: CONDS } });
@@ -168,7 +168,7 @@ test("with no sheet declared the panel draws no tab and one page of Values, Cond
   }
 });
 
-// VTT-841
+// VTT-1217
 test("a value whose key the ruleset does not declare is named by its key, untitled", () => {
   const st = table();
   st.Actors["a1"]!.attributes = { nerve: 5 };
@@ -317,7 +317,7 @@ test("a section of places with none of the character's references draws no headi
   expect(p.node().querySelector(".references")).toBeNull();
 });
 
-// VTT-1124
+// VTT-1218
 test("with no sheet declared the panel draws, after Abilities, a section per place holding a reference, named as the window names it", () => {
   const p = draw({ st: carrying(CARRIED), layout: { conditions: CONDS, catalogue: CATALOGUE, places: PLACES } });
   expect(p.node().querySelector(".tabs")).toBeNull();
