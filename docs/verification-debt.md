@@ -1424,3 +1424,28 @@ assertion beside that test that no such path falls under an `ignorePatterns`
 entry; that is gate work, paused since 2026-08-27. Recorded 2026-11-29 by the
 full Stryker run of
 `docs/superpowers/specs/2026-11-27-a-sheets-actions-come-through-its-references-design.md`.
+
+**No check holds the sheets `scenarios/goblin-fight.json` gives its actors.**
+The scenario has no golden, its dice are not fixed, and its probes do not
+depend on a creature's defenses, so a wrong number on one of its `addActor`
+steps changes nothing any gate compares. Task 10 of
+`docs/superpowers/plans/2026-11-30-a-ruleset-declares-derived-values.md` gave
+its three actors, who wear nothing, the base the adventure's armored statblocks
+have; the reading review found it by computing their Armor Class, and the
+commit corrected it. Recipe: in `scenarios/goblin-fight.json`, lower `base_ac`
+in any `addActor` step; `TestScenarioLibraryRunsSelfContained` and
+`TestEveryScenarioFileIsActuallyRun` stay green. Labels: `test asserts
+nothing`. Closing it needs a probe in the scenario that reads each actor's
+derived values, or a golden with fixed dice.
+
+**The agent's `get_derived_values` is not run against the real route.**
+`internal/mcp` may not import the gateway, so
+`TestGetDerivedValuesReturnsTheRoutesAnswer` and Phase 4a's
+`TestQADTGetDerivedValuesReturnsTheRoutesAnswerUnchanged` serve a stand-in
+`/api/derived`. Recipe: in `handleGetDerivedValues` in
+`internal/mcp/derived_tool.go`, ask `/api/derive`; both tests fail, since their
+stand-in answers one path only, but a change to the ROUTE's path in
+`internal/gateway/server.go` alone leaves every test of the tool green.
+Labels: `test data missing`. Closing it needs a test in `cmd/vtt`, beside
+`TestMCPCommandServesRealStdioTransport`, that calls the tool over a served
+campaign whose ruleset declares a derived property.
