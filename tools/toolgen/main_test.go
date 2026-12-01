@@ -711,6 +711,22 @@ func TestAddActorSaysAnActorUsesOnlyTheAbilitiesItsSheetHoldsByReference(t *test
 	}
 }
 
+// VTT-1205
+func TestAddActorSaysADerivedValueIsComputedAndNeverSetOnASheet(t *testing.T) {
+	actor := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)
+	for _, field := range []string{"attributes", "resources"} {
+		desc, _ := actor["properties"].(map[string]any)[field].(map[string]any)["description"].(string)
+		for _, want := range []string{
+			"A derived property's value is computed and is never set on a sheet",
+			"with a ruleset served, a key it declares as derived refuses the whole command",
+		} {
+			if !strings.Contains(desc, want) {
+				t.Errorf("add_actor's %s description = %q, want it to say %q", field, desc, want)
+			}
+		}
+	}
+}
+
 // VTT-1108
 func TestUseAbilitySaysAUseTheSheetDoesNotHoldByReferenceIsRefusedAndWhatItsReferenceRefuses(t *testing.T) {
 	desc, _ := findTool(t, "use_ability")["description"].(string)

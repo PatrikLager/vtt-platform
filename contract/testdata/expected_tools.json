@@ -48,7 +48,7 @@
               "additionalProperties": {
                 "type": "integer"
               },
-              "description": "The actor's numbers, each under a key the served ruleset declares as a number property (get_ruleset lists them); a sheet holds only the properties this actor has. With a ruleset served, a key it does not declare, or one it declares as a resource, refuses the whole command, and so does a key a catalogue form lists (get_ruleset's forms), whose value is its entries' and never a sheet's. At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
+              "description": "The actor's numbers, each under a key the served ruleset declares as a number property (get_ruleset lists them); a sheet holds only the properties this actor has. With a ruleset served, a key it does not declare, or one it declares as a resource, refuses the whole command, and so does a key a catalogue form lists (get_ruleset's forms), whose value is its entries' and never a sheet's. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
               "type": "object"
             },
             "controllerId": {
@@ -124,7 +124,7 @@
                 ],
                 "type": "object"
               },
-              "description": "The actor's resources, each under a key the served ruleset declares as a resource property (get_ruleset lists them), each giving its current, 0 included, and its max if it has one; a sheet holds only the properties this actor has. A resource whose current is null or left out refuses the whole command, and with a ruleset served so does a key it does not declare, or one it declares as a number; with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it. At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
+              "description": "The actor's resources, each under a key the served ruleset declares as a resource property (get_ruleset lists them), each giving its current, 0 included, and its max if it has one; a sheet holds only the properties this actor has. A resource whose current is null or left out refuses the whole command, and with a ruleset served so does a key it does not declare, or one it declares as a number; with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
               "type": "object"
             }
           },

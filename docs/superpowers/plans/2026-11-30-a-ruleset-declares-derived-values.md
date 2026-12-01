@@ -186,6 +186,10 @@ three files, in two passes.
   position, since a position would make the refusal depend on the file's
   order; and D5 gained the default maximum's exception, which answers a
   question the ticket had left open.
+- D1's answer for an absent value changed in Task 8: where it said one
+  field, `missing`, held the key or the fault, the route answers `why`
+  with either `missing` and `noMaximum` or `fault`, and writes no `total`
+  and no `parts` key, so that an absent value cannot be read as a zero.
 - D10 changed in Task 6, on its review's finding. It first answered a
   derived key where `keyFault`'s type check answers, which put it ahead of
   a form-listed key and among the undeclared ones, against VTT-677,
@@ -356,8 +360,11 @@ Read in `~/dev/RPTool/maptool` on 2026-11-30.
        order. Every role reads them, as it reads every property.
      - `GET /api/derived?actor=<id>` answers, for one actor, every derived
        property the ruleset declares, in declared order: its `key`, and
-       either its `total` and its `parts`, each a `name` and a `value`, or
-       `missing`, the key or fault that makes it absent (D7). It computes
+       either its `total` and its `parts`, each a `name` and a `value`, or,
+       with no `total` and no `parts` key at all, `why`, the reason in
+       words, with `missing`, the key the sheet lacks, and `noMaximum`
+       when the sheet holds that resource with no maximum, or with
+       `fault`, the part that could not be evaluated (D7). It computes
        from `campaign.State()` at each request through `Ruleset.Derived`
        (D8) and keeps nothing.
      - The DM and the agent may ask about any actor. Anyone else may ask

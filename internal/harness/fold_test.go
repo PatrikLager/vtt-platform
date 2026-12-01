@@ -33,17 +33,7 @@ func foldEnv(seq int64, id string, payload any) *vttv1.Envelope {
 	return e
 }
 
-// TestFoldParityAgainstIndependentEngineApplyReplay is the ADR-009
-// after-the-fact parity test: it feeds Fold the same envelope sequence used
-// to independently build an "expected" state by hand-driving engine.Apply
-// directly — the event-core's own documented semantics, not Fold's
-// implementation — and requires Fold's derived state to match it exactly.
-// The sequence is a SessionStarted/SceneCreated/ActorAdded/TokenPlaced/
-// TokenMoved chain, EVERY one of which Fold must apply, in order (single
-// pass, 2026-08-31-retraction-leaves — no code path skips by sequence, and
-// since Task 7 there is no marker payload left to skip on), plus a trailing
-// envelope with a nil Payload standing in for a future/unknown event variant,
-// proving Fold skips ErrUnknownVariant rather than failing the whole fold.
+// Keep want built by engine.Apply, never by Fold (ADR-009).
 func TestFoldParityAgainstIndependentEngineApplyReplay(t *testing.T) {
 	events := []*vttv1.Envelope{
 		foldEnv(1, "ev-session", &vttv1.SessionStarted{Name: "s1"}),

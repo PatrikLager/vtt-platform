@@ -31,7 +31,7 @@ const (
 	maxEventsSinceLimit     = 200
 )
 
-const getStateDescription = `Return the campaign's current derived state, ` +
+const getStateDescription = `Return the campaign's current folded state, ` +
 	`folded from every event this MCP server has received on its own live ` +
 	`connection so far (never a second connection) — plus a top-level ` +
 	`headSequence: the highest event sequence included in the fold. ` +
@@ -120,6 +120,7 @@ var GoRegisteredToolNames = []string{
 	"get_join_link",       // door_tools.go (#45)
 	"get_participants",    // door_tools.go (#45)
 	"get_ruleset",         // ruleset_tool.go (VTT-621)
+	"get_derived_values",  // derived_tool.go (VTT-1193)
 }
 
 // registerReadTools adds get_state and get_events_since to the same tool

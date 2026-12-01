@@ -1,4 +1,4 @@
-// Package engine holds the derived game state and the single fold that
+// Package engine holds the folded game state and the single fold that
 // advances it. Apply is the only state mutator in the codebase (spec §3);
 // the package does no I/O and imports only the contract.
 package engine

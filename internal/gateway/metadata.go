@@ -12,6 +12,7 @@ import (
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/artlib"
+	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/identity"
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
@@ -184,12 +185,18 @@ type sheetSectionJSON struct {
 	Places    []string    `json:"places,omitempty"`
 }
 
-// VTT-619
+// VTT-619 VTT-1190
 type propertyJSON struct {
-	Key         string `json:"key"`
-	Type        string `json:"type"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Key         string     `json:"key"`
+	Type        string     `json:"type"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Parts       []partJSON `json:"parts,omitempty"`
+}
+
+type partJSON struct {
+	Name       string `json:"name"`
+	Expression string `json:"expression"`
 }
 
 func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
@@ -259,9 +266,11 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 			if p.Type == rules.PropertyResource {
 				out.Resources = append(out.Resources, p.Key)
 			}
-			out.Properties = append(out.Properties, propertyJSON{
-				Key: p.Key, Type: p.Type, Name: p.Name, Description: p.Description,
-			})
+			served := propertyJSON{Key: p.Key, Type: p.Type, Name: p.Name, Description: p.Description}
+			for _, part := range p.Parts {
+				served.Parts = append(served.Parts, partJSON{Name: part.Name, Expression: part.ExpressionSrc})
+			}
+			out.Properties = append(out.Properties, served)
 		}
 
 		for _, page := range rs.Sheet {
@@ -333,6 +342,72 @@ func (s *Server) abilitiesReadBy(p *identity.Participant) func(string) bool {
 			return slices.Contains(s.ruleset.AbilitiesOf(a.GetReferences()), id)
 		})
 	}
+}
+
+// Keep Total a pointer: an absent value carries no total (VTT-1191).
+type derivedValueJSON struct {
+	Key       string          `json:"key"`
+	Total     *int            `json:"total,omitempty"`
+	Parts     []partValueJSON `json:"parts,omitempty"`
+	Why       string          `json:"why,omitempty"`
+	Missing   string          `json:"missing,omitempty"`
+	NoMaximum bool            `json:"noMaximum,omitempty"`
+	Fault     string          `json:"fault,omitempty"`
+}
+
+type partValueJSON struct {
+	Name  string `json:"name"`
+	Value int    `json:"value"`
+}
+
+type derivedJSON struct {
+	Actor   string             `json:"actor"`
+	Derived []derivedValueJSON `json:"derived"`
+}
+
+// Keep nothing between requests (VTT-1191), and answer an actor the caller
+// may not read exactly as one the state does not hold (VTT-1192).
+func (s *Server) handleDerived(w http.ResponseWriter, r *http.Request) {
+	who := s.authed(w, r)
+	if who == nil {
+		return
+	}
+	actorID := r.URL.Query().Get("actor")
+	st := s.campaign.State()
+	if !actorReadBy(st, who, actorID) {
+		http.Error(w, "gateway: no such actor", http.StatusNotFound)
+		return
+	}
+	out := derivedJSON{Actor: actorID, Derived: []derivedValueJSON{}}
+	if s.ruleset != nil {
+		for _, v := range s.ruleset.Derived(st, actorID) {
+			out.Derived = append(out.Derived, derivedValueOf(v))
+		}
+	}
+	writeJSON(w, out)
+}
+
+func actorReadBy(st *engine.State, p *identity.Participant, actorID string) bool {
+	if st == nil {
+		return false
+	}
+	a, held := st.Actors[actorID]
+	if !held {
+		return false
+	}
+	return runsTheTable(p.Role) || controls(a, p.ID)
+}
+
+// Never write the Total of an absent v: it is zero, and reads as a total.
+func derivedValueOf(v rules.DerivedValue) derivedValueJSON {
+	if v.Absent() {
+		return derivedValueJSON{Key: v.Key, Why: v.Why(), Missing: v.Missing, NoMaximum: v.NoMaximum, Fault: v.Fault}
+	}
+	out := derivedValueJSON{Key: v.Key, Total: &v.Total}
+	for _, part := range v.Parts {
+		out.Parts = append(out.Parts, partValueJSON{Name: part.Name, Value: part.Value})
+	}
+	return out
 }
 
 func (s *Server) handleRulesetGuide(w http.ResponseWriter, r *http.Request) {

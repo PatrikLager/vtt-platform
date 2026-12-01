@@ -9,7 +9,7 @@ import (
 const rulesetPath = "/api/ruleset"
 
 const getRulesetDescription = "Read the table's ruleset as your role may: its id and name, its " +
-	"conditions, every property it declares (each with its key, its type, number or resource, the " +
+	"conditions, every property it declares (each with its key, its type, number, resource or derived, the " +
 	"name the table calls it and what it means), and its abilities (range, targets, usage, and " +
 	"`description`, the ruleset's own words for what the ability does, absent when it gives none): " +
 	"every ability for the DM and the agent, and for a player only the abilities the sheets of " +
@@ -46,7 +46,11 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"reference held there may be in, one at a time, [] when it names none); " +
 	"`places` is [] when the ruleset declares none. " +
 	"A key a catalogue form lists names a value the form's entries hold, and is refused on a sheet: " +
-	"add_actor refuses an actor holding one under `attributes`. With no ruleset loaded, id and name " +
+	"add_actor refuses an actor holding one under `attributes`. " +
+	"A derived property also answers `parts`, each a `name` and the `expression` it adds, in the " +
+	"ruleset's order. A derived property's value is computed from its parts and is never set on a " +
+	"sheet: add_actor refuses an actor holding one. Read a character's totals with " +
+	"get_derived_values. With no ruleset loaded, id and name " +
 	"are empty and every list is []. Takes no arguments. " +
 	"For how to run this ruleset at the table, read get_ruleset_guide."
 

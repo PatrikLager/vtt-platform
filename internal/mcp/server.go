@@ -205,6 +205,9 @@ func New(cfg Config) (*Server, error) {
 	// get_ruleset (ruleset_tool.go, VTT-621).
 	s.registerRulesetTool()
 
+	// get_derived_values (derived_tool.go, VTT-1193).
+	s.registerDerivedTool()
+
 	return s, nil
 }
 

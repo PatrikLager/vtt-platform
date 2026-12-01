@@ -37,7 +37,7 @@ const dumpCatchUpTimeout = 30 * time.Second
 func newStateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "state",
-		Short: "Inspect a campaign's derived state over the wire",
+		Short: "Inspect a campaign's folded state over the wire",
 	}
 	cmd.AddCommand(newStateDumpCmd())
 	return cmd
@@ -54,7 +54,7 @@ func newStateDumpCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "dump",
-		Short: "Catch up, fold, and print derived state as JSON",
+		Short: "Catch up, fold, and print folded state as JSON",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := harness.Dial(cmd.Context(), serverURL, token, dumpAfter, "")
 			if err != nil {
