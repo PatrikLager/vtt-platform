@@ -10,7 +10,7 @@
         "longsword": { "entry_id": "longsword", "place": "wielded" }
       }
     },
-    { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "ac": 15 } }
+    { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "base_ac": 15 } }
   ],
   "actor_id": "fighter",
   "reference_id": "crossbow",

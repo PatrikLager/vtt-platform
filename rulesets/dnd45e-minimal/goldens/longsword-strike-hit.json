@@ -10,7 +10,7 @@
         "longsword": { "entry_id": "longsword", "place": "wielded" }
       }
     },
-    { "id": "goblin", "x": 1, "y": 0, "attributes": { "ac": 15, "max_hp": 8 }, "resources": { "hp": { "current": 8, "max": 8 } } }
+    { "id": "goblin", "x": 1, "y": 0, "attributes": { "base_ac": 15 }, "resources": { "hp": { "current": 8, "max": 8 } } }
   ],
   "actor_id": "fighter",
   "reference_id": "longsword",

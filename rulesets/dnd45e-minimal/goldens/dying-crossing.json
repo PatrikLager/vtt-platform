@@ -10,7 +10,7 @@
         "longsword": { "entry_id": "longsword", "place": "wielded" }
       }
     },
-    { "id": "goblin-archer", "x": 6, "y": 0, "attributes": { "ac": 14, "max_hp": 6 }, "resources": { "hp": { "current": 3, "max": 6 } } }
+    { "id": "goblin-archer", "x": 6, "y": 0, "attributes": { "base_ac": 14 }, "resources": { "hp": { "current": 3, "max": 6 } } }
   ],
   "conditions": [{ "actor_id": "goblin-archer", "condition_id": "bloodied" }],
   "actor_id": "fighter",

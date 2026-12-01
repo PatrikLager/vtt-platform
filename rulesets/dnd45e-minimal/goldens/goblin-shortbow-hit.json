@@ -10,7 +10,7 @@
         "shortbow": { "entry_id": "shortbow", "place": "wielded" }
       }
     },
-    { "id": "fighter", "x": 6, "y": 0, "attributes": { "ac": 17, "max_hp": 28 }, "resources": { "hp": { "current": 28, "max": 28 } } }
+    { "id": "fighter", "x": 6, "y": 0, "attributes": { "base_ac": 17 }, "resources": { "hp": { "current": 28, "max": 28 } } }
   ],
   "actor_id": "goblin-archer",
   "reference_id": "shortbow",

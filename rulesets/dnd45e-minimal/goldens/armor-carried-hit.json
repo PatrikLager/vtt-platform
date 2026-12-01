@@ -1,0 +1,37 @@
+{
+  "name": "armor-carried-hit",
+  "ability_id": "longsword-strike",
+  "scene": "goblin-fight",
+  "actors": [
+    {
+      "id": "fighter", "x": 0, "y": 0, "attributes": { "str": 4 },
+      "references": {
+        "longsword": { "entry_id": "longsword", "place": "wielded" }
+      }
+    },
+    {
+      "id": "guard", "x": 1, "y": 0, "attributes": { "base_ac": 11 }, "resources": { "hp": { "current": 28, "max": 28 } },
+      "references": {
+        "chainmail": { "entry_id": "chainmail", "place": "carried" }
+      }
+    }
+  ],
+  "actor_id": "fighter",
+  "reference_id": "longsword",
+  "target_ids": ["guard"],
+  "rolls": [{ "results": [9] }, { "results": [5] }],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "fighter",
+      "ability_id": "longsword-strike",
+      "target_ids": ["guard"],
+      "rolls": [
+        { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [9], "total": 16 },
+        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [5], "total": -9 }
+      ],
+      "outcome_summary": "Longsword Strike on guard: hit (16 vs 11)"
+    },
+    { "type": "ResourceChanged", "actor_id": "guard", "resource": "hp", "delta": -9, "new_value": 19, "reason": "ability:longsword-strike:hit" }
+  ]
+}

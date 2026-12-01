@@ -27,7 +27,7 @@ const dazed = JSON.parse(readFileSync(join(shipped, "conditions", "dazed.json"),
   id: string; name: string; description: string;
 };
 
-const attributes = (fort: number) => ({ str: 0, dex: 0, con: 0, max_hp: 20, ac: 10, fort, ref: 10, will: 10 });
+const attributes = (fort: number) => ({ str: 0, dex: 0, con: 0, base_ac: 10, fort, ref: 10, will: 10 });
 
 // VTT-862 VTT-863 VTT-864 VTT-865 VTT-964 VTT-965
 test("a DM's window names a condition a hit applies on its dot, its Story, its Events panel and its removal button", async ({ page }) => {

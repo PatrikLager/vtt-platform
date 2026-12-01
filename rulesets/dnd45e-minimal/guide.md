@@ -28,7 +28,8 @@ property goes in `attributes` and a resource property in `resources`, with
 its current value and maximum. A property a form lists is a weapon's or an
 armor's, held by its catalogue entry: `add_actor` refuses a creature whose
 `attributes` hold one, and an adventure whose statblock holds one does not
-load.
+load. A derived property is computed and goes in neither: Armor Class,
+`ac`, is the one here (see "Armor Class" below).
 
 ### Equipment
 
@@ -43,7 +44,8 @@ longsword's numbers stay the catalogue's, and an attack made with it reads
 them there. Where a reference is decides which attacks a creature can make:
 an attack is made only with a weapon in `wielded`, so a crossbow moved to
 `carried` is not shot until it is drawn into `wielded` again. Move it when
-the fiction does.
+the fiction does. It decides Armor Class too: a suit of armor in `worn`
+adds its armor bonus, and the same suit in `carried` adds nothing.
 
 A place holds as many references as you put there. `wielded` and `carried`
 hold one entry more than once (a goblin with two scimitars wields both, each
@@ -87,20 +89,20 @@ in another place, or one whose entry is of the other form, and a `rally`
 that names a reference at all. A creature wielding two weapons of one form
 makes the attack with whichever one the use names.
 
-### The max_hp duplication rule
+### Armor Class
 
-`max_hp`'s description says why it exists. When you `add_actor`, set
-both:
-
-```
-attributes: { ..., "max_hp": 28 }
-resources:  { "hp": { "current": 28, "max": 28 }, ... }
-```
-
-If you ever change a creature's max hp mid-campaign (level up, a buff),
-update BOTH the `max_hp` number and the `hp` resource's `max` together —
-they are two copies of the same number by construction, not two
-independent facts.
+Armor Class, `ac`, is computed: a creature's `base_ac`, the number its
+statblock sets, plus the `armor_bonus` of each suit of armor its sheet
+holds in `worn`. The fighter's `base_ac` of 11 and its chainmail's bonus
+of 6 make an Armor Class of 17, and with the chainmail moved to `carried`
+it is 11. `ac` is never set on a sheet: `add_actor` with `ac` among its
+`attributes` is refused, and an adventure whose statblock holds it does
+not load. A creature's `base_ac` is set when it is added and no command
+changes it afterwards; in play its Armor Class moves with what it wears,
+which `add_reference`, `change_reference` and `remove_reference` change.
+`get_derived_values` answers a creature's Armor Class with its
+two parts, "Base" and "Armor", and a player's sheet draws the same under
+"Defenses".
 
 ## Conditions
 
@@ -255,8 +257,9 @@ damage dice of the weapon the attack is made with.
 ## A worked example
 
 The fighter (`str: 4`) swings `longsword-strike` with its longsword
-(`"referenceId": "longsword"`, a proficiency bonus of 3) at a goblin
-(`ac: 15`, `max_hp: 8`, `hp: 8/8`). `weapon-attack-roll`'s roll is
+(`"referenceId": "longsword"`, a proficiency bonus of 3) at the goblin
+cutter (`base_ac: 13` and leather armor worn, so an Armor Class of 15;
+`hp: 8/8`). `weapon-attack-roll`'s roll is
 `1d20 + @caster.str + (@item.proficiency)`; suppose it comes up 9 (total 16,
 a hit against 15). The batch: `AbilityUsed` (testimony, carrying both the
 attack roll and `weapon-damage`'s
@@ -327,10 +330,14 @@ written (`298f677`), until 2026-09-02. `kind` became mandatory at `8f130c8`
 on 2026-08-24, so every `add_actor` in this runbook was refused for the nine
 days between those two dates.)
 
-Remember the max_hp duplication rule above — `max_hp` (a number) always
-equals `hp`'s `max` (a resource). `ac`/`fort`/`ref`/`will` are numbers too,
-so they live directly IN the `attributes` map, alongside `str`/`dex`/
-`con`/`max_hp` — there is no separate defenses object.
+Armor Class is computed from `base_ac` and the armor a statblock holds in
+`worn` (see "Armor Class" above), so each statblock below sets `base_ac`
+and none sets `ac`: an `add_actor` that sets it is refused. Read a
+creature's totals with `get_derived_values`.
+`base_ac`/`fort`/`ref`/`will` are numbers, so they live directly IN the
+`attributes` map, alongside `str`/`dex`/`con` — there is no separate
+defenses object. A creature's maximum hit points are its `hp` resource's
+`max` and nothing else.
 
 ### Goblin cutter
 
@@ -339,8 +346,8 @@ so they live directly IN the `attributes` map, alongside `str`/`dex`/
   "actorId": "act-cutter",
   "kind": "ACTOR_KIND_NON_PARTY",
   "name": "Goblin Cutter",
-  "attributes": {"str": 1, "dex": 3, "con": 1, "max_hp": 8,
-                 "ac": 15, "fort": 12, "ref": 14, "will": 11},
+  "attributes": {"str": 1, "dex": 3, "con": 1,
+                 "base_ac": 13, "fort": 12, "ref": 14, "will": 11},
   "resources": {"hp": {"current": 8, "max": 8}},
   "references": {"scimitar": {"entryId": "scimitar", "place": "wielded"},
                  "leather-armor": {"entryId": "leather-armor", "place": "worn"},
@@ -359,8 +366,8 @@ reference in `powers`, whoever calls it.
   "actorId": "act-archer",
   "kind": "ACTOR_KIND_NON_PARTY",
   "name": "Goblin Archer",
-  "attributes": {"str": 0, "dex": 4, "con": 1, "max_hp": 6,
-                 "ac": 14, "fort": 11, "ref": 15, "will": 11},
+  "attributes": {"str": 0, "dex": 4, "con": 1,
+                 "base_ac": 12, "fort": 11, "ref": 15, "will": 11},
   "resources": {"hp": {"current": 6, "max": 6}},
   "references": {"shortbow": {"entryId": "shortbow", "place": "wielded"},
                  "leather-armor": {"entryId": "leather-armor", "place": "worn"},
@@ -382,8 +389,8 @@ shortbow and its scimitar, so it makes `goblin-shortbow` through
   "actorId": "act-fighter",
   "kind": "ACTOR_KIND_PARTY_MEMBER",
   "name": "Human Fighter",
-  "attributes": {"str": 4, "dex": 2, "con": 3, "max_hp": 28,
-                 "ac": 17, "fort": 15, "ref": 13, "will": 12},
+  "attributes": {"str": 4, "dex": 2, "con": 3,
+                 "base_ac": 11, "fort": 15, "ref": 13, "will": 12},
   "resources": {"hp": {"current": 28, "max": 28},
                 "flurry_uses": {"current": 1, "max": 1}},
   "references": {"longsword": {"entryId": "longsword", "place": "wielded"},

@@ -46,7 +46,7 @@ test("a player's click on a square they no longer see sends nothing, and one on 
   const [dm, player] = await Promise.all([dmCtx.newPage(), playerCtx.newPage()]);
   const party = "ACTOR_KIND_PARTY_MEMBER";
   const sheet = {
-    attributes: { str: 0, dex: 0, con: 0, max_hp: 20, ac: 10, fort: 10, ref: 10, will: 10 },
+    attributes: { str: 0, dex: 0, con: 0, base_ac: 10, fort: 10, ref: 10, will: 10 },
     resources: { hp: { current: 20, max: 20 } },
   };
   await openAs(dm, tokens.dm);

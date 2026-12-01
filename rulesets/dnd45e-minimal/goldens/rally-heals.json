@@ -3,7 +3,7 @@
   "ability_id": "rally",
   "scene": "goblin-fight",
   "actors": [
-    { "id": "fighter", "x": 0, "y": 0, "attributes": { "con": 3, "max_hp": 28 }, "resources": { "hp": { "current": 20, "max": 28 } } }
+    { "id": "fighter", "x": 0, "y": 0, "attributes": { "con": 3 }, "resources": { "hp": { "current": 20, "max": 28 } } }
   ],
   "actor_id": "fighter",
   "target_ids": ["fighter"],

@@ -677,6 +677,17 @@ func qasrPlaceAt(v any, i int) map[string]any {
 	return qasrObj(v)["places"].([]any)[i].(map[string]any)
 }
 
+func qasrDropSums(v any) {
+	for _, p := range qasrObj(v)["properties"].([]any) {
+		m := p.(map[string]any)
+		if parts, ok := m["parts"].([]any); ok {
+			m["parts"] = slices.DeleteFunc(parts, func(x any) bool {
+				return strings.HasPrefix(x.(map[string]any)["expression"].(string), "sum(")
+			})
+		}
+	}
+}
+
 func qasrPlacesSection(v any) (page map[string]any, at int) {
 	for _, pg := range qasrObj(v)["sheet"].([]any) {
 		for j, s := range pg.(map[string]any)["sections"].([]any) {
@@ -732,6 +743,7 @@ func TestQASRTheRulesetDeclaresD21sThreePlaces(t *testing.T) {
 				}
 			}
 			single["forms"] = slices.Clone(pair["forms"].([]any))[:1]
+			qasrDropSums(v)
 			return v
 		}, "D14 every form but")
 	})
@@ -1187,6 +1199,7 @@ func TestQASRTheGuideSaysHowToAddChangeAndRemoveAReference(t *testing.T) {
 			p := qasrPlaceAt(v, 1)
 			old := p["key"]
 			p["key"] = "qasr-place"
+			qasrDropSums(v)
 			pg, j := qasrPlacesSection(v)
 			ps := pg["sections"].([]any)[j].(map[string]any)["places"].([]any)
 			for i, k := range ps {

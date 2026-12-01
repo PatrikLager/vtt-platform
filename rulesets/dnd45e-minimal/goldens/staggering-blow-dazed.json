@@ -10,7 +10,7 @@
         "longsword": { "entry_id": "longsword", "place": "wielded" }
       }
     },
-    { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "fort": 12, "max_hp": 8 }, "resources": { "hp": { "current": 8, "max": 8 } } }
+    { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "fort": 12 }, "resources": { "hp": { "current": 8, "max": 8 } } }
   ],
   "actor_id": "fighter",
   "reference_id": "longsword",

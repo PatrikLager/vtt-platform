@@ -353,7 +353,7 @@ func TestQAASTheShippedRulesetsOutcomesSpeakTheirOwnBranchWords(t *testing.T) {
 			dir: "dnd45e-minimal", ability: "crossbow-shot",
 			caster: map[string]int32{"dex": 1},
 			target: qaasFigure{id: "sentry", x: 9,
-				attrs: map[string]int32{"ac": 1000}},
+				attrs: map[string]int32{"base_ac": 1000}},
 			faces: []int{7}, result: "miss", total: 10,
 		},
 	}

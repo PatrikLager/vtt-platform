@@ -10,8 +10,8 @@
         "longsword": { "entry_id": "longsword", "place": "wielded" }
       }
     },
-    { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "ac": 15, "max_hp": 8 }, "resources": { "hp": { "current": 8, "max": 8 } } },
-    { "id": "goblin-archer", "x": 2, "y": 0, "attributes": { "ac": 14, "max_hp": 6 }, "resources": { "hp": { "current": 6, "max": 6 } } }
+    { "id": "goblin-cutter", "x": 1, "y": 0, "attributes": { "base_ac": 15 }, "resources": { "hp": { "current": 8, "max": 8 } } },
+    { "id": "goblin-archer", "x": 2, "y": 0, "attributes": { "base_ac": 14 }, "resources": { "hp": { "current": 6, "max": 6 } } }
   ],
   "actor_id": "fighter",
   "reference_id": "crossbow",

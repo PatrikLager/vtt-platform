@@ -968,7 +968,7 @@ func newSightTable(t *testing.T) *sightTable {
 	creature := func(id string) *vttv1.Envelope_ActorAdded {
 		return &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: id, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
-			Attributes: map[string]int32{"ac": 100},
+			Attributes: map[string]int32{"base_ac": 100},
 		}}}
 	}
 	token := func(id, actor string, x int32) *vttv1.Envelope_TokenPlaced {

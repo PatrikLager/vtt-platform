@@ -3,7 +3,7 @@
   "name": "D&D 4.5e (Minimal)",
   "free_usage_name": "At will",
   "format_version": "3",
-  "version": "2",
+  "version": "3",
   "properties": [
     {
       "key": "str",
@@ -24,16 +24,26 @@
       "description": "Adds to what a rally restores to the creature it is used on."
     },
     {
-      "key": "max_hp",
+      "key": "base_ac",
       "type": "number",
-      "name": "Maximum hit points",
-      "description": "A copy of the hit points' maximum, which no expression can read; bloodied reads this instead. Keep the two equal."
+      "name": "Base Armor Class",
+      "description": "A creature's Armor Class before any armor, the number its statblock sets. Armor Class is computed from it and from the armor the creature wears."
     },
     {
       "key": "ac",
-      "type": "number",
+      "type": "derived",
       "name": "Armor Class",
-      "description": "The defense a weapon attack rolls against, unless the power names another."
+      "description": "The defense a weapon attack rolls against, unless the power names another. It is the sum of the creature's base Armor Class and the armor bonus of each suit of armor it wears; it is computed, never set on a sheet.",
+      "parts": [
+        {
+          "name": "Base",
+          "expression": "@base_ac"
+        },
+        {
+          "name": "Armor",
+          "expression": "sum(worn, armor_bonus)"
+        }
+      ]
     },
     {
       "key": "fort",
@@ -87,7 +97,7 @@
       "key": "armor_bonus",
       "type": "number",
       "name": "Armor bonus",
-      "description": "What a suit of armor adds to its wearer's Armor Class. It is the armor's, not a creature's, and nothing adds it yet: a creature's Armor Class is still the number its statblock sets."
+      "description": "What a suit of armor adds to its wearer's Armor Class. It is the armor's, not a creature's: Armor Class adds the bonus of each suit a creature wears, and of none it only carries."
     },
     {
       "key": "hp",
@@ -96,7 +106,7 @@
       "description": "A creature's hit points; every statblock sets their current value and maximum. At half or below the creature is bloodied, at zero it is dying, and healing clears each again.",
       "thresholds": [
         {
-          "when": "max(0, @max_hp - #hp * 2 + 1)",
+          "when": "max(0, ^hp - #hp * 2 + 1)",
           "apply_condition": "bloodied",
           "remove_when_false": true
         },
@@ -141,7 +151,7 @@
     {
       "key": "armor",
       "name": "Armor",
-      "description": "Something a creature wears for protection, and the bonus it is meant to add to the wearer's Armor Class.",
+      "description": "Something a creature wears for protection, and the bonus it adds to the wearer's Armor Class while worn.",
       "properties": [
         "armor_bonus"
       ]

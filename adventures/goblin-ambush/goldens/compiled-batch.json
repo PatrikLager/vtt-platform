@@ -4123,8 +4123,7 @@
         "str": 0,
         "dex": 4,
         "con": 1,
-        "max_hp": 6,
-        "ac": 14,
+        "base_ac": 12,
         "fort": 11,
         "ref": 15,
         "will": 11
@@ -4169,8 +4168,7 @@
         "str": 1,
         "dex": 3,
         "con": 1,
-        "max_hp": 8,
-        "ac": 15,
+        "base_ac": 13,
         "fort": 12,
         "ref": 14,
         "will": 11
@@ -4207,8 +4205,7 @@
         "str": 4,
         "dex": 2,
         "con": 3,
-        "max_hp": 28,
-        "ac": 17,
+        "base_ac": 11,
         "fort": 15,
         "ref": 13,
         "will": 12
