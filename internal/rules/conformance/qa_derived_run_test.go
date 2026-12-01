@@ -28,7 +28,7 @@ const (
 	qadcGolf  = `{"key": "golf", "type": "number", "name": "G", "description": "g"}`
 	qadcMike  = `{"key": "mike", "type": "resource", "name": "M", ` +
 		`"description": "m", "default_max_expr": "4", "thresholds": []}`
-	qadcPack = `"forms": [{"key": "kilo", "name": "K", "description": "k", ` +
+	qadcStowed = `"forms": [{"key": "kilo", "name": "K", "description": "k", ` +
 		`"properties": ["golf"]}], ` +
 		`"places": [{"key": "pack", "name": "P", "description": "p", ` +
 		`"forms": ["kilo"], "copies": true}],`
@@ -222,13 +222,13 @@ func TestQADCADerivedPropertyDividingByASumOverAnEmptyPlaceFails(t *testing.T) {
 	pass := qadcDerivedRuleset()
 	pass.props = append(pass.props, qadcGolf,
 		qadcDerived("zulu", "Whole", "@alfa", "Share", "9 + sum(pack, golf)"))
-	pass.extra = qadcPack
+	pass.extra = qadcStowed
 	qadcWantPass(t, pass)
 
 	fail := qadcDerivedRuleset()
 	fail.props = append(fail.props, qadcGolf,
 		qadcDerived("zulu", "Whole", "@alfa", "Share", "9 / sum(pack, golf)"))
-	fail.extra = qadcPack
+	fail.extra = qadcStowed
 	qadcWantFail(t, fail, "zulu")
 }
 
