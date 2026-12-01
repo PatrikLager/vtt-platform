@@ -3,9 +3,13 @@ package conformance
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
+
+	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
+	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
 // derivedAs is the item fixture's manifest with uniform derived from parts.
@@ -198,5 +202,17 @@ func TestTheSmokePassEvaluatesABranchsOutcomeThatReadsAMaximum(t *testing.T) {
 				t.Fatalf("smokeTest = %v, want %q", err, want)
 			}
 		})
+	}
+}
+
+// Keep the walk reading a maximum as a use does: none unless above zero.
+func TestEvalContextOfHandsNoMaximumForAResourceHeldWithNone(t *testing.T) {
+	actor := &vttv1.Actor{Resources: map[string]*vttv1.Resource{
+		"tango":  {Current: 3},
+		"sierra": {Current: 3, Max: 5},
+	}}
+	got := evalContextOf(&rules.Ruleset{}, actor).Maxima
+	if want := map[string]int{"sierra": 5}; !maps.Equal(got, want) {
+		t.Errorf("Maxima = %v, want %v", got, want)
 	}
 }
