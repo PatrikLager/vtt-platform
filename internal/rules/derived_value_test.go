@@ -197,7 +197,7 @@ func TestASumCountsEachReferenceOnceAndAnEmptyPlaceIsZero(t *testing.T) {
 	}
 }
 
-// VTT-1181 VTT-1212
+// VTT-1181 VTT-1212 VTT-1214
 func TestAValueItsHolderCannotComputeIsAbsentAndNamesTheMissingKey(t *testing.T) {
 	type numbers = map[string]int32
 	type pools = map[string]*vttv1.Resource
@@ -231,7 +231,11 @@ func TestAValueItsHolderCannotComputeIsAbsentAndNamesTheMissingKey(t *testing.T)
 		{"a division by zero",
 			[]partDoc{part("Papa", "@alfa / #tango")},
 			&vttv1.Actor{Attributes: numbers{"alfa": 2}, Resources: pools{"tango": {Max: 9}}},
-			rules.DerivedValue{Fault: "rules: expr: division by zero"}},
+			rules.DerivedValue{Fault: `part "Papa" of "uniform": rules: expr: division by zero`}},
+		{"a later part's division by zero, after a part it computes",
+			[]partDoc{part("Papa", "@alfa"), part("Lima", "@alfa / #tango"), part("Golf", "@alfa / #tango")},
+			&vttv1.Actor{Attributes: numbers{"alfa": 2}, Resources: pools{"tango": {Max: 9}}},
+			rules.DerivedValue{Fault: `part "Lima" of "uniform": rules: expr: division by zero`}},
 		{"a number it holds as zero is a value",
 			[]partDoc{part("Papa", "@alfa"), part("Lima", "#tango"), part("Golf", "sum(mike, quebec)")},
 			&vttv1.Actor{Attributes: numbers{"alfa": 0}, Resources: pools{"tango": {}}},
@@ -249,7 +253,7 @@ func TestAValueItsHolderCannotComputeIsAbsentAndNamesTheMissingKey(t *testing.T)
 	}
 }
 
-// VTT-1182 VTT-1212
+// VTT-1182 VTT-1212 VTT-1214
 func TestAnAbsentValueCarriesItsMissingKeyThroughWhatReadsIt(t *testing.T) {
 	rs := valueRuleset(t,
 		computed("whiskey", part("Kilo", "@victor + 1")),
@@ -271,7 +275,17 @@ func TestAnAbsentValueCarriesItsMissingKeyThroughWhatReadsIt(t *testing.T) {
 	})
 	t.Run("a part that cannot be evaluated", func(t *testing.T) {
 		holder := &vttv1.Actor{Attributes: numbers{"alfa": 6, "bravo": 2}, Resources: pools{"tango": {}}}
-		wantDerived(t, rs, holder, chain(rules.DerivedValue{Fault: "rules: expr: division by zero"})...)
+		wantDerived(t, rs, holder,
+			chain(rules.DerivedValue{Fault: `part "Kilo" of "uniform": rules: expr: division by zero`})...)
+	})
+	t.Run("a fault names the part and the property it arose in", func(t *testing.T) {
+		rs := valueRuleset(t,
+			computed("whiskey", part("Golf", "@victor + 1")),
+			computed("victor", part("Papa", "@bravo"), part("Lima", "@uniform + 1")),
+			computed("uniform", part("Papa", "@alfa"), part("Kilo", "@alfa / #tango")))
+		holder := &vttv1.Actor{Attributes: numbers{"alfa": 6, "bravo": 2}, Resources: pools{"tango": {}}}
+		wantDerived(t, rs, holder,
+			chain(rules.DerivedValue{Fault: `part "Kilo" of "uniform": rules: expr: division by zero`})...)
 	})
 	t.Run("a maximum its resource does not have", func(t *testing.T) {
 		rs := valueRuleset(t,

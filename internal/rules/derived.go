@@ -21,8 +21,8 @@ type DerivedValue struct {
 	// NoMaximum reports that Missing is a resource the holder holds, with no
 	// maximum; the value is absent for the want of that maximum.
 	NoMaximum bool
-	// Fault is the evaluator's words for a part that cannot be evaluated with
-	// no key missing, which makes the value absent too.
+	// Fault names the part and the property a fault arose in, then the
+	// evaluator's words for it; a value reading that one carries it unchanged.
 	Fault string
 }
 
@@ -116,7 +116,7 @@ func (r *reader) value(p *Property) DerivedValue {
 	for _, part := range p.Parts {
 		n, err := evalTree(part.Expression.root, r.resolve, nil)
 		if err != nil {
-			return absent(p.Key, err)
+			return absent(p.Key, part.Name, err)
 		}
 		v.Total += n
 		v.Parts = append(v.Parts, PartValue{Name: part.Name, Value: n})
@@ -124,13 +124,23 @@ func (r *reader) value(p *Property) DerivedValue {
 	return v
 }
 
-// absent is the value under key that err keeps from being computed.
-func absent(key string, err error) DerivedValue {
+// faultError is a read of a derived value absent for a fault, in its words.
+type faultError struct{ fault string }
+
+func (e *faultError) Error() string { return e.fault }
+
+// absent is the value under key that err, met in part, keeps from being
+// computed. Leave a faultError's words as they are: they name where it arose.
+func absent(key, part string, err error) DerivedValue {
 	var missing *missingError
 	if errors.As(err, &missing) {
 		return DerivedValue{Key: key, Missing: missing.key, NoMaximum: missing.noMaximum}
 	}
-	return DerivedValue{Key: key, Fault: err.Error()}
+	var carried *faultError
+	if errors.As(err, &carried) {
+		return DerivedValue{Key: key, Fault: carried.fault}
+	}
+	return DerivedValue{Key: key, Fault: fmt.Sprintf("part %q of %q: %s", part, key, err)}
 }
 
 // resolve is the refResolver of a single-actor expression. Never hand it a
@@ -179,13 +189,13 @@ func (v DerivedValue) absence() error {
 		return &missingError{key: v.Missing, noMaximum: v.NoMaximum}
 	}
 	if v.Fault != "" {
-		return errors.New(v.Fault)
+		return &faultError{fault: v.Fault}
 	}
 	return nil
 }
 
-// why is what keeps an absent v from being computed, in a refusal's words.
-func (v DerivedValue) why() string {
+// Why is what keeps an absent v from being computed, in a refusal's words.
+func (v DerivedValue) Why() string {
 	if v.NoMaximum {
 		return fmt.Sprintf("the sheet's resource %q has no maximum", v.Missing)
 	}

@@ -186,6 +186,20 @@ three files, in two passes.
   position, since a position would make the refusal depend on the file's
   order; and D5 gained the default maximum's exception, which answers a
   question the ticket had left open.
+- D10 changed in Task 6, on its review's finding. It first answered a
+  derived key where `keyFault`'s type check answers, which put it ahead of
+  a form-listed key and among the undeclared ones, against VTT-677,
+  VTT-1010, VTT-1062, VTT-1063 and VTT-1065. It is now answered last.
+  VTT-1187, which said only that a derived key is answered, is withdrawn
+  for VTT-1215, which states when.
+- D11 gained an order in Task 7, on the same review: the fixture's derived
+  values are checked after every ability has passed, so that the run still
+  names the first ability that fails (VTT-1066). VTT-1189, which promised
+  the derived failure whatever else failed, is withdrawn for VTT-1216.
+- D7 gained a clause after Task 6 and Task 7's QA: a fault names the part
+  and the property it arose in, `part "<part>" of "<key>": <words>`, and
+  what reads the value carries that text unchanged (VTT-1214). Task 5's
+  pinned refusal texts for a fault moved with it.
 - Task 5 refuses a missing maximum in `Resolve` before the evaluator
   runs, naming the actor and saying whether it holds the resource at all,
   where its section said "as an unheld resource is"; the evaluator's own
@@ -511,8 +525,10 @@ Read in `~/dev/RPTool/maptool` on 2026-11-30.
      property reading an absent one is absent with the same key, so the
      name is always something the DM can add to the sheet.
    - A part that cannot be evaluated for another reason, a division by
-     zero, makes its property absent with the evaluator's words in place
-     of a key (G4, OD-8).
+     zero, makes its property absent with, in place of a key, the part and
+     the property the fault arose in and then the evaluator's words:
+     `part "<part>" of "<key>": <words>`. What reads the value carries
+     that text unchanged (G4, OD-8, VTT-1214).
    - A `sum` is never absent: no reference in the place is zero (item 5).
    - In `Resolve`, an absent derived value read by a roll or a vs is
      refused by the existing guard, naming the actor, the derived key, the
@@ -536,20 +552,24 @@ Read in `~/dev/RPTool/maptool` on 2026-11-30.
      for no observation that changes.
    - **Forced by** the 2026-11-28 ruling. The shipped ruleset's own
      `version` does move (D12), because its rules change (principle 28).
-10. **D10. A sheet cannot hold a derived key.** `keyFault` answers a
-    derived key, under either map, where its type check answers today, as `holds
-    derived property "<key>", which is computed and never set on a sheet`,
-    in the shape of `formKeyFault`'s words. The entries, `add_actor`,
-    `adventure.Load` and `sheetsFit`, carry it unchanged. The rows that
-    place a form-listed key's refusal after that of a key declared "as
-    the other type" (VTT-1010, VTT-1062, VTT-1063) stay true: a derived
-    key is answered at that same point, in other words. **Forced by**
-    item 10 and P1's finding that today's words mislead.
+10. **D10. A sheet cannot hold a derived key.** `SheetKeyFault` answers
+    a derived key last: after the first key the ruleset does not declare
+    or declares as the other of number and resource, and after the first
+    key a form lists, each exactly as before, it answers the first derived
+    key of `attributes`, then of `resources`, each in byte order, as
+    `holds derived property "<key>", which is computed and never set on a
+    sheet`, in the shape of `formKeyFault`'s words. The entries,
+    `add_actor`, `adventure.Load` and `sheetsFit`, carry it unchanged. The
+    rows that say which key a misfitting sheet is answered for (VTT-677,
+    VTT-1010, VTT-1062 to VTT-1065) stay true as worded, since a derived
+    key is a new refusal behind every one they state. **Forced by** item
+    10, P1's finding that today's words mislead, and those rows.
 11. **D11. The conformance run.** `buildFixtureState` still gives a
     fixture actor every number a sheet may hold and no derived key;
     `unheldRead` and `evalContextOf` read a derived key through
-    `Ruleset.Derived`; a derived property absent on the fixture fails the
-    run naming the property and what makes it absent. **Forced by** G7.
+    `Ruleset.Derived`; once every ability has passed, a derived
+    property absent on the fixture fails the run naming the property and
+    what makes it absent. **Forced by** G7.
 12. **D12. The shipped ruleset.** See "The shipped ruleset's change".
 13. **D13. The panel's row.** A `values` section naming a derived property
     draws its name, its total and, beneath, each part's name and value in

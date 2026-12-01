@@ -19,10 +19,11 @@ type SheetFault struct {
 	Form string
 }
 
-// SheetKeyFault answers the first key of attributes, then of resources, each
-// in byte order, that rs does not declare as a number or a resource
-// respectively, then the first of attributes, in byte order, that a form
-// lists, or nil (VTT-617, VTT-618, VTT-677, VTT-1010, VTT-1062 to VTT-1065).
+// SheetKeyFault answers, each in byte order, the first key of attributes, then
+// of resources, that rs does not declare or declares as the other of number and
+// resource, then the first of attributes that a form lists, then the first of
+// attributes, then of resources, that rs declares as derived, or nil (VTT-617,
+// VTT-618, VTT-677, VTT-1010, VTT-1062 to VTT-1065, VTT-1215).
 func (rs *Ruleset) SheetKeyFault(attributes, resources []string) *SheetFault {
 	if f := rs.keyFault("attributes", attributes, PropertyNumber); f != nil {
 		return f
@@ -30,7 +31,24 @@ func (rs *Ruleset) SheetKeyFault(attributes, resources []string) *SheetFault {
 	if f := rs.keyFault("resources", resources, PropertyResource); f != nil {
 		return f
 	}
-	return rs.formKeyFault(attributes)
+	if f := rs.formKeyFault(attributes); f != nil {
+		return f
+	}
+	if f := rs.derivedKeyFault("attributes", attributes); f != nil {
+		return f
+	}
+	return rs.derivedKeyFault("resources", resources)
+}
+
+// Pass only keys keyFault passes: each is one rs declares.
+func (rs *Ruleset) derivedKeyFault(field string, keys []string) *SheetFault {
+	for _, key := range slices.Sorted(slices.Values(keys)) {
+		if rs.Property(key).Type == PropertyDerived {
+			return &SheetFault{Field: field, Key: key,
+				Reason: fmt.Sprintf("holds derived property %q, which is computed and never set on a sheet", key)}
+		}
+	}
+	return nil
 }
 
 func (rs *Ruleset) formKeyFault(attributes []string) *SheetFault {
@@ -256,7 +274,7 @@ func (rs *Ruleset) keyFault(field string, keys []string, want string) *SheetFaul
 		if p == nil {
 			return &SheetFault{Field: field, Key: key, Reason: fmt.Sprintf("references undeclared property %q", key)}
 		}
-		if p.Type != want {
+		if p.Type != want && p.Type != PropertyDerived {
 			return &SheetFault{Field: field, Key: key, Reason: fmt.Sprintf("gives %s property %q a %s's value", p.Type, key, want)}
 		}
 	}

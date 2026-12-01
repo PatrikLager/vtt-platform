@@ -76,12 +76,12 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// Run validates the ruleset directory at dir. A nil return means it loads, each
-// ability it declares resolves against a fixture actor built from the ruleset
-// alone and ships at least one golden under goldens/*.json, each reproducing
-// exactly, and a matching compiled golden under goldens/compiled/. An item
-// ability resolves through each catalogue entry of its form, and its branches'
-// outcomes that read the item evaluate through each (VTT-1096, VTT-1156).
+// Run validates the ruleset directory at dir: nil means it loads, each ability
+// resolves against a fixture actor built from the ruleset alone and ships at
+// least one golden under goldens/*.json, each reproducing exactly, and a compiled
+// golden under goldens/compiled/; an item ability resolves, and its outcomes that
+// read the item evaluate, through each entry of its form; and both fixture
+// actors compute every derived property (VTT-1096, VTT-1156, VTT-1216).
 func Run(dir string) error {
 	rs, err := rules.Load(dir)
 	if err != nil {
@@ -153,7 +153,7 @@ func smokeTest(rs *rules.Ruleset) error {
 
 	for _, id := range ids {
 		cp := rs.Compiled[id]
-		if err := unheldRead(cp, st, unheld); err != nil {
+		if err := unheldRead(rs, cp, st, unheld); err != nil {
 			return fmt.Errorf("ability %q failed to resolve against the generated fixture actor: %w", id, err)
 		}
 		// Name no reference for an ability that draws no item: ItemFault refuses one.
@@ -169,12 +169,17 @@ func smokeTest(rs *rules.Ruleset) error {
 				return fmt.Errorf("ability %q failed to resolve against the generated fixture actor through entry %q: %w", id, entry, err)
 			}
 			// Keep the walk after Resolve: a fault Resolve meets is named in its words.
-			if err := unevaluableOutcome(cp, st, rs.Catalogue[entry].Values); err != nil {
+			if err := unevaluableOutcome(rs, cp, st, rs.Catalogue[entry].Values); err != nil {
 				return fmt.Errorf("ability %q fails through entry %q: %w", id, entry, err)
 			}
 		}
 	}
-	return nil
+	// Keep this after every ability: a failing ability is named first (VTT-1066,
+	// VTT-1216).
+	if err := absentDerived(rs, st.Actors[fixtureCasterID], rules.ScopeCaster); err != nil {
+		return err
+	}
+	return absentDerived(rs, st.Actors[fixtureTargetID], rules.ScopeTarget)
 }
 
 func smokeUse(rs *rules.Ruleset, st *engine.State, abilityID, referenceID string) error {
@@ -224,18 +229,37 @@ func branchReads(cp *rules.CompiledPower) []branchRead {
 // Walk only a branch's outcome that reads the item: Resolve has evaluated the
 // roll, the vs and the effects through the same entry, and an outcome reading no
 // item is no entry's fault (VTT-1156).
-func unevaluableOutcome(cp *rules.CompiledPower, st *engine.State, item map[string]int) error {
-	caster, target := evalContextOf(st.Actors[fixtureCasterID]), evalContextOf(st.Actors[fixtureTargetID])
+func unevaluableOutcome(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, item map[string]int) error {
+	caster, target := st.Actors[fixtureCasterID], st.Actors[fixtureTargetID]
 	// Spend the cost as Resolve does before any outcome; Resolve has refused a
 	// caster that cannot pay it.
 	if lu := cp.Usage.Limited; lu != nil {
-		caster.Resources[lu.Resource] -= lu.Cost
+		caster = spending(caster, lu)
 	}
+	casterCtx, targetCtx := evalContextOf(rs, caster), evalContextOf(rs, target)
+	opening := derivedOf(rs, st.Actors[fixtureCasterID])
+	derived := map[rules.Scope]map[string]rules.DerivedValue{
+		rules.ScopeCaster: derivedOf(rs, caster), rules.ScopeTarget: derivedOf(rs, target)}
 	for _, rd := range branchReads(cp) {
 		if !rd.onBranch || !readsItem(rd.expr) {
 			continue
 		}
-		v, err := rules.EvalScoped(rd.expr, caster, target, item, smokeRoller{})
+		// Name an absent value before the evaluator calls its key unknown: no
+		// use has read one on a branch the smoke pass's roll does not take.
+		for _, ref := range rd.expr.ScopedRefs() {
+			v := derived[ref.Scope][ref.Name]
+			if ref.Sigil != '@' || !v.Absent() {
+				continue
+			}
+			role := roleOf(ref.Scope)
+			if before := opening[ref.Name]; ref.Scope == rules.ScopeCaster && before.Absent() {
+				v = before
+			} else if ref.Scope == rules.ScopeCaster {
+				role += fmt.Sprintf(" after the cost of ability %q", cp.ID)
+			}
+			return fmt.Errorf("the %s cannot be evaluated: %w", rd.where, absentError(v, role))
+		}
+		v, err := rules.EvalScoped(rd.expr, casterCtx, targetCtx, item, smokeRoller{})
 		if err != nil {
 			return fmt.Errorf("the %s cannot be evaluated: %w", rd.where, err)
 		}
@@ -256,21 +280,85 @@ func readsItem(e *rules.Expr) bool {
 	return false
 }
 
-// Answer the actor's opening values: Resolve reads its resources after the cost
-// and after each earlier outcome.
-func evalContextOf(a *vttv1.Actor) rules.EvalContext {
-	attrs := make(map[string]int, len(a.GetAttributes()))
-	for k, v := range a.GetAttributes() {
-		attrs[k] = int(v)
-	}
-	resources := make(map[string]int, len(a.GetResources()))
+// spending is a with lu's cost off the resource it spends, a left as it was.
+func spending(a *vttv1.Actor, lu *rules.LimitedUsage) *vttv1.Actor {
+	resources := make(map[string]*vttv1.Resource, len(a.GetResources()))
 	for k, r := range a.GetResources() {
-		resources[k] = int(r.GetCurrent())
+		resources[k] = r
 	}
-	return rules.EvalContext{Attrs: attrs, Resources: resources}
+	if r, held := resources[lu.Resource]; held {
+		// Keep both bounds, for the linter's int32 conversion. Neither is reached:
+		// Resolve refuses a caster that cannot pay, rules.Load a negative cost.
+		left := min(max(int(r.GetCurrent())-lu.Cost, 0), math.MaxInt32)
+		resources[lu.Resource] = &vttv1.Resource{Current: int32(left), Max: r.GetMax()}
+	}
+	return &vttv1.Actor{ActorId: a.GetActorId(), Name: a.GetName(), Attributes: a.GetAttributes(),
+		Resources: resources, References: a.GetReferences()}
 }
 
-func unheldRead(cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
+func roleOf(scope rules.Scope) string {
+	if scope == rules.ScopeTarget {
+		return "target"
+	}
+	return "caster"
+}
+
+// derivedIn is a's derived values as Ruleset.Derived computes them, in
+// declared order.
+func derivedIn(rs *rules.Ruleset, a *vttv1.Actor) []rules.DerivedValue {
+	st := engine.NewState()
+	st.Actors[a.GetActorId()] = a
+	return rs.Derived(st, a.GetActorId())
+}
+
+func derivedOf(rs *rules.Ruleset, a *vttv1.Actor) map[string]rules.DerivedValue {
+	out := map[string]rules.DerivedValue{}
+	for _, v := range derivedIn(rs, a) {
+		out[v.Key] = v
+	}
+	return out
+}
+
+// absentDerived names the first derived property of rs, in declared order,
+// that a, the fixture's actor under scope, cannot compute, and why (VTT-1216).
+func absentDerived(rs *rules.Ruleset, a *vttv1.Actor, scope rules.Scope) error {
+	for _, v := range derivedIn(rs, a) {
+		if v.Absent() {
+			return absentError(v, roleOf(scope))
+		}
+	}
+	return nil
+}
+
+func absentError(v rules.DerivedValue, role string) error {
+	return fmt.Errorf("derived property %q has no value on the generated fixture %s: %s", v.Key, role, v.Why())
+}
+
+// Answer a's values as given: Resolve reads its resources after the cost and
+// after each earlier outcome. Keep Resolve's reading of a maximum and of a
+// derived value (readingOf in resolve.go): no maximum unless above zero, and
+// a derived value read as a number, an absent one as none. Pass only an
+// actor holding no derived key, as buildFixtureState's do.
+func evalContextOf(rs *rules.Ruleset, a *vttv1.Actor) rules.EvalContext {
+	ctx := rules.EvalContext{Attrs: map[string]int{}, Resources: map[string]int{}, Maxima: map[string]int{}}
+	for k, v := range a.GetAttributes() {
+		ctx.Attrs[k] = int(v)
+	}
+	for k, r := range a.GetResources() {
+		ctx.Resources[k] = int(r.GetCurrent())
+		if r.GetMax() > 0 {
+			ctx.Maxima[k] = int(r.GetMax())
+		}
+	}
+	for key, v := range derivedOf(rs, a) {
+		if !v.Absent() {
+			ctx.Attrs[key] = v.Total
+		}
+	}
+	return ctx
+}
+
+func unheldRead(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
 	for _, rd := range branchReads(cp) {
 		for _, ref := range rd.expr.ScopedRefs() {
 			// Skip an item's key: VTT-1088 holds every entry to the keys an ability reads.
@@ -282,6 +370,11 @@ func unheldRead(cp *rules.CompiledPower, st *engine.State, unheld map[string]*ru
 				role, holder = "target", st.Actors[fixtureTargetID]
 			}
 			if _, held := holder.GetAttributes()[ref.Name]; held {
+				continue
+			}
+			// Skip a derived key: no fixture sheet holds one, and Resolve or
+			// smokeTest's last check refuses one the fixture cannot compute.
+			if _, derived := derivedOf(rs, holder)[ref.Name]; derived {
 				continue
 			}
 			return fmt.Errorf("the %s reads attribute %q from the %s, which form %q lists: no sheet holds it",

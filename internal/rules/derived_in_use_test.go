@@ -498,7 +498,7 @@ func TestAUseReadingAnAbsentDerivedValueIsRefusedNamingWhatIsMissing(t *testing.
 	const (
 		noBravo  = `the sheet holds no "bravo"`
 		noMax    = `the sheet's resource "victor" has no maximum`
-		byZero   = `rules: expr: division by zero`
+		byZero   = `part "part a" of "tango": rules: expr: division by zero`
 		golfRoll = `rules: resolve: ability "golf" resolution roll: `
 		golfVs   = `rules: resolve: ability "golf" resolution vs: `
 		change   = `rules: resolve: ability "golf" resource_change on "victor": `

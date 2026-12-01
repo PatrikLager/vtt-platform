@@ -324,7 +324,7 @@ func (r reading) absent(key string) error {
 	if !d.Absent() {
 		return nil
 	}
-	return fmt.Errorf("actor %q has no value for derived property %q: %s", r.actor, key, d.why())
+	return fmt.Errorf("actor %q has no value for derived property %q: %s", r.actor, key, d.Why())
 }
 
 // noMaximum refuses a read of the maximum under key when r's actor has none,
