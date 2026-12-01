@@ -205,7 +205,6 @@ func TestTheSmokePassEvaluatesABranchsOutcomeThatReadsAMaximum(t *testing.T) {
 	}
 }
 
-// Keep the walk reading a maximum as a use does: none unless above zero.
 func TestEvalContextOfHandsNoMaximumForAResourceHeldWithNone(t *testing.T) {
 	actor := &vttv1.Actor{Resources: map[string]*vttv1.Resource{
 		"tango":  {Current: 3},
