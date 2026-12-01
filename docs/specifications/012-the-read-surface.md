@@ -4,6 +4,7 @@
 
 Accepted. Implemented by `internal/gateway/metadata.go` (`authed`,
 `writeJSON`, `handleMe`, `handleRuleset`, `abilitiesReadBy`,
+`handleDerived`, `actorReadBy`, `derivedValueOf`,
 `handleRulesetGuide`, `handleAdventures`, `handleAdventureGuide`,
 `handleMaps`, `handleArtFile`, `adventureGuideRoles`, `rulesetGuideRoles`,
 `artContentTypes`, `DefaultCellPx`, `WithAdventureGuides`),
@@ -13,10 +14,13 @@ Accepted. Implemented by `internal/gateway/metadata.go` (`authed`,
 `adventureGuides` fields of `Server`, `WithRuleset`, `WithAdventures`;
 `Handler` registers the routes, SPEC-011), with
 `rules.Ruleset.AbilitiesOf` for the abilities a sheet holds by reference and
-`rules.Ruleset.UseFault` for a use the actor's sheet refuses (SPEC-028), fed
+`rules.Ruleset.UseFault` for a use the actor's sheet refuses (SPEC-028), and
+`rules.Ruleset.Derived` for an actor's derived values (SPEC-029), fed
 by `cmd/vtt/serve_compose.go`'s `composeServer`, and read for the agent by
 `internal/mcp/ruleset_tool.go` (`registerRulesetTool`, `handleGetRuleset`,
-`getRulesetDescription`) through `readMetadata` in
+`getRulesetDescription`) and `internal/mcp/derived_tool.go`
+(`registerDerivedTool`, `handleGetDerivedValues`,
+`getDerivedValuesDescription`) through `readMetadata` in
 `internal/mcp/door_tools.go`; pinned by
 `internal/gateway/metadata_test.go`, `qa_me_503_test.go`,
 `adventure_test.go`, `ruleset_test.go`, `ruleset_properties_test.go`,
@@ -30,8 +34,13 @@ by `cmd/vtt/serve_compose.go`'s `composeServer`, and read for the agent by
 `ability_description_route_test.go`,
 `qa_ability_description_route_test.go`, `catalogue_route_test.go`,
 `qa_catalogue_route_test.go`, `places_route_test.go`,
-`qa_places_route_test.go`,
+`qa_places_route_test.go`, `derived_route_test.go`,
+`derived_route_internal_test.go`, `qa_derived_route_test.go`,
 `internal/mcp/ruleset_tool_test.go`,
+`internal/mcp/derived_tool_test.go`,
+`internal/mcp/qa_derived_tool_test.go`,
+`tools/toolgen/main_test.go`'s
+`TestAddActorSaysADerivedValueIsComputedAndNeverSetOnASheet`,
 `internal/mcp/qa_ruleset_tool_description_test.go`,
 `internal/mcp/qa_ruleset_catalogue_test.go`,
 `internal/mcp/qa_places_description_test.go`,
@@ -47,10 +56,10 @@ Principles 6, 7, 15 and 35 of `docs/blueprint.md`:
 
 - **6.** What a seat may read over HTTP is decided on the server, on every
   request, and never by a client hiding what it was sent.
-- **7.** Which abilities a participant reads is decided against their role
-  and the fold as they stand at each request, so a grant, a revocation, and
-  an ability's reference added to or removed from a sheet reach their next
-  read.
+- **7.** Which abilities a participant reads, and which actors' derived
+  values, is decided against their role and the fold as they stand at each
+  request, so a grant, a revocation, and an ability's reference added to or
+  removed from a sheet reach their next read.
 - **15.** A piece of art is opened from the art directory on every request,
   and nothing is cached.
 - **35.** A ruleset is served as data to whoever may see each part of it: a
@@ -60,9 +69,12 @@ Principles 6, 7, 15 and 35 of `docs/blueprint.md`:
   property it declares with its display name and explanation, the layout of
   its sheet, its name for an ability that spends no resource, its forms and
   its catalogue, each entry with its explanation and its values, and the
-  places on its sheet, each with its explanation, to every role; its guide to
-  the DM and the agent. How an ability resolves, and what a resource carries
-  beyond its words, is not served.
+  places on its sheet, each with its explanation, to every role, a derived
+  property with its parts as the ruleset writes them; its guide to
+  the DM and the agent; and an actor's derived values, each with its parts'
+  values, to the DM, the agent and whoever controls the actor. How an
+  ability resolves, and what a resource carries beyond its words, is not
+  served.
 
 ## How it works
 
@@ -86,6 +98,7 @@ answered alike, is SPEC-009's.
 patterns SPEC-011 lists beside `/healthz`, `/ws`, `POST /join` and the
 static route. This record's are `/api/me` (`handleMe`), `/api/ruleset`
 (`handleRuleset`), `/api/ruleset/guide` (`handleRulesetGuide`),
+`/api/derived` (`handleDerived`),
 `/api/adventures` (`handleAdventures`), `/api/adventures/{id}/guide`
 (`handleAdventureGuide`), `/api/maps` (`handleMaps`) and `/api/art/{file}`
 (`handleArtFile`). `/api/join-link` and `/api/participants`, the DM's console
@@ -100,7 +113,8 @@ and the agent's material and can name in prose the abilities `/api/ruleset`
 withholds from a player. `adventureGuideRoles` and `rulesetGuideRoles` are
 kept apart, so widening one does not widen the other. `handleRuleset`
 answers every participant `authed` returns, and decides by the role which
-abilities it writes (below).
+abilities it writes (below). `handleDerived` answers a participant only
+about an actor they may read (below).
 `handleAdventures`, `handleMaps` and `handleArtFile` answer any participant
 `authed` returns alike, whatever the role (VTT-709), and so does `handleMe`,
 of the caller itself. The HTTP role maps are not cells of `commandRoles` in
@@ -146,7 +160,10 @@ a reach taken from it is read, is SPEC-028's), `conditions`
 as `conditionJSON` (`id`, `name`, `description`), `resources` as the keys of
 the ruleset's resource properties (VTT-631), and `properties` as
 `propertyJSON`, each property's `key`, `type`, `name` and `description`
-(VTT-619, SPEC-024), and `sheet` as `sheetPageJSON`, the ruleset's declared
+(VTT-619, SPEC-024), and, for a derived property, `parts`, each part's
+`name` and its `expression` as the ruleset writes it, in the order it
+writes them, a property that is not derived answering no `parts`
+(VTT-1190, SPEC-029), and `sheet` as `sheetPageJSON`, the ruleset's declared
 pages in their order, each with its `name` and its `sections` in order, each
 section `sheetSectionJSON` with its `name`, its `kind` and the one list its
 kind names: `values`, the property keys, in order, for `kind` `values`; none
@@ -206,6 +223,40 @@ randomises map iteration; `resources` and `properties` are built from
 keep the ruleset's declared order. `handleRulesetGuide` writes
 `{"guide": ...}` with the ruleset's `Guide` markdown, to the DM and the agent.
 
+**What `/api/derived` answers.** `GET /api/derived?actor=<id>` answers one
+actor's derived values. After `authed`, `handleDerived` takes
+`campaign.State()` and asks `actorReadBy`, which answers true when the
+state holds the actor and the caller is the DM or the agent
+(`runsTheTable`) or one of the actor's controllers (`controls`), whatever
+the actor's kind. For anything else it answers status 404 with the one
+body `gateway: no such actor`: an actor the state does not hold, an actor
+the caller may not read, a request with no `actor` parameter or an empty
+one (`TestTheDerivedRouteAnswersNoActorNamedAsAnUnknownOne`), and any
+actor while the state is nil, as it is for a poisoned campaign
+(`TestNoActorIsReadOfACampaignWithNoState`). An actor the caller may not
+read is so answered exactly as one that does not exist (VTT-1192), so a
+spectator, who controls none, is answered 404 for every actor. It decides
+on every request, so a grant and a revocation reach the caller's next read
+(`TestQADR8AControlRevokedEndsThePlayersRead`). For an actor the caller
+may read it writes `derivedJSON`, with status 200: `actor`, the id asked
+for, and `derived`, a list that is `[]`, never null, when no ruleset is
+loaded or the loaded one declares no derived property, and otherwise one
+`derivedValueJSON` for each derived property, in declared order, as
+`rules.Ruleset.Derived` computes it for that state (SPEC-029). It keeps
+nothing between requests, so a reference added to or removed from a place
+a part sums over shows in the next read
+(`TestTheDerivedRouteFollowsAReferenceAddedAndRemoved`). A value that
+computes is written with its `key`, its `total`, 0 included, and its
+`parts`, each a `name` and a `value`, in the parts' order (VTT-1191). An
+absent value is written with its `key`, `why`, which is
+`DerivedValue.Why`'s words, and either `missing`, the key the actor's
+sheet lacks, with `noMaximum` true when the sheet holds that resource
+with no maximum and absent otherwise, or `fault`; it has no `total` key
+and no `parts` key (`TestQADR8AnAbsentValueCarriesNoTotalAndNoPartsKey`).
+For a fault, `why` and `fault` are one text, `DerivedValue.Fault`'s words
+unchanged (SPEC-029); the route adds nothing to them and names no value of
+the sheet.
+
 **The agent's reader.** The MCP tool `get_ruleset`, which
 `registerRulesetTool` adds and `GoRegisteredToolNames` lists, takes no
 arguments: `handleGetRuleset` runs `readMetadata` on `/api/ruleset` with the
@@ -243,12 +294,41 @@ and
 that a section of the kind `places` shows the references in the places it
 lists, each by its key (VTT-1054); and that a key a catalogue form lists
 names a value of the form's entries and is refused on a sheet, `add_actor`
-refusing an actor that holds one under `attributes` (VTT-1014, SPEC-025).
+refusing an actor that holds one under `attributes` (VTT-1014, SPEC-025);
+that a property's type is number, resource or derived; and that a derived
+property also answers `parts`, each a `name` and the `expression` it
+adds, in the ruleset's order; that its value is computed from its parts
+and is never set on a sheet (VTT-1206); that `add_actor` refuses an actor
+holding one; and that `get_derived_values` reads a character's totals.
 `get_ruleset_guide`'s description points to `get_ruleset` for what a
 property means. `get_ruleset_guide` (`handleGetRulesetGuide`) reads no
 route: it answers with the guide `vtt mcp --ruleset` loaded from its own
 directory, whatever its token's role, so `rulesetGuideRoles` does not reach
 it.
+
+The MCP tool `get_derived_values`, which `registerDerivedTool` adds and
+`GoRegisteredToolNames` lists, takes `actorId`, which its schema requires.
+`handleGetDerivedValues` decodes its arguments strictly and answers one it
+does not know as an error result opening `mcp: get_derived_values: invalid
+arguments: `; otherwise it runs `readMetadata` on `/api/derived` with the
+id, escaped, as `actor`, and the MCP server's own token, so a 200 whose
+body is JSON is returned verbatim as the tool's text content (VTT-1193), and
+an actor the
+token's participant may not read, or that does not exist, is an error
+naming the route, never content. It computes nothing: `internal/mcp` does
+not import `internal/rules` (`.go-arch-lint.yml`).
+`getDerivedValuesDescription` says what the tool returns for a value that
+computes and for one that does not; that a value with no `total` is
+absent, never zero; that a derived value is computed from the sheet at
+each read and is never set on a sheet; that the DM and the agent read any
+actor and anyone else only an actor they control, an actor the caller may
+not read being answered as one that does not exist, as an error; and that
+`derived` is `[]` when the ruleset declares no derived property or none
+is loaded. The `add_actor` tool's schema, which `tools/toolgen` generates
+(SPEC-007), says under `attributes` and under `resources` that a derived
+property's value is computed and is never set on a sheet (VTT-1205), and
+that with a ruleset served a key it declares as derived refuses the whole
+command; the refusal is SPEC-025's.
 
 **Adventures, and the guide.** `handleAdventures` writes
 `{"adventures": [...]}` with an `adventureJSON` (`id`, `name`) per adventure
@@ -414,9 +494,16 @@ A client author is bound by these:
   reload.
 - A refused `use_ability` or `load_adventure` leaves the connection usable,
   and a bundle's warnings arrive on the issuer's result.
+- A reader of `/api/derived` tells an absent value by its having no
+  `total`, never by a zero, and a 404 there says the caller is answered
+  nothing of that actor, and not whether the actor exists.
+- `/api/derived` reads no actor's kind: a participant who is not the DM or
+  the agent is answered about exactly the actors they control, and which
+  actors a player may come to control is SPEC-013's.
 - Nothing this surface answers is filtered per seat beyond the guides' role
-  gates and `/api/ruleset`'s abilities; what a connection is sent of the
-  campaign is SPEC-015's, not this record's.
+  gates, `/api/ruleset`'s abilities and the actors `/api/derived` answers
+  about; what a connection is sent of the campaign is SPEC-015's, not this
+  record's.
 
 ## Requirements
 
@@ -428,4 +515,4 @@ VTT-633, VTT-682, VTT-692, VTT-693, VTT-702, VTT-709, VTT-710, VTT-711,
 VTT-831, VTT-832, VTT-833, VTT-851, VTT-852, VTT-853, VTT-859, VTT-860,
 VTT-889, VTT-975, VTT-976, VTT-1004, VTT-1005, VTT-1006, VTT-1052,
 VTT-1053, VTT-1054, VTT-1098, VTT-1099, VTT-1100, VTT-1101, VTT-1105,
-VTT-1109.
+VTT-1109, VTT-1190, VTT-1191, VTT-1192, VTT-1193, VTT-1205, VTT-1206.

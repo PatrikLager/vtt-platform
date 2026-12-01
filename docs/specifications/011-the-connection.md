@@ -44,8 +44,8 @@ checked.
 
 **The routes.** `Handler` registers `/healthz`, which answers 200 and nothing
 else, `/ws`, `POST /join`, and the read surface `GET /api/me`,
-`GET /api/ruleset`, `GET /api/ruleset/guide`, `GET /api/join-link`,
-`GET /api/participants`, `GET /api/adventures`,
+`GET /api/ruleset`, `GET /api/ruleset/guide`, `GET /api/derived`,
+`GET /api/join-link`, `GET /api/participants`, `GET /api/adventures`,
 `GET /api/adventures/{id}/guide`, `GET /api/maps` and `GET /api/art/{file}`.
 The patterns are method-qualified, so a POST to a read route is 405. A
 server given a bundle by `WithStatic` also registers `/`, last, and the mux's

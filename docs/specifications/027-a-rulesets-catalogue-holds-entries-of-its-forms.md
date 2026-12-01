@@ -171,7 +171,9 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 - An ability that names an item reads the values of the entry its use's
   reference names, after what the entry extends (SPEC-028), so an entry's
   values decide the outcomes of the uses made through it, and an ability
-  that names no item reads no entry. `rulesets/dnd45e-minimal`'s attacks
+  that names no item reads an entry only through a derived value, a part
+  of which sums a value over the entries a sheet's references name in a
+  place (SPEC-029). `rulesets/dnd45e-minimal`'s attacks
   read their attack bonus, their damage dice and their reach from the
   weapon they are made with, so those numbers stand in its entries alone
   (VTT-1143): `git grep -n -E '"prof": [0-9]|1d[0-9]+ *\+' --
@@ -180,8 +182,9 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
   rulesets/dnd45e-minimal/abilities` only Rally's reach, Rally naming no
   item. Outside `internal/rules/load.go`, `handleRuleset` reads
   `Ruleset.Forms` and `Ruleset.Catalogue`, `formKeyFault` and `itemScopeOf`
-  `Ruleset.Forms`, and `ReferenceFault`, `ItemFault`, `Resolve` and the
-  conformance suite's smoke pass `Ruleset.Catalogue` (`git grep -n -E
+  `Ruleset.Forms`, and `ReferenceFault`, `ItemFault`, `Resolve`,
+  `reader.sum`, for a derived value's sum, and the conformance suite's
+  smoke pass `Ruleset.Catalogue` (`git grep -n -E
   '\.(Catalogue|Forms)([^A-Za-z]|$)' -- '*.go' ':!*_test.go'`, which also
   prints `ReferenceFault`'s, `itemScopeOf`'s and `handleRuleset`'s reads
   of a place's `Forms`).
@@ -190,7 +193,9 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
   it extends; an entry corrected to drop one refuses the ruleset at its
   next load (SPEC-028).
 - A property a form lists is a key no sheet holds: a sheet holding one
-  under `attributes` is refused where it enters (SPEC-025).
+  under `attributes` is refused where it enters (SPEC-025). A derived
+  property's part does not read it with `@`, and reads it as a sum over a
+  place that holds its form (SPEC-024, SPEC-029).
 - The format gives a form no visibility, so every participant is served
   every form and every entry (SPEC-012); ADR-012 gives a visibility per
   property or per form.

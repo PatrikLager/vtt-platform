@@ -837,7 +837,7 @@ func qaduAbsentState(reader string, lack func(*qaduSheet)) *engine.State {
 		qaduActor("papa", sheets["papa"]), qaduActor("romeo", sheets["romeo"]))
 }
 
-// VTT-1186
+// VTT-1220
 func TestQADUAUseReadingAnAbsentDerivedValueIsRefusedWhole(t *testing.T) {
 	for _, pos := range qaduPositions() {
 		for _, kind := range qaduKinds() {
@@ -868,7 +868,7 @@ func TestQADUAUseReadingAnAbsentDerivedValueIsRefusedWhole(t *testing.T) {
 	}
 }
 
-// VTT-1186
+// VTT-1220
 func TestQADUADerivedValueTheCostMakesAbsentRefusesTheUse(t *testing.T) {
 	cases := []struct {
 		name, roll, vs string

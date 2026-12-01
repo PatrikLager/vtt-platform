@@ -237,8 +237,9 @@ property tests.
 
 A string a map, an adventure or a ruleset file carries and its loader does not
 bound is under the same decision: a ruleset's display names, descriptions, an
-ability's, a form's, a place's and a catalogue entry's among them,
-expressions, atom ids, param names and graph keys, its manifest's
+ability's, a form's, a place's and a catalogue entry's among them, the names
+of a derived property's parts, expressions, a part's among them, atom ids,
+param names and graph keys, its manifest's
 `free_usage_name`, its sheet's page and section names, and its guide; a map's
 or an adventure's `overrides` values and objects' `kind` and `art`; a map's or
 an adventure's placement `name`, `notes`, `gm_name` and `gm_notes`; and a
@@ -249,11 +250,18 @@ them: each reaches the log as a field of `RulesetNamed` in the first table
 is longer than `maxIDBytes` or whose name is longer than `maxNameBytes`
 (SPEC-024). Through `/api/ruleset` (SPEC-012), a ruleset's manifest
 `free_usage_name`, its conditions', properties', forms', places' and catalogue
-entries' display names and descriptions and its sheet's page and section names
+entries' display names and descriptions, its sheet's page and section names
+and each derived property's parts' names and expressions
 reach every participant, and an ability's display name and description reach
 the DM, the agent and a player who controls an actor whose sheet holds it by
 reference; its
-guide reaches the DM and the agent through `/api/ruleset/guide`. A refusal
+guide reaches the DM and the agent through `/api/ruleset/guide`. Through
+`/api/derived` (SPEC-012), a part's name reaches the DM, the agent and
+whoever controls the actor asked about, beside the part's value or in the
+words of a fault (SPEC-029). `checkManifestBounds` reads no part, and
+`loadParts` bounds neither a part's name nor its expression; `Parse` holds
+an expression's nesting to `maxExprDepth` and not its length (SPEC-024).
+A refusal
 that quotes such a value, or an id a command gave that names nothing, goes to
 the issuer of the command that met it (SPEC-013), or, when a file is refused
 at boot, to whoever starts the server.

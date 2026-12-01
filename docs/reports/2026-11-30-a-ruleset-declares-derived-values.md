@@ -777,3 +777,29 @@ review; the ledger, `tools/comment-ceilings.txt`, was written once, in
 first walk for rings, the first order of `SheetKeyFault`'s answers and the
 key string in the panel's read, is under "Decisions that changed after
 sign-off".
+
+## Corrected after the specifications were written
+
+The reading review of the specifications found one more row of this ticket
+false as worded, and this report names that row above as live.
+
+- **VTT-1186 is withdrawn for VTT-1220.** VTT-1186 said a refused use names
+  "the missing key". A derived value absent because a part cannot be
+  evaluated has no missing key, and the row's own test,
+  `TestAUseReadingAnAbsentDerivedValueIsRefusedNamingWhatIsMissing`, holds
+  such cases; the row also named the actor for a roll or a vs only, where
+  the code names it wherever the read is. VTT-1220 says what `reading.absent`
+  does: the actor, the derived property and why it has no value. Wherever
+  this report cites VTT-1186, VTT-1220 is the row that now carries the rule.
+- **Three files changed after the gate's green run on `75bee5c`**, in
+  comments alone: the `VTT-` citations in comments of `internal/rules/resolve.go`,
+  `internal/rules/derived_in_use_test.go` and
+  `internal/rules/qa_derived_in_use_test.go` name VTT-1220. `task check` was
+  not run again for them; the pre-commit hook runs on the commit that
+  carries them, and pre-push on its push.
+- **The specifications follow this report** and are in the commit after it:
+  SPEC-029 is new, and SPEC-011, SPEC-012, SPEC-013, SPEC-018, SPEC-022,
+  SPEC-024, SPEC-025, SPEC-027 and SPEC-028 changed. Writing them found
+  sentences in SPEC-013, SPEC-027 and SPEC-028 that this work had made
+  false, and SPEC-018's list of what reaches every participant lacking a
+  part's name and expression; the lists above name none of them.

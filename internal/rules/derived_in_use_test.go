@@ -487,7 +487,7 @@ func TestAMaximumIsReadInAThresholdAndATwoActorExpression(t *testing.T) {
 	}
 }
 
-// VTT-1186
+// VTT-1220
 func TestAUseReadingAnAbsentDerivedValueIsRefusedNamingWhatIsMissing(t *testing.T) {
 	sum := []string{"@alfa + @bravo"}
 	quotient := []string{"10 / @bravo"}

@@ -302,8 +302,16 @@ as the window's ruleset declares, by `client/test/panel-sheet.test.ts`,
 `client/test/panel-item-offers.test.ts`,
 `client/test/qa-panel-by-reference.test.ts`,
 `client/test/qa-ability-title.test.ts`, `client/test/app.test.ts` and
-`client/e2e/table.spec.ts` (VTT-836 to VTT-839, VTT-841, VTT-842, VTT-844,
-VTT-845, VTT-1055, VTT-1075, VTT-1121, VTT-1122, VTT-1124); that a
+`client/e2e/table.spec.ts` (VTT-836 to VTT-839, VTT-842, VTT-844,
+VTT-845, VTT-1055, VTT-1075, VTT-1121, VTT-1122, VTT-1217, VTT-1218); that
+the panel draws a derived value with its parts and no row for an absent
+one, and reads `/api/derived` again as the drawn actor's sheet changes,
+one read in flight, by `client/test/sheet-derived.test.ts`,
+`client/test/panel-derived.test.ts`, `client/test/app-derived.test.ts`,
+`client/test/fetch-derived.test.ts`,
+`client/test/qa-derived-sheet.test.ts` and
+`client/test/qa-derived-read.test.ts` (VTT-1194 to VTT-1197, VTT-1218,
+VTT-1219); that a
 condition is named in its ruleset's words on a disc's dot, in the Story's
 and the Events panel's lines and on the DM console's removal buttons, by
 the newest read's list, by `client/test/naming.test.ts`,
@@ -377,7 +385,8 @@ Principles 7, 11, 12, 13, 14, 20, 22, 23, 27 and 35 of `docs/blueprint.md`:
   the sheet names by id and never copies.
 - **35.** An ability's button is titled by the ruleset's description of
   it, so a player can read what an ability does where they choose it, and a
-  reference on the sheet by its entry's description.
+  reference on the sheet by its entry's description; a derived value is
+  drawn with the parts it is the sum of, each by its name.
 
 ## How it works
 
@@ -1022,15 +1031,16 @@ asks for no repaint, frees the control that sent it, and passes its error to
 `console.error` (VTT-526, VTT-537, VTT-962, VTT-968; the owner's ruling
 "console.error(e)" of 2026-10-29).
 
-**The panel is the character's sheet.** The panel is headed by the name of the
-character it shows, as its chip names it, else by the fold's name, else by its
-id, and draws no heading while it shows none (VTT-836). Below the chips it
-draws the sheet `sheetFor` (`client/src/player.ts`) computes for that
-character from the window's abilities and properties and the sheet,
+**The panel is the character's sheet.** The panel is headed by the name of
+the character it shows, as its chip names it, else by the fold's name, else
+by its id, and draws no heading while it shows none (VTT-836). Below the
+chips it draws the sheet `sheetFor` (`client/src/player.ts`) computes for
+that character from the window's abilities and properties and the sheet,
 conditions, catalogue and places the window's newest `/api/ruleset` answer
 gave (`layout` in `startSession`; an answer without one of them reads as
-none), and an answer to an older read arriving after it changes none of
-them (VTT-845). It keeps that
+none), and an answer to an older read arriving after it changes none of them
+(VTT-845), and from the derived values the window holds for that character's
+sheet as it stands (**The panel's derived values**, below). It keeps that
 answer's `freeUsageName` in `layout` beside them in the same way, an answer
 without it read as none (VTT-855).
 - **Pages.** With a sheet of more than one page it draws one `.tab` per
@@ -1046,8 +1056,18 @@ without it read as none (VTT-855).
   value, a number as itself and a resource as `current/max`, named by the
   display name of the property declaring its key as that type and titled
   by its description, else by its key with no title; a key held both as
-  an attribute and as a resource draws both, the attribute first, and a
-  key the sheet does not hold draws nothing (VTT-841). A conditions section
+  an attribute and as a resource draws both, the attribute first, and it
+  draws no number and no resource for a key the sheet does not hold as
+  that type (VTT-1217). For a key the window's properties declare as
+  derived it draws, after any number or resource under that key, the value
+  the window's derived values hold for the key, when that value has a
+  total: a `.value.derived` holding a `.total` that reads the property's
+  name, else its key, a space and the total, a total of zero as `0`, and
+  after it a `.part` for each part, in the answer's order, reading the
+  part's name, a space and its value, the whole titled by the property's
+  description when that is not empty (VTT-1194). It draws no row for a
+  value the answer gives as absent, for a key the answer does not hold, or
+  while the window holds no answer (VTT-1195). A conditions section
   draws the character's conditions in the order the fold applied them,
   each a `.condition` named and titled by the ruleset, else named by its id
   with no title (VTT-842). An abilities section draws a `.row` of a
@@ -1070,20 +1090,65 @@ without it read as none (VTT-855).
   (VTT-1055).
 - **No sheet declared.** With no sheet, or an empty one, it draws no tab
   and one page of the sections "Values", "Conditions" and "Abilities", in
-  that order, its values those of the window's properties in their order,
-  then every key no property declares as that type, in key order, an
-  attribute before a resource of one key, and after them a section for each
+  that order, its values the numbers and the resources of the window's
+  properties in their order, then every key no property declares as that
+  type, in key order, an attribute before a resource of one key, then each
+  derived property whose value is not absent, in the order of the window's
+  properties, and after the three a section for each
   place that holds one of the character's references and that the window's
   places do not mark as holding abilities, the window's places in their
   order and then each other place by key, named by the place's name in the
   window's places, else its key, and drawn as a places section listing that
-  place alone; each section is left out when empty (VTT-1124). A window
+  place alone; each section is left out when empty (VTT-1218). A window
   that knows no place to hold abilities, with no ruleset served or before
   its first answer, draws a place of abilities as any other, by its key. A
   declared sheet shows no place that holds abilities (SPEC-028).
 - **Outside the page.** The target buttons, or "Click the board to move.",
   the door buttons and the Say form are drawn below the page on every page,
   so an ability armed on one page keeps its targets on another.
+
+**The panel's derived values.** A window computes no derived value: it
+reads the drawn actor's from `/api/derived` (SPEC-012). `startSession`
+holds the answer in `derived`, beside `layout`, and hands it to
+`renderPlayerPanel`; it is in no `State`, not in the session's log, and in
+no browser storage (`client/test/app-derived.test.ts`'s "a read's answer is
+kept out of the folded state, the session's store and the browser's").
+Every `paint` that draws a board runs `readDerivedIfStale` with
+`drawnActor`, the actor the panel draws, the selected one, else the first
+the panel lists, and with none for a window that draws no panel, so a
+spectator's window issues no read. The read's key is the drawn actor's
+id, attributes, resources and references as the folded state holds them,
+whole, and the empty key when no actor is drawn or the state holds no such
+actor. When the key differs from the one held, the window drops the answer
+it holds, so the panel draws no derived row until an answer for the sheet
+as it stands arrives, counts the change in `derivedSheet`, and, when the
+key is not empty and no read is in flight, issues one read, `fetchDerived`
+in `client/src/metadata.ts`, for that actor. So a reference of the drawn
+actor added, removed or moved to another place issues a read, and its
+answer is drawn without a reload (VTT-1196); so does a change of a
+reference's state alone, a change of a resource, and a change of the actor
+drawn, which never shows the earlier actor's values; an event that leaves
+the drawn actor's sheet as it was, another actor's among them, issues
+none. At most one read is in flight (VTT-1219): a change of the key while
+one is in flight issues none, and when that read settles, answered or
+failed, with `derivedSheet` no longer what it was when the read was sent,
+its answer is dropped and, while the key is not empty, exactly one read is
+issued for the sheet as it then stands; a sheet that changes and returns
+to what it was while a read is held drops that read too. A read that
+settles for the sheet as it stands sets the window's answer and repaints.
+A failed read leaves the window with no answer, so the panel draws no
+derived row (VTT-1197), and it is not issued again: the next read is the
+one the next change of the key issues. `fetchDerived` throws nothing and
+answers no values for a status other than 200, a 401 and a 404 among
+them, for a request that fails, for a read that outlasts
+`DERIVED_READ_LIMIT_MS`, for an answer whose `actor` is not the one asked
+for or whose `derived` is no list, and for a malformed answer: an entry is
+well formed with a string `key` and either a string `why` and no `total`,
+or a finite `total` and a list of `parts` each of a string `name` and a
+finite `value`, and one entry that is not makes the whole answer none
+(`client/test/fetch-derived.test.ts`'s "one malformed entry among well
+formed ones makes the whole answer no answer").
+So a 401 to this read forgets no credential.
 
 ### How the window names what it shows
 
@@ -1530,7 +1595,15 @@ each entry it is sent, and no switch.
   own repaint: `act`'s paint runs before the view's handling of the answer.
 - A command whose answer never comes holds the control that sent it:
   nothing in `client/src` times a command out (`git grep -n
-  'setTimeout\|setInterval' client/src` prints nothing).
+  'setTimeout\|setInterval' client/src` prints nothing). The one read the
+  client bounds in time is `/api/derived`'s: `git grep -n 'AbortSignal'
+  client/src` prints the `signal` parameter of `getJSON` and
+  `fetchDerived`'s `AbortSignal.timeout(DERIVED_READ_LIMIT_MS)`, the one
+  signal any read is handed.
+- A derived row is as new as the window's last answered read: between a
+  change of the drawn actor's sheet and that read's answer the panel draws
+  no derived row, and after a failed read it draws none until the sheet
+  next changes or the page is loaded again.
 
 - The Events panel is no boundary and leaves out no kind and no run: it
   shows only entries of the log the window holds, the newest of them
@@ -1655,7 +1728,7 @@ VTT-606, VTT-666, VTT-668, VTT-672, VTT-679, VTT-712, VTT-732, VTT-733,
 VTT-734, VTT-752, VTT-753, VTT-758, VTT-759, VTT-769, VTT-770, VTT-771,
 VTT-772, VTT-773, VTT-774, VTT-810, VTT-812, VTT-814, VTT-815, VTT-816,
 VTT-817, VTT-818, VTT-820, VTT-821, VTT-823, VTT-834, VTT-835, VTT-836,
-VTT-837, VTT-838, VTT-839, VTT-841, VTT-842, VTT-844, VTT-845, VTT-854,
+VTT-837, VTT-838, VTT-839, VTT-842, VTT-844, VTT-845, VTT-854,
 VTT-855, VTT-862, VTT-863, VTT-864, VTT-865, VTT-866, VTT-871, VTT-872,
 VTT-876, VTT-881, VTT-882, VTT-883, VTT-885, VTT-886, VTT-887, VTT-888,
 VTT-901, VTT-902, VTT-903, VTT-904, VTT-905, VTT-917, VTT-918, VTT-920,
@@ -1665,6 +1738,7 @@ VTT-955, VTT-956, VTT-957, VTT-958, VTT-959, VTT-960, VTT-961, VTT-962,
 VTT-963, VTT-964, VTT-965, VTT-966, VTT-967, VTT-968, VTT-969, VTT-974,
 VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
 VTT-1026, VTT-1028, VTT-1030, VTT-1055, VTT-1057, VTT-1058, VTT-1074,
-VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1123, VTT-1124, VTT-1125,
+VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1123, VTT-1125,
 VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
-VTT-1161, VTT-1162, VTT-1165.
+VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
+VTT-1217, VTT-1218, VTT-1219.

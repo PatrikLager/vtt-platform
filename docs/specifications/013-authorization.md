@@ -452,9 +452,9 @@ accepts every other value, so an `add_actor` may declare a party member that
 nobody controls yet. A command wrong in both the controller and the kind is
 told about the controller. `validateAddActorWith` runs `validateAddActor`
 and then `validateAddActorSheet`, which reads an actor with an id: with a
-ruleset served, it refuses a key the ruleset does not declare, or declares
-as the other type, naming the actor, the map and the key (VTT-677), and then
-a key under `attributes` that a catalogue form lists (SPEC-025); then, with
+ruleset served, it refuses the sheet's first key that does not fit, naming
+the actor, the map and the key (VTT-677), in the order and the words
+SPEC-025 states; then, with
 a ruleset served or none, a reference whose id is empty (VTT-1111); then,
 with a ruleset served, each reference against the served ruleset and the
 copies rule (VTT-1112, VTT-1113), in the order and the words SPEC-028

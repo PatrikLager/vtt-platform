@@ -65,7 +65,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 	rst := &resolveState{rs: rs, st: st, rng: rng, item: item, running: map[resKey]int{}, condOverride: map[string]map[string]bool{}}
 
 	// Check only Roll's and Vs's '@' refs here, a derived value among them
-	// (VTT-1186): a '#' or '^' ref and every outcome's refs are read as they
+	// (VTT-1220): a '#' or '^' ref and every outcome's refs are read as they
 	// are evaluated (SPEC-028). Pass where as "roll" or "vs".
 	opening := map[string]reading{}
 	checkAttrScopedRefs := func(where string, refs []ScopedRef) error {
@@ -318,7 +318,7 @@ type reading struct {
 }
 
 // absent refuses the derived value under key when r's actor cannot compute
-// it, naming the actor, the key and why it has no value (VTT-1186).
+// it, naming the actor, the key and why it has no value (VTT-1220).
 func (r reading) absent(key string) error {
 	d := r.derived[key]
 	if !d.Absent() {
@@ -361,7 +361,7 @@ func (r *resolveState) readingOf(actorID string) reading {
 
 // absentRead refuses the first derived value or maximum e reads that the
 // actor under its scope does not have, naming that actor (VTT-1173,
-// VTT-1186). Leave a ref with no reading under its scope to the evaluator.
+// VTT-1220). Leave a ref with no reading under its scope to the evaluator.
 func absentRead(e *Expr, readings map[Scope]reading) error {
 	for _, ref := range e.ScopedRefs() {
 		of, read := readings[ref.Scope]

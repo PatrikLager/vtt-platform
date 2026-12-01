@@ -5,7 +5,8 @@
 Accepted. Implemented by `contract/vtt/v1/events.proto` (`ResourceAdded`,
 `ResourceRemoved`), `internal/engine/apply.go` (`Apply`'s `ResourceAdded`
 and `ResourceRemoved` arms), `internal/rules/sheet.go` (`SheetFault`,
-`Ruleset.SheetKeyFault`, `formKeyFault`, `Ruleset.SheetSpendFault`,
+`Ruleset.SheetKeyFault`, `keyFault`, `formKeyFault`, `derivedKeyFault`,
+`Ruleset.SheetSpendFault`,
 `Ruleset.Spends`, `Ruleset.AbilitiesOf`), `internal/rules/resolve.go`
 (`Resolve`'s refusal of a resource the caster does not hold),
 `internal/rules/conformance/conformance.go` (`buildFixtureState`,
@@ -83,7 +84,15 @@ catalogue form lists, by `internal/rules/sheet_item_value_test.go`,
 `internal/rules/conformance/qa_item_conformance_test.go`,
 `internal/mcp/qa_item_value_description_test.go`,
 `internal/mcp/qa_places_description_test.go` and
-`internal/mcp/ruleset_tool_test.go`.
+`internal/mcp/ruleset_tool_test.go`, and, for a derived property's key, by
+`internal/rules/sheet_derived_key_test.go`,
+`internal/rules/qa_sheet_derived_key_test.go`,
+`internal/gateway/add_actor_derived_key_internal_test.go`,
+`internal/gateway/qa_derived_route_test.go`'s
+`TestQADR8AnActorHoldingADerivedKeyIsRefused`,
+`internal/adventure/actor_derived_key_test.go`,
+`internal/adventure/qa_actor_derived_key_test.go` and
+`cmd/vtt/campaign_derived_key_fit_test.go`.
 
 ## Principles served
 
@@ -91,7 +100,8 @@ Principles 26, 27 and 34 of `docs/blueprint.md`:
 
 - **26.** An actor that gives a key the ruleset does not declare, or under
   the other type's map, that holds under `attributes` a key a catalogue
-  form lists, that holds by reference a limited ability without the
+  form lists, that holds a derived property's key under either map, that
+  holds by reference a limited ability without the
   resource it spends, or that holds a resource some ability of the ruleset
   spends while no ability it holds spends it, is refused when an adventure
   holding it is loaded and when `add_actor` adds it with a ruleset served,
@@ -195,21 +205,30 @@ caller's map and list as they are. A resource no ability of the ruleset
 spends, such as `hp` in `dnd45e-minimal` or `drink` in `tavern-brawl`, is
 the character's own counter, and neither half reads it.
 
-**A sheet's keys.** `Ruleset.SheetKeyFault` reads a sheet's `attributes`
-keys and then its `resources` keys, each in byte order, from a sorted copy
-that leaves its caller's keys in their order, and answers the first that
-does not fit as a `SheetFault`: the map that holds it, the key, and the
-reason, `references undeclared property "<key>"` for a key no property
-declares (VTT-617) or `gives <type> property "<key>" a <type>'s value` for a
-key under the other type's map (VTT-618). When every key fits, it reads the
-`attributes` keys again, in byte order, from a sorted copy, and answers,
-through `formKeyFault`, the first that a catalogue form lists, a value that
-is the form's entries' and never a sheet's: the field `attributes`, the
-key, `SheetFault.Form`, the first form in declared order that lists it,
-and the reason `holds property "<key>", which form "<form>" lists for its
-entries` (VTT-1010). It reads no `resources` key for it: a form lists
-`number` properties alone (SPEC-027), so such a key under `resources` is
-already answered as a key under the other type's map.
+**A sheet's keys.** `Ruleset.SheetKeyFault` answers a sheet's first
+misfit as a `SheetFault`, the map that holds the key, the key, and the
+reason, in the passes below, each reading keys in byte order from a sorted
+copy that leaves its caller's keys in their order. First, through `keyFault`,
+the `attributes` keys and then the `resources` keys: `references undeclared
+property "<key>"` for a key no property declares (VTT-617) or `gives <type>
+property "<key>" a <type>'s value` for a `number` property's key under
+`resources` or a `resource` property's under `attributes` (VTT-618); this
+pass lets a derived property's key through under either map. When it
+answers nothing, the `attributes` keys again, through `formKeyFault`: the
+first that a catalogue form lists, a value that is the form's entries' and
+never a sheet's, with the field `attributes`, the key, `SheetFault.Form`,
+the first form in declared order that lists it, and the reason `holds
+property "<key>", which form "<form>" lists for its entries` (VTT-1010). It
+reads no `resources` key for it: a form lists `number` properties alone
+(SPEC-027), so such a key under `resources` is already answered as a key
+under the other type's map. When that answers nothing either, through
+`derivedKeyFault`, the `attributes` keys and then the `resources` keys: the
+first that the ruleset declares as a derived property, with the map that
+holds it, the key, and the reason `holds derived property "<key>", which is
+computed and never set on a sheet` (VTT-1215, SPEC-029). So a derived key
+is answered last: a sheet holding one beside another misfit is refused for
+the other key, and the derived key is named when it is the sheet's one
+misfit.
 
 **Where a sheet is read.** `SheetKeyFault` and `SheetSpendFault` have the
 callers below, and `git grep -nE 'Sheet(Key|Spend)Fault\(' -- '*.go'
@@ -226,7 +245,8 @@ reference is read against a ruleset:
 - `adventure.Load`, through `loadActors`, for each actor file, after its
   refusals of the actor's id, name and kind: its keys, as
   `adventure: <path>: field "<map>": <reason>`, a key a catalogue form
-  lists among them (VTT-1063); then its values (below); then its
+  lists (VTT-1063) and a derived property's key (VTT-1202) among them; then
+  its values (below); then its
   references, an empty id first (VTT-1115, VTT-1116, SPEC-028); then the
   spend rule, as `adventure: <path>: field "<field>": <reason>`, the field
   being `references` or `resources` (VTT-1117). `adventure.Load` always
@@ -237,7 +257,8 @@ reference is read against a ruleset:
   `validateAddActor`'s refusals (SPEC-013) and only for an actor with an
   id, as `gateway: add_actor: actor "<id>": <field>: <reason>`: with a
   ruleset served, its keys, the field being the map (VTT-677), a key a
-  catalogue form lists among them (VTT-1062); then, with a ruleset served
+  catalogue form lists (VTT-1062) and a derived property's key (VTT-1201)
+  among them; then, with a ruleset served
   or none, a reference whose id is empty, with the field `references` and
   the reason `must not hold an empty id` (VTT-1111); then, with a ruleset
   served, its references (VTT-1112, VTT-1113, SPEC-028); then the spend
@@ -252,7 +273,8 @@ reference is read against a ruleset:
   `vtt serve: ruleset <dir>: the campaign's actors do not fit it: ` and,
   joined by `; `, `actor "<id>": <field>: <reason>` for every actor that
   does not fit, each with its first fault, its keys, a key a catalogue form
-  lists among them (VTT-1064), then its references (SPEC-028), then the
+  lists (VTT-1064) and a derived property's key (VTT-1203) among them, then
+  its references (SPEC-028), then the
   spend rule (VTT-1118), in byte order of their ids (VTT-1065, VTT-681).
   With no ruleset, nothing is read (VTT-676, VTT-1163). `composeServer`
   reads no ruleset id from the log, so a campaign whose log names a
@@ -316,8 +338,10 @@ leave a `current` of `0` out of the command they send, so in a command a
 
 ## Consequences
 
-- An actor gives only the keys its ruleset declares, each in its type's
-  map and none under `attributes` that a catalogue form lists, and holds
+- An actor gives only the keys its ruleset declares as a `number` or a
+  `resource`, each in its type's map and none under `attributes` that a
+  catalogue form lists, and none of a derived property, whose value is
+  computed (SPEC-029), and holds
   by reference only abilities its ruleset holds (SPEC-028), whether it
   comes from an adventure or through `add_actor`, or has one added by
   `add_reference`, and a campaign served with a ruleset holds no other.
@@ -414,4 +438,5 @@ VTT-677, VTT-679, VTT-680, VTT-681, VTT-769, VTT-770, VTT-771, VTT-772,
 VTT-773, VTT-791, VTT-792, VTT-802, VTT-977, VTT-1010, VTT-1014, VTT-1062,
 VTT-1063, VTT-1064, VTT-1065, VTT-1066, VTT-1110, VTT-1111, VTT-1112,
 VTT-1113, VTT-1114, VTT-1115, VTT-1116, VTT-1117, VTT-1118, VTT-1119,
-VTT-1137, VTT-1145, VTT-1146, VTT-1157, VTT-1163.
+VTT-1137, VTT-1145, VTT-1146, VTT-1157, VTT-1163, VTT-1201, VTT-1202,
+VTT-1203, VTT-1215.

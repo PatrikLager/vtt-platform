@@ -11,15 +11,17 @@ Accepted. Implemented by `internal/rules/format.go` (`Place`,
 (`compilePower`, `bindAtom`, `itemScopeOf`, `itemScope`, `itemReachKey`,
 `bindReach`, `placeholderUses`, `compileTargeting`, `compileTwoActorExpr`,
 `checkItemEntries`), `internal/rules/expr.go` (`ScopeItem`, `EvalScoped`),
-`internal/rules/resolve.go` (`Resolve`) and the schemas
+`internal/rules/resolve.go` (`Resolve`, `reading`,
+`resolveState.readingOf`, `absentRead`) and the schemas
 `internal/rules/schema/ruleset.schema.json`, `ability.schema.json` and
 `atom.schema.json`; `internal/rules/sheet.go`
 (`SheetFault`, `Ruleset.ReferenceFault`, `stateFault`,
 `Ruleset.SheetReferenceFault`, `Ruleset.AbilitiesOf`, `copiesFault`,
 `Ruleset.CopyFault`, `copyFault`, `referenceFault`, `Ruleset.UseFault`,
 `Ruleset.ItemFault`); `internal/rules/conformance/conformance.go`
-(`smokeTest`, `smokeUse`, `entriesOf`, `unevaluableOutcome`,
-`fixtureReferences`, `goldenFile`, `goldenActor`, `compiledPowerDump`);
+(`smokeTest`, `smokeUse`, `entriesOf`, `unheldRead`, `unevaluableOutcome`,
+`evalContextOf`, `derivedIn`, `absentDerived`, `fixtureReferences`,
+`goldenFile`, `goldenActor`, `compiledPowerDump`);
 `contract/vtt/v1/events.proto` (`Actor.references`, `Reference`,
 `ReferenceAdded`, `ReferenceRemoved`, `ReferenceChanged`) and
 `contract/vtt/v1/commands.proto` (`AddReference`, `RemoveReference`,
@@ -58,7 +60,11 @@ Pinned by `internal/rules/places_test.go`, `internal/rules/qa_places_test.go`,
 `internal/rules/ability_item_test.go`,
 `internal/rules/qa_ability_item_test.go`,
 `internal/rules/use_through_item_test.go`, `internal/rules/use_fault_test.go`,
+`internal/rules/derived_in_use_test.go`,
+`internal/rules/qa_derived_in_use_test.go`,
 `internal/rules/qa_shipped_items_test.go`,
+`internal/rules/conformance/derived_value_test.go`,
+`internal/rules/conformance/qa_derived_run_test.go`,
 `internal/rules/conformance/item_ability_test.go`,
 `internal/rules/conformance/fixture_references_test.go`,
 `internal/rules/conformance/item_outcome_walk_test.go`,
@@ -317,13 +323,20 @@ two-actor position: a composed atom's `roll`, `vs` and an outcome's
 `delta_expr`, after the ability's bindings are spliced in.
 `compileTwoActorExpr` hands each item reference to the ability's
 `itemScope`, which refuses, naming the ability's file and the field: any
-`@item` or `#item` in an ability that names no item, as `reads <ref>, and
-the ability names no item`; `#item.<key>`, as `reads #item.<key>, and an
-item holds number values only`; and a key the item's form does not list,
-as `reads @item.<key>, which form "<form>" does not list` (VTT-1083,
-VTT-1084). A single-actor position, a resource's `default_max_expr` and a
-threshold's `when`, reads no item, and refuses an item reference in its
-own words before any other scoped one (SPEC-024). Once the catalogue has
+`@item`, `#item` or `^item` in an ability that names no item, as `reads
+<ref>, and the ability names no item`; `#item.<key>` and `^item.<key>`, as
+`reads <ref>, and an item holds number values only`; and a key the item's
+form does not list, as `reads @item.<key>, which form "<form>" does not
+list` (VTT-1083, VTT-1084, and VTT-1200 for `^item`). An item reference
+that reaches an expression through an `expr` binding is named, as any, on
+the field of the atom the binding is spliced into, while a sum in such a
+binding is named on the binding's own field (SPEC-024). A single-actor
+position, a resource's `default_max_expr`, a threshold's `when` and a
+derived property's part, reads no item, and refuses an item reference in
+its own words before any other scoped one, except in a `default_max_expr`
+that holds a `^` reference, `^item.<key>` among them, which is refused for
+the maximum first; the order of those refusals is SPEC-024's, and a part's
+SPEC-029's. Once the catalogue has
 loaded, after `checkOneNamespace`, `checkItemEntries` reads the abilities
 that name an item in byte order of their ids, and for each the entries of
 its item's form in byte order of theirs, and refuses, naming the ability's
@@ -366,9 +379,9 @@ item. The conformance suite's compiled dump writes an ability's item as
 `reference_id`, the id of the reference on the acting actor's sheet the use
 goes through, empty for none (SPEC-007). `rules.Resolve(rs, st, cmd, rng)`
 answers the events a use appends, in order, with only their payloads set,
-for one `campaign.AppendBatch`, or an error and no events; it reads
-`rs.Compiled` alone, changes nothing of `st`, and answers the same batch
-for the same rolls. It refuses, in this order:
+for one `campaign.AppendBatch`, or an error and no events; it takes the
+ability from `rs.Compiled`, changes nothing of `st`, and answers the same
+batch for the same rolls. It refuses, in this order:
 - an ability `rs.Compiled` does not hold, as `rules: resolve: unknown
   ability "<id>"`, and an actor `st` does not hold, as `rules: resolve:
   unknown actor "<id>"`;
@@ -388,13 +401,17 @@ for the same rolls. It refuses, in this order:
 - then the targets: none, more than the targeting's maximum, and then, id
   by id in the use's order, an id named twice and an id `st` does not hold
   (`UnknownTarget`);
-- then, for an ability with a resolution, an `@` reference of its roll,
-  then of its vs, to an attribute the caster, or any target it names, does
-  not hold; an item reference is not read here, and a `#` reference there,
-  like every reference of an outcome, is read as it is evaluated, its fault
-  ending the resolution with no events, as does an outcome's
-  `resource_change` of a resource its target does not hold, as `rules:
-  resolve: actor "<target>" has no resource "<resource>" required by
+- then, for an ability with a resolution, an `@` reference of its roll, then
+  of its vs, to an attribute the caster, or any target it names, does not
+  hold, or to a derived property whose value that actor cannot compute from
+  its sheet as the state holds it, as `rules: resolve: ability "<ability>"
+  resolution roll: actor "<actor>" has no value for derived property
+  "<key>": <why>`, with `vs` in place of `roll` for a reference of the vs
+  (VTT-1220, below); an item reference is not read here, and a `#` or a `^`
+  reference there, like every reference of an outcome, is read as it is
+  evaluated, its fault ending the resolution with no events, as does an
+  outcome's `resource_change` of a resource its target does not hold, as
+  `rules: resolve: actor "<target>" has no resource "<resource>" required by
   ability "<ability>"` (`applyOutcomes`;
   `TestResolveResourceChangeUnknownResourceOnActor`);
 - then, for a limited ability, a resource the caster does not hold
@@ -419,7 +436,8 @@ change of the use (`evalThresholds`): a `when` that is not zero applies its
 removes it, for a threshold with `remove_when_false`, when the actor holds
 it (`TestResolveThresholdAppliesConditionOnCross`,
 `TestResolveThresholdRemovesConditionWhenFalse`,
-`TestResolveThresholdHoldsWithoutRemoveWhenFalse`). Every `@item.<key>` of
+`TestResolveThresholdHoldsWithoutRemoveWhenFalse`). What each of those
+expressions reads of an actor's sheet is below. Every `@item.<key>` of
 the roll, the vs and an outcome's `delta_expr` reads, through `EvalScoped`,
 the values of the entry the use's reference names, `Entry.Values`, which
 holds what the entry extends (VTT-1089); an ability that names no item reads
@@ -431,6 +449,69 @@ target's events in the use's order, then the thresholds'; a roll's or a vs's
 total, a delta or a resource's new value outside the 32-bit range refuses
 the use. `AbilityUsed` names no reference, so the log does not record which
 item a use went through.
+
+**What a use reads of a sheet.** `Resolve` evaluates every expression of
+a use, a roll, a vs, an outcome's `delta_expr` and a threshold's `when`,
+against a `reading` of each actor the expression reads, which
+`resolveState.readingOf` takes: of the caster and each target for the
+refusal above, before the cost is spent, where their derived values alone
+are read from it; of the caster and the target before each target's roll,
+the one reading serving the roll and the vs; of the caster and the target
+at each outcome's `resource_change`; and of the holder of each resource
+that changed, for its thresholds. It reads the sheet in `st` directly, and
+no reading, for the rest: in the refusal above, an attribute a roll or a
+vs names that is no derived property; whether the caster holds the
+resource a limited ability spends, and its current value against the
+cost; whether an outcome's target holds the resource it changes; a
+resource's current value and its maximum where a change is applied and
+clamped (`currentResource`, `maxResource`); and the use's reference.
+A reading is the actor's sheet as `st` holds
+it, with each resource's current value as the use has left it so far, the
+cost and every earlier outcome included, and its derived values computed
+from that sheet as SPEC-029 states. It hands the evaluator an `EvalContext`
+(SPEC-024) whose `Attrs` are the sheet's attributes with, under each
+derived property's key, the computed total, and no key for one that is
+absent, so a value the sheet itself holds under a derived key is not read
+(`TestAUseReadsTheComputedValueNotASheetsOwnUnderADerivedKey`); whose
+`Resources` are those current values; and whose `Maxima` are the maxima
+`st` holds that are above zero. So a derived value is computed again at
+each point of a use: one roll is decided against a total that sums over a
+place by where the target's reference sits when the use is made
+(VTT-1184); a roll, a vs and an outcome's `delta_expr` read a derived value
+as the resources stand after the cost and each earlier outcome (VTT-1213);
+and a threshold's `when` reads one of the resource's holder as it stands
+after every change of the use (VTT-1185). A `^` reference reads a maximum
+in a threshold's `when` and in a roll, a vs and a `delta_expr`
+(`TestAMaximumIsReadInAThresholdAndATwoActorExpression`).
+
+Before each evaluation, `absentRead` walks the expression's references in
+the order `Expr.ScopedRefs` answers them and makes one refusal, for the
+first it meets that the actor under its scope cannot answer: an `@`
+reference to a derived value that actor cannot compute, as `actor
+"<actor>" has no value for derived property "<key>": <why>`, or a `^`
+reference to a maximum that actor does not have, as `actor "<actor>" holds
+resource "<key>" with no maximum` for a resource the sheet holds, or
+`actor "<actor>" holds no resource "<key>"`. The refusal follows the
+prefix of the expression it arose in: `rules: resolve: ability "<ability>"
+resolution roll: `, `rules: resolve: ability "<ability>" resolution vs: `,
+`rules: resolve: ability "<ability>" resource_change on "<resource>": ` or
+`rules: resolve: threshold <j> on resource "<resource>": `. So a use whose
+roll, vs, outcome or threshold reads a derived value its actor cannot
+compute is refused, appending nothing, naming the actor, by id, the
+derived property and why it has no value, in `DerivedValue.Why`'s words
+(SPEC-029): the key the sheet lacks, the resource it holds with no
+maximum, or the part that could not be evaluated (VTT-1220). An item
+reference has no reading and is left to the evaluator. The refusal is the
+same whether the value is absent when the use opens or becomes absent as
+the use spends and changes resources
+(`TestQADUADerivedValueTheCostMakesAbsentRefusesTheUse`). An absent
+derived value that no expression the use evaluates reads refuses nothing
+(`TestQADUAnAbsentDerivedValueNoStepReadsRefusesNothing`): the opening
+refusal reads the roll's and the vs's references alone, and an outcome of
+the branch not taken is not evaluated. A derived property's key names no
+resource, so an ability whose cost, `resource` binding or
+`resource_change` names one is refused when the ruleset loads (SPEC-024;
+`TestQADUADerivedKeyIsRefusedWhereAResourceIsWanted`).
 
 **Where a use is refused before it resolves.** With a ruleset served,
 `handleUseAbility` asks `Ruleset.UseFault` of the acting actor, when the
@@ -459,7 +540,25 @@ entry's values, the caster's after the ability's cost and the target's,
 each outcome of a branch of the resolution that reads the item, and fails,
 naming the ability, the entry and the branch, one that cannot be evaluated
 or evaluates outside the 32-bit range; an outcome reading no item, the
-roll, the vs and the effects are left to `Resolve` (VTT-1156). A golden's
+roll, the vs and the effects are left to `Resolve` (VTT-1156). That walk
+hands the evaluator each actor's values through `evalContextOf`, the
+caster's after the cost: a maximum only when it is above zero
+(`TestEvalContextOfHandsNoMaximumForAResourceHeldWithNone`), each derived
+property's computed total under its key, and no key for an absent one
+(`TestTheSmokePassWalksABranchWithTheDerivedValuesAfterTheCost`). It names
+an absent derived value such an outcome reads before the evaluator would,
+as `the <where> cannot be evaluated: derived property "<key>" has no value
+on the generated fixture <role>: <why>`, the role being `caster`,
+`target`, or `caster after the cost of ability "<ability>"` for a value
+the cost makes absent.
+An ability that reads a derived value resolves through `Resolve`
+as any other, no fixture sheet holding a derived key. Once every ability
+has passed, `absentDerived` computes every derived property for the
+fixture caster and then for the fixture target, through `Ruleset.Derived`,
+and the run fails naming the first, in declared order, that the actor
+cannot compute, as `derived property "<key>" has no value on the generated
+fixture <role>: <why>` (VTT-1216); an ability that fails the smoke pass is
+named before it. A golden's
 actor may hold `references`, each with `entry_id`, `place` and `state`, and
 its use may name `reference_id`, which `Resolve` reads as any use's
 (VTT-1097).
@@ -657,7 +756,11 @@ each once, and no sheet. Each ability of dnd45e-minimal that attacks with a
 weapon names its item, a `melee_weapon` or a `ranged_weapon` drawn from
 `wielded`, and reads its attack bonus, its damage dice and its reach from
 the item's values (VTT-1143); Rally names none, and no ability of
-tavern-brawl names one. Each actor of `adventures/goblin-ambush` holds
+tavern-brawl names one. The goldens `armor-worn-miss.json` and
+`armor-carried-hit.json` under `rulesets/dnd45e-minimal/goldens/` hold one
+roll of an attack against the derived `ac` (SPEC-029) of a target whose
+armor is in `worn`, a miss, and in `carried`, a hit. Each actor of
+`adventures/goblin-ambush` holds
 references to dnd45e-minimal's weapons and armor in those places and to
 its abilities in `powers`, each under its entry's or its ability's id, and
 every one fits (`TestQASRTheAdventureLoadsAndEveryReferenceFits`); the
@@ -675,14 +778,23 @@ is made with (VTT-1144).
 
 ## Consequences
 
-- An ability that names no item reads no reference, and one that names an
-  item reads, at each use, only the entry of the reference the use names:
-  `git grep -n -E 'GetReferences\(\)|\.References([^A-Za-z]|$)' --
-  internal/rules ':!*_test.go'` finds `UseFault`'s and `ItemFault`'s reads,
-  `Resolve`'s read of the use's reference, and the conformance suite's
-  building of a golden's actors. So where an item is decides which uses fit:
-  a weapon removed or put away stops the attack through it, and the panel
-  stops offering it (SPEC-022).
+- `git grep -n -E 'GetReferences\(\)|\.References([^A-Za-z]|$)' --
+  internal/rules ':!*_test.go'` finds every read of a sheet's references
+  that `internal/rules` makes of an actor: `UseFault`'s, which hands them
+  all to `AbilitiesOf` and so reads every reference's place, and the entry
+  id of each in a place that holds abilities;
+  `ItemFault`'s, of the reference the use names, its place and its entry
+  id; `Resolve`'s, of that reference's entry id; `holdingOf`'s, for an
+  actor's derived values, where `reader.sum` walks every reference, reads
+  its place and its entry id, and adds for those in the place summed over
+  (SPEC-029); and the conformance suite's `spending`, which copies the map,
+  and its building of a golden's actors, which copies each reference's
+  place, entry id and state into the actor it builds. None of the others
+  reads a reference's state. So where an item is decides which uses fit and what a total
+  summed over its place comes to: a weapon removed or put away stops the
+  attack through it, and the panel stops offering it (SPEC-022), and one
+  roll misses or hits by the place the target's armor is in, as the two
+  armor goldens hold (above).
 - A sheet's abilities are its references in places that hold abilities, and
   no other list on a sheet names them: an actor holding none can use none
   until one is added, and the DM adds or removes one as any reference.
@@ -744,4 +856,4 @@ VTT-1096, VTT-1097, VTT-1103, VTT-1104, VTT-1107, VTT-1111, VTT-1112,
 VTT-1113, VTT-1115, VTT-1116, VTT-1126, VTT-1127, VTT-1128, VTT-1129,
 VTT-1130, VTT-1131, VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1136,
 VTT-1143, VTT-1144, VTT-1147, VTT-1148, VTT-1149, VTT-1150, VTT-1155,
-VTT-1156.
+VTT-1156, VTT-1184, VTT-1185, VTT-1200, VTT-1213, VTT-1216, VTT-1220.
