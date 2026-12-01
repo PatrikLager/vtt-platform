@@ -159,7 +159,7 @@ func TestQADPPartsKeepWrittenOrderNameAndExpression(t *testing.T) {
 			t.Errorf("part %d has no parsed expression", i)
 			continue
 		}
-		got, err := rules.Eval(part.Expression, attrs, resources, qadpNoRoll{})
+		got, err := rules.Eval(part.Expression, rules.EvalContext{Attrs: attrs, Resources: resources}, qadpNoRoll{})
 		if err != nil || got != values[i] {
 			t.Errorf("part %d evaluates to %d, %v; want %d", i, got, err, values[i])
 		}

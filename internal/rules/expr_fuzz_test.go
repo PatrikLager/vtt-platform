@@ -105,6 +105,6 @@ func FuzzParse(f *testing.F) {
 		// A successfully parsed expression must also be safely evaluable
 		// (or cleanly error) against empty attrs/resources/no roller —
 		// Eval must not panic either, on any AST Parse can produce.
-		_, _ = rules.Eval(e, nil, nil, nil)
+		_, _ = rules.Eval(e, rules.EvalContext{}, nil)
 	})
 }

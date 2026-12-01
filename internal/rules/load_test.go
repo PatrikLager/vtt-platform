@@ -63,7 +63,7 @@ func TestLoadValidFixture(t *testing.T) {
 	if res.DefaultMaxExpr == nil {
 		t.Fatal("pool_a's DefaultMaxExpr: want non-nil")
 	}
-	if got, err := rules.Eval(res.DefaultMaxExpr, map[string]int{"brawn": 3}, nil, nil); err != nil || got != 13 {
+	if got, err := rules.Eval(res.DefaultMaxExpr, rules.EvalContext{Attrs: map[string]int{"brawn": 3}}, nil); err != nil || got != 13 {
 		t.Errorf("Eval(default_max_expr) = (%d, %v), want (13, nil)", got, err)
 	}
 	if len(res.Thresholds) != 1 {

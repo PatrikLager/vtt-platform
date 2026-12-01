@@ -1217,11 +1217,16 @@ func propertyTypes(rs *Ruleset) map[string]string {
 }
 
 // checkPropertyRef refuses key at path/field unless a property of type want
-// declares it (VTT-613, VTT-614).
+// declares it, or a derived one where a number is wanted (VTT-613, VTT-614,
+// VTT-1183). Ask for a number only where key is read: no sheet holds a
+// derived value to write.
 func checkPropertyRef(path, field, key, want string, types map[string]string) error {
 	got, ok := types[key]
 	if !ok {
 		return fieldErr(path, field, fmt.Sprintf("references undeclared property %q", key))
+	}
+	if got == PropertyDerived && want == PropertyNumber {
+		return nil
 	}
 	if got != want {
 		return fieldErr(path, field, fmt.Sprintf("reads %s property %q as a %s", got, key, want))
@@ -1229,8 +1234,8 @@ func checkPropertyRef(path, field, key, want string, types map[string]string) er
 	return nil
 }
 
-// checkExprRefs checks every '@' ref in e against the number properties and
-// every '#' and '^' ref against the resource properties.
+// checkExprRefs checks every '@' ref in e against the number and the derived
+// properties and every '#' and '^' ref against the resource properties.
 func checkExprRefs(path, field string, e *Expr, types map[string]string) error {
 	if e == nil {
 		return nil

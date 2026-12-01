@@ -327,7 +327,7 @@ func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.Shee
 			}
 			largest := fixtureResourceFallbackMax
 			if r.DefaultMaxExpr != nil {
-				if v, err := rules.Eval(r.DefaultMaxExpr, attrsInt, nil, smokeRoller{}); err == nil && v > 0 {
+				if v, err := rules.Eval(r.DefaultMaxExpr, rules.EvalContext{Attrs: attrsInt}, smokeRoller{}); err == nil && v > 0 {
 					// A ruleset authors this expression, and nothing bounds it
 					// to int32 — see int32Checked's doc comment in resolve.go:
 					// the grammar's closed '*' has no magnitude bound beyond

@@ -235,31 +235,16 @@ func TestParseReadsASumOverAPlace(t *testing.T) {
 	}
 }
 
-func TestEvalRefusesAMaximumAndASumInWords(t *testing.T) {
-	held := rules.EvalContext{Attrs: map[string]int{"tango": 4, "quebec": 4}, Resources: map[string]int{"tango": 4}}
-	for _, c := range []struct{ src, bare, scoped string }{
-		{"^tango", "rules: expr: ^tango reads a maximum, which is not evaluated here", ""},
-		{"1 + ^caster.tango", "", "rules: expr: ^caster.tango reads a maximum, which is not evaluated here"},
-		{"^target.tango", "", "rules: expr: ^target.tango reads a maximum, which is not evaluated here"},
-		{"^item.quebec", "", "rules: expr: ^item.quebec reads a maximum, which is not evaluated here"},
-		{"2 * sum( mike,quebec )", "rules: expr: sum(mike, quebec) is a sum over a place, which is not evaluated here",
-			"rules: expr: sum(mike, quebec) is a sum over a place, which is not evaluated here"},
-		{"(^tango)d6", "rules: expr: ^tango reads a maximum, which is not evaluated here", ""},
-	} {
-		t.Run(c.src, func(t *testing.T) {
-			e := mustParse(t, c.src)
-			if c.bare != "" {
-				if v, err := rules.Eval(e, held.Attrs, held.Resources, nil); v != 0 || err == nil || err.Error() != c.bare {
-					t.Errorf("Eval = %d, %v, want %q", v, err, c.bare)
-				}
-			}
-			if c.scoped != "" {
-				v, err := rules.EvalScoped(e, held, held, held.Attrs, nil)
-				if v != 0 || err == nil || err.Error() != c.scoped {
-					t.Errorf("EvalScoped = %d, %v, want %q", v, err, c.scoped)
-				}
-			}
-		})
+func TestEvalRefusesASumInWords(t *testing.T) {
+	held := rules.EvalContext{Attrs: map[string]int{"quebec": 4}}
+	e := mustParse(t, "2 * sum( mike,quebec )")
+	want := "rules: expr: sum(mike, quebec) is a sum over a place, which is not evaluated here"
+	if v, err := rules.Eval(e, held, nil); v != 0 || err == nil || err.Error() != want {
+		t.Errorf("Eval = %d, %v, want %q", v, err, want)
+	}
+	v, err := rules.EvalScoped(e, held, held, held.Attrs, nil)
+	if v != 0 || err == nil || err.Error() != want {
+		t.Errorf("EvalScoped = %d, %v, want %q", v, err, want)
 	}
 }
 

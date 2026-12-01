@@ -18,6 +18,9 @@ type DerivedValue struct {
 	// Missing is the key the holder lacks, which makes the value absent
 	// (VTT-1181, VTT-1182).
 	Missing string
+	// NoMaximum reports that Missing is a resource the holder holds, with no
+	// maximum; the value is absent for the want of that maximum.
+	NoMaximum bool
 	// Fault is the evaluator's words for a part that cannot be evaluated with
 	// no key missing, which makes the value absent too.
 	Fault string
@@ -78,8 +81,12 @@ func holdingOf(a *vttv1.Actor) holding {
 	return h
 }
 
-// missingError is a read of a key its holder does not have.
-type missingError struct{ key string }
+// missingError is a read of a key its holder does not have, or of the maximum
+// of a resource it holds with none.
+type missingError struct {
+	key       string
+	noMaximum bool
+}
 
 func (e *missingError) Error() string {
 	return fmt.Sprintf("rules: expr: the holder has no %q", e.key)
@@ -121,7 +128,7 @@ func (r *reader) value(p *Property) DerivedValue {
 func absent(key string, err error) DerivedValue {
 	var missing *missingError
 	if errors.As(err, &missing) {
-		return DerivedValue{Key: key, Missing: missing.key}
+		return DerivedValue{Key: key, Missing: missing.key, NoMaximum: missing.noMaximum}
 	}
 	return DerivedValue{Key: key, Fault: err.Error()}
 }
@@ -137,7 +144,7 @@ func (r *reader) resolve(n *Node) (int, error) {
 		return heldUnder(r.held.current, n.ident)
 	}
 	if n.kind == nodeMaxRef {
-		return heldUnder(r.held.maxima, n.ident)
+		return r.held.maximum(n.ident)
 	}
 	if d, computed := r.derived[n.ident]; computed {
 		return d.Total, d.absence()
@@ -154,16 +161,38 @@ func heldUnder(values map[string]int, key string) (int, error) {
 	return v, nil
 }
 
+// maximum is the maximum of the resource under key, or a missingError that
+// tells a resource held with none from one not held.
+func (h holding) maximum(key string) (int, error) {
+	v, has := h.maxima[key]
+	if !has {
+		_, held := h.current[key]
+		return 0, &missingError{key: key, noMaximum: held}
+	}
+	return v, nil
+}
+
 // absence is what reading v answers in place of a value, nil when v is not
 // absent: v's own missing key, never the key of v (VTT-1182).
 func (v DerivedValue) absence() error {
 	if v.Missing != "" {
-		return &missingError{key: v.Missing}
+		return &missingError{key: v.Missing, noMaximum: v.NoMaximum}
 	}
 	if v.Fault != "" {
 		return errors.New(v.Fault)
 	}
 	return nil
+}
+
+// why is what keeps an absent v from being computed, in a refusal's words.
+func (v DerivedValue) why() string {
+	if v.NoMaximum {
+		return fmt.Sprintf("the sheet's resource %q has no maximum", v.Missing)
+	}
+	if v.Missing != "" {
+		return fmt.Sprintf("the sheet holds no %q", v.Missing)
+	}
+	return v.Fault
 }
 
 // sum adds the value under key of every entry a reference names in place,

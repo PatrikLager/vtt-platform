@@ -218,10 +218,10 @@ func TestAValueItsHolderCannotComputeIsAbsentAndNamesTheMissingKey(t *testing.T)
 			rules.DerivedValue{Missing: "tango"}},
 		{"a maximum of zero",
 			[]partDoc{part("Papa", "^tango + 1")}, &vttv1.Actor{Resources: pools{"tango": {Current: 4}}},
-			rules.DerivedValue{Missing: "tango"}},
+			rules.DerivedValue{Missing: "tango", NoMaximum: true}},
 		{"a maximum below zero",
 			[]partDoc{part("Papa", "^tango + 1")}, &vttv1.Actor{Resources: pools{"tango": {Current: 4, Max: -1}}},
-			rules.DerivedValue{Missing: "tango"}},
+			rules.DerivedValue{Missing: "tango", NoMaximum: true}},
 		{"a later part's number, after a part it computes",
 			[]partDoc{part("Papa", "@alfa"), part("Lima", "@bravo")}, &vttv1.Actor{Attributes: numbers{"alfa": 2}},
 			rules.DerivedValue{Missing: "bravo"}},
@@ -272,6 +272,15 @@ func TestAnAbsentValueCarriesItsMissingKeyThroughWhatReadsIt(t *testing.T) {
 	t.Run("a part that cannot be evaluated", func(t *testing.T) {
 		holder := &vttv1.Actor{Attributes: numbers{"alfa": 6, "bravo": 2}, Resources: pools{"tango": {}}}
 		wantDerived(t, rs, holder, chain(rules.DerivedValue{Fault: "rules: expr: division by zero"})...)
+	})
+	t.Run("a maximum its resource does not have", func(t *testing.T) {
+		rs := valueRuleset(t,
+			computed("whiskey", part("Kilo", "@victor + 1")),
+			computed("victor", part("Kilo", "@uniform + 1")),
+			computed("uniform", part("Kilo", "^tango")))
+		holder := &vttv1.Actor{Resources: pools{"tango": {Current: 2}}}
+		wantDerived(t, rs, holder, chain(rules.DerivedValue{Missing: "tango", NoMaximum: true})...)
+		wantDerived(t, rs, &vttv1.Actor{}, chain(rules.DerivedValue{Missing: "tango"})...)
 	})
 	t.Run("nothing missing", func(t *testing.T) {
 		holder := &vttv1.Actor{Attributes: numbers{"alfa": 6, "bravo": 2}, Resources: pools{"tango": {Current: 2}}}

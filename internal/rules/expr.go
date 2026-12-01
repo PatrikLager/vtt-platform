@@ -49,14 +49,23 @@ func parseScopeName(s string) (Scope, bool) {
 	}
 }
 
-// EvalContext bundles one actor's numeric state for EvalScoped: Attrs
-// mirrors Eval's attrs parameter (attribute name -> value), Resources
-// mirrors Eval's resources parameter (resource name -> current value). A
-// nil map behaves exactly like an empty one — every lookup misses, reported
-// as an "unknown attribute/resource" eval error naming the identifier.
+// EvalContext is one actor's values as an expression reads them: Attrs under
+// '@', Resources, the current values, under '#', and Maxima under '^'
+// (VTT-1173). A key its map lacks is refused by name. Give Maxima no key for a
+// resource held with no maximum.
 type EvalContext struct {
 	Attrs     map[string]int
 	Resources map[string]int
+	Maxima    map[string]int
+}
+
+// noMaximum is why c answers no maximum under key: the resource has none, or
+// c holds no such resource.
+func (c EvalContext) noMaximum(key string) string {
+	if _, held := c.Resources[key]; held {
+		return fmt.Sprintf("resource %q has no maximum", key)
+	}
+	return fmt.Sprintf("unknown resource %q", key)
 }
 
 // Roller rolls dice. Production code gets a crypto-seeded implementation
@@ -395,9 +404,9 @@ func Parse(s string) (*Expr, error) {
 	return &Expr{root: root, src: s}, nil
 }
 
-// Eval evaluates e in a single-actor position, every ref bare, reading attrs
-// and resources and rolling dice through roller (SPEC-024).
-func Eval(e *Expr, attrs map[string]int, resources map[string]int, roller Roller) (int, error) {
+// Eval evaluates e in a single-actor position, every ref bare, reading held
+// and rolling dice through roller (SPEC-024).
+func Eval(e *Expr, held EvalContext, roller Roller) (int, error) {
 	if e == nil || e.root == nil {
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
 	}
@@ -410,15 +419,21 @@ func Eval(e *Expr, attrs map[string]int, resources map[string]int, roller Roller
 		}
 		switch n.kind {
 		case nodeAttrRef:
-			v, ok := attrs[n.ident]
+			v, ok := held.Attrs[n.ident]
 			if !ok {
 				return 0, fmt.Errorf("rules: expr: unknown attribute %q", n.ident)
 			}
 			return v, nil
 		case nodeResourceRef:
-			v, ok := resources[n.ident]
+			v, ok := held.Resources[n.ident]
 			if !ok {
 				return 0, fmt.Errorf("rules: expr: unknown resource %q", n.ident)
+			}
+			return v, nil
+		case nodeMaxRef:
+			v, ok := held.Maxima[n.ident]
+			if !ok {
+				return 0, fmt.Errorf("rules: expr: %s", held.noMaximum(n.ident))
 			}
 			return v, nil
 		default:
@@ -464,6 +479,12 @@ func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller
 				return 0, fmt.Errorf("rules: expr: unknown resource %q for %s", n.ident, scopeName(n.scope))
 			}
 			return v, nil
+		case nodeMaxRef:
+			v, ok := ctx.Maxima[n.ident]
+			if !ok {
+				return 0, fmt.Errorf("rules: expr: %s for %s", ctx.noMaximum(n.ident), scopeName(n.scope))
+			}
+			return v, nil
 		default:
 			return 0, fmt.Errorf("rules: expr: internal error: resolver called on non-ref node kind %d", n.kind)
 		}
@@ -471,13 +492,10 @@ func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller
 	return evalTree(e.root, resolve, roller)
 }
 
-// notEvaluated refuses a maximum or a sum, which Eval and EvalScoped are
-// handed nothing to read from; a derived property's parts read both (derive).
+// notEvaluated refuses a sum, which Eval and EvalScoped are handed nothing
+// to read from; only a derived property's part reads one (derive).
 func notEvaluated(n *Node) error {
-	switch n.kind {
-	case nodeMaxRef:
-		return fmt.Errorf("rules: expr: %s reads a maximum, which is not evaluated here", refDisplay(n))
-	case nodeSum:
+	if n.kind == nodeSum {
 		return fmt.Errorf("rules: expr: %s is a sum over a place, which is not evaluated here", SumRef{Place: n.place, Key: n.ident})
 	}
 	return nil

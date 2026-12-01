@@ -127,7 +127,7 @@ func TestEvalScopedReadsAnItemRefFromTheItemsValues(t *testing.T) {
 			t.Errorf("EvalScoped(%s) = %v, want %q", c.src, err, c.want)
 		}
 	}
-	if _, err := rules.Eval(mustParse(t, "@item.quebec"), map[string]int{"quebec": 3}, nil, nil); err == nil {
+	if _, err := rules.Eval(mustParse(t, "@item.quebec"), rules.EvalContext{Attrs: map[string]int{"quebec": 3}}, nil); err == nil {
 		t.Error("Eval read @item.quebec in a single-actor position")
 	}
 }

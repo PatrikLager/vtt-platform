@@ -62,21 +62,33 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		targets[tid] = a
 	}
 
-	// Check only Roll's and Vs's '@' refs here: a '#' ref and every outcome's
-	// refs are read as they are evaluated (SPEC-028).
-	checkAttrScopedRefs := func(refs []ScopedRef) error {
+	rst := &resolveState{rs: rs, st: st, rng: rng, item: item, running: map[resKey]int{}, condOverride: map[string]map[string]bool{}}
+
+	// Check only Roll's and Vs's '@' refs here, a derived value among them
+	// (VTT-1186): a '#' or '^' ref and every outcome's refs are read as they
+	// are evaluated (SPEC-028). Pass where as "roll" or "vs".
+	opening := map[string]reading{}
+	checkAttrScopedRefs := func(where string, refs []ScopedRef) error {
 		for _, ref := range refs {
 			if ref.Sigil != '@' {
 				continue
 			}
 			switch ref.Scope {
 			case ScopeCaster:
-				if _, ok := caster.GetAttributes()[ref.Name]; !ok {
+				if _, derived := opening[casterID].derived[ref.Name]; derived {
+					if err := opening[casterID].absent(ref.Name); err != nil {
+						return fmt.Errorf("rules: resolve: ability %q resolution %s: %w", ability.ID, where, err)
+					}
+				} else if _, ok := caster.GetAttributes()[ref.Name]; !ok {
 					return fmt.Errorf("rules: resolve: actor %q missing attribute %q required by ability %q's resolution roll", casterID, ref.Name, ability.ID)
 				}
 			case ScopeTarget:
 				for _, tid := range targetIDs {
-					if _, ok := targets[tid].GetAttributes()[ref.Name]; !ok {
+					if _, derived := opening[tid].derived[ref.Name]; derived {
+						if err := opening[tid].absent(ref.Name); err != nil {
+							return fmt.Errorf("rules: resolve: ability %q resolution %s: %w", ability.ID, where, err)
+						}
+					} else if _, ok := targets[tid].GetAttributes()[ref.Name]; !ok {
 						return fmt.Errorf("rules: resolve: target actor %q missing defense %q required by ability %q", tid, ref.Name, ability.ID)
 					}
 				}
@@ -85,10 +97,14 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		return nil
 	}
 	if ability.Resolution != nil {
-		if err := checkAttrScopedRefs(ability.Resolution.Roll.ScopedRefs()); err != nil {
+		opening[casterID] = rst.readingOf(casterID)
+		for _, tid := range targetIDs {
+			opening[tid] = rst.readingOf(tid)
+		}
+		if err := checkAttrScopedRefs("roll", ability.Resolution.Roll.ScopedRefs()); err != nil {
 			return nil, err
 		}
-		if err := checkAttrScopedRefs(ability.Resolution.Vs.ScopedRefs()); err != nil {
+		if err := checkAttrScopedRefs("vs", ability.Resolution.Vs.ScopedRefs()); err != nil {
 			return nil, err
 		}
 	}
@@ -129,7 +145,6 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 	}
 
 	// --- validation complete; build the ordered event batch ---
-	rst := &resolveState{rs: rs, st: st, rng: rng, item: item, running: map[resKey]int{}, condOverride: map[string]map[string]bool{}}
 
 	var events []*vttv1.Envelope
 	var rolls []*vttv1.AbilityUsed_Roll
@@ -144,10 +159,9 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 
 	for _, tid := range targetIDs {
 		if ability.Resolution != nil {
-			casterCtx := EvalContext{Attrs: rst.attributesOf(casterID), Resources: rst.resourcesOf(casterID)}
-			targetCtx := EvalContext{Attrs: rst.attributesOf(tid), Resources: rst.resourcesOf(tid)}
+			casterNow, targetNow := rst.readingOf(casterID), rst.readingOf(tid)
 
-			total, dice, err := evalRecordingScoped(ability.Resolution.Roll, casterCtx, targetCtx, item, rng)
+			total, dice, err := rst.evalScoped(ability.Resolution.Roll, casterNow, targetNow)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: ability %q resolution roll: %w", ability.ID, err)
 			}
@@ -167,7 +181,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 			// roll's always-recorded rule. This is what keeps a v1-adapted
 			// ability's Vs ("@target.<defense>", never containing dice)
 			// invisible to testimony, preserving every existing v1 golden.
-			vsTotal, vsDice, err := evalRecordingScoped(ability.Resolution.Vs, casterCtx, targetCtx, item, rng)
+			vsTotal, vsDice, err := rst.evalScoped(ability.Resolution.Vs, casterNow, targetNow)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: ability %q resolution vs: %w", ability.ID, err)
 			}
@@ -295,30 +309,95 @@ func (r *resolveState) applyDelta(actorID, name string, delta int) int {
 	return nv
 }
 
-// attributesOf returns actorID's attributes as an int map for Eval — never
-// changed during Resolve (no outcome kind modifies attributes), so this is
-// always the actor's actual state.
-func (r *resolveState) attributesOf(actorID string) map[string]int {
-	a := r.st.Actors[actorID].GetAttributes()
-	out := make(map[string]int, len(a))
-	for k, v := range a {
-		out[k] = int(v)
-	}
-	return out
+// reading is one actor's sheet at one point of a use: what an expression
+// reads of it, and its derived values, the absent ones included.
+type reading struct {
+	actor   string
+	ctx     EvalContext
+	derived map[string]DerivedValue
 }
 
-// resourcesOf returns actorID's CURRENT resource values for Eval — every
-// resource the actor declares, using the running (post-earlier-changes-
-// this-resolve) value when one exists. A resource the actor does not carry
-// at all is simply absent from this map, so an expression referencing it
-// gets Eval's own "unknown resource" error (the lazy-validation path).
-func (r *resolveState) resourcesOf(actorID string) map[string]int {
-	res := r.st.Actors[actorID].GetResources()
-	out := make(map[string]int, len(res))
-	for name := range res {
-		out[name] = r.currentResource(actorID, name)
+// absent refuses the derived value under key when r's actor cannot compute
+// it, naming the actor, the key and why it has no value (VTT-1186).
+func (r reading) absent(key string) error {
+	d := r.derived[key]
+	if !d.Absent() {
+		return nil
 	}
-	return out
+	return fmt.Errorf("actor %q has no value for derived property %q: %s", r.actor, key, d.why())
+}
+
+// noMaximum refuses a read of the maximum under key when r's actor has none,
+// telling a resource held with none from one not held.
+func (r reading) noMaximum(key string) error {
+	if _, has := r.ctx.Maxima[key]; has {
+		return nil
+	}
+	if _, held := r.ctx.Resources[key]; held {
+		return fmt.Errorf("actor %q holds resource %q with no maximum", r.actor, key)
+	}
+	return fmt.Errorf("actor %q holds no resource %q", r.actor, key)
+}
+
+// readingOf is actorID's reading after the use's changes so far. Call it
+// again after a resource changes: a derived value moves with one (VTT-1185,
+// VTT-1213).
+func (r *resolveState) readingOf(actorID string) reading {
+	h := holdingOf(r.st.Actors[actorID])
+	for key := range h.current {
+		h.current[key] = r.currentResource(actorID, key)
+	}
+	derived := r.rs.derive(h)
+	// Keep the delete: a sheet's own value under a derived key is never read,
+	// and an absent value is refused by name before it could be (absentRead).
+	for key, v := range derived {
+		delete(h.numbers, key)
+		if !v.Absent() {
+			h.numbers[key] = v.Total
+		}
+	}
+	return reading{actor: actorID, ctx: EvalContext{Attrs: h.numbers, Resources: h.current, Maxima: h.maxima}, derived: derived}
+}
+
+// absentRead refuses the first derived value or maximum e reads that the
+// actor under its scope does not have, naming that actor (VTT-1173,
+// VTT-1186). Leave a ref with no reading under its scope to the evaluator.
+func absentRead(e *Expr, readings map[Scope]reading) error {
+	for _, ref := range e.ScopedRefs() {
+		of, read := readings[ref.Scope]
+		if !read {
+			continue
+		}
+		var err error
+		if ref.Sigil == '@' {
+			err = of.absent(ref.Name)
+		}
+		if ref.Sigil == '^' {
+			err = of.noMaximum(ref.Name)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// evalHeld evaluates e, a single-actor expression, against holder, and
+// refuses an absent derived value or a missing maximum it reads.
+func (r *resolveState) evalHeld(e *Expr, holder reading) (int, error) {
+	if err := absentRead(e, map[Scope]reading{ScopeNone: holder}); err != nil {
+		return 0, err
+	}
+	return Eval(e, holder.ctx, r.rng)
+}
+
+// evalScoped evaluates e against caster and target, answering the dice it
+// rolled, and refuses an absent derived value or a missing maximum it reads.
+func (r *resolveState) evalScoped(e *Expr, caster, target reading) (int, []int, error) {
+	if err := absentRead(e, map[Scope]reading{ScopeCaster: caster, ScopeTarget: target}); err != nil {
+		return 0, nil, err
+	}
+	return evalRecordingScoped(e, caster.ctx, target.ctx, r.item, r.rng)
 }
 
 func (r *resolveState) hasCondition(actorID, condID string) bool {
@@ -358,9 +437,7 @@ func (r *resolveState) applyOutcomes(casterID, actorID string, outcomes []Outcom
 			if _, ok := r.st.Actors[actorID].GetResources()[rc.Resource]; !ok {
 				return nil, nil, fmt.Errorf("rules: resolve: actor %q has no resource %q required by ability %q", actorID, rc.Resource, abilityID)
 			}
-			casterCtx := EvalContext{Attrs: r.attributesOf(casterID), Resources: r.resourcesOf(casterID)}
-			targetCtx := EvalContext{Attrs: r.attributesOf(actorID), Resources: r.resourcesOf(actorID)}
-			delta, dice, err := evalRecordingScoped(rc.DeltaExpr, casterCtx, targetCtx, r.item, r.rng)
+			delta, dice, err := r.evalScoped(rc.DeltaExpr, r.readingOf(casterID), r.readingOf(actorID))
 			if err != nil {
 				return nil, nil, fmt.Errorf("rules: resolve: ability %q resource_change on %q: %w", abilityID, rc.Resource, err)
 			}
@@ -417,12 +494,11 @@ func (r *resolveState) evalThresholds() ([]*vttv1.Envelope, error) {
 		if !ok {
 			continue // resource names are cross-validated at Load; defensive only
 		}
-		attrs := r.attributesOf(key.actor)
-		resources := r.resourcesOf(key.actor)
+		holder := r.readingOf(key.actor)
 		reason := fmt.Sprintf("threshold:%s", key.resource)
 
 		for j, th := range def.Thresholds {
-			v, err := Eval(th.When, attrs, resources, r.rng)
+			v, err := r.evalHeld(th.When, holder)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: threshold %d on resource %q: %w", j, key.resource, err)
 			}

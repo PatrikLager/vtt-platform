@@ -186,6 +186,10 @@ three files, in two passes.
   position, since a position would make the refusal depend on the file's
   order; and D5 gained the default maximum's exception, which answers a
   question the ticket had left open.
+- Task 5 refuses a missing maximum in `Resolve` before the evaluator
+  runs, naming the actor and saying whether it holds the resource at all,
+  where its section said "as an unheld resource is"; the evaluator's own
+  words are reached only by a direct caller.
 - Task 4 left to Task 5 what its section first claimed of R9: a maximum
   read in a threshold's `when` and in a two-actor position, which need
   `Resolve`'s contexts.
@@ -867,7 +871,8 @@ table reads changes before Task 8.
   unheld resource is. VTT-1173's evidence is filled here, with Task 2's
   load tests, Task 4's value tests and this task's two.
   `TestEvalRefusesAMaximumAndASumInWords` keeps only its half about a
-  sum, which neither evaluator reads.
+  sum, which neither evaluator reads, and is renamed
+  `TestEvalRefusesASumInWords`.
 - **Files:** `load.go` (`checkPropertyRef`'s read of a number);
   `compile.go` (`bindAtom`); `resolve.go` (`attributesOf`,
   `checkAttrScopedRefs`, `evalThresholds`, the contexts handed to
@@ -906,6 +911,11 @@ table reads changes before Task 8.
 
 ### Task 7: the conformance run reads derived values (R27; D11; items 13, 14)
 
+- **Maxima too.** `evalContextOf` hands the fixture's maxima, so an
+  item-reading branch outcome that reads `^caster.k` or `^target.k` is
+  evaluated, where Task 5 left it failing as a resource with no maximum.
+  Until this task an ability that reads a derived key makes the run panic
+  in `unheldRead` (G7); no shipped ruleset holds one before Task 10.
 - **Files:** `internal/rules/conformance/conformance.go` (`unheldRead`,
   `evalContextOf`, the smoke pass's check of the fixture's derived
   values); tests beside `form_listed_property_test.go`.

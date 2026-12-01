@@ -619,8 +619,8 @@ func substTemplate(raw string, bindings map[string]string) string {
 // compileTwoActorExpr parses a fully-substituted resolution roll/vs or
 // outcome delta_expr and checks it for a two-actor position: it holds no sum
 // (VTT-1178), every ref carries a scope, an item ref fits the ability's item
-// (VTT-1083, VTT-1084, VTT-1200), and any other '@' ref names a number
-// property and a '#' or '^' ref a resource one.
+// (VTT-1083, VTT-1084, VTT-1200), and any other '@' ref names a number or a
+// derived property (VTT-1183) and a '#' or '^' ref a resource one.
 func compileTwoActorExpr(path, field, substituted string, types map[string]string, scope *itemScope) (*Expr, error) {
 	e, err := Parse(substituted)
 	if err != nil {

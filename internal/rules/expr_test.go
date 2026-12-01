@@ -39,7 +39,7 @@ func mustParse(t *testing.T, src string) *rules.Expr {
 func mustEval(t *testing.T, src string, attrs, resources map[string]int, roller rules.Roller) int {
 	t.Helper()
 	e := mustParse(t, src)
-	got, err := rules.Eval(e, attrs, resources, roller)
+	got, err := rules.Eval(e, rules.EvalContext{Attrs: attrs, Resources: resources}, roller)
 	if err != nil {
 		t.Fatalf("Eval(%q): unexpected error: %v", src, err)
 	}
@@ -216,7 +216,7 @@ func TestEvalHalfNegative(t *testing.T) {
 
 func TestEvalDivisionByZero(t *testing.T) {
 	e := mustParse(t, "1 / 0")
-	_, err := rules.Eval(e, nil, nil, nil)
+	_, err := rules.Eval(e, rules.EvalContext{}, nil)
 	if err == nil {
 		t.Fatal("Eval(1/0): want error, got nil")
 	}
@@ -227,7 +227,7 @@ func TestEvalDivisionByZero(t *testing.T) {
 
 func TestEvalUnknownAttrAtRuntime(t *testing.T) {
 	e := mustParse(t, "@brawn")
-	_, err := rules.Eval(e, map[string]int{}, nil, nil)
+	_, err := rules.Eval(e, rules.EvalContext{Attrs: map[string]int{}}, nil)
 	if err == nil {
 		t.Fatal("Eval(@brawn) against empty attrs: want error, got nil")
 	}
@@ -238,7 +238,7 @@ func TestEvalUnknownAttrAtRuntime(t *testing.T) {
 
 func TestEvalUnknownResourceAtRuntime(t *testing.T) {
 	e := mustParse(t, "#pool_a")
-	_, err := rules.Eval(e, nil, map[string]int{}, nil)
+	_, err := rules.Eval(e, rules.EvalContext{Resources: map[string]int{}}, nil)
 	if err == nil {
 		t.Fatal("Eval(#pool_a) against empty resources: want error, got nil")
 	}
@@ -723,7 +723,7 @@ func TestEvalScopedRefInSingleContextEvalIsError(t *testing.T) {
 	for _, src := range cases {
 		t.Run(src, func(t *testing.T) {
 			e := mustParse(t, src)
-			_, err := rules.Eval(e, map[string]int{"vim": 1}, map[string]int{"vigor": 1}, nil)
+			_, err := rules.Eval(e, rules.EvalContext{Attrs: map[string]int{"vim": 1}, Resources: map[string]int{"vigor": 1}}, nil)
 			if err == nil {
 				t.Fatalf("Eval(%q) [scoped ref]: want error, got nil", src)
 			}
@@ -799,7 +799,7 @@ func TestEvalDicePrecedenceDiscriminates(t *testing.T) {
 	// records n lets us assert the *3d6* subexpression rolled exactly 3
 	// dice, not 6.
 	rec := &recordingRoller{}
-	if _, err := rules.Eval(mustParse(t, "2*3d6"), nil, nil, rec); err != nil {
+	if _, err := rules.Eval(mustParse(t, "2*3d6"), rules.EvalContext{}, rec); err != nil {
 		t.Fatalf("Eval(2*3d6): unexpected error: %v", err)
 	}
 	if rec.lastN != 3 {
@@ -883,16 +883,16 @@ func TestEvalDiceEvalTimeBounds(t *testing.T) {
 
 	t.Run("computed_count_zero", func(t *testing.T) {
 		e := mustParse(t, "(@count)d6")
-		_, err := rules.Eval(e, map[string]int{"count": 0}, nil, roller)
+		_, err := rules.Eval(e, rules.EvalContext{Attrs: map[string]int{"count": 0}}, roller)
 		assertBoundsError(t, err, "out of bounds", "0", "count", "[1, 100]")
 	})
 	t.Run("computed_sides_too_large", func(t *testing.T) {
 		e := mustParse(t, "1d(@sides)")
-		_, err := rules.Eval(e, map[string]int{"sides": 2000}, nil, roller)
+		_, err := rules.Eval(e, rules.EvalContext{Attrs: map[string]int{"sides": 2000}}, roller)
 		assertBoundsError(t, err, "out of bounds", "2000", "sides", "[1, 1000]")
 	})
 	t.Run("computed_count_negative_via_subtraction", func(t *testing.T) {
-		_, err := rules.Eval(mustParse(t, "(0-1)d6"), nil, nil, roller)
+		_, err := rules.Eval(mustParse(t, "(0-1)d6"), rules.EvalContext{}, roller)
 		assertBoundsError(t, err, "out of bounds", "-1", "count", "[1, 100]")
 	})
 	t.Run("computed_count_over_bound_via_scoped_attr", func(t *testing.T) {
@@ -904,7 +904,7 @@ func TestEvalDiceEvalTimeBounds(t *testing.T) {
 		// The boundary is INCLUSIVE: exactly 100 (the max) must succeed —
 		// not be rejected by an off-by-one — and must actually invoke the
 		// roller (proven by the returned total depending on it).
-		got, err := rules.Eval(mustParse(t, "(@count)d6"), map[string]int{"count": 100}, nil, roller)
+		got, err := rules.Eval(mustParse(t, "(@count)d6"), rules.EvalContext{Attrs: map[string]int{"count": 100}}, roller)
 		if err != nil {
 			t.Fatalf("Eval((@count)d6) with count=100: unexpected error: %v", err)
 		}
@@ -913,7 +913,7 @@ func TestEvalDiceEvalTimeBounds(t *testing.T) {
 		}
 	})
 	t.Run("computed_sides_at_upper_boundary_1000_succeeds_and_rolls", func(t *testing.T) {
-		got, err := rules.Eval(mustParse(t, "1d(@sides)"), map[string]int{"sides": 1000}, nil, roller)
+		got, err := rules.Eval(mustParse(t, "1d(@sides)"), rules.EvalContext{Attrs: map[string]int{"sides": 1000}}, roller)
 		if err != nil {
 			t.Fatalf("Eval(1d(@sides)) with sides=1000: unexpected error: %v", err)
 		}
@@ -1126,7 +1126,7 @@ func TestParseDiceChainRejectedWithoutParens(t *testing.T) {
 func TestEvalDiceChainParenthesizedFormsDiscriminate(t *testing.T) {
 	t.Run("count_side_parenthesized", func(t *testing.T) {
 		r := &recordingSeqRoller{val: 5}
-		got, err := rules.Eval(mustParse(t, "(2d3)d4"), nil, nil, r)
+		got, err := rules.Eval(mustParse(t, "(2d3)d4"), rules.EvalContext{}, r)
 		if err != nil {
 			t.Fatalf("Eval((2d3)d4): unexpected error: %v", err)
 		}
@@ -1142,7 +1142,7 @@ func TestEvalDiceChainParenthesizedFormsDiscriminate(t *testing.T) {
 	})
 	t.Run("sides_side_parenthesized", func(t *testing.T) {
 		r := &recordingSeqRoller{val: 5}
-		got, err := rules.Eval(mustParse(t, "2d(3d4)"), nil, nil, r)
+		got, err := rules.Eval(mustParse(t, "2d(3d4)"), rules.EvalContext{}, r)
 		if err != nil {
 			t.Fatalf("Eval(2d(3d4)): unexpected error: %v", err)
 		}
@@ -1455,12 +1455,12 @@ func TestEvalDiceBoundsAtRuntime(t *testing.T) {
 	e := mustParse(t, "1d(@faces)")
 
 	for _, faces := range []int{1, 1000} { // exactly the inclusive limits
-		if _, err := rules.Eval(e, map[string]int{"faces": faces}, nil, &queueRoller{queue: []int{1}}); err != nil {
+		if _, err := rules.Eval(e, rules.EvalContext{Attrs: map[string]int{"faces": faces}}, &queueRoller{queue: []int{1}}); err != nil {
 			t.Errorf("Eval with faces=%d = %v, want it accepted — the bounds are inclusive", faces, err)
 		}
 	}
 	for _, faces := range []int{0, 1001} { // one step outside each
-		_, err := rules.Eval(e, map[string]int{"faces": faces}, nil, &queueRoller{queue: []int{1}})
+		_, err := rules.Eval(e, rules.EvalContext{Attrs: map[string]int{"faces": faces}}, &queueRoller{queue: []int{1}})
 		if err == nil {
 			t.Errorf("Eval with faces=%d succeeded, want it rejected", faces)
 			continue
@@ -1502,7 +1502,7 @@ func TestScopedRefErrorsShowTheRefAsWritten(t *testing.T) {
 		{"#target.nope", "#target.nope"}, // resource sigil, scope kept
 	} {
 		e := mustParse(t, tc.src)
-		_, err := rules.Eval(e, nil, nil, nil)
+		_, err := rules.Eval(e, rules.EvalContext{}, nil)
 		if err == nil {
 			t.Errorf("Eval(%q) succeeded, want a scoped-reference rejection", tc.src)
 			continue
