@@ -647,7 +647,9 @@ client/src/app.ts  ArrayDeclaration  offset=28  span=2  nth=1  copies=1  ["Stryk
 # The panel offers only `offersFor(abilities, actor, places, catalogue)` and
 # draws a chip selected only on `armedOffer([o], ui)`, its ability's id equal
 # to `ui.selectedAbilityId` and its reference id to `ui.selectedReferenceId ??
-# ""`; the targets follow `armedOffer` over the same offers; moveCommandFor
+# ""`; the targets, the board's reach marks and the armed board click follow
+# `armedAim` (client/src/player.ts), which reads `armedOffer` over the same
+# offers with no `!== ""` guard of its own; moveCommandFor
 # counts a selection as armed only when `ui.selectedAbilityId !== ""` and
 # `armedOffer` finds it among them; a chip's click sets `ab.id` from any
 # selection but its own.
@@ -668,7 +670,7 @@ client/src/app.ts  ArrayDeclaration  offset=28  span=2  nth=1  copies=1  ["Stryk
 
 client/src/app.ts  ObjectLiteral  offset=27  span=65  nth=1  copies=1  {}
     code: const ui: PlayerUIState = { selectedActorId: "", selectedAbilityId: "", doorsArmed: false };
-    Its fields start undefined instead of "", "" and false, and short of the distinguisher above every reader treats undefined as it treats the original. doorsArmed is read only for truth: toggleDoors' `!ui.doorsArmed`, onCell's `ui.doorsArmed ? null : ...` and doorCommandFor's `if (!armed)`, renderDMConsole's `d.doorsArmed ? ...`, and `ui.doorsArmed` reaches renderSpectator, which reads `extras.doorsArmed ?? false`. selectedActorId: a player's window overwrites it, and resets selectedAbilityId to "", on its first paint with `me` known, because `undefined !== session.viewpoint` and session.viewpoint is always a string; a DM's and an agent's window read it through `ui.selectedActorId || mine[0]!.actorId`, where undefined and "" are both falsy, and `ui.selectedActorId === a.actorId`, false for both because no folded actor's id is empty (the fold's actorAdded arm throws on one, as engine.Apply refuses one). selectedAbilityId undefined is inert by the premise above, short of the distinguisher above: no offer's ability has an undefined id, so no chip or target matches it, a chip's click sets `ab.id`, and moveCommandFor's `armedOffer` finds nothing, so a board click moves.
+    Its fields start undefined instead of "", "" and false, and short of the distinguisher above every reader treats undefined as it treats the original. doorsArmed is read only for truth: toggleDoors' `!ui.doorsArmed`, onCell's `ui.doorsArmed ? null : ...` and doorCommandFor's `if (!armed)`, aimedAt's `if (ui.doorsArmed || ...)`, aimableTokens' `ui.doorsArmed ? undefined : ...` and the panel's `if (!ui.doorsArmed)` before its aim sentence, renderDMConsole's `d.doorsArmed ? ...`, and `ui.doorsArmed` reaches renderSpectator, which reads `extras.doorsArmed ?? false`. selectedActorId: a player's window overwrites it, and resets selectedAbilityId to "", on its first paint with `me` known, because `undefined !== session.viewpoint` and session.viewpoint is always a string; a DM's and an agent's window read it through `ui.selectedActorId || mine[0]!.actorId`, where undefined and "" are both falsy, and `ui.selectedActorId === a.actorId`, false for both because no folded actor's id is empty (the fold's actorAdded arm throws on one, as engine.Apply refuses one). selectedAbilityId undefined is inert by the premise above, short of the distinguisher above: no offer's ability has an undefined id, so no chip or target matches it, a chip's click sets `ab.id`, and moveCommandFor's `armedOffer` finds nothing, so a board click moves.
 
 client/src/app.ts  StringLiteral  offset=69  span=2  nth=1  copies=1  "Stryker was here!"
     code: const ui: PlayerUIState = { selectedActorId: "", selectedAbilityId: "", doorsArmed: false };
