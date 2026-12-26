@@ -14,7 +14,7 @@ import { Session, type SheetChange } from "./session";
 import type { WireStatus } from "./wire";
 import { renderSpectator } from "./view/spectator";
 import {
-  renderPlayerPanel, aimedAt, drawnActor, moveCommandFor, playerClickFor, sendAimed, type PanelLayout, type PlayerUIState, type Switcher,
+  renderPlayerPanel, aimableTokens, aimedAt, drawnActor, markAim, watchAim, moveCommandFor, playerClickFor, sendAimed, type PanelLayout, type PlayerUIState, type Switcher,
 } from "./view/player";
 import { doorCommandFor } from "./view/doors";
 import {
@@ -400,6 +400,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       ui.selectedAbilityId = "";
     }
     const watchable = session.watchable;
+    const aimIds = isPlayer ? watchable.map((a) => a.actorId) : undefined;
     const switcher: Switcher | undefined = isPlayer ? { actors: watchable, onSwitch: (id) => void switchTo(id) } : undefined;
     // Call it from every paint, never from a frame alone: a DM's choice of
     // actor repaints with no frame, and a window with no panel must hold none.
@@ -439,11 +440,10 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       // agent's armed click a door command or nothing (VTT-888).
       onCell: canAct
         ? (cell) => {
-            const ids = isPlayer ? watchable.map((a) => a.actorId) : undefined;
-            const aimed = aimedAt(session.state, me!, ui, ids, cell, abilities, layout);
+            const aimed = aimedAt(session.state, me!, ui, aimIds, cell, abilities, layout);
             if (aimed) return sendAimed(session.state, me!, ui, aimed, ask, act, paint);
-            const cmd = ids
-              ? playerClickFor(session.state, me!, ui, ids, cell, abilities, layout)
+            const cmd = aimIds
+              ? playerClickFor(session.state, me!, ui, aimIds, cell, abilities, layout)
               : doorCommandFor(session.state, ui.doorsArmed, cell) ??
                 (ui.doorsArmed ? null : moveCommandFor(session.state, me!, ui, cell, abilities, layout));
             if (cmd) act(cmd);
@@ -472,8 +472,12 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       },
       // app.test.ts: "the DM's own console toggle arms doors, board-wide".
       doorsArmed: ui.doorsArmed,
+      aimable: canAct ? aimableTokens(session.state, me!, ui, aimIds, abilities, layout) : undefined,
     });
+    markAim(root, ui);
   };
+  // Call it here alone: paint runs per frame, startSession once per root (VTT-1227).
+  watchAim(root, ui);
 
   session.onStatus((s: WireStatus) => {
     status = s === "open" ? "connected" : s;

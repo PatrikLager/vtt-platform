@@ -70,7 +70,8 @@ MapTool claims spot-checked in its source.
   `data-target-token`, a different attribute, so that a selector written for
   the one does not find the other. With the door tool armed the function of
   D1 still answers the tokens, so the buttons stay (VTT-1125), but the board
-  draws no mark and the sentence of D5 is not drawn, since the click then
+  draws no reach mark and the sentence of D5 is not drawn (a pointed button
+  still marks its drawn token, as VTT-1227 says; corrected in Task 3), since the click then
   works a door (VTT-888). Alternative weighed: a repaint per pointer move.
   Rejected:
   it rebuilds the element under the pointer.

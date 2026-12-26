@@ -250,6 +250,7 @@ function renderGrid(
   names: Namer,
   pinned: string | undefined,
   onCardPin: (tokenId: string) => void,
+  aimable: ReadonlySet<string>,
   onCell?: (c: { x: number; y: number }) => void,
   // TEST-ONLY SEAM (review finding C4, 2026-08-16): how this function
   // obtains a 2D context. Defaults to the real canvas.getContext, which is
@@ -378,7 +379,7 @@ function renderGrid(
   // Undefined (the DM's stream, which carries no sceneSeen) draws every token;
   // see Scene.Visible in state.ts on why that is not the same as an empty set.
   for (const d of tokensOnScene(st, sceneId, scene.Visible, names)) {
-    board.appendChild(renderDisc(d, cam, scene, names.dm, pinned, onCardPin));
+    board.appendChild(renderDisc(d, cam, scene, names.dm, pinned, onCardPin, aimable.has(d.tokenId)));
   }
   wrap.appendChild(board);
   return wrap;
@@ -410,6 +411,7 @@ function renderDisc(
   dm: boolean,
   pinned: string | undefined,
   onCardPin: (tokenId: string) => void,
+  aimable: boolean,
 ): HTMLElement {
   const t = el("div", "token");
   const size = CELL * cam.scale;
@@ -421,6 +423,8 @@ function renderDisc(
   t.title = d.name;
   t.dataset["tokenId"] = d.tokenId;
   if (d.tokenId === pinned) t.classList.add("pinned");
+  // VTT-1226
+  if (aimable) t.classList.add("aimable");
   // Open the card toward the board's middle: .grid clips what crosses its edge.
   if (d.x * 2 >= scene.GridWidth) t.classList.add("card-left");
   if (d.y * 2 >= scene.GridHeight) t.classList.add("card-up");
@@ -472,6 +476,8 @@ function renderCard(d: TokenDisc, dm: boolean): HTMLElement {
 }
 
 function noPin(): void {}
+
+const NO_TOKENS: ReadonlySet<string> = new Set();
 
 function renderFeed(entries: FeedEntry[], names: Namer): HTMLElement {
   const wrap = el("section", "feed");
@@ -681,6 +687,8 @@ export interface ViewExtras {
   pinnedCard?: string | undefined;
   /** Pin or unpin a token's card, on a right-click on its disc (VTT-474). */
   onCardPin?: ((tokenId: string) => void) | undefined;
+  /** The ids of the tokens the armed pair reaches, which the board marks (VTT-1226). */
+  aimable?: ReadonlySet<string> | undefined;
 }
 
 export function renderSpectator(
@@ -711,7 +719,7 @@ export function renderSpectator(
   const nodes: HTMLElement[] = [
     renderStatus(st, status, extras),
     renderGrid(st, sceneId, extras.images ?? NO_IMAGES, extras.doorsArmed ?? false, pane, names,
-      extras.pinnedCard, extras.onCardPin ?? noPin, extras.onCell, extras.getContext),
+      extras.pinnedCard, extras.onCardPin ?? noPin, extras.aimable ?? NO_TOKENS, extras.onCell, extras.getContext),
     renderFeed(buildFeed(log), names),
     renderNotes(st),
   ];

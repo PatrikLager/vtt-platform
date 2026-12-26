@@ -4656,3 +4656,249 @@ test("a ruleset answer's catalogue and places reach the player panel and the DM 
     s?.close();
   }
 });
+
+/**
+ * A player watching Lera at (1,1) with Poke, reach 1, on a 4-by-4 scene: Bram
+ * and one goblin in reach on seen squares, a second goblin in reach on a square
+ * not seen now, a third seen out of reach, and a fourth in reach by its
+ * coordinates on an older scene.
+ */
+async function reachTable() {
+  localStorage.setItem("vtt.token", "tok");
+  stubMetadata({
+    "/api/me": { participantId: "p", name: "Mira", role: "player" },
+    "/api/ruleset": { id: "r", name: "R", abilities: [POKE], conditions: [], resources: [], places: [NOVEMBER] },
+    "/api/adventures": { adventures: [] },
+  });
+  useFakeSocket();
+  const r = root();
+  const s = boot(r);
+  const sock = FakeSocket.instances[0]!;
+  sock.open();
+  opensOn(sock, "a1", [["a1", "Lera"], ["a2", "Bram"]]);
+  let seq = 0;
+  const send = (payload: Frame) => sock.deliver(envelope(++seq, payload));
+  send({ sessionStarted: { name: "Night" } });
+  send({ sceneCreated: { sceneId: "s0", name: "Yard", gridWidth: 4, gridHeight: 4 } });
+  send({ sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } });
+  for (const [actorId, name] of [["a1", "Lera"], ["a2", "Bram"]]) {
+    send({ actorAdded: { actor: { actorId, name, references: abilityRefs("poke") } } });
+    send({ actorControlGranted: { actorId, participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } });
+  }
+  for (const actorId of ["m1", "m2", "m3", "m4"]) send({ actorAdded: { actor: { actorId, name: "Goblin" } } });
+  const place = (tokenId: string, actorId: string, x: number, y: number, sceneId = "s1") =>
+    send({ tokenPlaced: { tokenId, sceneId, actorId, position: { x, y } } });
+  place("t1", "a1", 1, 1);
+  place("t2", "a2", 1, 0);
+  place("tm1", "m1", 2, 1);
+  place("tm2", "m2", 0, 1);
+  place("tm3", "m3", 3, 3);
+  place("tm4", "m4", 1, 2, "s0");
+  send({ sceneSeen: { sceneId: "s1", visible: ["1,1", "1,0", "2,1", "3,3", "3,2"] } });
+  await settle();
+  return { r, s, sock, send };
+}
+
+const tokenIds = (r: HTMLElement, selector: string) =>
+  Array.from(r.querySelectorAll<HTMLElement>(selector), (t) => t.dataset["tokenId"]!).sort();
+const buttonIds = (r: HTMLElement, selector = "[data-target-token]") =>
+  Array.from(r.querySelectorAll<HTMLElement>(selector), (b) => b.dataset["targetToken"]!).sort();
+const drawnToken = (r: HTMLElement, id: string) =>
+  Array.from(r.querySelectorAll<HTMLElement>(".token[data-token-id]")).find((t) => t.dataset["tokenId"] === id)!;
+const aimButton = (r: HTMLElement, id: string) =>
+  Array.from(r.querySelectorAll<HTMLElement>("[data-target-token]")).find((b) => b.dataset["targetToken"] === id)!;
+const pointAt = (e: Element) => e.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+const pointOff = (e: Element) => e.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+const aims = (r: HTMLElement) => ({ tokens: tokenIds(r, ".token.aim"), buttons: buttonIds(r, "[data-target-token].aim") });
+
+// VTT-1226
+test("the board marks as reachable exactly the tokens it draws that the panel draws a target button for", async () => {
+  const { r, s } = await reachTable();
+  expect(tokenIds(r, ".token[data-token-id]")).toEqual(["t1", "t2", "tm1", "tm3"]);
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  expect(buttonIds(r)).toEqual([]);
+
+  pressPoke(r);
+  await settle();
+  const buttons = buttonIds(r);
+  expect(buttons).toEqual(["t1", "t2", "tm1", "tm2"]);
+  expect(buttonIds(r, '[data-action="use-ability"]')).toEqual(buttons);
+  expect(tokenIds(r, ".token.aimable")).toEqual(tokenIds(r, ".token[data-token-id]").filter((id) => buttons.includes(id)));
+  expect(tokenIds(r, ".token.aimable")).toEqual(["t1", "t2", "tm1"]);
+
+  pressPoke(r);
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  s?.close();
+});
+
+// VTT-1226
+test("a target button and a token element are not found by each other's attribute", async () => {
+  const { r, s } = await reachTable();
+  pressPoke(r);
+  await settle();
+  expect(Array.from(r.querySelectorAll("[data-token-id]")).every((e) => e.classList.contains("token"))).toBe(true);
+  expect(Array.from(r.querySelectorAll("[data-target-token]"), (e) => e.tagName)).toEqual(["BUTTON", "BUTTON", "BUTTON", "BUTTON"]);
+  s?.close();
+});
+
+// VTT-1226
+test("with the door tool armed in a DM's window no token carries the reach mark, and the target buttons remain", async () => {
+  const { r, s, sock } = await dmTable({
+    "/api/ruleset": { id: "r", name: "R", conditions: [], resources: [], places: [NOVEMBER], abilities: [POKE] },
+  });
+  sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "g1", name: "Grukk", references: abilityRefs("poke") } } }));
+  sock.deliver(envelope(4, { actorControlGranted: { actorId: "g1", participantId: "p-dm", kind: "ACTOR_KIND_NON_PARTY" } }));
+  sock.deliver(envelope(5, { tokenPlaced: { tokenId: "tg", sceneId: "s1", actorId: "g1", position: { x: 1, y: 1 } } }));
+  sock.deliver(envelope(6, { actorAdded: { actor: { actorId: "a1", name: "Lera", kind: "ACTOR_KIND_PARTY_MEMBER" } } }));
+  sock.deliver(envelope(7, { tokenPlaced: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 2, y: 1 } } }));
+  sock.deliver(envelope(8, { actorAdded: { actor: { actorId: "a2", name: "Bram", kind: "ACTOR_KIND_PARTY_MEMBER" } } }));
+  sock.deliver(envelope(9, { tokenPlaced: { tokenId: "t2", sceneId: "s1", actorId: "a2", position: { x: 3, y: 3 } } }));
+  await settle();
+  byText(r, "Grukk")!.click();
+  await settle();
+  pressPoke(r);
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual(["t1", "tg"]);
+  expect(buttonIds(r)).toEqual(["t1", "tg"]);
+
+  arm(r);
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  expect(buttonIds(r)).toEqual(["t1", "tg"]);
+  pointAt(drawnToken(r, "t1"));
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+
+  arm(r);
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual(["t1", "tg"]);
+  s?.close();
+});
+
+// VTT-1226
+test("a pair the sheet no longer offers marks no token", async () => {
+  const { r, s, send } = await reachTable();
+  pressPoke(r);
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual(["t1", "t2", "tm1"]);
+  send({ referenceRemoved: { actorId: "a1", referenceId: "n-poke" } });
+  await settle();
+  expect(buttonIds(r)).toEqual([]);
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  s?.close();
+});
+
+// VTT-1227
+test("the pointer over a target button marks that button and its one token, and leaving clears both", async () => {
+  const { r, s } = await reachTable();
+  pressPoke(r);
+  await settle();
+  for (const id of ["t1", "t2", "tm1", "tm2"]) {
+    pointAt(aimButton(r, id));
+    expect(aims(r)).toEqual({ tokens: id === "tm2" ? [] : [id], buttons: [id] });
+    pointOff(aimButton(r, id));
+    expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  }
+  s?.close();
+});
+
+// VTT-1227
+test("the pointer over a reachable token marks that token and its one button, and leaving clears both", async () => {
+  const { r, s } = await reachTable();
+  pressPoke(r);
+  await settle();
+  for (const id of ["t1", "t2", "tm1"]) {
+    pointAt(drawnToken(r, id));
+    expect(aims(r)).toEqual({ tokens: [id], buttons: [id] });
+    pointOff(drawnToken(r, id));
+    expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  }
+  s?.close();
+});
+
+// VTT-1227
+test("the pointer over a token out of reach, over the board, or over any token with nothing armed marks nothing", async () => {
+  const { r, s } = await reachTable();
+  pointAt(drawnToken(r, "t2"));
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  pressPoke(r);
+  await settle();
+  pointAt(drawnToken(r, "tm3"));
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  pointAt(drawnToken(r, "tm1"));
+  pointAt(r.querySelector(".grid")!);
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  s?.close();
+});
+
+// VTT-1227
+test("the pointer over a child of a reachable token, or of a target button, links as the element itself does", async () => {
+  const { r, s } = await reachTable();
+  pressPoke(r);
+  await settle();
+  for (const child of [".initial", ".token-card", ".card-name"]) {
+    pointAt(drawnToken(r, "tm1").querySelector(child)!);
+    expect(aims(r)).toEqual({ tokens: ["tm1"], buttons: ["tm1"] });
+    pointOff(drawnToken(r, "tm1").querySelector(child)!);
+    expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  }
+  const inner = aimButton(r, "t2").appendChild(document.createElement("span"));
+  pointAt(inner);
+  expect(aims(r)).toEqual({ tokens: ["t2"], buttons: ["t2"] });
+  s?.close();
+});
+
+// VTT-1227
+test("the aim mark survives a repaint under a resting pointer, on a button and on a token", async () => {
+  const { r, s, send } = await reachTable();
+  pressPoke(r);
+  await settle();
+  for (const [rest, text] of [[() => aimButton(r, "t2"), "one"], [() => drawnToken(r, "tm1"), "two"]] as const) {
+    const before = rest();
+    pointAt(before);
+    send({ narrationAdded: { text } });
+    await settle();
+    expect(before.isConnected).toBe(false);
+    const id = before.dataset["targetToken"] ?? before.dataset["tokenId"]!;
+    expect(aims(r)).toEqual({ tokens: [id], buttons: [id] });
+    pointOff(rest());
+    expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  }
+  s?.close();
+});
+
+// VTT-1227
+test("a repaint drops the aim mark of a token that left the reach, and a later repaint in reach does not bring it back", async () => {
+  const { r, s, send } = await reachTable();
+  pressPoke(r);
+  await settle();
+  pointAt(drawnToken(r, "tm1"));
+  send({ tokenMoved: { tokenId: "tm1", sceneId: "s1", to: { x: 3, y: 2 } } });
+  await settle();
+  expect(tokenIds(r, ".token[data-token-id]")).toContain("tm1");
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  send({ tokenMoved: { tokenId: "tm1", sceneId: "s1", to: { x: 2, y: 1 } } });
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toContain("tm1");
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  s?.close();
+});
+
+// VTT-1226 VTT-1227
+test("once the use is sent and the pair disarms, no element carries the reach mark or the aim mark", async () => {
+  const { r, s, sock } = await reachTable();
+  pressPoke(r);
+  await settle();
+  pointAt(aimButton(r, "tm1"));
+  expect(aims(r)).toEqual({ tokens: ["tm1"], buttons: ["tm1"] });
+  aimButton(r, "tm1").click();
+  await settle();
+  expect(sentCommands(sock)).toEqual([{ useAbility: { actorId: "a1", abilityId: "poke", targetIds: ["m1"] } }]);
+  expect(r.querySelectorAll(".aimable, .aim").length).toBe(0);
+  pressPoke(r);
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual(["t1", "t2", "tm1"]);
+  expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  s?.close();
+});

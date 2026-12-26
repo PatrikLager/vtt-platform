@@ -25,6 +25,8 @@ export interface PlayerUIState {
   selectedReferenceId?: string;
   /** Whether a DM's or an agent's board click works a door instead of moving a token (SPEC-022). */
   doorsArmed: boolean;
+  /** The token the pointer is over, by its target button or by its own element (VTT-1227). */
+  pointed?: { tokenId: string; onToken: boolean } | undefined;
   /** The name of the sheet's page the panel shows (VTT-838). */
   page?: string;
   // VTT-522
@@ -170,6 +172,7 @@ export function renderPlayerPanel(
       for (const target of aim.tokens) {
         const b = el("button", "chip", names.token(target.ID));
         b.dataset["action"] = "use-ability";
+        b.dataset["targetToken"] = target.ID;
         b.addEventListener("click", () => sendAimed(st, me, ui, { aim, target }, confirm, send, rerender));
         list.appendChild(b);
       }
@@ -347,6 +350,51 @@ function windowAim(
 ): Aim | undefined {
   const switcher = watchable && { actors: watchable.map((actorId) => ({ actorId })) };
   return armedAim(st, drawnActor(st, me, ui, switcher), abilities, layout.places, layout.catalogue, ui);
+}
+
+/** aimableTokens answers the ids of the tokens the board marks as within the armed reach (VTT-1226). */
+export function aimableTokens(
+  st: State, me: Me, ui: PlayerUIState, watchable: readonly string[] | undefined, abilities: readonly Ability[], layout: PanelLayout,
+): ReadonlySet<string> {
+  const aim = ui.doorsArmed ? undefined : windowAim(st, me, ui, watchable, abilities, layout);
+  return new Set(aim?.tokens.map((t) => t.ID));
+}
+
+const TARGET_BUTTON = "[data-target-token]";
+const AIMABLE_TOKEN = ".token.aimable";
+
+/** markAim sets the aim mark from ui.pointed; call it after every repaint of root (VTT-1227). */
+export function markAim(root: HTMLElement, ui: PlayerUIState): void {
+  for (const e of Array.from(root.querySelectorAll(".token.aim, [data-target-token].aim"))) e.classList.remove("aim");
+  const pointed = ui.pointed;
+  if (!pointed) return;
+  const button = Array.from(root.querySelectorAll<HTMLElement>(TARGET_BUTTON))
+    .find((b) => b.dataset["targetToken"] === pointed.tokenId);
+  const token = Array.from(root.querySelectorAll<HTMLElement>(pointed.onToken ? AIMABLE_TOKEN : ".token"))
+    .find((t) => t.dataset["tokenId"] === pointed.tokenId);
+  if (!button || (pointed.onToken && !token)) {
+    ui.pointed = undefined;
+    return;
+  }
+  button.classList.add("aim");
+  token?.classList.add("aim");
+}
+
+/** watchAim links a target button and its token under the pointer. Call it once per root (VTT-1227). */
+export function watchAim(root: HTMLElement, ui: PlayerUIState): void {
+  root.addEventListener("mouseover", (ev) => {
+    const over = ev.target as Element | null;
+    const button = over?.closest<HTMLElement>(TARGET_BUTTON);
+    const token = over?.closest<HTMLElement>(".token");
+    ui.pointed = button
+      ? { tokenId: button.dataset["targetToken"]!, onToken: false }
+      : token ? { tokenId: token.dataset["tokenId"]!, onToken: true } : undefined;
+    markAim(root, ui);
+  });
+  root.addEventListener("mouseout", () => {
+    ui.pointed = undefined;
+    markAim(root, ui);
+  });
 }
 
 /** aimedAt answers the use a board click aims, watchable a player's alone (VTT-1221, VTT-1222). */
