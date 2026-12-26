@@ -443,6 +443,10 @@ client/src/player.ts  ArrayDeclaration  offset=29  span=2  nth=1  copies=1  ["St
     code: const declared = (places ?? []).map((p) => p.key).filter((key) => holding.has(key));
     The default page's declared places when the window has none, `places ?? []` -> `places ?? ["Stryker was here"]`. The fallback is read only when `places` is undefined. Its one element is a string, and `.key` on a string is undefined, so the mapped list is `[undefined]`, and the filter keeps an element only when `holding.has` it. `holding` holds the places of the actor's references, each `actor.references[id]!.place`, a string: the fold writes a reference's place in three arms and nowhere else, the actorAdded arm (copyActor), the referenceAdded arm and the referenceChanged arm, each from the decoded contract's string field, `Reference.place` or `ReferenceChanged.place`, which protobuf-es never leaves undefined. So `declared` is `[]` under both, `undeclared` is the same list, and the page draws the same sections in the same order (VTT-1124). Only a state the fold cannot build, a reference whose place is undefined, tells them apart, and by the owner's rule of 2026-11-17 equivalent means no observation in a DOM a window can draw. WHOEVER READS AN ELEMENT OF THIS LIST BUT ITS `key`, OR LETS A REFERENCE'S PLACE BE UNDEFINED, RE-JUDGES THIS ENTRY.
 
+client/src/player.ts  ConditionalExpression  offset=16  span=19  nth=1  copies=1  false
+    code: const tokens = reach === undefined ? [] : targetableTokens(st, tokenForActor(st, actorId), reach);
+    With the condition false, an undefined reach goes to targetableTokens, which answers [] for a missing acting token and else keeps the tokens withinRange accepts; withinRange's `<= range` is false for every distance against undefined, so it keeps none. Both arms answer a fresh empty array for an undefined reach, and for a defined reach the condition is false already, so the mutant runs the same call.
+
 # --- client/src/view/player.ts -----------------------------------------------
 #
 # NOT client/src/player.ts above -- a different file, the view module for the
@@ -679,6 +683,18 @@ client/src/app.ts  StringLiteral  offset=69  span=2  nth=1  copies=1  "Stryker w
 client/src/app.ts  StringLiteral  offset=24  span=2  nth=1  copies=1  "Stryker was here!"
     code: ui.selectedAbilityId = "";
     paint's viewpoint-following reset, `""` -> the sentinel. Inert by the premise above, short of the distinguisher above and of a sheet holding the sentinel, as the initializer's entry says. What the reset is FOR, dropping an ability armed as one character when the new viewpoint's sheet holds the same pair, holds under the mutant too, because the sentinel is not that id. Deleting the line is what breaks it, and `a player's armed ability stays armed, and a switch disarms it` in client/test/app.test.ts goes red when the line is deleted by hand.
+
+client/src/app.ts  StringLiteral  offset=18  span=2  nth=1  copies=1  "Stryker was here!"
+    code: let derivedKey = "";
+    derivedKey's start is read by readDerivedIfStale's `key === derivedKey` alone before that function overwrites it. A first call whose key is not empty differs from both starts and runs the same statements. A first call with the empty key returns at once in the original; under the mutant it sets derivedKey to "", renews derivedSheet, sets derivedActor to the id it was handed and sets derived, already undefined, to undefined, and issues no read since the key is empty. derivedSheet is read only by `sent !== derivedSheet`, an identity comparison between two of its own values, and derivedActor only by a read issued after a later call sets it. No key equals the mutant's text: a key is JSON.stringify of an array.
+
+client/src/app.ts  StringLiteral  offset=20  span=2  nth=1  copies=1  "Stryker was here!"
+    code: let derivedActor = "";
+    derivedActor is read by readDerived alone, in its fetchDerived call. readDerived runs from readDerivedIfStale after that function has assigned derivedActor, and from its own answer's callback, which only a readDerived already issued reaches. The start value is overwritten before any read of it.
+
+client/src/app.ts  StringLiteral  offset=76  span=2  nth=1  copies=1  "Stryker was here!"
+    code: readDerivedIfStale(canAct ? drawnActor(session.state, me!, ui, switcher) : "");
+    The argument reaches two places in readDerivedIfStale. `session.state.Actors[actorId]` holds no actor under the mutant's text, as under "", so the key is "" either way; an actor whose id is the mutant's own text would tell them apart, and no test's and no adventure's actor has it. derivedActor takes the text, and is read only by a read, which is issued only while the key is not empty, that is after a later call handed in a held actor's id and assigned it.
 
 # KILLED 2026-08-25, entries removed rather than re-keyed. The two app.ts
 # entries (the ignored TITLE argument of history.replaceState, on the invite and

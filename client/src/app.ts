@@ -174,9 +174,9 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
   let derived: DerivedValue[] | undefined;
   let derivedKey = "";
   let derivedActor = "";
-  // Count every change of the key, a change back included: an answer sent
-  // before one is never drawn (VTT-1197).
-  let derivedSheet = 0;
+  // Renew it at every change of the key, a change back included: an answer
+  // sent before one is never drawn (VTT-1197).
+  let derivedSheet = {};
   // Hold one read in flight at most (VTT-1219).
   let derivedInFlight = false;
   const readDerived = () => {
@@ -198,7 +198,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
     const key = a ? JSON.stringify([a.actorId, a.attributes, a.resources, a.references]) : "";
     if (key === derivedKey) return;
     derivedKey = key;
-    derivedSheet += 1;
+    derivedSheet = {};
     derivedActor = actorId;
     derived = undefined;
     if (key !== "" && !derivedInFlight) readDerived();

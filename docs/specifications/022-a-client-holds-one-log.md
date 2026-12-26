@@ -1192,7 +1192,7 @@ id, attributes, resources and references as the folded state holds them,
 whole, and the empty key when no actor is drawn or the state holds no such
 actor. When the key differs from the one held, the window drops the answer
 it holds, so the panel draws no derived row until an answer for the sheet
-as it stands arrives, counts the change in `derivedSheet`, and, when the
+as it stands arrives, renews `derivedSheet`, and, when the
 key is not empty and no read is in flight, issues one read, `fetchDerived`
 in `client/src/metadata.ts`, for that actor. So a reference of the drawn
 actor added, removed or moved to another place issues a read, and its

@@ -388,9 +388,9 @@ export function markAim(root: HTMLElement, ui: PlayerUIState): void {
 /** watchAim links a target button and its token under the pointer. Call it once per root (VTT-1227). */
 export function watchAim(root: HTMLElement, ui: PlayerUIState): void {
   root.addEventListener("mouseover", (ev) => {
-    const over = ev.target as Element | null;
-    const button = over?.closest<HTMLElement>(TARGET_BUTTON);
-    const token = over?.closest<HTMLElement>(".token");
+    const over = ev.target as Element;
+    const button = over.closest<HTMLElement>(TARGET_BUTTON);
+    const token = over.closest<HTMLElement>(".token");
     ui.pointed = button
       ? { tokenId: button.dataset["targetToken"]!, onToken: false }
       : token ? { tokenId: token.dataset["tokenId"]!, onToken: true } : undefined;

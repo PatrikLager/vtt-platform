@@ -2,7 +2,7 @@ import "./support/dom";
 import { test, expect, afterEach } from "bun:test";
 import { toJson } from "@bufbuild/protobuf";
 import {
-  aimedAt, moveCommandFor, playerClickFor, renderPlayerPanel, sendAimed, type PlayerUIState,
+  aimedAt, markAim, moveCommandFor, playerClickFor, renderPlayerPanel, sendAimed, type PlayerUIState,
 } from "../src/view/player";
 import { armedAim } from "../src/player";
 import { newState, type Actor, type Reference, type State } from "../src/state";
@@ -357,4 +357,43 @@ test("a player acting as another party member is asked about the first, and not 
   const own = click(st, PLAYER, u, BRAM, false);
   expect(own).toEqual({ sent: [{ useAbility: { actorId: "a-2", abilityId: "hotel", targetIds: ["a-2"] } }], questions: [], repaints: 1 });
   expect(click(st, PLAYER, ui("hotel", undefined, "a-2"), AYLA, false).questions).toEqual(["Use Hotel on Ayla?"]);
+});
+
+// VTT-1221
+test("a player's armed click acts as the first watchable party member when none is selected, whoever controls it", () => {
+  const st = board(DM);
+  const u = ui("hotel", undefined, "");
+  const aimed = aimedAt(st, PLAYER, u, WATCHABLE, GOBLIN, LIST, LAYOUT);
+  expect(aimed?.aim.actorId).toBe("a-1");
+  expect(aimed?.target.ID).toBe("t-m1");
+});
+
+// VTT-1225
+test("a use aimed at a token whose actor the window does not hold is sent with no question", () => {
+  const st = board();
+  delete st.Actors["m-1"];
+  const u = ui("hotel");
+  const aimed = aimedAt(st, PLAYER, u, WATCHABLE, GOBLIN, LIST, LAYOUT)!;
+  const sent: ClientCommand[] = [];
+  const asked: string[] = [];
+  sendAimed(st, PLAYER, u, aimed, (m) => { asked.push(m); return false; }, async (c) => { sent.push(c); return ok(); }, () => {});
+  expect(asked).toEqual([]);
+  expect(sent.map(wire)).toEqual([{ useAbility: { actorId: "a-1", abilityId: "hotel", targetIds: ["m-1"] } }]);
+});
+
+// VTT-1227
+test("a pointed target button whose token the board does not draw carries the aim mark alone", () => {
+  const root = document.createElement("div");
+  const button = document.createElement("button");
+  button.dataset["targetToken"] = "t-9";
+  const other = document.createElement("div");
+  other.className = "token aimable";
+  other.dataset["tokenId"] = "t-8";
+  root.append(button, other);
+  const u = ui("hotel");
+  u.pointed = { tokenId: "t-9", onToken: false };
+  markAim(root, u);
+  expect(button.classList.contains("aim")).toBe(true);
+  expect(other.classList.contains("aim")).toBe(false);
+  expect(u.pointed).toEqual({ tokenId: "t-9", onToken: false });
 });

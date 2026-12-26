@@ -157,3 +157,10 @@ test("the default page shows derived values in the properties' order, whatever t
   ]);
   expect(page(undefined, "none", actor({ attributes: {}, resources: {} })).sections).toEqual([]);
 });
+
+// VTT-1217 VTT-1218
+test("with no sheet declared, a resource held under a derived property's key is shown once, by its key", () => {
+  const held = actor({ resources: { victor: { current: 1, max: 2 } } });
+  const shown = values(page(undefined, "none", held), "Values")!.filter((v) => v.key === "victor");
+  expect(shown).toEqual([{ key: "victor", name: "victor", text: "1/2", title: "" }]);
+});

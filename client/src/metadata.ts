@@ -245,12 +245,10 @@ export async function fetchMaps(base: string, token: string): Promise<MapMeta[]>
 export const DERIVED_READ_LIMIT_MS = 10_000;
 
 function wellFormed(v: unknown): v is DerivedValue {
-  if (typeof v !== "object" || v === null) return false;
   const d = v as { key?: unknown; total?: unknown; parts?: unknown; why?: unknown };
   if (typeof d.key !== "string") return false;
   if (!("total" in d)) return typeof d.why === "string";
   return Number.isFinite(d.total) && Array.isArray(d.parts) && d.parts.every((part: unknown) => {
-    if (typeof part !== "object" || part === null) return false;
     const one = part as { name?: unknown; value?: unknown };
     return typeof one.name === "string" && Number.isFinite(one.value);
   });
@@ -264,8 +262,8 @@ export async function fetchDerived(base: string, token: string, actorId: string)
   try {
     const path = `/api/derived?actor=${encodeURIComponent(actorId)}`;
     const limit = AbortSignal.timeout(DERIVED_READ_LIMIT_MS);
-    const body = await getJSON<{ actor?: unknown; derived?: unknown }>(base, path, token, limit);
-    if (body?.actor !== actorId || !Array.isArray(body.derived)) return null;
+    const body = (await getJSON<{ actor?: unknown; derived?: unknown }>(base, path, token, limit))!;
+    if (body.actor !== actorId || !Array.isArray(body.derived)) return null;
     return body.derived.every(wellFormed) ? body.derived : null;
   } catch {
     return null;
