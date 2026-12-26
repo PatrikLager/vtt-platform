@@ -143,7 +143,9 @@ export function renderPlayerPanel(
     wrap.appendChild(tabs);
   }
   const sheet = el("div", "sheet");
+  let offered = false;
   const button = (o: Offer) => {
+    offered = true;
     const ab = o.ability;
     const can = affordable(ab, actor);
     const b = el("button", armedOffer([o], ui) ? "chip sel" : "chip", offerLabel(o));
@@ -168,6 +170,8 @@ export function renderPlayerPanel(
   if (aim && tokenId !== "") {
     if (aim.reach !== undefined) {
       wrap.appendChild(el("h3", undefined, `Targets (range ${aim.reach})`));
+      // VTT-1234
+      if (!ui.doorsArmed) wrap.appendChild(el("p", "hint", "Click a marked token, or a button below."));
       const list = el("div", "row");
       for (const target of aim.tokens) {
         const b = el("button", "chip", names.token(target.ID));
@@ -181,7 +185,8 @@ export function renderPlayerPanel(
       wrap.appendChild(list);
     }
   } else if (tokenId !== "") {
-    wrap.appendChild(el("p", "hint", "Click the board to move."));
+    // VTT-1228
+    wrap.appendChild(el("p", "hint", `Click the board to move.${offered ? " Choose an ability, then its target." : ""}`));
   }
 
   // VTT-881 VTT-883 VTT-886

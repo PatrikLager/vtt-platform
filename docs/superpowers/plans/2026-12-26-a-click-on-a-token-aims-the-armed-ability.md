@@ -113,6 +113,7 @@ Run after sign-off, over the ticket's rules and items.
 | VTT-1227 | The pointer over a button marks its token, and the reverse | The wrong element, or a second one, is marked |
 | VTT-1228 | The hint with nothing armed names the two steps | The text is absent with an ability offered |
 | VTT-1229 | The sentence beside the target buttons | The text is absent with a pair armed |
+| VTT-1234 | Successor of VTT-1229, withdrawn in Task 4: the same, with a token of the acting actor on the board | The text is absent with a pair armed and a token |
 | VTT-1230 | An unknown ability's use reads "an ability", with no id | The id appears in the line |
 | VTT-1231 | Successor of VTT-734: the message by name else id; the Story for a held ability | The toast loses the id, or a held ability its name |
 | VTT-1232 | Successor of VTT-477: targets, results and totals, never the compared total | The compared total appears |

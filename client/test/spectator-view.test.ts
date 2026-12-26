@@ -1878,9 +1878,40 @@ test("an actor with no token is said so, and every ability is disabled", () => {
 });
 
 test("with a token present the panel invites a board click instead", () => {
-  const p = panel(world(), [atWill]);
+  const p = panel(world(), []);
   expect(p.node.querySelector(".hint")?.textContent).toBe("Click the board to move.");
   expect(p.node.textContent).not.toContain("no token on the board");
+});
+
+// VTT-1228
+test("with nothing armed and an ability button drawn, the hint names the two steps", () => {
+  const p = panel(world(), [atWill]);
+  expect(p.node.querySelector(".hint")?.textContent).toBe(
+    "Click the board to move. Choose an ability, then its target.",
+  );
+  const st = world();
+  st.Tokens = {};
+  expect(panel(st, [atWill]).node.textContent).not.toContain("Choose an ability");
+});
+
+// VTT-1234
+test("with a pair armed that has a reach, the panel says to click a marked token or a button", () => {
+  const armed = { selectedActorId: "a1", selectedAbilityId: "swing" };
+  const p = panel(world(), [atWill], armed);
+  expect(p.node.querySelector(".hint")?.textContent).toBe("Click a marked token, or a button below.");
+  const hint = p.node.querySelector(".hint")!;
+  const first = p.node.querySelector('[data-action="use-ability"]')!;
+  expect(hint.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  expect(p.node.textContent).not.toContain("Click the board to move");
+  const doors = panel(world(), [atWill], { ...armed, doorsArmed: true });
+  expect(doors.node.querySelector(".hint")).toBeNull();
+  expect(doors.node.querySelectorAll('[data-action="use-ability"]').length).toBeGreaterThan(0);
+  expect(panel(world(), [atWill]).node.textContent).not.toContain("Click a marked token");
+  const off = world();
+  off.Tokens = {};
+  const none = panel(off, [atWill], armed);
+  expect(none.node.textContent).not.toContain("Click a marked token");
+  expect(none.node.querySelectorAll('[data-action="use-ability"]').length).toBe(0);
 });
 
 test("with no token there is no move hint either", () => {
