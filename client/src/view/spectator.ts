@@ -213,10 +213,10 @@ function door(actorId: string, verb: "opened" | "closed", names: Namer): string 
   return actorId === "" ? `a door ${verb}` : `${names.actor(actorId)} ${verb} a door`;
 }
 
-// Read outcomes, never outcome_summary: the summary carries what the roll was
-// compared with (VTT-477).
+// Read outcomes, never outcome_summary (VTT-1232). VTT-1230.
 function abilityLine(u: AbilityUsed, names: Namer): string {
-  const head = `${names.actor(u.actorId)} used ${names.ability(u.abilityId)}`;
+  const what = names.knowsAbility(u.abilityId) ? names.ability(u.abilityId) : "an ability";
+  const head = `${names.actor(u.actorId)} used ${what}`;
   if (u.outcomes.length === 0) return `${head} on ${u.targetIds.map((id) => names.actor(id)).join(", ")}`;
   return head + u.outcomes.map((o) => ` on ${names.actor(o.targetId)}: ${o.result}, rolled ${o.total}`).join(";");
 }
@@ -671,7 +671,6 @@ export interface ViewExtras {
   doorsArmed?: boolean | undefined;
   /** Whether the window names and shows as a DM's or an agent's does (VTT-484). */
   dm?: boolean | undefined;
-  /** The ruleset's abilities, which name an ability in the Story (VTT-477). */
   abilities?: Ability[] | undefined;
   properties?: Property[] | undefined;
   conditions?: ConditionDef[] | undefined;

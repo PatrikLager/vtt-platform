@@ -4019,7 +4019,7 @@ const EVERY_KIND: [Frame, string, string | null][] = [
   [{ actorControlRevoked: { actorId: "a2", participantId: "q" } }, "control of Bram taken back", null],
   [{ conditionApplied: { actorId: "a1", conditionId: "prone", source: "dm" } }, "Lera gained prone", "Lera gained prone"],
   [{ conditionRemoved: { actorId: "a1", conditionId: "prone" } }, "Lera lost prone", "Lera lost prone"],
-  [{ abilityUsed: { actorId: "a1", abilityId: "poke", targetIds: ["a2"] } }, "Lera used poke on Bram", "Lera used poke on Bram"],
+  [{ abilityUsed: { actorId: "a1", abilityId: "poke", targetIds: ["a2"] } }, "Lera used an ability on Bram", "Lera used an ability on Bram"],
   [{ attackRolled: { total: 12 } }, "roll 12", "roll 12"],
   [{ doorOpened: { sceneId: "s1", at: { x: 3, y: 1 } } }, "a door opened at 3,1", "a door opened"],
   [{ doorClosed: { sceneId: "s1", at: { x: 3, y: 1 } } }, "a door closed at 3,1", "a door closed"],
@@ -4056,7 +4056,7 @@ const EVERY_KIND_BARE: [Frame, string][] = [
 const storyLines = (r: HTMLElement) => Array.from(r.querySelectorAll(".feed .beat p"), (n) => n.textContent);
 
 // VTT-1154 VTT-810 VTT-818 VTT-871 VTT-820 VTT-984 VTT-823 VTT-446 VTT-447 VTT-985
-// VTT-1030
+// VTT-1030 VTT-1230
 test("every role's Story draws what happens in the game and no mechanical entry, and the DM's and the agent's Events panel draws each", async () => {
   for (const role of ["dm", "agent", "player", "spectator"]) {
     const { r, s, sock } = await dialAs(role);

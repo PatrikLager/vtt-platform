@@ -236,7 +236,7 @@ test("a player's panel offers a given ability once the read answers, and stops o
   expect(offered(w)).toEqual(["Heal"]);
 });
 
-// VTT-733 VTT-734
+// VTT-733 VTT-1231
 test("a player is told what a give and a take changed once the read it issued answers, a taken ability named by an earlier answer", async () => {
   const w = await playerOn([["a", "Ayla", ["slash"]]], ["a", "Ayla", ["slash"]], [SLASH]);
   expect(toast(w)).toBeNull();
@@ -278,7 +278,7 @@ test("a player watching one character is told of a change to another they contro
   expect(toast(w)).toBe("Bo can now use Dart.");
 });
 
-// VTT-733 VTT-734
+// VTT-733 VTT-1231
 test("a read that fails still tells the change, naming an ability no answer has named by its id", async () => {
   const w = await playerOn([["a", "Ayla", ["slash"]]], ["a", "Ayla", ["slash"]], [SLASH]);
   w.socket.frame(set([["a", "Ayla", ["slash", "heal"]]]));
@@ -288,7 +288,7 @@ test("a read that fails still tells the change, naming an ability no answer has 
   expect(toast(w)).toBe("Ayla can now use heal.");
 });
 
-// VTT-734 VTT-758 VTT-1154
+// VTT-1230 VTT-1231 VTT-758 VTT-1154
 test("an older read's answer arriving after the newest names an ability in the Story at once, and leaves the message standing", async () => {
   const ayla: Member = ["a", "Ayla", ["slash"]];
   const w = await playerOn([ayla], ayla, [SLASH]);
@@ -303,13 +303,14 @@ test("an older read's answer arriving after the newest names an ability in the S
   w.socket.frame(entry({ case: "abilityUsed", value: { actorId: "a", abilityId: "heal", targetIds: ["a"] } }));
   await flush();
   const story = () => w.root.querySelector(".feed")?.textContent ?? "";
-  expect(story()).toContain("Ayla used heal on Ayla");
+  expect(story()).toContain("Ayla used an ability on Ayla");
+  expect(story()).not.toContain("heal");
   expect(story()).not.toContain("can now use");
   expect(toast(w)).toBe("You no longer play Bo.");
   w.reads[1]!([SLASH, HEAL]);
   await flush();
   expect(story()).toContain("Ayla used Heal on Ayla");
-  expect(story()).not.toContain("Ayla used heal");
+  expect(story()).not.toContain("Ayla used an ability");
   expect(toast(w)).toBe("You no longer play Bo.");
 });
 

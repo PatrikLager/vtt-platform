@@ -164,7 +164,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
 
   let abilities: Ability[] = [];
   // Keep every answer's abilities apart from the newest answer's: the Story and
-  // the sheet's toast name what an earlier answer named (VTT-734).
+  // the sheet's toast name what an earlier answer named (VTT-1231).
   const everRead = new Map<string, Ability>();
   let properties: Property[] | undefined;
   // VTT-845 VTT-1055

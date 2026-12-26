@@ -204,7 +204,7 @@ function storyWorld(): State {
 }
 const STORY = namer(storyWorld(), [], false, [{ id: "cleave", name: "Cleave" }]);
 
-// VTT-476 VTT-475 VTT-477 VTT-816 VTT-814 VTT-821 VTT-985
+// VTT-476 VTT-475 VTT-1230 VTT-1231 VTT-1232 VTT-816 VTT-814 VTT-821 VTT-985
 test("describe renders a real label for every event kind, not the fallback", () => {
   const gob = { actorId: "act-gob" };
   const cases: [Envelope, string][] = [
@@ -249,7 +249,7 @@ test("describe renders a real label for every event kind, not the fallback", () 
       outcomes: [{ targetId: "act-gob", result: "hit", total: 17 }, { targetId: "act-ama", result: "miss", total: 3 }] }) }),
       "Ama used Cleave on a hunched goblin: hit, rolled 17; on Ama: miss, rolled 3"],
     [env(18, { case: "abilityUsed", value: create(AbilityUsedSchema, { actorId: "act-ama", abilityId: "rally", targetIds: ["act-ama"] }) }),
-      "Ama used rally on Ama"],
+      "Ama used an ability on Ama"],
     [env(19, { case: "actorControlGranted", value: create(ActorControlGrantedSchema, { actorId: "act-ama" }) }),
       "control of Ama given"],
     [env(20, { case: "actorControlRevoked", value: create(ActorControlRevokedSchema, { actorId: "act-ama" }) }),
@@ -299,6 +299,46 @@ test("describe renders a real label for every event kind, not the fallback", () 
   const covered = new Set(cases.map(([e]) => e.payload.case));
   for (const f of EnvelopeSchema.oneofs.find((o) => o.name === "payload")!.fields) {
     expect(covered.has(f.localName as Envelope["payload"]["case"])).toBe(true);
+  }
+});
+
+const useOf = (seq: number, abilityId: string, outcomes: { targetId: string; result: string; total: number }[]) =>
+  env(seq, { case: "abilityUsed", value: create(AbilityUsedSchema, {
+    actorId: "act-gob", abilityId, targetIds: ["act-ama"], outcomes }) });
+const HIT = [{ targetId: "act-ama", result: "hit", total: 23 }];
+
+// VTT-1230
+test("a use of an ability no list holds reads an ability, with outcomes and without, and holds its id nowhere", () => {
+  for (const dm of [false, true]) {
+    const who = dm ? "Goblin Cutter" : "a hunched goblin";
+    for (const list of [undefined, [], [{ id: "cleave", name: "Cleave" }]]) {
+      const names = namer(storyWorld(), [], dm, list);
+      expect(describeEvent(useOf(1, "goblin-scimitar", HIT), names)).toBe(`${who} used an ability on Ama: hit, rolled 23`);
+      expect(describeEvent(useOf(2, "goblin-scimitar", []), names)).toBe(`${who} used an ability on Ama`);
+    }
+  }
+});
+
+// VTT-1231
+test("a use of an ability a list holds reads its display name, or its id when that name is empty", () => {
+  const names = namer(storyWorld(), [], false, [{ id: "cleave", name: "Cleave" }, { id: "goblin-scimitar", name: "" }]);
+  expect(describeEvent(useOf(1, "cleave", HIT), names)).toBe("a hunched goblin used Cleave on Ama: hit, rolled 23");
+  expect(describeEvent(useOf(2, "cleave", []), names)).toBe("a hunched goblin used Cleave on Ama");
+  expect(describeEvent(useOf(3, "goblin-scimitar", HIT), names)).toBe("a hunched goblin used goblin-scimitar on Ama: hit, rolled 23");
+  expect(describeEvent(useOf(4, "goblin-scimitar", []), names)).toBe("a hunched goblin used goblin-scimitar on Ama");
+});
+
+// VTT-1230 VTT-1231
+test("the Story and the Events panel write an ability for a use no list holds, and the name of one a list holds, for a player and a DM", () => {
+  const log = [useOf(1, "goblin-scimitar", HIT), useOf(2, "goblin-scimitar", []), useOf(3, "cleave", HIT)];
+  for (const dm of [false, true]) {
+    const who = dm ? "Goblin Cutter" : "a hunched goblin";
+    const lines = [`${who} used an ability on Ama: hit, rolled 23`, `${who} used an ability on Ama`,
+      `${who} used Cleave on Ama: hit, rolled 23`];
+    const root = render(storyWorld(), log, { ticker: true, dm, abilities: [{ id: "cleave", name: "Cleave", range: 1, maxTargets: 1, usage: { kind: "atWill" } }] });
+    expect(Array.from(root.querySelectorAll(".feed .mechanical"), (n) => n.textContent)).toEqual(lines);
+    expect(Array.from(root.querySelectorAll(".ticker .tick"), (n) => n.textContent)).toEqual([...lines].reverse());
+    expect(root.textContent).not.toContain("goblin-scimitar");
   }
 });
 

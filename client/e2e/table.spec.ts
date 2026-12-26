@@ -286,7 +286,7 @@ test("a spectator's command is refused by the server", async ({ page }) => {
   expect(status).toBe("spectator");
 });
 
-// VTT-436 VTT-474 VTT-477
+// VTT-436 VTT-474 VTT-1231 VTT-1232
 test("a player's ability reaches the creature they aim it at", async ({ page, browser }) => {
   // After every test that expects Lera's view: the grant below makes the Human
   // Fighter the player's default view, and "a player sees their own panel and

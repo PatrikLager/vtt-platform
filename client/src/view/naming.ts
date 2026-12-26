@@ -13,6 +13,7 @@ export interface Namer {
   shown(id: string): string;
   actor(id: string | undefined): string;
   ability(id: string): string;
+  knowsAbility(id: string): boolean;
   resource(key: string): string;
   condition(id: string): string;
   conditionTitle(id: string): string;
@@ -106,6 +107,7 @@ export function namer(
     shown: (id) => tokenBy(id, false),
     actor: (id) => firstNamed.get(id!) ?? actorName(id, dm),
     ability: (id) => nameIn(abilities, id),
+    knowsAbility: (id) => abilities?.some((a) => a.id === id) ?? false,
     resource: (key) => properties?.find((p) => p.key === key && p.type === "resource")?.name || key,
     condition: (id) => conditionName(id),
     conditionTitle: (id) => {
@@ -118,7 +120,7 @@ export function namer(
   };
 }
 
-/** sheetNews is a player's toast for what sets changed of their party members' ability ids (VTT-733, VTT-734). */
+/** sheetNews is a player's toast for what sets changed of their party members' ability ids (VTT-733, VTT-1231). */
 export function sheetNews(changes: readonly SheetChange[], abilities: readonly { id: string; name: string }[]): string {
   const named = (ids: readonly string[]) => ids.map((id) => nameIn(abilities, id)).join(" and ");
   const sentences: string[] = [];

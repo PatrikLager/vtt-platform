@@ -125,14 +125,26 @@ test("a token and an actor the fold no longer holds are named by the newest entr
   expect(dm.actor("act-ghoul")).toBe("Ghoul");
 });
 
-// VTT-477
+// VTT-1231
 test("an ability is named by the ruleset's display name, else its id", () => {
-  const n = namer(newState(), [], false, [{ id: "longsword-strike", name: "Longsword Strike" }]);
+  const n = namer(newState(), [], false, [{ id: "longsword-strike", name: "Longsword Strike" }, { id: "feint", name: "" }]);
   expect(n.ability("longsword-strike")).toBe("Longsword Strike");
+  expect(n.ability("feint")).toBe("feint");
   expect(n.ability("rally")).toBe("rally");
 });
 
-// VTT-733 VTT-734
+// VTT-1230 VTT-1231
+test("a namer knows an ability exactly when the list it was handed holds its id, named or not", () => {
+  const n = namer(newState(), [], false, [{ id: "longsword-strike", name: "Longsword Strike" }, { id: "feint", name: "" }]);
+  expect(n.knowsAbility("longsword-strike")).toBe(true);
+  expect(n.knowsAbility("feint")).toBe(true);
+  expect(n.knowsAbility("rally")).toBe(false);
+  expect(n.knowsAbility("Longsword Strike")).toBe(false);
+  expect(namer(newState(), [], true, []).knowsAbility("feint")).toBe(false);
+  expect(namer(newState(), [], true, undefined).knowsAbility("feint")).toBe(false);
+});
+
+// VTT-733 VTT-1231
 test("a sheet's news names each character and each ability given and taken, by the list's display name, else its id", () => {
   const list = [{ id: "heal", name: "Heal" }, { id: "slash", name: "Slash" }, { id: "bolt", name: "Bolt" }];
   expect(sheetNews([{ actorId: "a", name: "Ayla", given: ["heal"], taken: [] }], list)).toBe("Ayla can now use Heal.");

@@ -132,7 +132,7 @@ test("a click on a disc still reaches the board's click handler", () => {
   expect(cells).toHaveLength(1);
 });
 
-// VTT-477
+// VTT-1231 VTT-1232
 test("an ability's line names its outcome by the window's naming and never the compared total", () => {
   const used = create(EnvelopeSchema, {
     sequence: 9n,

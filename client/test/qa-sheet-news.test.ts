@@ -390,8 +390,8 @@ describe("qa sheet news: sheetNews writes the words", () => {
     );
   });
 
-  // VTT-734
-  test("VTT-734 an ability the list does not hold is named by its id", () => {
+  // VTT-1231
+  test("VTT-1231 an ability the list does not hold is named by its id", () => {
     expect(sheetNews([change("a1", "Alda", ["mystery"], ["slash", "gone"])], list)).toBe(
       "Alda can now use mystery. Alda can no longer use Slash and gone.",
     );
@@ -553,8 +553,8 @@ describe("qa sheet news: Session.onSheetChanged", () => {
 // The browser window, end to end through boot().
 
 describe("qa sheet news: a player's window", () => {
-  // VTT-732, VTT-733, VTT-734, VTT-1120
-  test("VTT-732 VTT-733 VTT-734 VTT-1120 a give and a take re-read the ruleset, then tell the player and change the panel", async () => {
+  // VTT-732, VTT-733, VTT-1231, VTT-1120
+  test("VTT-732 VTT-733 VTT-1231 VTT-1120 a give and a take re-read the ruleset, then tell the player and change the panel", async () => {
     const { root, ws } = await bootWindow("p1", "player", [
       { id: "slash", name: "Slash" },
       { id: "dodge", name: "Dodge" },
@@ -597,7 +597,7 @@ describe("qa sheet news: a player's window", () => {
     expect(storyText(root)).not.toContain("can now use"); // VTT-1154
 
     // A take: the answer no longer lists the taken ability; the window still
-    // names it by what an earlier answer called it (VTT-734).
+    // names it by what an earlier answer called it (VTT-1231).
     reads = server.rulesetReads();
     ws.frame(setFrame(false, ["a1", "Alda", ["dodge", "parry"]], ["a2", "Bram", ["ward"]]));
     ws.frame(taken(4n, "a1", "slash"));
@@ -610,7 +610,7 @@ describe("qa sheet news: a player's window", () => {
       { id: "ward", name: "Ward" },
     ]);
     await settle();
-    expect(toast(root)).toBe("Alda can no longer use Slash."); // VTT-733, VTT-734
+    expect(toast(root)).toBe("Alda can no longer use Slash."); // VTT-733, VTT-1231
     expect(offersAbility(root, "Slash")).toBe(false); // VTT-1120
     expect(offersAbility(root, "Parry")).toBe(true);
     expect(storyText(root)).not.toContain("can no longer use"); // VTT-1154
@@ -625,7 +625,7 @@ describe("qa sheet news: a player's window", () => {
     expect(toast(root)).toBe("Alda can no longer use Slash.");
     server.fail(server.held.length - 1);
     await settle();
-    expect(toast(root)).toBe("Alda can now use mystery."); // VTT-733, VTT-734
+    expect(toast(root)).toBe("Alda can now use mystery."); // VTT-733, VTT-1231
     expect(storyText(root)).not.toContain("mystery"); // VTT-1154
 
     // Two actors at once, one with a give and a take: per actor in the set's

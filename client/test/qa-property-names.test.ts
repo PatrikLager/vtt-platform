@@ -345,7 +345,7 @@ test("the player's target buttons name tokens, never by id", () => {
   expect(names).toEqual(["Aria", "Wren", "a creature"]);
 });
 
-// VTT-477
+// VTT-1231 VTT-1232
 test("an ability's Story line names ability, targets, results, totals", () => {
   const e = create(EnvelopeSchema, {
     eventId: "ev-zap", sequence: 1n,

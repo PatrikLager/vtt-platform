@@ -480,8 +480,8 @@ function used(outcomes: { targetId: string; result: string; total: number }[],
   } } });
 }
 
-// VTT-477
-test("qaWS: VTT-477 an ability's line names the ability, target, result and roll", () => {
+// VTT-1231 VTT-1232
+test("qaWS: VTT-1232 an ability's line names the ability, target, result and roll", () => {
   const p = namer(seen(world()), [], false, ABILITIES);
   const one = used([{ targetId: "act-c1", result: "landed", total: 17 }]);
   const line = lineOf(one, p);
@@ -493,8 +493,8 @@ test("qaWS: VTT-477 an ability's line names the ability, target, result and roll
     .toBe("lera Stone used Sweeping Strike on Cave Lurker: landed, rolled 17");
 });
 
-// VTT-477
-test("qaWS: VTT-477 each outcome in order, joined by ';'", () => {
+// VTT-1232
+test("qaWS: VTT-1232 each outcome in order, joined by ';'", () => {
   const p = namer(seen(world()), [], false, ABILITIES);
   const two = used([
     { targetId: "act-c2", result: "glanced", total: 4 },
@@ -504,21 +504,26 @@ test("qaWS: VTT-477 each outcome in order, joined by ';'", () => {
     "glanced, rolled 4; on a hunched figure: landed, rolled 17");
 });
 
-// VTT-477
+// VTT-1232
 test("qaWS: an ability with no outcomes names its targets", () => {
   const p = namer(seen(world()), [], false, ABILITIES);
   expect(lineOf(used([], ["act-c1", "act-c2"]), p))
     .toBe("lera Stone used Sweeping Strike on a hunched figure, a tall shape");
 });
 
-// VTT-477
-test("qaWS: an ability without a ruleset name is named by its id", () => {
+// VTT-1230 VTT-1231
+test("qaWS: an ability no list holds reads an ability, and one held without a name its id", () => {
   const out = [{ targetId: "act-c1", result: "landed", total: 17 }];
   for (const abilities of [undefined, []]) {
     const p = namer(seen(world()), [], false, abilities);
     expect(lineOf(used(out), p))
-      .toBe("lera Stone used ab-strike on a hunched figure: landed, rolled 17");
+      .toBe("lera Stone used an ability on a hunched figure: landed, rolled 17");
+    expect(lineOf(used([]), p)).toBe("lera Stone used an ability on a hunched figure");
   }
+  const nameless = namer(seen(world()), [], false, [{ id: "ab-strike", name: "" }]);
+  expect(lineOf(used(out), nameless))
+    .toBe("lera Stone used ab-strike on a hunched figure: landed, rolled 17");
+  expect(lineOf(used([]), nameless)).toBe("lera Stone used ab-strike on a hunched figure");
   expect(namer(world(), [], false, ABILITIES).ability("ab-strike"))
     .toBe("Sweeping Strike");
 });
@@ -678,7 +683,7 @@ test("qaWS: VTT-476 VTT-475 no line of any case is a payload's name or an id",
   }
 });
 
-// VTT-475 VTT-476 VTT-477 VTT-483
+// VTT-475 VTT-476 VTT-1232 VTT-483
 test("qaWS: VTT-475 VTT-483 a player's whole window shows no id and no GM text", () => {
   const log = [...Object.values(everyCase()), env({})];
   const { root } = draw(seen(world()), false, log);
@@ -693,8 +698,8 @@ test("qaWS: VTT-475 VTT-483 a player's whole window shows no id and no GM text",
   }
 });
 
-// VTT-475 VTT-477 VTT-823
-test("qaWS: VTT-475 VTT-477 a player's Story shows the window's naming", () => {
+// VTT-475 VTT-1232 VTT-823
+test("qaWS: VTT-475 VTT-1232 a player's Story shows the window's naming", () => {
   const log = [
     everyCase().tokenPlaced,
     everyCase().tokenHidden,
@@ -707,8 +712,8 @@ test("qaWS: VTT-475 VTT-477 a player's Story shows the window's naming", () => {
     "lera Stone used Sweeping Strike on a hunched figure: landed, rolled 17");
 });
 
-// VTT-484 VTT-477 VTT-823
-test("qaWS: VTT-484 VTT-477 a DM's Story shows the GM chain", () => {
+// VTT-484 VTT-1232 VTT-823
+test("qaWS: VTT-484 VTT-1232 a DM's Story shows the GM chain", () => {
   const log = [
     everyCase().tokenPlaced,
     everyCase().tokenHidden,

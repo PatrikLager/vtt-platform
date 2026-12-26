@@ -492,7 +492,7 @@ for (const role of ROLES) {
   // VTT-984
   test(`${role.name}: an ability's use, a roll and a whisper read as today`, () => {
     const d = draw(worldLog("no entry carries one"), role);
-    expect(d.story).toContain("Tobbe used hunters-flurry on Goblin: hit, rolled 14");
+    expect(d.story).toContain("Tobbe used an ability on Goblin: hit, rolled 14");
     expect(d.story).toContain("The DM whispers to Tobbe: you hear something");
     expect(d.story).toContain("Goblin gained prone");
     expect(d.story).toContain("Goblin lost prone");

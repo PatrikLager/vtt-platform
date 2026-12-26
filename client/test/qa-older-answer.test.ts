@@ -108,7 +108,7 @@ interface Table {
   ws: FakeSocket;
   reads: Read[];
   pending(): Read[];
-  /** Give the ability, then use it: the use is the Story's line that names it (VTT-734). */
+  /** Give the ability, then use it: the use is the Story's line that names it (VTT-1231). */
   give(actorId: string, abilityId: string): void;
   spend(actorId: string, resource: string, newValue: number): void;
   set(actors: PartyMember[], controlsNone?: boolean): void;
@@ -227,7 +227,7 @@ async function openTable(
 const story = (actor: string, ability: string): string => `${actor} used ${ability}`;
 
 describe("two /api/ruleset reads in flight in a player's window", () => {
-  // VTT-753 VTT-734 VTT-733
+  // VTT-753 VTT-1230 VTT-1231 VTT-733
   test("an older read's answer arriving after the newest names its ability in the Story, leaves the panel on the newest answer, and tells its own set's change", async () => {
     const t = await openTable("player", [{ id: "a1", name: "Aria", abilityIds: ["strike"] }], [["strike", "Strike"]]);
     expect(t.pending()).toHaveLength(0);
@@ -240,7 +240,8 @@ describe("two /api/ruleset reads in flight in a player's window", () => {
     expect(t.pending()).toHaveLength(1);
     const older = t.pending()[0]!;
     expect(t.toast()).toBe("");
-    expect(t.story()).toContain(story("Aria", "fireball"));
+    expect(t.story()).toContain(story("Aria", "an ability"));
+    expect(t.story()).not.toContain("fireball");
 
     t.give("a1", "heal");
     t.set([{ id: "a1", name: "Aria", abilityIds: ["strike", "fireball", "heal"] }]);
@@ -252,20 +253,21 @@ describe("two /api/ruleset reads in flight in a player's window", () => {
     await flush();
     expect(t.offered()).toEqual(["Strike", "Heal"]);
     expect(t.toast()).toBe("Aria can now use Heal.");
-    expect(t.story()).toContain(story("Aria", "fireball"));
+    expect(t.story()).toContain(story("Aria", "an ability"));
+    expect(t.story()).not.toContain("fireball");
     expect(t.story()).toContain(story("Aria", "Heal"));
 
     older.answer([["strike", "Strike"], ["fireball", "Fireball"]]);
     await flush();
     expect(t.story()).toContain(story("Aria", "Fireball"));
-    expect(t.story()).not.toContain(story("Aria", "fireball"));
+    expect(t.story()).not.toContain(story("Aria", "an ability"));
     expect(t.offered()).toEqual(["Strike", "Heal"]);
     expect(t.toast()).toBe("Aria can now use Fireball.");
     expect(t.pending()).toHaveLength(0);
   });
 
-  // VTT-753 VTT-734 VTT-733
-  test("an older read failing after the newest answered names its ability by its id, keeps the panel on the newest answer, and still tells its set's change", async () => {
+  // VTT-753 VTT-1230 VTT-1231 VTT-733
+  test("an older read failing after the newest answered names its ability by its id in the message and not at all in the Story, keeps the panel on the newest answer, and still tells its set's change", async () => {
     const t = await openTable("player", [{ id: "a1", name: "Aria", abilityIds: ["strike"] }], [["strike", "Strike"]]);
 
     t.give("a1", "fireball");
@@ -284,14 +286,15 @@ describe("two /api/ruleset reads in flight in a player's window", () => {
 
     older.fail(500);
     await flush();
-    expect(t.story()).toContain(story("Aria", "fireball"));
+    expect(t.story()).toContain(story("Aria", "an ability"));
+    expect(t.story()).not.toContain("fireball");
     expect(t.story()).toContain(story("Aria", "Heal"));
     expect(t.offered()).toEqual(["Strike", "Heal"]);
     expect(t.toast()).toBe("Aria can now use fireball.");
     expect(t.reads.filter((r) => !r.settled)).toHaveLength(0);
   });
 
-  // VTT-734 VTT-733 VTT-753
+  // VTT-1231 VTT-733 VTT-753
   test("an older read's answer arriving while the newest is pending names its ability and tells its change; the newest answer then sets the panel", async () => {
     const t = await openTable("player", [{ id: "a1", name: "Aria", abilityIds: ["strike"] }], [["strike", "Strike"]]);
 
@@ -316,7 +319,7 @@ describe("two /api/ruleset reads in flight in a player's window", () => {
     expect(t.toast()).toBe("Aria can now use Heal.");
   });
 
-  // VTT-759 VTT-734
+  // VTT-759 VTT-1231
   test("an older read's answer arriving last replaces the newest answer's display name in the Story, and its own message names the ability by it", async () => {
     const t = await openTable("player", [{ id: "a1", name: "Aria", abilityIds: ["strike"] }], [["strike", "Strike"]]);
 
