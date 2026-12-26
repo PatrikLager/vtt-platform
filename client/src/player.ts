@@ -61,7 +61,7 @@ export function offersFor(
   });
 }
 
-/** armedOffer answers the offer a selection arms, if any (VTT-1123, VTT-1162). */
+/** armedOffer answers the offer a selection arms, if any (VTT-1233, VTT-1162). */
 export function armedOffer(
   offers: readonly Offer[],
   selection: { selectedAbilityId: string; selectedReferenceId?: string | undefined },
@@ -281,6 +281,36 @@ export function targetableTokens(st: State, actingTokenId: string, reach: number
     .sort((a, b) => (a.ID < b.ID ? -1 : a.ID > b.ID ? 1 : 0));
 }
 
+/** The token this actor currently occupies, if any. */
+export function tokenForActor(st: State, actorId: string): string {
+  const t = Object.values(st.Tokens).find((tok) => tok.ActorID === actorId);
+  return t?.ID ?? "";
+}
+
+/** Aim is the pair armed for an actor, its reach and the tokens it reaches (VTT-1125, VTT-1221). */
+export interface Aim {
+  actorId: string;
+  offer: Offer;
+  reach: number | undefined;
+  tokens: Token[];
+}
+
+/** armedAim answers the offer selection arms for actorId and the tokens it reaches, if it arms one (VTT-1221). */
+export function armedAim(
+  st: State,
+  actorId: string,
+  abilities: readonly Ability[],
+  places: readonly PlaceDef[] | undefined,
+  catalogue: readonly CatalogueEntry[] | undefined,
+  selection: { selectedAbilityId: string; selectedReferenceId?: string | undefined },
+): Aim | undefined {
+  const actor = st.Actors[actorId];
+  const offer = actor && armedOffer(offersFor(abilities, actor, places, catalogue), selection);
+  if (!offer) return undefined;
+  const reach = reachOf(offer);
+  const tokens = reach === undefined ? [] : targetableTokens(st, tokenForActor(st, actorId), reach);
+  return { actorId, offer, reach, tokens };
+}
 
 /**
  * The actors a viewer may issue commands as.

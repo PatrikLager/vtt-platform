@@ -3531,7 +3531,7 @@ test("sets that drop a party member before /api/me answers leave the window offe
   s?.close();
 });
 
-// VTT-405, VTT-940
+// VTT-405, VTT-1223
 test("a player switches by a button and by a click on the token", async () => {
   const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]]);
   chips(r).find((b) => b.textContent === "Bram")!.click();
@@ -3604,6 +3604,138 @@ test("a player's board click with an ability armed sends nothing, and moves once
   clickBoard(r, 330, 250);
   await settle();
   expect(sock.sent.map((raw) => JSON.parse(raw).moveToken?.to)).toEqual([{ x: 2, y: 2 }]);
+  s?.close();
+});
+
+/** answering runs body with window.confirm answering `answer`, and hands it the questions asked. */
+async function answering(answer: boolean, body: (asked: string[]) => Promise<void>) {
+  const realConfirm = window.confirm;
+  const asked: string[] = [];
+  window.confirm = ((m: string) => { record(asked, m); return answer; }) as typeof window.confirm;
+  try {
+    await body(asked);
+  } finally {
+    window.confirm = realConfirm;
+  }
+}
+
+const POKE = { id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+const pressPoke = (r: HTMLElement) => Array.from(r.querySelectorAll(".player .sheet button"))
+  .find((b) => b.textContent === "Poke")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+const targetButton = (r: HTMLElement, name: string) =>
+  Array.from(r.querySelectorAll<HTMLButtonElement>('.player [data-action="use-ability"]')).find((b) => b.textContent === name)!;
+const sentCommands = (sock: FakeSocket) =>
+  sock.sent.map((raw) => { const { requestId: _, ...rest } = JSON.parse(raw); return rest; });
+
+// VTT-1221 VTT-1224 VTT-1233
+test("a player's armed click on a party member's token, and a press of their button, ask, then send the use and disarm", async () => {
+  const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
+  const use = { useAbility: { actorId: "a1", abilityId: "poke", targetIds: ["a2"] } };
+  await answering(true, async (asked) => {
+    pressPoke(r);
+    await settle();
+    clickBoard(r, 210, 10);
+    await settle();
+    expect(asked).toEqual(["Use Poke on Bram?"]);
+    expect(sentCommands(sock)).toEqual([use]);
+    expect(r.querySelector(".player")!.textContent).not.toContain("Targets");
+
+    pressPoke(r);
+    await settle();
+    targetButton(r, "Bram").click();
+    await settle();
+    expect(asked).toEqual(["Use Poke on Bram?", "Use Poke on Bram?"]);
+    expect(sentCommands(sock)).toEqual([use, use]);
+    expect(r.querySelector(".player")!.textContent).not.toContain("Targets");
+  });
+  s?.close();
+});
+
+// VTT-1224
+test("answered no, a player's armed click on a party member's token and a press of their button send nothing and stay armed", async () => {
+  const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
+  await answering(false, async (asked) => {
+    pressPoke(r);
+    await settle();
+    clickBoard(r, 210, 10);
+    await settle();
+    targetButton(r, "Bram").click();
+    await settle();
+    expect(asked).toEqual(["Use Poke on Bram?", "Use Poke on Bram?"]);
+    expect(sock.sent).toEqual([]);
+    expect(r.querySelector(".player")!.textContent).toContain("Targets (range 1)");
+  });
+  s?.close();
+});
+
+// VTT-1221 VTT-1225
+test("a player's armed click on the watched character's own token aims at them, with no question", async () => {
+  const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
+  await answering(false, async (asked) => {
+    pressPoke(r);
+    await settle();
+    clickBoard(r, 210, 130);
+    await settle();
+    expect(asked).toEqual([]);
+    expect(sentCommands(sock)).toEqual([{ useAbility: { actorId: "a1", abilityId: "poke", targetIds: ["a1"] } }]);
+    expect(r.querySelector(".player")!.textContent).not.toContain("Targets");
+  });
+  s?.close();
+});
+
+// VTT-1222
+test("a player's armed click on a party member's token out of reach sends nothing, and switches once disarmed", async () => {
+  const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
+  sock.deliver(envelope(9, { tokenMoved: { tokenId: "t2", sceneId: "s1", to: { x: 3, y: 3 } } }));
+  await settle();
+  await answering(true, async (asked) => {
+    pressPoke(r);
+    await settle();
+    clickBoard(r, ...squareAt(3, 3, 4, 4));
+    await settle();
+    expect(asked).toEqual([]);
+    expect(sock.sent).toEqual([]);
+    expect(r.querySelector(".player")!.textContent).toContain("Targets (range 1)");
+    pressPoke(r);
+    await settle();
+    clickBoard(r, ...squareAt(3, 3, 4, 4));
+    await settle();
+    expect(sentCommands(sock)).toEqual([{ setViewpoint: { actorId: "a2" } }]);
+  });
+  s?.close();
+});
+
+// VTT-1221 VTT-1225 VTT-888
+test("a DM's armed click on a party member's token sends the use with no question, and nothing with doors armed", async () => {
+  const { r, s, sock } = await dmTable({
+    "/api/ruleset": { id: "r", name: "R", conditions: [], resources: [], places: [NOVEMBER], abilities: [POKE] },
+  });
+  sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "g1", name: "Grukk", references: abilityRefs("poke") } } }));
+  sock.deliver(envelope(4, { actorControlGranted: { actorId: "g1", participantId: "p-dm", kind: "ACTOR_KIND_NON_PARTY" } }));
+  sock.deliver(envelope(5, { tokenPlaced: { tokenId: "tg", sceneId: "s1", actorId: "g1", position: { x: 1, y: 1 } } }));
+  sock.deliver(envelope(6, { actorAdded: { actor: { actorId: "a1", name: "Lera", kind: "ACTOR_KIND_PARTY_MEMBER" } } }));
+  sock.deliver(envelope(7, { tokenPlaced: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 2, y: 1 } } }));
+  await settle();
+  byText(r, "Grukk")!.click();
+  await settle();
+  await answering(false, async (asked) => {
+    pressPoke(r);
+    await settle();
+    arm(r);
+    await settle();
+    clickBoard(r, ...squareAt(2, 1, 4, 4));
+    await settle();
+    expect(sock.sent).toEqual([]);
+    expect(r.querySelector(".player")!.textContent).toContain("Targets (range 1)");
+    arm(r);
+    await settle();
+    clickBoard(r, ...squareAt(2, 1, 4, 4));
+    await settle();
+    expect(asked).toEqual([]);
+    expect(sentCommands(sock)).toEqual([{ useAbility: { actorId: "g1", abilityId: "poke", targetIds: ["a1"] } }]);
+    expect(r.querySelector(".player")!.textContent).not.toContain("Targets");
+  });
   s?.close();
 });
 

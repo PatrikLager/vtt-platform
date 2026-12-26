@@ -313,7 +313,7 @@ test("qaPBR: a button reads the ability's name, else its id, and through a refer
 const THROUGH: [string, string][] = [["juliet", "r-beta"], ["juliet", "r-mid"], ["hotel", ""], ["golf", "r-alpha"],
   ["golf", "r-zed"]];
 
-// VTT-1123
+// VTT-1233
 test("qaPBR: a target press sends one use_ability through its button's reference, as the actor, and disarms", async () => {
   const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
@@ -334,7 +334,7 @@ test("qaPBR: a target press sends one use_ability through its button's reference
   }
 });
 
-// VTT-1123
+// VTT-1233
 test("qaPBR: an itemless ability armed after an item one sends no reference", async () => {
   const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
@@ -351,7 +351,7 @@ test("qaPBR: an itemless ability armed after an item one sends no reference", as
   }
 });
 
-// VTT-1123
+// VTT-1233
 test("qaPBR: with none selected a DM's and an agent's use goes as the first chip's actor, else as the selected", async () => {
   const st = world(adaHolding(["golf"]));
   const cy = actor("act-cy", "Cy", ALL, { "n-hotel": ref("hotel", "november") });

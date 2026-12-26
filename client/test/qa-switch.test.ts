@@ -315,7 +315,7 @@ test("player: a click on the watched character's own chip sends set_viewpoint na
 // --- the player's board click ----------------------------------------------
 
 test("player: a click on a listed party member's token sends set_viewpoint naming it", async () => {
-  // VTT-940
+  // VTT-1223
   const { r, s, sock } = await openPlayer();
   const from = sock.sent.length;
   clickCell(r, 5, 5);
@@ -340,7 +340,7 @@ test("player: a click on an empty square moves the watched character, which is n
 });
 
 test("player: a click on the watched character's own token alone sends no set_viewpoint, and moves nothing else", async () => {
-  // VTT-940 (only another listed party member switches), VTT-408
+  // VTT-1223 (only another listed party member switches), VTT-408
   const { r, s, sock } = await openPlayer();
   const from = sock.sent.length;
   clickCell(r, 1, 1);
@@ -352,7 +352,7 @@ test("player: a click on the watched character's own token alone sends no set_vi
 });
 
 test("player: the watched character and a listed party member on one square switch to the other", async () => {
-  // VTT-940
+  // VTT-1223
   const { r, s, sock } = await openPlayer({ log: mainLog({ bram: [1, 1] }) });
   const from = sock.sent.length;
   clickCell(r, 1, 1);
@@ -364,7 +364,7 @@ test("player: the watched character and a listed party member on one square swit
 });
 
 test("player: two listed party members on one square send one set_viewpoint naming one of them", async () => {
-  // VTT-940
+  // VTT-1223
   const log = mainLog({ more: [actor("e-tova", "Tova"), grant("e-tova", PLAYER, PARTY), token("t-tova", "e-tova", 5, 5)] });
   const { r, s, sock } = await openPlayer({ log });
   const from = sock.sent.length;
@@ -377,7 +377,7 @@ test("player: two listed party members on one square send one set_viewpoint nami
 });
 
 test("player: a token of an actor the set does not name switches to nothing, and any move is the watched character's", async () => {
-  // VTT-940, VTT-408; the player acts only as the character they watch (Q1).
+  // VTT-1223, VTT-408; the player acts only as the character they watch (Q1).
   const { r, s, sock } = await openPlayer();
   for (const [x, y] of [[3, 3], [6, 1]] as const) {
     const from = sock.sent.length;
@@ -409,7 +409,7 @@ test("player: after a switch, a move moves the newly watched character", async (
 });
 
 test("player: a click on a listed party member's token standing in an open door switches to them, and works no door", async () => {
-  // VTT-940 VTT-882 VTT-938 VTT-885
+  // VTT-1223 VTT-882 VTT-938 VTT-885
   const log = mainLog({
     tiles: { "2,2": { kind: "door", material: "wood", art: "" } },
     bram: [2, 2],
@@ -425,15 +425,55 @@ test("player: a click on a listed party member's token standing in an open door 
   s?.close();
 });
 
-test("player: with an ability armed and doors not, a click on a listed party member's token in range still switches", async () => {
-  // VTT-940
-  const { r, s, sock } = await openPlayer({ log: mainLog({ bram: [2, 2] }), abilities: [POKE] });
+/** answering runs body with window.confirm answering yes, and hands it the questions asked. */
+async function answeringYes(body: (asked: string[]) => Promise<void>) {
+  const realConfirm = window.confirm;
+  const asked: string[] = [];
+  window.confirm = ((m: string) => { asked.push(m); return true; }) as typeof window.confirm;
+  try {
+    await body(asked);
+  } finally {
+    window.confirm = realConfirm;
+  }
+}
+
+const pressPoke = (r: HTMLElement) => {
   const poke = Array.from(r.querySelectorAll<HTMLButtonElement>(".player button")).find((b) => b.textContent === "Poke");
   expect(poke).toBeDefined();
   poke!.click();
+};
+
+test("player: with an ability armed and doors not, a click on a listed party member's token in range aims at them once the player says yes, and switches nothing", async () => {
+  // VTT-1221 VTT-1224
+  const { r, s, sock } = await openPlayer({ log: mainLog({ bram: [2, 2] }), abilities: [POKE] });
+  pressPoke(r);
   await settle();
   const from = sock.sent.length;
-  clickCell(r, 2, 2);
+  await answeringYes(async (asked) => {
+    clickCell(r, 2, 2);
+    await settle();
+    expect(asked).toEqual(["Use Poke on Bram?"]);
+  });
+  expect(sentSince(sock, from).map((c) => [c.setViewpoint, c.moveToken, c.useAbility]))
+    .toEqual([[undefined, undefined, { actorId: "b-lera", abilityId: "poke", targetIds: ["a-bram"] }]]);
+  s?.close();
+});
+
+test("player: with an ability armed, a click on a listed party member's token out of range sends nothing; disarmed, it switches", async () => {
+  // VTT-1222 VTT-1223
+  const { r, s, sock } = await openPlayer({ log: mainLog(), abilities: [POKE] });
+  pressPoke(r);
+  await settle();
+  const from = sock.sent.length;
+  await answeringYes(async (asked) => {
+    clickCell(r, 5, 5);
+    await settle();
+    expect(asked).toEqual([]);
+  });
+  expect(sentSince(sock, from)).toEqual([]);
+  pressPoke(r);
+  await settle();
+  clickCell(r, 5, 5);
   await settle();
   expect(sentSince(sock, from).map((c) => c.setViewpoint?.actorId)).toEqual(["a-bram"]);
   s?.close();

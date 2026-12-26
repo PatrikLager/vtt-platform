@@ -14,7 +14,7 @@ import { Session, type SheetChange } from "./session";
 import type { WireStatus } from "./wire";
 import { renderSpectator } from "./view/spectator";
 import {
-  renderPlayerPanel, drawnActor, moveCommandFor, playerClickFor, type PanelLayout, type PlayerUIState, type Switcher,
+  renderPlayerPanel, aimedAt, drawnActor, moveCommandFor, playerClickFor, sendAimed, type PanelLayout, type PlayerUIState, type Switcher,
 } from "./view/player";
 import { doorCommandFor } from "./view/doors";
 import {
@@ -371,6 +371,8 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       paint();
     });
 
+  // VTT-1224
+  const ask = (m: string) => window.confirm(m);
   const notify = (m: string) => {
     toast = m;
     paint();
@@ -404,7 +406,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
     readDerivedIfStale(canAct ? drawnActor(session.state, me!, ui, switcher) : "");
     renderSpectator(root, session.state, [...session.events], status, {
       panel: canAct
-        ? renderPlayerPanel(session.state, me!, abilities, ui, act, paint, switcher, notify, properties, layout, derived)
+        ? renderPlayerPanel(session.state, me!, abilities, ui, act, paint, switcher, notify, properties, layout, derived, ask)
         : undefined,
       console: isDM
         ? renderDMConsole({
@@ -437,8 +439,11 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       // agent's armed click a door command or nothing (VTT-888).
       onCell: canAct
         ? (cell) => {
-            const cmd = isPlayer
-              ? playerClickFor(session.state, me!, ui, watchable.map((a) => a.actorId), cell, abilities, layout)
+            const ids = isPlayer ? watchable.map((a) => a.actorId) : undefined;
+            const aimed = aimedAt(session.state, me!, ui, ids, cell, abilities, layout);
+            if (aimed) return sendAimed(session.state, me!, ui, aimed, ask, act, paint);
+            const cmd = ids
+              ? playerClickFor(session.state, me!, ui, ids, cell, abilities, layout)
               : doorCommandFor(session.state, ui.doorsArmed, cell) ??
                 (ui.doorsArmed ? null : moveCommandFor(session.state, me!, ui, cell, abilities, layout));
             if (cmd) act(cmd);

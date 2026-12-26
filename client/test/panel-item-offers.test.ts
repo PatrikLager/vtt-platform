@@ -210,7 +210,7 @@ test("with no sheet declared, no section is drawn for a place the window knows t
     .toEqual(["Values", "Abilities", "Mike", "Kilo", "oscar"]);
 });
 
-// VTT-1123
+// VTT-1233
 test("a press arms its ability and reference, a second press disarms, another reference's press arms that pair", () => {
   const u = ui();
   const st = table([sheet()]);
@@ -232,7 +232,7 @@ test("a press arms its ability and reference, a second press disarms, another re
   expect([u.selectedAbilityId, u.selectedReferenceId]).toEqual(["hotel", ""]);
 });
 
-// VTT-1123
+// VTT-1233
 test("a target's press sends the armed ability through its reference, and disarms", () => {
   const u = ui("golf", "w-mid");
   const { el, sent } = draw(table([sheet()], [1]), PLAYER, u);
@@ -245,7 +245,7 @@ test("a target's press sends the armed ability through its reference, and disarm
 });
 
 // The chips list controlledActors only where app.ts hands no switcher.
-// VTT-1123
+// VTT-1233
 test("with no actor selected, a DM's and an agent's first chip's actor uses the armed pair", () => {
   for (const me of [DM, AGENT]) {
     document.body.innerHTML = "";
@@ -260,7 +260,7 @@ test("with no actor selected, a DM's and an agent's first chip's actor uses the 
   }
 });
 
-// VTT-1123
+// VTT-1233
 test("an ability naming no item is sent with no reference", () => {
   const { el, sent } = draw(table([sheet()], [1]), PLAYER, ui("hotel"));
   Array.from(el.querySelectorAll<HTMLButtonElement>('[data-action="use-ability"]')).find((b) => b.textContent === "Mob 1")!
@@ -328,7 +328,7 @@ test("an ability whose reach its entry does not hold is offered and armed with n
   expect(player.reachOf({ ability: HOTEL, referenceId: "" })).toBe(1);
 });
 
-// VTT-1123 VTT-1162
+// VTT-1233 VTT-1162
 test("armedOffer answers the offer whose ability and reference the selection names, and none else", () => {
   const offers = player.offersFor(LIST, sheet(), PLACES, CATALOGUE);
   const pair = (selectedAbilityId: string, selectedReferenceId?: string) => {

@@ -5,10 +5,12 @@
 // target kind, and the server refuses an illegal use.
 
 import type { Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage } from "../metadata";
-import type { Actor, State } from "../state";
+import type { Actor, State, Token } from "../state";
 import {
-  affordable, armedOffer, controlledActors, offersFor, reachOf, readLine, sheetFor, targetableTokens, type Offer, type ShownSection,
+  affordable, armedAim, armedOffer, controlledActors, offersFor, readLine, sheetFor, tokenForActor,
+  type Aim, type Offer, type ShownSection,
 } from "../player";
+import { ActorKind } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import { moveToken, useAbility, setViewpoint, speakAs, speakOutOfCharacter, addWhisper } from "../commands";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
 import { doorKey } from "../fold";
@@ -19,7 +21,7 @@ import { namer, type Namer } from "./naming";
 export interface PlayerUIState {
   selectedActorId: string;
   selectedAbilityId: string;
-  /** The armed ability's reference, stale while none is armed (VTT-1123). */
+  /** The armed ability's reference, stale while none is armed (VTT-1233). */
   selectedReferenceId?: string;
   /** Whether a DM's or an agent's board click works a door instead of moving a token (SPEC-022). */
   doorsArmed: boolean;
@@ -56,11 +58,7 @@ function el(tag: string, cls?: string, text?: string): HTMLElement {
   return n;
 }
 
-/** The token this actor currently occupies, if any. */
-export function tokenForActor(st: State, actorId: string): string {
-  const t = Object.values(st.Tokens).find((tok) => tok.ActorID === actorId);
-  return t?.ID ?? "";
-}
+export { tokenForActor };
 
 /** actingActor is the actor a board click moves and a door button names (VTT-408, VTT-883). */
 export function actingActor(st: State, me: Me, ui: PlayerUIState): string {
@@ -68,7 +66,9 @@ export function actingActor(st: State, me: Me, ui: PlayerUIState): string {
 }
 
 /** drawnActor is the id of the actor the panel draws, "" with none to list (VTT-1196). */
-export function drawnActor(st: State, me: Me, ui: PlayerUIState, switcher?: Switcher): string {
+export function drawnActor(
+  st: State, me: Me, ui: PlayerUIState, switcher?: Switcher | { actors: readonly { actorId: string }[] },
+): string {
   const mine = switcher ? switcher.actors : controlledActors(st, me.participantId);
   return mine.length === 0 ? "" : ui.selectedActorId || mine[0]!.actorId;
 }
@@ -85,6 +85,7 @@ export function renderPlayerPanel(
   properties?: Property[],
   layout?: PanelLayout,
   derived?: readonly DerivedValue[],
+  confirm?: (question: string) => boolean,
 ): HTMLElement {
   const names = namer(st, [], me.role === "dm" || me.role === "agent", abilities, properties);
   const wrap = el("section", "player");
@@ -161,20 +162,15 @@ export function renderPlayerPanel(
   wrap.appendChild(sheet);
 
   // --- targets, when an ability is armed ---
-  const armed = armedOffer(offersFor(abilities, actor, layout?.places, layout?.catalogue), ui);
-  if (armed && tokenId !== "") {
-    const reach = reachOf(armed);
-    if (reach !== undefined) {
-      wrap.appendChild(el("h3", undefined, `Targets (range ${reach})`));
+  const aim = armedAim(st, actorId, abilities, layout?.places, layout?.catalogue, ui);
+  if (aim && tokenId !== "") {
+    if (aim.reach !== undefined) {
+      wrap.appendChild(el("h3", undefined, `Targets (range ${aim.reach})`));
       const list = el("div", "row");
-      for (const t of targetableTokens(st, tokenId, reach)) {
-        const b = el("button", "chip", names.token(t.ID));
+      for (const target of aim.tokens) {
+        const b = el("button", "chip", names.token(target.ID));
         b.dataset["action"] = "use-ability";
-        b.addEventListener("click", () => {
-          void send(useAbility(actorId, armed.ability.id, [t.ActorID], armed.referenceId));
-          ui.selectedAbilityId = "";
-          rerender();
-        });
+        b.addEventListener("click", () => sendAimed(st, me, ui, { aim, target }, confirm, send, rerender));
         list.appendChild(b);
       }
       // Add no empty-state: the acting token is always listed, as no reach is
@@ -247,8 +243,12 @@ export function renderPlayerPanel(
 
 // VTT-1122
 function offerLabel(o: Offer): string {
-  const name = o.ability.name || o.ability.id;
+  const name = abilityName(o);
   return o.entry ? `${name} — ${o.entry.name || o.entry.id}` : name;
+}
+
+function abilityName(o: Offer): string {
+  return o.ability.name || o.ability.id;
 }
 
 // VTT-854
@@ -322,9 +322,8 @@ export function moveCommandFor(
   const actorId = actingActor(st, me, ui);
   const tokenId = tokenForActor(st, actorId);
   if (tokenId === "") return null;
-  // An armed ability means the click is aimed, not a move; targeting is
-  // handled by the target buttons so a stray board click cannot fire it. Keep
-  // a pair the sheet does not hold unarmed (VTT-1162).
+  // Send no move while a pair is armed: aimedAt reads that click (VTT-1221).
+  // Keep a pair the sheet does not hold unarmed (VTT-1162).
   const actor = st.Actors[actorId];
   if (ui.selectedAbilityId !== "" && actor && armedOffer(offersFor(abilities, actor, layout.places, layout.catalogue), ui)) {
     return null;
@@ -332,9 +331,70 @@ export function moveCommandFor(
   return moveToken(tokenId, cell);
 }
 
+/** Aimed is one use aimed at a token (VTT-1221). */
+export interface Aimed {
+  aim: Aim;
+  target: Token;
+}
+
+function seenScene(st: State, cell: { x: number; y: number }) {
+  const scene = st.Scenes[currentSceneId(st)];
+  return scene && (scene.Visible === undefined || scene.Visible[doorKey(cell.x, cell.y)]) ? scene : undefined;
+}
+
+function windowAim(
+  st: State, me: Me, ui: PlayerUIState, watchable: readonly string[] | undefined, abilities: readonly Ability[], layout: PanelLayout,
+): Aim | undefined {
+  const switcher = watchable && { actors: watchable.map((actorId) => ({ actorId })) };
+  return armedAim(st, drawnActor(st, me, ui, switcher), abilities, layout.places, layout.catalogue, ui);
+}
+
+/** aimedAt answers the use a board click aims, watchable a player's alone (VTT-1221, VTT-1222). */
+export function aimedAt(
+  st: State,
+  me: Me,
+  ui: PlayerUIState,
+  watchable: readonly string[] | undefined,
+  cell: { x: number; y: number },
+  abilities: readonly Ability[],
+  layout: PanelLayout,
+): Aimed | null {
+  if (ui.doorsArmed || !seenScene(st, cell)) return null;
+  const aim = windowAim(st, me, ui, watchable, abilities, layout);
+  if (!aim) return null;
+  const sceneId = currentSceneId(st);
+  const here = aim.tokens.filter((t) => t.SceneID === sceneId && t.X === cell.x && t.Y === cell.y);
+  return here.length === 1 ? { aim, target: here[0]! } : null;
+}
+
 /**
- * A player's board click: nothing where a held Visible omits the square (VTT-935);
- * a switch to a listed party member's token there (VTT-940); nothing on the watched
+ * sendAimed sends a use and disarms, a player first asked about a party member
+ * other than the acting one (VTT-1224, VTT-1225, VTT-1233). Send every aimed use
+ * through it, and hand a player's window a confirm.
+ */
+export function sendAimed(
+  st: State,
+  me: Me,
+  ui: PlayerUIState,
+  aimed: Aimed,
+  confirm: ((question: string) => boolean) | undefined,
+  send: (c: ClientCommand) => Promise<CommandResult>,
+  rerender: () => void,
+): void {
+  const { aim, target } = aimed;
+  const ally = target.ActorID !== aim.actorId && st.Actors[target.ActorID]?.kind === ActorKind.PARTY_MEMBER;
+  if (me.role === "player" && ally) {
+    const name = namer(st, [], false, undefined).token(target.ID);
+    if (confirm === undefined || !confirm(`Use ${abilityName(aim.offer)} on ${name}?`)) return;
+  }
+  void send(useAbility(aim.actorId, aim.offer.ability.id, [target.ActorID], aim.offer.referenceId));
+  ui.selectedAbilityId = "";
+  rerender();
+}
+
+/**
+ * A player's board click: nothing unseen (VTT-935) or with a pair armed (VTT-1222);
+ * a switch to a listed party member's token there (VTT-1223); nothing on the watched
  * one's own token, nor where blocksMove is true (VTT-936); else a move (VTT-939).
  */
 export function playerClickFor(
@@ -347,8 +407,8 @@ export function playerClickFor(
   layout: PanelLayout,
 ): ClientCommand | null {
   const sceneId = currentSceneId(st);
-  const scene = st.Scenes[sceneId];
-  if (!scene || (scene.Visible !== undefined && !scene.Visible[doorKey(cell.x, cell.y)])) return null;
+  const scene = seenScene(st, cell);
+  if (!scene || windowAim(st, me, ui, watchable, abilities, layout)) return null;
   const here = Object.values(st.Tokens)
     .filter((t) => t.SceneID === sceneId && t.X === cell.x && t.Y === cell.y)
     .map((t) => t.ActorID);

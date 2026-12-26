@@ -57,10 +57,13 @@ interface Drawn {
   sent: ClientCommand[];
 }
 
+// VTT-1224
+let asked: string[] = [];
+
 function draw(st: State, me: Me, abilities: Ability[], ui: PlayerUIState): Drawn {
   const sent: ClientCommand[] = [];
   const el = renderPlayerPanel(st, me, abilities, ui, async (c) => { sent.push(c); return ok(); }, () => {}, undefined,
-    undefined, undefined, { places: [NOVEMBER] });
+    undefined, undefined, { places: [NOVEMBER] }, undefined, (m) => { asked.push(m); return true; });
   document.body.appendChild(el);
   return { el, sent };
 }
@@ -115,6 +118,7 @@ function clickOnly(st: State, me: Me, abilities: Ability[], ui: PlayerUIState, n
 
 afterEach(() => {
   document.body.innerHTML = "";
+  asked = [];
 });
 
 const MARA = () => actor("act-mara", "Mara Voss", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
@@ -127,15 +131,17 @@ test("qaAT: one target — the button aims at the actor its token shows, never a
   const ua = clickOnly(st, PLAYER, [FISTS], armed("act-mara", "fists"), "Hollis Brack");
   expect(ua.targetIds).toEqual(["act-hollis"]);
   expect(ua.targetIds).not.toContain("tok-hollis");
+  expect(asked).toEqual(["Use Fists on Hollis Brack?"]);
 });
 
-// VTT-1123
+// VTT-1233 VTT-1224
 test("qaAT: the command names the caster as actorId and the armed ability as abilityId", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-mara", "act-mara", 5, 5), token("tok-hollis", "act-hollis", 5, 6)]);
   const ua = clickOnly(st, PLAYER, [FISTS, SPLASH], armed("act-mara", "splash-of-water"), "Hollis Brack");
   expect(ua.actorId).toBe("act-mara");
   expect(ua.abilityId).toBe("splash-of-water");
   expect(ua.targetIds).toEqual(["act-hollis"]);
+  expect(asked).toEqual(["Use Splash of Water on Hollis Brack?"]);
 });
 
 // VTT-436
@@ -178,7 +184,7 @@ test("qaAT: a target button is labelled by the window's naming, the token's name
   }
 });
 
-// VTT-436, VTT-1123
+// VTT-436, VTT-1233
 test("qaAT: a token showing another actor the player controls is aimed at that actor", () => {
   const dog = actor("act-dog", "Biscuit", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
   const st = world([MARA(), dog], [token("tok-mara", "act-mara", 5, 5), token("tok-biscuit", "act-dog", 6, 4)]);
@@ -196,6 +202,7 @@ test("qaAT: the caster's own token at distance 0 is offered and aimed at the cas
   const ua = clickOnly(st, PLAYER, [SOBER], ui, "Mara Voss");
   expect(ua.actorId).toBe("act-mara");
   expect(ua.targetIds).toEqual(["act-mara"]);
+  expect(asked).toEqual([]);
 });
 
 // VTT-436
@@ -206,6 +213,7 @@ test("qaAT: a DM's panel aims at the actor the clicked token shows", () => {
   expect(ua.actorId).toBe("gob-boss");
   expect(ua.abilityId).toBe("fists");
   expect(ua.targetIds).toEqual(["act-mara"]);
+  expect(asked).toEqual([]);
 });
 
 // VTT-436
@@ -215,6 +223,7 @@ test("qaAT: an agent's panel aims at the actor the clicked token shows", () => {
   const ua = clickOnly(st, AGENT, [FISTS], armed("gob-boss", "fists"), "Hollis Brack");
   expect(ua.actorId).toBe("gob-boss");
   expect(ua.targetIds).toEqual(["act-hollis"]);
+  expect(asked).toEqual([]);
 });
 
 // VTT-436
@@ -243,7 +252,7 @@ test("qaAT: two tokens of one actor give two buttons, each aimed at that actor",
   for (const shot of s) expect(shot.ua.targetIds).toEqual(["rat-1"]);
 });
 
-// VTT-1123
+// VTT-1233
 test("qaAT: the click disarms the ability", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-mara", "act-mara", 5, 5), token("tok-hollis", "act-hollis", 6, 5)]);
   const ui = armed("act-mara", "fists");
@@ -278,7 +287,7 @@ test("qaAT: a caster with no token on the board is offered no target", () => {
   expect(shots(st, PLAYER, [FISTS], armed("act-mara", "fists"), "Hollis Brack").length).toBe(0);
 });
 
-// VTT-1123
+// VTT-1233
 test("qaAT: with no actor selected the first controlled actor by id casts, from its own token", () => {
   const bram = actor("act-bram", "Bram Holt", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
   const st = world(

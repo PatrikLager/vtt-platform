@@ -14,7 +14,7 @@ import { boot } from "../src/app";
 import { settle } from "./support/answers";
 import { NOVEMBER, abilityRefs } from "./support/held";
 
-// Independent QA for VTT-935 to VTT-940, beside VTT-408, VTT-885 and
+// Independent QA for VTT-935 to VTT-939 and VTT-1223, beside VTT-408, VTT-885 and
 // VTT-934. Every expected value is derived from those rows, the owner's
 // ruling of 2026-11-21 and what SPEC-013's move gate asks of
 // engine.State.Blocked, never from the client's code or the shared fixture.
@@ -211,7 +211,7 @@ function summary(c: ClientCommand | null): Seen {
 const MOVE = (x: number, y: number): Seen => ({ case: "moveToken", tokenId: "t-7", to: { x, y } });
 const SWITCH = (actorId: string): Seen => ({ case: "setViewpoint", actorId });
 
-// What VTT-935, VTT-936, VTT-939, VTT-940 and principle 14 of SPEC-022 say a
+// What VTT-935, VTT-936, VTT-939, VTT-1223 and principle 14 of SPEC-022 say a
 // player's click on x,y answers, watching a-mo with WATCHABLE listed.
 function derivedClick(raw: readonly RawEntry[], visible: readonly string[] | null, x: number, y: number): Seen {
   const k = `${x},${y}`;
@@ -438,7 +438,7 @@ test("the fold holds the barrow's Visible and Explored as its two sceneSeen entr
 
 test("a player's click on each square of a scene with a Visible answers by what is seen now and held there", () => {
   for (const [name, x, y, want] of CLICKS) {
-    // VTT-935 VTT-936 VTT-939 VTT-940 VTT-408; SPEC-022 principle 14
+    // VTT-935 VTT-936 VTT-939 VTT-1223 VTT-408; SPEC-022 principle 14
     expect({ click: name, sent: summary(playerClickFor(st, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
       .toEqual({ click: name, sent: want });
   }
@@ -450,7 +450,7 @@ test("every square of the barrow answers a player's click as the rows derive it"
   }
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      // VTT-935 VTT-936 VTT-939 VTT-940
+      // VTT-935 VTT-936 VTT-939 VTT-1223
       expect({ x, y, sent: summary(playerClickFor(st, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
         .toEqual({ x, y, sent: derivedClick(BARROW, SEEN, x, y) });
     }
@@ -498,7 +498,7 @@ test("a scene the window holds no Visible for reads every square as seen", () =>
     ["the watched one's own square", 1, 3, null],
   ];
   for (const [name, x, y, want] of table) {
-    // VTT-939 VTT-940; the owner's ruling of 2026-11-21: a scene with no
+    // VTT-939 VTT-1223; the owner's ruling of 2026-11-21: a scene with no
     // Visible reads as every square seen
     expect({ click: name, sent: summary(playerClickFor(stNoVisible, ME, ui(), WATCHABLE, { x, y }, LIST, LAYOUT)) })
       .toEqual({ click: name, sent: want });
@@ -527,7 +527,7 @@ test("a player watching a party member with no token moves no other token", () =
   const watchNil = ui({ selectedActorId: "a-nil" });
   // VTT-408: a click that moves a token moves the watched one's
   expect(summary(playerClickFor(st, ME, watchNil, watchable, { x: 2, y: 3 }, LIST, LAYOUT))?.case ?? null).not.toBe("moveToken");
-  // VTT-940: a-mo is listed and not watched now
+  // VTT-1223: a-mo is listed and not watched now
   expect(summary(playerClickFor(st, ME, watchNil, watchable, { x: 1, y: 3 }, LIST, LAYOUT))).toEqual(SWITCH("a-mo"));
 });
 
