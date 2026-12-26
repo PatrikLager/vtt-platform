@@ -49,7 +49,7 @@ the Events panel labels a move with its reason, by
 members a `WatchableChanged` names and switch between them, by
 `client/test/app.test.ts`, `client/test/player.test.ts`,
 `client/test/spectator-view.test.ts` and `client/test/qa-switch.test.ts`
-(VTT-403 to VTT-405, VTT-408, VTT-918, VTT-940); that a window perches
+(VTT-403 to VTT-405, VTT-408, VTT-918, VTT-1223); that a window perches
 exactly while the role the page last read is `spectator`, and a player's is
 drawn the panel whatever its set says, by `client/test/app.test.ts`,
 `client/test/qa-perched-player.test.ts`,
@@ -70,7 +70,8 @@ card, and words every payload, by `client/test/naming.test.ts`,
 `client/test/token-card.test.ts`, `client/test/spectator-view.test.ts`,
 `client/test/app.test.ts`, `client/test/qa-ability-target.test.ts`,
 `client/test/qa-what-a-window-shows.test.ts` and `client/e2e/table.spec.ts`
-(VTT-474 to VTT-477, VTT-483, VTT-484, VTT-489, VTT-490); and the console's
+(VTT-474 to VTT-476, VTT-1232, VTT-483, VTT-484, VTT-489, VTT-490); and the
+console's
 rewrite, by `client/test/dm-view.test.ts` and
 `client/test/qa-describe-token.test.ts` (VTT-464); and that a repaint gives the
 box being typed in its focus and selection back, focuses nothing else and
@@ -172,14 +173,30 @@ and no other, in a player's, a DM's and an agent's window, is held by
 `client/test/qa-ability-target.test.ts`, `client/test/qa-panel-say.test.ts`,
 `client/test/qa-panel-by-reference.test.ts`,
 `client/test/sheet-news.test.ts`, `client/test/qa-sheet-news.test.ts` and
-`client/test/spectator-view.test.ts` (VTT-1120); that a target press sends
+`client/test/spectator-view.test.ts` (VTT-1120); that a target press, once
+any question is answered yes, sends
 the armed ability through the reference its button was drawn for and
 disarms, and that the targets reach as far as the ability's range or the
 armed reference's entry's value, by `client/test/panel-item-offers.test.ts`,
 `client/test/qa-ability-target.test.ts`,
 `client/test/qa-panel-by-reference.test.ts` and
-`client/test/commands.test.ts` (VTT-1123, VTT-1125); that a board click with
-an offered pair armed sends no move, and moves once the pair is disarmed or
+`client/test/commands.test.ts` (VTT-1233, VTT-1125); that a board click
+with an offered pair armed and the door tool not armed aims it at the one
+reachable token of a seen square and else sends nothing, and that a player is asked before a use at
+another party member, by `client/test/aim-by-click.test.ts`,
+`client/test/qa-aim-by-click.test.ts`, `client/test/app.test.ts` and
+`client/test/qa-switch.test.ts` (VTT-1221, VTT-1222, VTT-1224, VTT-1225);
+that the board marks the tokens an armed pair reaches, and that a target
+button and its token mark each other under the pointer, by
+`client/test/app.test.ts` and `client/test/qa-aim-marks.test.ts` (VTT-1226,
+VTT-1227); that the panel says the next step, by
+`client/test/spectator-view.test.ts` and
+`client/test/qa-panel-next-step.test.ts` (VTT-1228, VTT-1234); that a use of
+an ability no list read since load holds is written with no name and no id,
+by `client/test/naming.test.ts`, `client/test/spectator-view.test.ts`,
+`client/test/qa-unknown-ability-line.test.ts` and
+`client/test/qa-what-a-window-shows.test.ts` (VTT-1230); that a board click
+with an offered pair armed sends no move, and moves once the pair is disarmed or
 no longer offered, by `client/test/app.test.ts`,
 `client/test/panel-item-offers.test.ts`, `client/test/panel-offers.test.ts`,
 `client/test/player.test.ts` and
@@ -250,13 +267,13 @@ reads `/api/ruleset` again when a set changes a party member's ability ids
 and tells the player what changed, naming each ability by every list read
 since load, while no other window does either, by
 `client/test/sheet-news.test.ts`, `client/test/qa-sheet-news.test.ts`,
-`client/test/session.test.ts` and `client/test/naming.test.ts` (VTT-732 to
-VTT-734, VTT-752). That an older read's answer arriving after the newest's
+`client/test/session.test.ts` and `client/test/naming.test.ts` (VTT-732,
+VTT-733, VTT-1231, VTT-752). That an older read's answer arriving after the newest's
 names an ability in the Story at once, by the name it gives, while the
 player panel's ability button keeps naming the resource it spends by the name
 the newest gave it, and that a read with no change to tell leaves the message
 standing, is held by `client/test/sheet-news.test.ts` and
-`client/test/qa-older-answer.test.ts` (VTT-734, VTT-758, VTT-759, VTT-817).
+`client/test/qa-older-answer.test.ts` (VTT-1231, VTT-758, VTT-759, VTT-817).
 That a window names
 a resource its ruleset declares by the property's display name and any other
 by its key is held by `client/test/naming.test.ts`,
@@ -326,7 +343,8 @@ list, by `client/test/naming.test.ts`, `client/test/grid.test.ts`,
 `client/test/qa-door-lines.test.ts` and `client/e2e/doors.spec.ts`
 (VTT-871, VTT-872); that a player works a
 door by its button and a board click of theirs never works one, and that a
-DM's or an agent's armed click works a door naming no actor, by
+DM's or an agent's click with the door tool armed works a door naming no
+actor, by
 `client/test/doors.test.ts`, `client/test/player.test.ts`,
 `client/test/app.test.ts`, `client/test/commands.test.ts`,
 `client/test/qa-door-window.test.ts`, `client/test/qa-door-buttons.test.ts`,
@@ -368,9 +386,13 @@ Principles 7, 11, 12, 13, 14, 20, 22, 23, 27 and 35 of `docs/blueprint.md`:
 - **13.** `namer` never shows a token or an actor by its id, names a
   resource, a condition, a catalogue entry and a place its ruleset declares
   by its display name, and `describe` words every payload (VTT-474 to
-  VTT-477, VTT-815, VTT-862, VTT-863, VTT-1030).
-- **14.** A player's click on a cell holding the watched one's token and no
-  other listed member's sends nothing.
+  VTT-476, VTT-1232, VTT-815, VTT-862, VTT-863, VTT-1030).
+- **14.** With no pair armed, a player's click on a cell holding the watched
+  one's token and no other listed member's sends nothing. The reach mark
+  and the aim mark are classes on one window's own elements, and the
+  pointer that sets the aim mark sends nothing (VTT-1226, VTT-1227). A
+  player's use aimed at another party member is sent only once the player
+  has answered a question yes (VTT-1224).
 - **20.** A player's board click on a square the `Visible` their window
   holds for the scene does not name sends nothing, whatever stands on it.
 - **22.** A reload keeps the viewpoint.
@@ -601,7 +623,7 @@ can now use <A>." for the ids given and "<Name> can no longer use <B>."
 for the ids taken, several abilities joined by " and " and the sentences by
 a space, the name the new set gives, else "An unnamed character", and each
 ability by the display name some answer since the page loaded gave it,
-else by its id (VTT-733, VTT-734; the owner's rulings OD-3 and OD-5 of
+else by its id (VTT-733, VTT-1231; the owner's rulings OD-3 and OD-5 of
 2026-11-14). Any other window shows nothing for such a set and issues no
 read for it (VTT-752).
 
@@ -707,7 +729,11 @@ the armed one disarms it; the armed button is drawn `sel`. `armedOffer`
 answers the offer whose ability and reference the selection names, a
 selection with no reference read as one naming none, and nothing else: a pair
 the panel does not offer the acting actor, one whose reference was removed or
-moved among them, arms nothing (VTT-1162). While it answers an offer and the
+moved among them, arms nothing (VTT-1162). `armedAim` in
+`client/src/player.ts` is the one answer to what an armed pair reaches: the
+offer, its reach and the tokens within it. The panel's target buttons, the
+board's reach marks and an armed board click all read it. While it answers
+an offer and the
 acting actor has a token, the panel draws "Targets (range <reach>)" and one
 target button per token on the acting token's scene at a Chebyshev distance
 of at most the reach, the acting token included, by token id
@@ -716,12 +742,39 @@ reach is `reachOf`'s: the ability's `range`, or, for an ability whose
 `rangeFrom` names a key of its item, the value the armed reference's entry
 holds under that key in the window's catalogue, when that value is a number
 (VTT-1125, SPEC-012). With no reach it draws neither the heading nor a target
-button, and the button stays armed. A press of a target button sends one
+button, and the button stays armed. A press of a target button, once any
+question below is answered yes, sends one
 `use_ability` as the acting actor, the selected one, else the first the chips
 list, naming the armed ability, the target's actor and the armed reference,
-and disarms (VTT-1123); `useAbility` in `client/src/commands.ts` takes the
+and disarms (VTT-1233); `useAbility` in `client/src/commands.ts` takes the
 reference id, and an ability that names no item is sent the empty one, which
 the wire carries as no `reference_id` (SPEC-007).
+
+Every aimed use, a button's and a board click's, goes through `sendAimed`
+in `client/src/view/player.ts`. In a window whose role the page last read
+is `player`, a use aimed at a party member's actor other than the acting
+actor first asks "Use <ability> on <name>?" through the browser's own
+confirm: the ability by its display name, else its id, without its item,
+and the target as a player's window names that token. Answered yes, the
+use is sent and the pair disarms; answered no, nothing is sent and the pair
+stays armed (VTT-1224). A use aimed at the acting actor or at an actor that
+is no party member, and every use in a DM's or an agent's window, asks
+nothing (VTT-1225). The question is asked of every ability, since the
+ruleset's `Targeting` does not say whom an ability is for (the owner's
+ruling of 2026-12-26).
+
+While a pair is armed and the door tool is not, the board's element for
+each token `armedAim` reaches carries the reach mark, the class `aimable`,
+and no other
+token element does (`aimableTokens`, handed to the board as
+`ViewExtras.aimable`; VTT-1226). A target button exists for a reachable
+token the board does not draw, and that token has no element to mark.
+`watchAim`, called once for the window's root, keeps what the pointer is
+over in `PlayerUIState.pointed`, and `markAim`, run after every repaint,
+sets the aim mark, the class `aim`, from it: over a target button, on that button and on
+the element of its token; over a token element that carries the reach
+mark, on that element and on its target button; over anything else, on
+nothing (VTT-1227). Neither mark is sent anywhere.
 
 `startSession` reads `/api/ruleset` in its start-up chain, after `/api/me`
 (`readRuleset`), and again through `rereadIfStale`, which it runs at every
@@ -758,7 +811,7 @@ gave an ability both name (VTT-759), and leaves the window's properties, by
 which the player panel's ability button names the resource it spends, as the
 newest set them (VTT-817). The window
 draws itself again at every answer and every failure of a read, so a name an
-older read's answer adds reaches the Story at once (VTT-734). A read the window
+older read's answer adds reaches the Story at once (VTT-1231). A read the window
 issued for no change of ability ids has nothing to tell and sets no message,
 so its answer or failure leaves the message the window shows standing
 (VTT-758). A read `rereadIfStale`
@@ -784,23 +837,34 @@ writer is `toggleDoors` (`grep -rn 'doorsArmed =' client/src`), which `paint`
 hands to `renderDMConsole` alone, drawn in a DM's or an agent's window, which
 `mayPerch` never perches. The
 current scene is the scene whose id sorts greatest (`currentSceneId` in
-`client/src/view/doors.ts`). In a player's window, `playerClickFor` in
-`client/src/view/player.ts` answers a board click on a square of the current
-scene, in this order. A click on a square the window does not see, one the
+`client/src/view/doors.ts`). `onCell` in `client/src/app.ts` first asks
+`aimedAt` in `client/src/view/player.ts`, in a player's, a DM's and an
+agent's window alike. With an offered pair armed and the door tool not
+armed, a click on a square of the current scene that the window sees and
+that holds exactly one token `armedAim` reaches is sent through `sendAimed`
+as a press of that token's button is, and sends no move and no
+`set_viewpoint` (VTT-1221). That token may be the acting actor's own, or, in
+a player's window, a listed party member's. With such a pair armed and the door tool not armed, a click on a square the
+window does not see, or holding no such token, or more than one, sends
+nothing and leaves the pair armed (VTT-1222).
+
+In a player's window, `playerClickFor` in
+`client/src/view/player.ts` answers a board click with no pair armed, on a
+square of the current scene, in this order. A click on a square the window
+does not see, one the
 `Scene.Visible` it holds for that scene does not name, remembered or never
 seen, sends nothing (VTT-935). A scene the window holds no `Visible` for
-reads as every square seen, as the board draws it (VTT-939, VTT-940). A
+reads as every square seen, as the board draws it (VTT-939, VTT-1223). A
 click on a seen square holding a token of a listed party member other than
-the one they watch sends `set_viewpoint` naming the lowest such id, an armed
-ability, or a wall, a door or scenery on that square, notwithstanding
-(VTT-940). Else a click on a square holding the watched one's token sends
+the one they watch sends `set_viewpoint` naming the lowest such id, a wall,
+a door or scenery on that square notwithstanding
+(VTT-1223). Else a click on a square holding the watched one's token sends
 nothing, and so does one on a square the window holds as a wall, as a door
 its `OpenDoors` does not hold open, or as covered by an object whose
 `BlocksMove` is set (`blocksMove` in `client/src/view/terrain.ts`;
-VTT-936). Any other click, with no ability
-armed, moves the watched one's token, if it has one, to that square
-(VTT-408, VTT-939), and with one armed sends nothing, since
-`moveCommandFor` answers no move while `armedOffer` answers an offer of the
+VTT-936). Any other click moves the watched one's token, if it has one, to
+that square (VTT-408, VTT-939). `moveCommandFor` answers no move while
+`armedOffer` answers an offer of the
 panel's for the acting actor (VTT-1162). A selection the panel does not
 offer the watched one, one whose reference was removed or moved among them,
 is not armed, so such a click moves
@@ -808,12 +872,13 @@ is not armed, so such a click moves
 arms nothing: no target is drawn and a board click moves",
 `client/test/qa-window-offers.test.ts`'s "a player's board click with a
 carried-over ability the sheet does not hold moves the watched token"). A
-DM's and an agent's board click with no door tool armed goes to
-`moveCommandFor` too, which moves the acting actor's token by the same
+DM's and an agent's board click that aims nothing, with no door tool armed,
+goes to `moveCommandFor` too, which moves the acting actor's token by the same
 rule (VTT-1162). A click that sends nothing draws nothing either: no
 command reaches the server, so no refusal comes back. A player's board click
 never sends `open_door` or `close_door`, whatever the window's arming bit
-holds: `onCell` hands it to `playerClickFor` alone, which answers nothing,
+holds: `onCell` hands it to `aimedAt`, whose use `sendAimed` sends, and else
+to `playerClickFor` alone, which answers nothing,
 `set_viewpoint` or `moveCommandFor`'s `move_token`; a seen open door
 answers as a square with no door does and a closed one is a square it moves
 nothing onto (VTT-938), and a player's panel draws no
@@ -1103,9 +1168,15 @@ without it read as none (VTT-855).
   that knows no place to hold abilities, with no ruleset served or before
   its first answer, draws a place of abilities as any other, by its key. A
   declared sheet shows no place that holds abilities (SPEC-028).
-- **Outside the page.** The target buttons, or "Click the board to move.",
-  the door buttons and the Say form are drawn below the page on every page,
-  so an ability armed on one page keeps its targets on another.
+- **Outside the page.** The target buttons, or the hint, the door buttons
+  and the Say form are drawn below the page on every page, so an ability
+  armed on one page keeps its targets on another. With no pair armed and a
+  token of the acting actor on the board, the hint reads "Click the board
+  to move.", and, when the panel drew at least one ability button, "Click
+  the board to move. Choose an ability, then its target." (VTT-1228). With
+  a pair armed that has a reach, such a token on the board and the door
+  tool not armed, "Click a marked token, or a button below." stands between
+  the targets' heading and their buttons (VTT-1234).
 
 **The panel's derived values.** A window computes no derived value: it
 reads the drawn actor's from `/api/derived` (SPEC-012). `startSession`
@@ -1185,10 +1256,12 @@ last gave (VTT-475, VTT-484, by the owner's rulings A-6 and K-1 of
 - **The initial** is the naming's first character in upper case, and `?` for
   `a creature`. An ability is named by the display name the abilities the
   namer is handed give it, else by its id: for the Story and the Events panel,
-  every ability an answer since the page loaded gave, so a window names by its
-  id an ability no answer since it loaded held, and by its name one that a
-  later answer does not hold (VTT-734; the owner's ruling OD-5 of
+  every ability an answer since the page loaded gave, so a window names by
+  its name an ability that a later answer does not hold (VTT-1231). The
+  toast names one no answer held by its id (the owner's ruling OD-5 of
   2026-11-14).
+  `Namer.knowsAbility` answers whether those abilities hold an id, named or
+  not, and the line of a use asks it before it names anything (below).
 - **A resource** is named by `Namer.resource`: by the display name of the
   property `/api/ruleset` gives under its key as a `resource`, else by its
   key, and by its key while the window has no properties; a `number`
@@ -1274,9 +1347,13 @@ x,y", with " — " and its reason when it has one (VTT-821), on the Events
 panel alone. An ability's line is "<actor> used
 <ability>", then, for each of its `outcomes` in order, " on <target>:
 <result>, rolled <total>", joined by ";", and with no outcomes " on " and its
-targets joined by ", ". It never reads `outcome_summary` or `rolls`, so it
-shows what was rolled and never the total that roll was compared with (VTT-477,
-by the owner's ruling of 2026-10-24 on the ability's line). On the Events
+targets joined by ", ". For an ability no list the window has read since it
+loaded holds, `abilityLine` writes "an ability" in place of the ability, in
+both shapes, and the line holds that ability's id nowhere (VTT-1230; the
+owner's ruling of 2026-12-26). One a list holds with an empty name is
+written by its id (VTT-1231). It never reads `outcome_summary` or `rolls`,
+so it shows what was rolled and never the total that roll was compared with
+(VTT-1232, by the owner's ruling of 2026-10-24 on the ability's line). On the Events
 panel alone, a resource added reads "<actor> now has
 <resource> at <current>" and a resource removed "<actor> no longer has
 <resource>", the resource as `Namer.resource` names it (VTT-814), and a
@@ -1717,7 +1794,7 @@ VTT-405, VTT-407, VTT-408, VTT-409, VTT-410, VTT-411, VTT-412, VTT-413,
 VTT-414, VTT-415, VTT-416, VTT-418, VTT-419, VTT-420, VTT-421, VTT-422,
 VTT-423, VTT-424, VTT-425, VTT-426, VTT-427, VTT-428, VTT-429, VTT-430,
 VTT-431, VTT-432, VTT-433, VTT-434, VTT-435, VTT-443, VTT-444, VTT-445,
-VTT-446, VTT-447, VTT-448, VTT-464, VTT-474, VTT-475, VTT-476, VTT-477,
+VTT-446, VTT-447, VTT-448, VTT-464, VTT-474, VTT-475, VTT-476,
 VTT-483, VTT-484, VTT-489, VTT-490, VTT-491, VTT-492, VTT-494, VTT-500,
 VTT-501, VTT-502, VTT-517, VTT-518, VTT-520, VTT-521, VTT-522, VTT-523,
 VTT-524, VTT-526, VTT-527, VTT-528, VTT-530, VTT-531, VTT-532, VTT-533,
@@ -1725,7 +1802,7 @@ VTT-534, VTT-535, VTT-536, VTT-537, VTT-538, VTT-540, VTT-541, VTT-572,
 VTT-573, VTT-574, VTT-575, VTT-576, VTT-577, VTT-579, VTT-580, VTT-593,
 VTT-594, VTT-595, VTT-596, VTT-597, VTT-599, VTT-600, VTT-604, VTT-605,
 VTT-606, VTT-666, VTT-668, VTT-672, VTT-679, VTT-712, VTT-732, VTT-733,
-VTT-734, VTT-752, VTT-753, VTT-758, VTT-759, VTT-769, VTT-770, VTT-771,
+VTT-752, VTT-753, VTT-758, VTT-759, VTT-769, VTT-770, VTT-771,
 VTT-772, VTT-773, VTT-774, VTT-810, VTT-812, VTT-814, VTT-815, VTT-816,
 VTT-817, VTT-818, VTT-820, VTT-821, VTT-823, VTT-834, VTT-835, VTT-836,
 VTT-837, VTT-838, VTT-839, VTT-842, VTT-844, VTT-845, VTT-854,
@@ -1733,12 +1810,14 @@ VTT-855, VTT-862, VTT-863, VTT-864, VTT-865, VTT-866, VTT-871, VTT-872,
 VTT-876, VTT-881, VTT-882, VTT-883, VTT-885, VTT-886, VTT-887, VTT-888,
 VTT-901, VTT-902, VTT-903, VTT-904, VTT-905, VTT-917, VTT-918, VTT-920,
 VTT-932, VTT-933, VTT-934, VTT-935, VTT-936, VTT-937, VTT-938, VTT-939,
-VTT-940, VTT-947, VTT-948, VTT-950, VTT-951, VTT-952, VTT-953, VTT-954,
+VTT-947, VTT-948, VTT-950, VTT-951, VTT-952, VTT-953, VTT-954,
 VTT-955, VTT-956, VTT-957, VTT-958, VTT-959, VTT-960, VTT-961, VTT-962,
 VTT-963, VTT-964, VTT-965, VTT-966, VTT-967, VTT-968, VTT-969, VTT-974,
 VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
 VTT-1026, VTT-1028, VTT-1030, VTT-1055, VTT-1057, VTT-1058, VTT-1074,
-VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1123, VTT-1125,
+VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1125,
 VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
 VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
-VTT-1217, VTT-1218, VTT-1219.
+VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223, VTT-1224,
+VTT-1225, VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
+VTT-1233, VTT-1234.
