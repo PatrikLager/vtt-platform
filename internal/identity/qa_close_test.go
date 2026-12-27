@@ -131,7 +131,7 @@ func qaclClose(t *testing.T, db *identity.DB) bool {
 		}
 		return true
 	case <-time.After(30 * time.Second):
-		t.Errorf("Close did not return within five seconds")
+		t.Errorf("Close did not return in time")
 		return false
 	}
 }
@@ -336,7 +336,7 @@ func TestQACLCloseAfterCloseReturns(t *testing.T) {
 	case err := <-done:
 		t.Logf("second Close answered: %v", err)
 	case <-time.After(30 * time.Second):
-		t.Fatalf("second Close did not return within five seconds")
+		t.Fatalf("second Close did not return in time")
 	}
 	if err := os.Remove(path); err != nil {
 		t.Errorf("removing the campaign file: %v", err)

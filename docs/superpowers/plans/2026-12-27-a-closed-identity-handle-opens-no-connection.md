@@ -123,7 +123,8 @@
 ## The gaps this plan inherits
 
 - **G1.** Whether both sightings had this cause and no other. The probe
-  leaves exactly what the failed run left; neither directory exists.
+  leaves exactly what the failed run of 2026-12-27 left, whose directory
+  is still in `$TMPDIR`; the directory of the 2026-11-27 sighting is gone.
 - **G2.** Test files that open the campaign file with a raw `sql.Open`
   were listed, not read. Each such handle is opened and closed by the
   test's own goroutine.
@@ -199,9 +200,10 @@
   `internal/testdb` fails a statement, and this window is in `Open`;
   widening a shared package for one test buys nothing. As written it wraps
   a `sqlite.Driver` of its own.
-- **D7. `closeFn` and `serve` are not touched.** `Close` now waits at most
-  as long as the operation under way does, which `busy_timeout` bounds
-  per statement. SPEC-009 says so (Task 4).
+- **D7. `closeFn` and `serve` are not touched.** `Close` now waits as
+  long as the operation under way does. `busy_timeout` bounds each wait
+  for the file's lock and an operation may wait more than once, so the
+  wait has no bound of its own. SPEC-009 says so (Task 4).
 
 **The approach, challenged.** No fault found: check 4 shows no exported
 method calling another, `migrate` runs before the handle exists, and P3
