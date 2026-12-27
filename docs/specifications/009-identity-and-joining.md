@@ -39,8 +39,10 @@ pinned by the checks the rows under Requirements name, in
 `internal/engine/qa_role_test.go`, `internal/harness/scenario_test.go`,
 `internal/harness/qa_scenario_role_test.go`,
 `internal/harness/qa_scenario_names_test.go`, `cmd/vtt/harness_boot_test.go`,
-`cmd/vtt/qa_mint_role_test.go`, `cmd/vtt/library_test.go` and
-`cmd/vtt/scenario_goldens_test.go`.
+`cmd/vtt/qa_mint_role_test.go`, `cmd/vtt/library_test.go`,
+`cmd/vtt/scenario_goldens_test.go`,
+`internal/identity/close_internal_test.go` and
+`internal/identity/qa_close_test.go`.
 
 ## Principles served
 
@@ -79,6 +81,18 @@ string field ever carries a role as its value is not decidable from the
 contract and is not claimed. The door is a row in `join_access` and revocation
 is an update to `participants` through `identity.Revoke`, so replaying a
 campaign can neither reopen a door nor bring a revoked participant back.
+
+**Closing the handle waits.** Every exported operation of `identity.DB`
+holds the handle's `underWay` lock shared for its whole call, and `Close`
+takes it alone, so `Close` returns only once every operation under way has
+returned (VTT-1235), however long that takes: `busy_timeout` bounds each
+wait for the file's lock, and an operation may wait more than once. An
+operation begun while `Close` waits, or afterwards, is refused before it
+opens a connection (VTT-1236) and answers as VTT-070 states. So nothing the handle does
+touches the campaign file once `Close` has returned. No exported method
+calls another and no helper takes the lock: a second shared hold parks
+behind a waiting `Close`. Closing the handle drains no connection; what a
+connection still open at shutdown meets is SPEC-011's.
 
 **Authentication happens once; authorization happens continuously.**
 `handleWS` verifies the token against the plain HTTP request, before
@@ -336,4 +350,5 @@ VTT-072, VTT-073, VTT-074, VTT-075, VTT-076, VTT-077, VTT-256, VTT-352,
 VTT-376, VTT-542, VTT-543, VTT-544, VTT-545, VTT-546, VTT-548, VTT-549,
 VTT-550, VTT-551, VTT-552, VTT-553, VTT-554, VTT-555, VTT-556, VTT-557,
 VTT-558, VTT-564, VTT-566, VTT-568, VTT-569, VTT-570, VTT-571, VTT-667,
-VTT-890, VTT-911, VTT-912, VTT-929, VTT-941, VTT-942, VTT-943, VTT-944.
+VTT-890, VTT-911, VTT-912, VTT-929, VTT-941, VTT-942, VTT-943, VTT-944,
+VTT-1235, VTT-1236.
