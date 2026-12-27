@@ -350,17 +350,19 @@ grammar, and refuses anything else as a `ParseError` naming the position:
   do not hold is an error naming it; for `^key` it says `resource "<key>"
   has no maximum` when `Resources` holds the key and `unknown resource
   "<key>"` when it does not. Neither evaluator computes a derived value:
-  each reads under `@` what `Attrs` holds, and `Resolve` hands it the
-  totals (SPEC-028). Neither reads a sum: each refuses one, as `rules:
+  each reads under `@` what `Attrs` holds, and `Resolve`, whose two-actor
+  expressions read through `EvalScoped`'s own `scopedResolver`, puts the
+  totals there (SPEC-028). Neither reads a sum: each refuses one, as `rules:
   expr: sum(<place>, <key>) is a sum over a place, which is not evaluated
   here` (`TestEvalRefusesASumInWords`), and a part's sum is read by the
   reader SPEC-029 states. Dice roll through the
   `Roller` handed in, and `Parse` rolls none. The loader refuses dice where
   no roll is recorded, a resource's `default_max_expr`, a threshold's
   `when` (above) and a derived property's part (SPEC-029), so dice stand in
-  a resolution's `roll` and `vs` and an outcome's `delta_expr`, whose rolls
-  `AbilityUsed` records (SPEC-028). In `rulesets/dnd45e-minimal`, the
-  threshold of `hp` that applies `bloodied` reads `^hp`.
+  a resolution's `roll` and `vs` and an outcome's `delta_expr`, each of
+  which `AbilityUsed` records with its dice and what it read (SPEC-028).
+  In `rulesets/dnd45e-minimal`, the threshold of `hp` that applies
+  `bloodied` reads `^hp`.
 
 **A composition's validity.** An ability composes atoms, each of which
 `provides` and `consumes` keys and contributes a targeting, a resolution or

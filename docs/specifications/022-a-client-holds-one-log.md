@@ -370,7 +370,9 @@ button is titled by its description and its cost line, by
 `client/test/panel-sheet.test.ts`, `client/test/app.test.ts`,
 `client/test/spectator-view.test.ts`, `client/test/qa-panel-sheet.test.ts`,
 `client/test/qa-ability-title.test.ts` and `client/e2e/table.spec.ts`
-(VTT-854, VTT-855).
+(VTT-854, VTT-855); and that the Events panel writes a use's breakdown, by
+`client/test/use-breakdown.test.ts` and
+`client/test/qa-use-breakdown.test.ts` (VTT-1249).
 
 ## Principles served
 
@@ -1335,7 +1337,8 @@ right-click on the pinned disc unpins it.
 of `Envelope.payload`, and an envelope with none as "something happened"; it
 has no `default`, so a payload added to the contract fails
 `task client:typecheck` until it is worded (VTT-476). The Events panel's rows
-are `describe`'s words. The Story draws each entry it keeps with
+are `describe`'s words, and for a use `useBreakdown`'s after them (below).
+The Story draws each entry it keeps with
 `tell`, which words a door naming an actor "<actor> opened a door" or
 "<actor> closed a door", the actor named as the window names one, and one
 naming none "a door opened" or "a door closed", naming no square (VTT-871),
@@ -1351,9 +1354,20 @@ targets joined by ", ". For an ability no list the window has read since it
 loaded holds, `abilityLine` writes "an ability" in place of the ability, in
 both shapes, and the line holds that ability's id nowhere (VTT-1230; the
 owner's ruling of 2026-12-26). One a list holds with an empty name is
-written by its id (VTT-1231). It never reads `outcome_summary` or `rolls`,
-so it shows what was rolled and never the total that roll was compared with
-(VTT-1232, by the owner's ruling of 2026-10-24 on the ability's line). On the Events
+written by its id (VTT-1231). It never reads `outcome_summary`, `rolls` or
+`compared`, so it shows what was rolled and never the total that roll was
+compared with (VTT-1232, by the owner's ruling of 2026-10-24 on the
+ability's line). On the Events panel alone, which a DM's and an agent's
+window draw, `useBreakdown` writes after that line, each led by " | ":
+"through <entry>" when the use names an entry, the entry as `Namer.entry`
+names it; then each of `rolls` as "<target>: <expression> = <total>", the target as
+the window names an actor, and,
+when the roll holds a die or an operand, " [" and "]" around them joined by
+"; ", a die as "d<size> <result>" and an operand as its sigil ("#" for a
+current value, "^" for a maximum, else "@"), its scope ("caster.",
+"target." or "item."), its key and its value, with a derived value's parts
+after it as " (<name> <value>, …)"; then each of `compared` the same way
+after "vs " (VTT-1249). The Story writes none of it. On the Events
 panel alone, a resource added reads "<actor> now has
 <resource> at <current>" and a resource removed "<actor> no longer has
 <resource>", the resource as `Namer.resource` names it (VTT-814), and a
@@ -1820,4 +1834,4 @@ VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
 VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
 VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223, VTT-1224,
 VTT-1225, VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
-VTT-1233, VTT-1234.
+VTT-1233, VTT-1234, VTT-1249.

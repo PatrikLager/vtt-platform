@@ -393,29 +393,30 @@ body reaches every authenticated seat. `http.ServeContent` itself refuses a
 `Range` it cannot parse or the file cannot satisfy, with 416, and a
 precondition the file fails (`If-Match`, `If-Unmodified-Since`), with 412.
 
-**What is set at boot.** The content the routes answer is set before the server
-serves and read from disk by `cmd/vtt`, not here. `WithRuleset` sets
+**What is set at boot.** The content the routes answer is set before the
+server serves and read from disk by `cmd/vtt`, not here. `WithRuleset` sets
 `Server.ruleset` and pairs it with a fresh `rules.NewCryptoRoller` in
-`Server.roller`; nothing configures the roller apart from the ruleset. The roll
-itself, recorded on the `AbilityUsed` event and never repeated on replay, is
-`internal/rules`' and has no record yet. `WithAdventures` takes a map keyed by
-each adventure's own `Adventure.ID`, not the directory it was loaded from, and
-does no I/O; `WithAdventureGuides` takes the guides' markdown keyed the same
-way, so an unreadable guide fails at boot and never as a 500 mid-session;
-`WithCellPx` takes the campaign's number. `composeServer` reads them:
-`rules.Load` for the ruleset, `loadAdventuresDir` for the adventures,
-`loadAdventureGuides` for their guides, `campaigncfg.Load` for `cell_px`. The
-`With*` methods write without a lock and are called before the server serves.
-Apart from the campaign's log and the identity database, which `campaign` and
-`identity` hold open, this package reads a file at request time through four
-calls and no other: `handleArtFile` opens the art directory; `mapByID` runs
-`mapdef.LoadInstalled`, which reads the maps directory and the art directory;
-and `handleLoadMap` runs `mapdef.Compile` and `handleLoadAdventure` runs
-`adventure.Compile`, each of which reads an art directory through
-`internal/artlib` (SPEC-014). Over the package's non-test files, `os.` is
-called only in `handleArtFile`, and of its calls into `mapdef`, `adventure`,
-`artlib` and `rules`, only `mapdef.LoadInstalled`, `mapdef.Compile` and
-`adventure.Compile` read a file.
+`Server.roller`; nothing configures the roller apart from the ruleset. The
+roll itself, recorded on the `AbilityUsed` event and never repeated on
+replay, is `internal/rules`', and what the event records of it is
+SPEC-028's. `WithAdventures` takes a map keyed by each adventure's own
+`Adventure.ID`, not the directory it was loaded from, and does no I/O;
+`WithAdventureGuides` takes the guides' markdown keyed the same way, so an
+unreadable guide fails at boot and never as a 500 mid-session; `WithCellPx`
+takes the campaign's number. `composeServer` reads them: `rules.Load` for
+the ruleset, `loadAdventuresDir` for the adventures, `loadAdventureGuides`
+for their guides, `campaigncfg.Load` for `cell_px`. The `With*` methods
+write without a lock and are called before the server serves. Apart from the
+campaign's log and the identity database, which `campaign` and `identity`
+hold open, this package reads a file at request time through four calls and
+no other: `handleArtFile` opens the art directory; `mapByID` runs
+`mapdef.LoadInstalled`, which reads the maps directory and the art
+directory; and `handleLoadMap` runs `mapdef.Compile` and
+`handleLoadAdventure` runs `adventure.Compile`, each of which reads an art
+directory through `internal/artlib` (SPEC-014). Over the package's non-test
+files, `os.` is called only in `handleArtFile`, and of its calls into
+`mapdef`, `adventure`, `artlib` and `rules`, only `mapdef.LoadInstalled`,
+`mapdef.Compile` and `adventure.Compile` read a file.
 
 **The two commands that spend it.** `handleCommand` runs `authorize`, which
 takes `st := s.campaign.State()`, and passes that snapshot to

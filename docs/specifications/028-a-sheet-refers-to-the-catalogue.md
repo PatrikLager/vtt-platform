@@ -99,6 +99,9 @@ Pinned by `internal/rules/places_test.go`, `internal/rules/qa_places_test.go`,
 `TestQADataGuideStatblocksNameReferences` and
 `TestQADataGuideStatblocksHoldAbilitiesByReference`,
 `cmd/vtt/campaign_reference_fit_test.go` and `tools/toolgen/main_test.go`.
+What a use records is held by `internal/rules/use_record_test.go` and
+`internal/rules/qa_use_record_test.go`, and is written by `Resolve` through
+`resolveState.evalScoped`, `evaluation` and `recordingRoller`.
 
 ## Principles served
 
@@ -437,18 +440,38 @@ removes it, for a threshold with `remove_when_false`, when the actor holds
 it (`TestResolveThresholdAppliesConditionOnCross`,
 `TestResolveThresholdRemovesConditionWhenFalse`,
 `TestResolveThresholdHoldsWithoutRemoveWhenFalse`). What each of those
-expressions reads of an actor's sheet is below. Every `@item.<key>` of
-the roll, the vs and an outcome's `delta_expr` reads, through `EvalScoped`,
-the values of the entry the use's reference names, `Entry.Values`, which
-holds what the entry extends (VTT-1089); an ability that names no item reads
-none. A condition an outcome or a threshold applies that the actor holds, or
-removes that it does not, appends nothing. The batch opens with the
-`AbilityUsed`, whose rolls record the roll always and the vs and each
-`delta_expr` when they rolled, then the cost's `ResourceChanged`, then each
-target's events in the use's order, then the thresholds'; a roll's or a vs's
-total, a delta or a resource's new value outside the 32-bit range refuses
-the use. `AbilityUsed` names no reference, so the log does not record which
-item a use went through.
+expressions reads of an actor's sheet is below. Every `@item.<key>` of the
+roll, the vs and an outcome's `delta_expr` reads, through `scopedResolver`,
+which `EvalScoped` reads through too, the values of the entry the use's
+reference names, `Entry.Values`, which holds what the entry extends
+(VTT-1089); an ability that names no item reads none. A condition an outcome
+or a threshold applies that the actor holds, or removes that it does not,
+appends nothing. The batch opens with the `AbilityUsed`, then the cost's
+`ResourceChanged`, then each target's events in the use's order, then the
+thresholds'; a roll's or a vs's total, a delta or a resource's new value
+outside the 32-bit range refuses the use.
+
+**What a use records.** The `AbilityUsed`'s `rolls` hold, for each target of
+an ability with a resolution, the resolution's roll, and for every resource
+change an outcome makes, its `delta_expr`, whether or not the expression
+rolled dice (VTT-1238); each names in `target_id` the target it was made for
+(VTT-1237). `compared` holds, for each target of an ability with a
+resolution and for no other, one roll of the resolution's vs, naming that
+target in `target_id`, whether or not it rolled, and `rolls` holds no vs
+(VTT-1242, VTT-1243). A threshold's `when` records nothing, and neither does
+the cost's change. Each roll carries in `sides` the size of each die in the
+order and number of its `results` (VTT-1239), and one `Operand` for each
+place its expression reads a value, in the order `Expr.ScopedRefs` walks
+them: the scope, the kind, the key and the value read (VTT-1240). An operand
+that read a derived value carries that value's parts, each by name and value
+in declared order, as the use's changes so far left them, and no other
+operand carries any (VTT-1241); an operand's or a part's value outside the
+32-bit range refuses the use
+(`TestAUseWhoseOperandOrPartIsOutsideTheWireRangeIsRefused`). For an ability
+that draws an item the event names in `reference_id` the reference the
+command named and in `entry_id` the entry that reference names, and for any
+other ability neither (VTT-1245). The contract's fields are SPEC-007's, and
+what a log that is not the world's holds of them is SPEC-016's.
 
 **What a use reads of a sheet.** `Resolve` evaluates every expression of
 a use, a roll, a vs, an outcome's `delta_expr` and a threshold's `when`,
@@ -856,4 +879,6 @@ VTT-1096, VTT-1097, VTT-1103, VTT-1104, VTT-1107, VTT-1111, VTT-1112,
 VTT-1113, VTT-1115, VTT-1116, VTT-1126, VTT-1127, VTT-1128, VTT-1129,
 VTT-1130, VTT-1131, VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1136,
 VTT-1143, VTT-1144, VTT-1147, VTT-1148, VTT-1149, VTT-1150, VTT-1155,
-VTT-1156, VTT-1184, VTT-1185, VTT-1200, VTT-1213, VTT-1216, VTT-1220.
+VTT-1156, VTT-1184, VTT-1185, VTT-1200, VTT-1213, VTT-1216, VTT-1220,
+VTT-1237, VTT-1238, VTT-1239, VTT-1240, VTT-1241, VTT-1242, VTT-1243,
+VTT-1245.

@@ -31,10 +31,12 @@ draws one SPEC-022's. Pinned by `internal/rules/derived_property_test.go`,
 
 Principles 3, 13, 23, 24, 25, 27 and 35 of `docs/blueprint.md`:
 
-- **3.** A derived value is held nowhere: each read computes it from the
+- **3.** No sheet and no folded state holds a derived value: each read
+  computes it from the
   sheet the fold holds and the served ruleset's parts and catalogue, so it
   is explained by the entries that made that sheet together with the
-  ruleset, which the log names by id and version at a use (SPEC-026).
+  ruleset, which the log names by id and version at a use (SPEC-026); an
+  `AbilityUsed` records the one a roll read, as testimony (below).
 - **13.** A derived property has a display name and a description as any
   property has, and each of its parts a name, so a total that computes is
   shown with what it is made of in the ruleset's words. Why a value is
@@ -202,18 +204,19 @@ Neither the evaluator's `+`, `-` and `*`, nor `reader.sum`'s addition of
 the entries' values, nor `reader.value`'s sum of the parts checks for
 overflow.
 
-**Computed when read, stored nowhere.** `Ruleset.Derived` builds a
+**Computed when read, held in no state.** `Ruleset.Derived` builds a
 `reader` for each call, changes nothing of the state it is handed
 (`TestDerivedWritesNothingToTheState`) and keeps nothing on the `Ruleset`.
 `git grep -nE '\.Derived\(|\.derive\(' -- '*.go' ':!*_test.go'` finds every
 reader: `handleDerived`, the read route (SPEC-012), `resolveState.readingOf`,
 by which a use and a threshold read one at each point of a use (SPEC-028),
 the conformance run's `derivedIn` (SPEC-028), and `Ruleset.Derived`'s own
-call. No event carries a derived value: `git grep -n -i derived --
-contract/vtt` prints nothing. A use that reads one leaves no derived
-property's key on any actor's `attributes` (VTT-1188), and a sheet holding
-a derived property's key enters no campaign served with that ruleset
-(SPEC-025). The browser
+call. One event carries a derived value: an `AbilityUsed` whose roll read
+one holds, in that roll's `Operand`, the total and each part as they were
+when read (SPEC-028), and no fold reads them back. A use that reads one
+leaves no derived property's key on any actor's `attributes` (VTT-1188),
+and a sheet holding a derived property's key enters no campaign served
+with that ruleset (SPEC-025). The browser
 client holds a read's answer beside its layout and never in the folded
 state (SPEC-022).
 

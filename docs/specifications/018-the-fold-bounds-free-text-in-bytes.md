@@ -183,7 +183,7 @@ outside the table meets the first: each of SPEC-013's player cells puts text
 it chose into the log only as a field of the table or as an id that
 `engine.Apply` or `Resolve` looks up, `add_whisper`'s text as a field of the
 table and its whisperer as such an id, also where `Resolve` copies that id
-into `AbilityUsed.outcome_summary` or a reason, and the spectator's one cell,
+into another field of `AbilityUsed` or a reason, and the spectator's one cell,
 `set_viewpoint`, appends nothing. What holds each text instead:
 
 | Field | What holds it |
@@ -193,7 +193,10 @@ into `AbilityUsed.outcome_summary` or a reason, and the spectator's one cell,
 | `AbilityUsed.actor_id`, `AbilityUsed.target_ids`, `AbilityUsed.Outcome.target_id` | `Resolve` refuses a value that names no folded actor |
 | `AbilityUsed.Outcome.result` | `Resolve` writes a branch label, which `internal/rules/load.go` bounds at `maxIDBytes` |
 | `ConditionApplied.source`, `ResourceChanged.reason`, `ConditionRemoved.reason` | `Resolve` writes each as `ability:` followed by an ability id and a branch label, `effect` or `usage`, or as `threshold:` followed by a resource property's key, and `internal/rules/load.go` bounds the id, the label and the key; `ToEvent` writes a `remove_condition`'s reason as `manual` |
-| `AbilityUsed.outcome_summary`, `AbilityUsed.Roll.expression` | `Resolve` writes the first from an ability's display name, each target's id and, for an ability with a resolution, a branch label and two totals, and the second from the ruleset's compiled expressions; no loader bounds a display name or an expression |
+| `AbilityUsed.outcome_summary`, `AbilityUsed.Roll.expression` | `Resolve` writes the first from an ability's display name, each target's id and, for an ability with a resolution, a branch label and the roll's total, and the second from the ruleset's compiled expressions, in `rolls` and in `compared`; no loader bounds a display name or an expression |
+| `AbilityUsed.Roll.target_id` | `Resolve` writes the id of a target it has found among the folded actors |
+| `AbilityUsed.Operand.key`, `AbilityUsed.Operand.Part.name` | `Resolve` writes the first from a key a compiled expression reads and the second from a derived property's part name, both the ruleset's; `internal/rules/load.go` bounds a property's key at `maxIDBytes`, and no loader bounds a part's name |
+| `AbilityUsed.reference_id`, `AbilityUsed.entry_id` | `Resolve` writes the first only when the acting actor's sheet holds a reference of that id, and the second from that reference's entry, which it requires the catalogue to hold; so the first has the bounds of the `Actor.references` keys' row, and `internal/rules/load.go` bounds the second at `maxIDBytes` |
 | `TileRef.kind`, `TileRef.material` | `BuildSceneCreated` writes them from `StandardTile`'s vocabulary |
 | `TileRef.art`, `SceneObject.art` | `BuildSceneCreated` writes an art id only when `internal/artlib` resolves it, and `isArtID` refuses one longer than `maxArtIDLen` |
 | `SceneCreated.tiles` keys | `BuildSceneCreated` writes a key only for a square of the grid |
@@ -258,7 +261,9 @@ reference; its
 guide reaches the DM and the agent through `/api/ruleset/guide`. Through
 `/api/derived` (SPEC-012), a part's name reaches the DM, the agent and
 whoever controls the actor asked about, beside the part's value or in the
-words of a fault (SPEC-029). `checkManifestBounds` reads no part, and
+words of a fault (SPEC-029). Through an `AbilityUsed`'s operands it
+reaches also each log that is sent one (SPEC-016). `checkManifestBounds`
+reads no part, and
 `loadParts` bounds neither a part's name nor its expression; `Parse` holds
 an expression's nesting to `maxExprDepth` and not its length (SPEC-024).
 A refusal

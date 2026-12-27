@@ -39,7 +39,9 @@ through the harness in `viewer_test.go`, by
 `qa_reference_reopen_test.go`, and by
 `internal/gateway/server_visibility_test.go`, `qa_move_reason_test.go`,
 `qa_issuer_test.go`, `token_text_test.go`, `qa_creature_shown_test.go` and
-`companion_sheet_test.go`.
+`companion_sheet_test.go`. `cutUse` is held by
+`internal/perceive/ability_cut_internal_test.go` and `qa_use_cut_test.go`,
+and through a seat by `internal/gateway/ability_record_test.go`.
 
 ## Principles served
 
@@ -62,26 +64,26 @@ Principles 16, 17 and 19 of `docs/blueprint.md`:
 **What `Event` answers.** `Event` is handed a viewer's eyes, an event, the
 viewer's fold and the world after the event; which logs it is asked for, and
 with what, is SPEC-021's. It rebuilds its memory from the viewer's fold
-(`recall`), computes `look` over the state and asks `classify` for a verdict.
-For `unrecognised` it sends nothing at all, `transitions`' frames included,
-since it cannot tell what the event did to the world; for `withheld` it sends
-`transitions`' frames; for `forwarded`, those frames and then `forwardable`'s
-answer: a copy of the event with its `participant_id` and `actor_role`
-cleared, a `TokenMoved`'s or a `ResourceChanged`'s `reason`, a
-`ConditionApplied`'s `source`, a `ConditionRemoved`'s `reason`, and a
-`TokenDescribed`'s `gm_name` and `gm_notes` cleared, and every other field as
-the event has it, an `AbilityUsed`'s `outcome_summary` included (VTT-488, by
-the owner's ruling "utfallsraden står" of 2026-10-24). Of a `WhisperAdded`'s
-copy, `Event` then keeps only the `to_actor_ids` the look's `eyes` hold, in
-the event's order, so no log is written who else heard the same whisper
-(VTT-584). No envelope `Event`
-returns carries its own `participant_id` or `actor_role`, which name who
-issued the event; a control event's `participant_id` is its subject and is
-sent. Presence names every connected participant (SPEC-011). `Event` writes to
-none of the event, the viewer's fold and the state, and every frame it builds
-is new (each `&vttv1.Envelope{`, each element of a `[]*vttv1.Envelope{{`
-literal, and `forwardable`'s `proto.Clone`, in `projection.go`): one appended
-event is one envelope, handed to the decision of every log.
+(`recall`), computes `look` over the state and asks `classify` for a
+verdict. For `unrecognised` it sends nothing at all, `transitions`' frames
+included, since it cannot tell what the event did to the world; for
+`withheld` it sends `transitions`' frames; for `forwarded`, those frames and
+then `forwardable`'s answer: a copy of the event with its `participant_id`
+and `actor_role` cleared, a `TokenMoved`'s or a `ResourceChanged`'s
+`reason`, a `ConditionApplied`'s `source`, a `ConditionRemoved`'s `reason`,
+and a `TokenDescribed`'s `gm_name` and `gm_notes` cleared, and every other
+field as the event has it, an `AbilityUsed`'s `outcome_summary` included
+(VTT-488). Of an `AbilityUsed`'s copy, `Event` then keeps what `cutUse`
+leaves (below). Of a `WhisperAdded`'s copy, it keeps only the `to_actor_ids`
+the look's `eyes` hold, in the event's order, so no log is written who else
+heard the same whisper (VTT-584). No envelope `Event` returns carries its
+own `participant_id` or `actor_role`, which name who issued the event; a
+control event's `participant_id` is its subject and is sent. Presence names
+every connected participant (SPEC-011). `Event` writes to none of the event,
+the viewer's fold and the state, and every frame it builds is new (each
+`&vttv1.Envelope{`, each element of a `[]*vttv1.Envelope{{` literal, and
+`forwardable`'s `proto.Clone`, in `projection.go`): one appended event is
+one envelope, handed to the decision of every log.
 
 **Whose eyes a viewer has.** `eyes` gives a `Controller` every actor in
 `st.Actors` whose `ControllerIds` holds it, sorted. Without one, it gives a
@@ -387,6 +389,23 @@ removal. Every other payload, and an envelope with none, is `unrecognised`;
 `TestEveryEnvelopePayloadArmHasAnExplicitRuling` walks the envelope's oneof
 and fails on a payload `classify` answers `unrecognised`.
 
+**What a log holds of a use.** `Event` hands `cutUse` the copy
+`forwardable` made of an `AbilityUsed`, and the look's `party`. `cutUse`
+empties `compared`, so no log
+is written what a roll was compared with (VTT-1246). It clears
+`reference_id` and `entry_id` unless the party holds the event's actor
+(VTT-1248). From each roll it removes an operand of the caster's or the
+item's scope unless the party holds the event's actor, one of the target's
+scope unless the party holds the roll's `target_id`, and one of no scope
+always (VTT-1247). A roll that lost an operand loses its `sides` too, since
+a die's size can be a value read from the sheet withheld (VTT-1251), and is
+removed whole when it rolled no dice, since its total then states that
+value (VTT-1250). A roll that lost none is sent as recorded. `cutUse`
+changes nothing else of the copy and nothing of the event it was copied
+from (`TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom`). The world
+log holds the whole record, and a DM and an agent are sent it
+(`TestTheDMAndTheAgentAreSentAUsesWholeRecord`, SPEC-015).
+
 **A perch.** `Perch` moves the projection to the eyes it is handed, rebuilds
 its memory from the viewer's fold as `Event` does, and returns `transitions`
 with no causing event against a fresh look of the state. So what the new eyes
@@ -436,6 +455,15 @@ is `engine.IsPartyMember`'s; what each fold refuses is `engine.Apply`'s and
 
 A client author, and whoever changes the code, are bound by these:
 
+- A roll in a log that is not the world's may hold no `sides` beside its
+  `results`, so a client indexes `sides` only in a DM's or an agent's
+  window.
+- A log is still written, of a creature's roll that rolled dice, the
+  expression, each die and the total, so a reader can subtract the dice
+  from the total and count them; and of a resolution, its roll's total in
+  `outcomes` and `outcome_summary`, whether or not that roll rolled dice;
+  and of a change a creature's use makes to a party member, its `delta`,
+  which is the total of the roll removed when that roll rolled no dice.
 - A character log folds in the order it is written, and one event can write
   several of its entries.
 - A viewer learns of a scene, an actor or a token only from the projection's
@@ -525,7 +553,8 @@ A client author, and whoever changes the code, are bound by these:
   introduction and the bare `ActorRemoved` before one, a correction, a
   token's departure or arrival, a door's correction, a `SceneSeen` or a
   note's bare `NoteDeleted`) or an opening's or a resume's entry (SPEC-021);
-  one with an event id is the event less its issuer and its cause.
+  one with an event id is the event less its issuer and its cause, a
+  whisper's other recipients, and what `cutUse` removes of a use.
 - A change undone while the viewer did not see the actor sends nothing when
   it comes into sight.
 - A party member removed while a log's character did not see it stays on that
@@ -597,4 +626,5 @@ VTT-364, VTT-365, VTT-462, VTT-465, VTT-466, VTT-467, VTT-468, VTT-469,
 VTT-478, VTT-481, VTT-486, VTT-488, VTT-582, VTT-583, VTT-584, VTT-658,
 VTT-660, VTT-664, VTT-779, VTT-780, VTT-781, VTT-782, VTT-793, VTT-796,
 VTT-869, VTT-870, VTT-980, VTT-1032, VTT-1033, VTT-1035, VTT-1069,
-VTT-1151, VTT-1152, VTT-1153, VTT-1164.
+VTT-1151, VTT-1152, VTT-1153, VTT-1164, VTT-1246, VTT-1247, VTT-1248,
+VTT-1250, VTT-1251.
