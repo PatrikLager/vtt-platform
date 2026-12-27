@@ -737,12 +737,11 @@ func TestQAAIAUseRollsWithItsReferencesEntry(t *testing.T) {
 	cases := []struct {
 		ref          string
 		count, sides int
-		total        int32
-		summary      string
+		total, vs    int32
 	}{
-		{"r1", 3, 5, 15, "(15 vs 6)"},
-		{"r2", 3, 2, 6, "(6 vs 3)"},
-		{"r6", 4, 3, 12, "(12 vs 4)"},
+		{"r1", 3, 5, 15, 6},
+		{"r2", 3, 2, 6, 3},
+		{"r6", 4, 3, 12, 4},
 	}
 	for _, c := range cases {
 		t.Run(c.ref, func(t *testing.T) {
@@ -755,12 +754,14 @@ func TestQAAIAUseRollsWithItsReferencesEntry(t *testing.T) {
 				t.Fatalf("roller asked %v, want [[%d %d]]", roller.asked, c.count, c.sides)
 			}
 			used := evs[0].GetAbilityUsed()
-			if used == nil || len(used.GetRolls()) != 1 ||
-				used.GetRolls()[0].GetTotal() != c.total {
-				t.Fatalf("AbilityUsed = %v, want one roll totalling %d", used, c.total)
+			if used == nil || len(used.GetRolls()) != 2 ||
+				used.GetRolls()[0].GetTotal() != c.total ||
+				len(used.GetRolls()[1].GetResults()) != 0 {
+				t.Fatalf("AbilityUsed = %v, want a roll totalling %d and a change's with no die",
+					used, c.total)
 			}
-			if !strings.Contains(used.GetOutcomeSummary(), c.summary) {
-				t.Fatalf("summary %q lacks %q", used.GetOutcomeSummary(), c.summary)
+			if got := used.GetCompared(); len(got) != 1 || got[0].GetTotal() != c.vs {
+				t.Fatalf("compared = %v, want one totalling %d", got, c.vs)
 			}
 			if d, ok := qaaiDelta(evs); !ok || d != int32(c.sides) {
 				t.Fatalf("delta = %d (%v), want %d", d, ok, c.sides)

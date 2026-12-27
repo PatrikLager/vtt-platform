@@ -297,15 +297,45 @@
           "results": [
             11
           ],
-          "total": 14
+          "total": 14,
+          "sides": [
+            20
+          ],
+          "targetId": "act-patron",
+          "operands": [
+            {
+              "scope": "SCOPE_CASTER",
+              "kind": "KIND_NUMBER",
+              "key": "brawn",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "expression": "(1)",
+          "total": 1,
+          "targetId": "act-patron"
         }
       ],
-      "outcomeSummary": "Fists on act-patron: hit (14 vs 0)",
+      "outcomeSummary": "Fists on act-patron: hit, rolled 14",
       "outcomes": [
         {
           "targetId": "act-patron",
           "result": "hit",
           "total": 14
+        }
+      ],
+      "compared": [
+        {
+          "expression": "@target.footing",
+          "targetId": "act-patron",
+          "operands": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "footing"
+            }
+          ]
         }
       ]
     }

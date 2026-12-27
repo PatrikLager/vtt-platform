@@ -51,15 +51,11 @@
         "target"
       ],
       "rolls": [
-        {
-          "expression": "1d20 + @caster.str",
-          "results": [
-            15
-          ],
-          "total": 18
-        }
+        { "expression": "1d20 + @caster.str", "results": [15], "total": 18 },
+        { "expression": "1", "results": [], "total": 1 }
       ],
-      "outcome_summary": "Poke on target: hit (18 vs 10)"
+      "outcome_summary": "Poke on target: hit, rolled 18",
+      "compared": [{ "target_id": "target", "total": 10 }]
     },
     {
       "type": "ResourceChanged",

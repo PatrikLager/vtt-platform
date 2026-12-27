@@ -3,6 +3,8 @@ package rules_test
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/rules"
@@ -49,8 +51,12 @@ func TestResolveV2QuickJabConnect(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "quick-jab", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim + (2)", Results: []int32{15}, Total: 21}},
-			OutcomeSummary: "Quick Jab on b: connect (21 vs 10)",
+			Rolls: []*vttv1.AbilityUsed_Roll{
+				{Expression: "1d20 + @caster.vim + (2)", Results: []int32{15}, Total: 21, TargetId: "b"},
+				{Expression: "0 - (@caster.vigor + (3))", Total: -8, TargetId: "b"},
+			},
+			OutcomeSummary: "Quick Jab on b: connect, rolled 21",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 10)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "connect", Total: 21}},
 		}),
 		envResourceChanged("b", "focus", -8, 2, "ability:quick-jab:connect"),
@@ -79,8 +85,9 @@ func TestResolveV2QuickJabGraze(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "quick-jab", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim + (2)", Results: []int32{2}, Total: 8}},
-			OutcomeSummary: "Quick Jab on b: graze (8 vs 30)",
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim + (2)", Results: []int32{2}, Total: 8, TargetId: "b"}},
+			OutcomeSummary: "Quick Jab on b: graze, rolled 8",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 30)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "graze", Total: 8}},
 		}),
 	}
@@ -108,6 +115,7 @@ func TestResolveV2RallyNonAttackEffect(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "rally", TargetIds: []string{"a"},
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "(5)", Total: 5, TargetId: "a"}},
 			OutcomeSummary: "Rally on a",
 		}),
 		envResourceChanged("a", "focus", -1, 2, "ability:rally:usage"),
@@ -143,8 +151,13 @@ func TestResolveV2TagTeamOutcomeMergeOrder(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "tag-team", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim + (0)", Results: []int32{10}, Total: 15}},
-			OutcomeSummary: "Tag Team on b: connect (15 vs 10)",
+			Rolls: []*vttv1.AbilityUsed_Roll{
+				{Expression: "1d20 + @caster.vim + (0)", Results: []int32{10}, Total: 15, TargetId: "b"},
+				{Expression: "1", Total: 1, TargetId: "b"},
+				{Expression: "2", Total: 2, TargetId: "b"},
+			},
+			OutcomeSummary: "Tag Team on b: connect, rolled 15",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 10)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "connect", Total: 15}},
 		}),
 		envResourceChanged("b", "focus", 1, 1, "ability:tag-team:connect"), // tag-q
@@ -179,8 +192,9 @@ func TestResolveV2WardShiftPassRunsEffectsOnly(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "ward-shift", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim", Results: []int32{15}, Total: 18}},
-			OutcomeSummary: "Ward Shift on b: pass (18 vs 5)",
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim", Results: []int32{15}, Total: 18, TargetId: "b"}},
+			OutcomeSummary: "Ward Shift on b: pass, rolled 18",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 5)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "pass", Total: 18}},
 		}),
 		envConditionRemoved("b", "steadied", "ability:ward-shift:effect"),
@@ -213,8 +227,9 @@ func TestResolveV2WardShiftFailAppliesAndNoOpRemoves(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "ward-shift", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim", Results: []int32{2}, Total: 5}},
-			OutcomeSummary: "Ward Shift on b: fail (5 vs 10)",
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.vim", Results: []int32{2}, Total: 5, TargetId: "b"}},
+			OutcomeSummary: "Ward Shift on b: fail, rolled 5",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 10)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "fail", Total: 5}},
 		}),
 		envConditionApplied("b", "winded", "ability:ward-shift:fail"),
@@ -253,9 +268,15 @@ func TestResolveV2WardShiftMultiTarget(t *testing.T) {
 	if got := au.AbilityUsed.TargetIds; len(got) != 2 || got[0] != "b" || got[1] != "c" {
 		t.Errorf("AbilityUsed.TargetIds = %v, want [b c]", got)
 	}
-	wantSummary := "Ward Shift on b: fail (5 vs 30); Ward Shift on c: pass (18 vs 1)"
+	wantSummary := "Ward Shift on b: fail, rolled 5; Ward Shift on c: pass, rolled 18"
 	if au.AbilityUsed.OutcomeSummary != wantSummary {
 		t.Errorf("OutcomeSummary = %q, want %q", au.AbilityUsed.OutcomeSummary, wantSummary)
+	}
+	wantCompared := []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 30), vsOf("c", "@target.brace", 1)}
+	for i, w := range wantCompared {
+		if got := withoutWhatWasRead(envs[0]).GetAbilityUsed().GetCompared(); len(got) != 2 || !proto.Equal(got[i], w) {
+			t.Errorf("Compared = %v, want %v", got, wantCompared)
+		}
 	}
 	// b (fail) gets ConditionApplied(winded); c (pass) gets nothing from
 	// BranchOutcomes and no "steadied" to remove via Effects.
@@ -334,8 +355,12 @@ func TestResolveV2OutcomeCasterContextAsymmetric(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "drain", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.might", Results: []int32{10}, Total: 17}},
-			OutcomeSummary: "Drain on b: hit (17 vs 5)",
+			Rolls: []*vttv1.AbilityUsed_Roll{
+				{Expression: "1d20 + @caster.might", Results: []int32{10}, Total: 17, TargetId: "b"},
+				{Expression: "0 - @caster.might", Total: -7, TargetId: "b"},
+			},
+			OutcomeSummary: "Drain on b: hit, rolled 17",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 5)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "hit", Total: 17}},
 		}),
 		envResourceChanged("b", "pool", -7, 3, "ability:drain:hit"),
@@ -382,8 +407,8 @@ func vsDiceFixtureRuleset(t *testing.T) *rules.Ruleset {
 }
 
 // TestResolveV2VsExpressionWithDiceRecordsInOrder pins a vs whose total rolls:
-// its roll is recorded as an entry of its own after the resolution roll's
-// (SPEC-028), and the branch taken follows the vs roll's result.
+// its roll is recorded in compared and in no entry of rolls (VTT-1242,
+// VTT-1243), and the branch taken follows the vs roll's result.
 func TestResolveV2VsExpressionWithDiceRecordsInOrder(t *testing.T) {
 	rs := vsDiceFixtureRuleset(t)
 	st := newTestState()
@@ -402,11 +427,13 @@ func TestResolveV2VsExpressionWithDiceRecordsInOrder(t *testing.T) {
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "feint", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
-				{Expression: "1d20 + @caster.vim", Results: []int32{10}, Total: 12},
-				{Expression: "@target.brace + 1d4", Results: []int32{3}, Total: 8},
+				{Expression: "1d20 + @caster.vim", Results: []int32{10}, Total: 12, TargetId: "b"},
+				{Expression: "1", Total: 1, TargetId: "b"},
 			},
-			OutcomeSummary: "Feint on b: connect (12 vs 8)",
-			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "connect", Total: 12}},
+			OutcomeSummary: "Feint on b: connect, rolled 12",
+			Compared: []*vttv1.AbilityUsed_Roll{
+				{Expression: "@target.brace + 1d4", Results: []int32{3}, Total: 8, TargetId: "b"}},
+			Outcomes: []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "connect", Total: 12}},
 		}),
 		envResourceChanged("b", "focus", 1, 1, "ability:feint:connect"),
 	}
@@ -436,11 +463,12 @@ func TestResolveV2VsExpressionWithDiceGraze(t *testing.T) {
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "feint", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
-				{Expression: "1d20 + @caster.vim", Results: []int32{4}, Total: 6},
-				{Expression: "@target.brace + 1d4", Results: []int32{4}, Total: 9},
+				{Expression: "1d20 + @caster.vim", Results: []int32{4}, Total: 6, TargetId: "b"},
 			},
-			OutcomeSummary: "Feint on b: graze (6 vs 9)",
-			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "graze", Total: 6}},
+			OutcomeSummary: "Feint on b: graze, rolled 6",
+			Compared: []*vttv1.AbilityUsed_Roll{
+				{Expression: "@target.brace + 1d4", Results: []int32{4}, Total: 9, TargetId: "b"}},
+			Outcomes: []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "graze", Total: 6}},
 		}),
 	}
 	assertEnvelopes(t, envs, want)

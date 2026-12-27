@@ -26,7 +26,8 @@
         { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [8], "total": 15 },
         { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [2], "total": -6 }
       ],
-      "outcome_summary": "Staggering Blow on goblin-cutter: hit (15 vs 12)"
+      "outcome_summary": "Staggering Blow on goblin-cutter: hit, rolled 15",
+      "compared": [{ "target_id": "goblin-cutter", "total": 12 }]
     },
     { "type": "ResourceChanged", "actor_id": "goblin-cutter", "resource": "hp", "delta": -6, "new_value": 2, "reason": "ability:staggering-blow:hit" },
     { "type": "ConditionApplied", "actor_id": "goblin-cutter", "condition_id": "dazed", "source": "ability:staggering-blow:hit" },

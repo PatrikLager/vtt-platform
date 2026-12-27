@@ -33,8 +33,11 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		return nil, err
 	}
 	var item map[string]int
+	var referenceID, entryID string
 	if ability.Item != nil {
-		item = rs.Catalogue[caster.GetReferences()[cmd.GetReferenceId()].GetEntryId()].Values
+		referenceID = cmd.GetReferenceId()
+		entryID = caster.GetReferences()[referenceID].GetEntryId()
+		item = rs.Catalogue[entryID].Values
 	}
 
 	targetIDs := cmd.GetTargetIds()
@@ -147,7 +150,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 	// --- validation complete; build the ordered event batch ---
 
 	var events []*vttv1.Envelope
-	var rolls []*vttv1.AbilityUsed_Roll
+	var rolls, compared []*vttv1.AbilityUsed_Roll
 	var summaryParts []string
 	var outcomes []*vttv1.AbilityUsed_Outcome
 
@@ -161,7 +164,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		if ability.Resolution != nil {
 			casterNow, targetNow := rst.readingOf(casterID), rst.readingOf(tid)
 
-			total, dice, err := rst.evalScoped(ability.Resolution.Roll, casterNow, targetNow)
+			total, made, err := rst.evalScoped(ability.Resolution.Roll, casterNow, targetNow)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: ability %q resolution roll: %w", ability.ID, err)
 			}
@@ -169,19 +172,9 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 			if err != nil {
 				return nil, err
 			}
-			rolls = append(rolls, &vttv1.AbilityUsed_Roll{
-				Expression: ability.Resolution.RollSrc,
-				Results:    toInt32Slice(dice),
-				Total:      total32,
-			})
+			rolls = append(rolls, made.roll(ability.Resolution.RollSrc, tid, total32))
 
-			// Vs is evaluated the SAME way (EvalScoped, fresh per target) but
-			// recorded onto AbilityUsed.rolls ONLY when it actually rolled —
-			// exactly resource_change's own recording rule (below), NOT the
-			// roll's always-recorded rule. This is what keeps a v1-adapted
-			// ability's Vs ("@target.<defense>", never containing dice)
-			// invisible to testimony, preserving every existing v1 golden.
-			vsTotal, vsDice, err := rst.evalScoped(ability.Resolution.Vs, casterNow, targetNow)
+			vsTotal, vsMade, err := rst.evalScoped(ability.Resolution.Vs, casterNow, targetNow)
 			if err != nil {
 				return nil, fmt.Errorf("rules: resolve: ability %q resolution vs: %w", ability.ID, err)
 			}
@@ -189,13 +182,8 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 			if err != nil {
 				return nil, err
 			}
-			if len(vsDice) > 0 {
-				rolls = append(rolls, &vttv1.AbilityUsed_Roll{
-					Expression: ability.Resolution.VsSrc,
-					Results:    toInt32Slice(vsDice),
-					Total:      vsTotal32,
-				})
-			}
+			// Record the vs here and never in rolls: a log is sent rolls (VTT-1243).
+			compared = append(compared, vsMade.roll(ability.Resolution.VsSrc, tid, vsTotal32))
 
 			hit := total >= vsTotal
 			branchIdx := 1
@@ -204,7 +192,7 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 			}
 			outcomeList := ability.BranchOutcomes[branchIdx]
 			word := ability.Resolution.Branches[branchIdx]
-			summaryParts = append(summaryParts, fmt.Sprintf("%s on %s: %s (%d vs %d)", ability.Name, tid, word, total, vsTotal))
+			summaryParts = append(summaryParts, fmt.Sprintf("%s on %s: %s, rolled %d", ability.Name, tid, word, total))
 			outcomes = append(outcomes, &vttv1.AbilityUsed_Outcome{TargetId: tid, Result: word, Total: total32})
 
 			evs, evRolls, err := rst.applyOutcomes(casterID, tid, outcomeList, ability.ID, word)
@@ -241,6 +229,9 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 		Rolls:          rolls,
 		OutcomeSummary: strings.Join(summaryParts, "; "),
 		Outcomes:       outcomes,
+		Compared:       compared,
+		ReferenceId:    referenceID,
+		EntryId:        entryID,
 	}
 	out := make([]*vttv1.Envelope, 0, len(events)+1)
 	out = append(out, abilityUsedEnvelope(abilityUsed))
@@ -391,13 +382,33 @@ func (r *resolveState) evalHeld(e *Expr, holder reading) (int, error) {
 	return Eval(e, holder.ctx, r.rng)
 }
 
-// evalScoped evaluates e against caster and target, answering the dice it
-// rolled, and refuses an absent derived value or a missing maximum it reads.
-func (r *resolveState) evalScoped(e *Expr, caster, target reading) (int, []int, error) {
+// evalScoped evaluates e against caster and target, answering what it rolled
+// and read, and refuses an absent derived value or a missing maximum it reads.
+func (r *resolveState) evalScoped(e *Expr, caster, target reading) (int, evaluation, error) {
 	if err := absentRead(e, map[Scope]reading{ScopeCaster: caster, ScopeTarget: target}); err != nil {
-		return 0, nil, err
+		return 0, evaluation{}, err
 	}
-	return evalRecordingScoped(e, caster.ctx, target.ctx, r.item, r.rng)
+	made := &evaluation{}
+	read := scopedResolver(caster.ctx, target.ctx, r.item)
+	noting := func(n *Node) (int, error) {
+		v, err := read(n)
+		if err != nil {
+			return 0, err
+		}
+		of := map[Scope]reading{ScopeCaster: caster, ScopeTarget: target}[n.scope]
+		return v, made.note(n, v, of)
+	}
+	// Never wrap a nil roller: recordingRoller.Roll would panic on it before
+	// evalTree refuses the die.
+	var roller Roller
+	if r.rng != nil {
+		roller = &recordingRoller{inner: r.rng, into: made}
+	}
+	total, err := evalRefs(e, noting, roller)
+	if err != nil {
+		return 0, evaluation{}, err
+	}
+	return total, *made, nil
 }
 
 func (r *resolveState) hasCondition(actorID, condID string) bool {
@@ -437,7 +448,7 @@ func (r *resolveState) applyOutcomes(casterID, actorID string, outcomes []Outcom
 			if _, ok := r.st.Actors[actorID].GetResources()[rc.Resource]; !ok {
 				return nil, nil, fmt.Errorf("rules: resolve: actor %q has no resource %q required by ability %q", actorID, rc.Resource, abilityID)
 			}
-			delta, dice, err := r.evalScoped(rc.DeltaExpr, r.readingOf(casterID), r.readingOf(actorID))
+			delta, made, err := r.evalScoped(rc.DeltaExpr, r.readingOf(casterID), r.readingOf(actorID))
 			if err != nil {
 				return nil, nil, fmt.Errorf("rules: resolve: ability %q resource_change on %q: %w", abilityID, rc.Resource, err)
 			}
@@ -445,9 +456,7 @@ func (r *resolveState) applyOutcomes(casterID, actorID string, outcomes []Outcom
 			if err != nil {
 				return nil, nil, err
 			}
-			if len(dice) > 0 {
-				rolls = append(rolls, &vttv1.AbilityUsed_Roll{Expression: rc.DeltaExprSrc, Results: toInt32Slice(dice), Total: delta32})
-			}
+			rolls = append(rolls, made.roll(rc.DeltaExprSrc, actorID, delta32))
 			nv := r.applyDelta(actorID, rc.Resource, delta)
 			if _, err := int32Checked(nv, fmt.Sprintf("ability %q resource_change on %q new_value", abilityID, rc.Resource)); err != nil {
 				return nil, nil, err
@@ -519,39 +528,71 @@ func (r *resolveState) evalThresholds() ([]*vttv1.Envelope, error) {
 	return events, nil
 }
 
-// --- dice-recording Eval wrapper ---
+// evaluation is what one expression's evaluation rolled and read, each in
+// the expression's order (VTT-1239, VTT-1240).
+type evaluation struct {
+	results, sides []int
+	operands       []*vttv1.AbilityUsed_Operand
+}
 
-// recordingRoller wraps a caller-supplied Roller, accumulating every
-// individual die result rolled across possibly-multiple Roll calls made
-// while evaluating ONE expression — an expression can contain more than one
-// DICE node (e.g. "1d8 + 1d6"), and AbilityUsed.rolls records one entry per
-// EXPRESSION (attack roll, or resource_change delta_expr), not one per DICE
-// node.
+// roll is e as the event records it, of the expression src, made for targetID.
+func (e evaluation) roll(src, targetID string, total int32) *vttv1.AbilityUsed_Roll {
+	return &vttv1.AbilityUsed_Roll{
+		Expression: src, Results: toInt32Slice(e.results), Total: total,
+		Sides: toInt32Slice(e.sides), TargetId: targetID, Operands: e.operands,
+	}
+}
+
+// operandKinds is the kind an operand of each ref node records.
+var operandKinds = map[nodeKind]vttv1.AbilityUsed_Operand_Kind{
+	nodeAttrRef:     vttv1.AbilityUsed_Operand_KIND_NUMBER,
+	nodeResourceRef: vttv1.AbilityUsed_Operand_KIND_CURRENT,
+	nodeMaxRef:      vttv1.AbilityUsed_Operand_KIND_MAXIMUM,
+}
+
+// operandScopes is the scope an operand of each scoped ref records.
+var operandScopes = map[Scope]vttv1.AbilityUsed_Operand_Scope{
+	ScopeCaster: vttv1.AbilityUsed_Operand_SCOPE_CASTER,
+	ScopeTarget: vttv1.AbilityUsed_Operand_SCOPE_TARGET,
+	ScopeItem:   vttv1.AbilityUsed_Operand_SCOPE_ITEM,
+}
+
+// note records that n read v of the reading of, the zero reading for an
+// item's value, with the parts of a derived value (VTT-1241), and refuses a
+// value the wire cannot hold.
+func (e *evaluation) note(n *Node, v int, of reading) error {
+	v32, err := int32Checked(v, "operand "+refDisplay(n))
+	if err != nil {
+		return err
+	}
+	o := &vttv1.AbilityUsed_Operand{Scope: operandScopes[n.scope], Kind: operandKinds[n.kind], Key: n.ident, Value: v32}
+	// Read no kind here: Load refuses a '#' or '^' read of a derived key
+	// (TestAnAbilityReadingADerivedValueCompiles).
+	for _, p := range of.derived[n.ident].Parts {
+		p32, err := int32Checked(p.Value, fmt.Sprintf("part %q of operand %s", p.Name, refDisplay(n)))
+		if err != nil {
+			return err
+		}
+		o.Parts = append(o.Parts, &vttv1.AbilityUsed_Operand_Part{Name: p.Name, Value: p32})
+	}
+	e.operands = append(e.operands, o)
+	return nil
+}
+
+// recordingRoller rolls through inner and records each die, with its size,
+// into one evaluation, however many dice nodes the expression holds.
 type recordingRoller struct {
-	inner   Roller
-	results []int
+	inner Roller
+	into  *evaluation
 }
 
 func (rr *recordingRoller) Roll(n, sides int) ([]int, int) {
 	res, total := rr.inner.Roll(n, sides)
-	rr.results = append(rr.results, res...)
+	rr.into.results = append(rr.into.results, res...)
+	for range res {
+		rr.into.sides = append(rr.into.sides, sides)
+	}
 	return res, total
-}
-
-// evalRecordingScoped evaluates e through EvalScoped and answers every die it
-// rolled (SPEC-028). Never wrap a nil roller: recordingRoller.Roll would panic
-// on it before EvalScoped refuses the die.
-func evalRecordingScoped(e *Expr, caster, target EvalContext, item map[string]int, roller Roller) (int, []int, error) {
-	if roller == nil {
-		total, err := EvalScoped(e, caster, target, item, nil)
-		return total, nil, err
-	}
-	rr := &recordingRoller{inner: roller}
-	total, err := EvalScoped(e, caster, target, item, rr)
-	if err != nil {
-		return 0, nil, err
-	}
-	return total, rr.results, nil
 }
 
 func toInt32Slice(in []int) []int32 {

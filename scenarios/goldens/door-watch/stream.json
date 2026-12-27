@@ -225,15 +225,45 @@
           "results": [
             1
           ],
-          "total": 2
+          "total": 2,
+          "sides": [
+            20
+          ],
+          "targetId": "act-hidden",
+          "operands": [
+            {
+              "scope": "SCOPE_CASTER",
+              "kind": "KIND_NUMBER",
+              "key": "brawn",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expression": "(1)",
+          "total": 1,
+          "targetId": "act-hidden"
         }
       ],
-      "outcomeSummary": "Fists on act-hidden: hit (2 vs 0)",
+      "outcomeSummary": "Fists on act-hidden: hit, rolled 2",
       "outcomes": [
         {
           "targetId": "act-hidden",
           "result": "hit",
           "total": 2
+        }
+      ],
+      "compared": [
+        {
+          "expression": "@target.footing",
+          "targetId": "act-hidden",
+          "operands": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "footing"
+            }
+          ]
         }
       ]
     }

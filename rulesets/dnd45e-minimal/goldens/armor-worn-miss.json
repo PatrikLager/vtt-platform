@@ -29,7 +29,8 @@
       "rolls": [
         { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [9], "total": 16 }
       ],
-      "outcome_summary": "Longsword Strike on guard: miss (16 vs 17)"
+      "outcome_summary": "Longsword Strike on guard: miss, rolled 16",
+      "compared": [{ "target_id": "guard", "total": 17 }]
     }
   ]
 }

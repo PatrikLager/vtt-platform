@@ -47,7 +47,8 @@
           "total": 3
         }
       ],
-      "outcome_summary": "Poke on target: miss (3 vs 10)"
+      "outcome_summary": "Poke on target: miss, rolled 3",
+      "compared": [{ "target_id": "target", "total": 10 }]
     }
   ]
 }

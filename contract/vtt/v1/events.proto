@@ -510,10 +510,43 @@ message AbilityUsed {
   // Actor ids, as UseAbility.target_ids names them: the projection forwards
   // this event by the actors it names (SPEC-016).
   repeated string target_ids = 3;
+  // One value an expression read, once per place the expression names it.
+  message Operand {
+    enum Scope {
+      SCOPE_UNSPECIFIED = 0;
+      SCOPE_CASTER = 1;
+      SCOPE_TARGET = 2;
+      SCOPE_ITEM = 3;
+    }
+    enum Kind {
+      KIND_UNSPECIFIED = 0;
+      KIND_NUMBER = 1;
+      KIND_CURRENT = 2;
+      KIND_MAXIMUM = 3;
+    }
+    message Part {
+      string name = 1;
+      int32 value = 2;
+    }
+    Scope scope = 1;
+    Kind kind = 2;
+    string key = 3;
+    int32 value = 4;
+    // Set only for a derived value, in the order its ruleset declares them.
+    repeated Part parts = 5;
+  }
   message Roll {
     string expression = 1;
     repeated int32 results = 2;
     int32 total = 3;
+    // Keep sides the length of results where a roll is recorded: sides[i] is
+    // the size of the die that showed results[i]. Never index it in a
+    // projected copy: a roll an operand was withheld from holds none (SPEC-016).
+    repeated int32 sides = 4;
+    string target_id = 5;
+    // Never forward an operand read from a sheet that is no party member's
+    // to a player or spectator (SPEC-016).
+    repeated Operand operands = 6;
   }
   repeated Roll rolls = 4;
   string outcome_summary = 5;
@@ -526,6 +559,15 @@ message AbilityUsed {
     int32 total = 3;
   }
   repeated Outcome outcomes = 6;
+  // One per target of an ability with a resolution: what that target's
+  // resolution roll was compared with. Never forward it to a player or
+  // spectator (SPEC-016).
+  repeated Roll compared = 7;
+  // The reference a use drew and the catalogue entry it named, both empty
+  // for an ability that draws none. Never forward either to a player or
+  // spectator unless the user is a party member (SPEC-016).
+  string reference_id = 8;
+  string entry_id = 9;
 }
 message ResourceChanged {
   string actor_id = 1;

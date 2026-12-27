@@ -30,7 +30,8 @@
         { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [9], "total": 16 },
         { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [5], "total": -9 }
       ],
-      "outcome_summary": "Longsword Strike on guard: hit (16 vs 11)"
+      "outcome_summary": "Longsword Strike on guard: hit, rolled 16",
+      "compared": [{ "target_id": "guard", "total": 11 }]
     },
     { "type": "ResourceChanged", "actor_id": "guard", "resource": "hp", "delta": -9, "new_value": 19, "reason": "ability:longsword-strike:hit" }
   ]

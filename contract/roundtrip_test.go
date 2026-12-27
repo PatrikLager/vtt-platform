@@ -172,6 +172,9 @@ func TestNarrationOutOfCharacterEnvelopeRoundTrip(t *testing.T) {
 func TestAbilityUsedWithOutcomesEnvelopeRoundTrip(t *testing.T) {
 	roundTrip(t, "ability_used_with_outcomes_envelope.json", &vttv1.Envelope{})
 }
+func TestAbilityUsedWithOperandsEnvelopeRoundTrip(t *testing.T) {
+	roundTrip(t, "ability_used_with_operands_envelope.json", &vttv1.Envelope{})
+}
 func TestTokenMovedReasonEnvelopeRoundTrip(t *testing.T) {
 	roundTrip(t, "token_moved_reason_envelope.json", &vttv1.Envelope{})
 }

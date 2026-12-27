@@ -15,8 +15,12 @@
       "actor_id": "brawler",
       "ability_id": "fists",
       "target_ids": ["patron"],
-      "rolls": [{ "expression": "1d20 + @caster.brawn", "results": [12], "total": 15 }],
-      "outcome_summary": "Fists on patron: hit (15 vs 10)"
+      "rolls": [
+        { "expression": "1d20 + @caster.brawn", "results": [12], "total": 15 },
+        { "expression": "(1)", "results": [], "total": 1 }
+      ],
+      "outcome_summary": "Fists on patron: hit, rolled 15",
+      "compared": [{ "target_id": "patron", "total": 10 }]
     },
     { "type": "ResourceChanged", "actor_id": "patron", "resource": "drink", "delta": 1, "new_value": 1, "reason": "ability:fists:hit" },
     { "type": "ConditionApplied", "actor_id": "patron", "condition_id": "dazed-by-ale", "source": "threshold:drink" }

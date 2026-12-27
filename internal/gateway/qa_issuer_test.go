@@ -83,6 +83,8 @@ func qaIssLessIssuerAndCause(env *vttv1.Envelope) *vttv1.Envelope {
 		p.ConditionApplied.Source = ""
 	case *vttv1.Envelope_ConditionRemoved:
 		p.ConditionRemoved.Reason = ""
+	case *vttv1.Envelope_AbilityUsed:
+		p.AbilityUsed.Compared = nil
 	}
 	return want
 }

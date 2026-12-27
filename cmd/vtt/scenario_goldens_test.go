@@ -200,6 +200,10 @@ func maskDice(t *testing.T, raw []byte) []byte {
 					x[k] = "<dice>"
 					continue
 				}
+				if k == "operands" {
+					x[k] = maskOperands(val)
+					continue
+				}
 				x[k] = walk(val)
 			}
 			return x
@@ -217,6 +221,27 @@ func maskDice(t *testing.T, raw []byte) []byte {
 		t.Fatalf("mask dice: %v", err)
 	}
 	return out
+}
+
+// maskOperands masks the value of each operand in operands and of each of its
+// parts, set or not: a value read can follow a die, and one that is zero is
+// not on the wire. Mask "value" nowhere else: other payloads hold that key.
+func maskOperands(operands any) any {
+	list, _ := operands.([]any)
+	for _, o := range list {
+		operand, ok := o.(map[string]any)
+		if !ok {
+			continue
+		}
+		operand["value"] = "<dice>"
+		parts, _ := operand["parts"].([]any)
+		for _, p := range parts {
+			if part, ok := p.(map[string]any); ok {
+				part["value"] = "<dice>"
+			}
+		}
+	}
+	return operands
 }
 
 // drainToCatchUpHead is the test-side companion to state_dump.go's

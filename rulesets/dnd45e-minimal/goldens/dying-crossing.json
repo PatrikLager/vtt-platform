@@ -27,7 +27,8 @@
         { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [11], "total": 15 },
         { "expression": "0 - ((@item.damage_dice)d(@item.damage_die))", "results": [3], "total": -3 }
       ],
-      "outcome_summary": "Crossbow Shot on goblin-archer: hit (15 vs 14)"
+      "outcome_summary": "Crossbow Shot on goblin-archer: hit, rolled 15",
+      "compared": [{ "target_id": "goblin-archer", "total": 14 }]
     },
     { "type": "ResourceChanged", "actor_id": "goblin-archer", "resource": "hp", "delta": -3, "new_value": 0, "reason": "ability:crossbow-shot:hit" },
     { "type": "ConditionApplied", "actor_id": "goblin-archer", "condition_id": "dying", "source": "threshold:hp" }

@@ -179,10 +179,25 @@ func assertEnvelopes(t *testing.T, got, want []*vttv1.Envelope) {
 		t.Fatalf("Resolve: got %d envelopes, want %d\ngot:  %v\nwant: %v", len(got), len(want), got, want)
 	}
 	for i := range want {
-		if !proto.Equal(got[i], want[i]) {
-			t.Errorf("envelope[%d]:\n got  %v\n want %v", i, got[i], want[i])
+		g, w := withoutWhatWasRead(got[i]), withoutWhatWasRead(want[i])
+		if !proto.Equal(g, w) {
+			t.Errorf("envelope[%d]:\n got  %v\n want %v", i, g, w)
 		}
 	}
+}
+
+// use_record_test.go holds what this drops (VTT-1239, VTT-1240, VTT-1241).
+func withoutWhatWasRead(env *vttv1.Envelope) *vttv1.Envelope {
+	c := proto.Clone(env).(*vttv1.Envelope)
+	u := c.GetAbilityUsed()
+	for _, r := range append(append([]*vttv1.AbilityUsed_Roll{}, u.GetRolls()...), u.GetCompared()...) {
+		r.Sides, r.Operands = nil, nil
+	}
+	return c
+}
+
+func vsOf(target, expression string, total int32) *vttv1.AbilityUsed_Roll {
+	return &vttv1.AbilityUsed_Roll{Expression: expression, Total: total, TargetId: target}
 }
 
 func envAbilityUsed(au *vttv1.AbilityUsed) *vttv1.Envelope {
@@ -412,8 +427,12 @@ func TestResolveHitFullEnvelope(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "jab", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @brawn", Results: []int32{15}, Total: 18}},
-			OutcomeSummary: "Jab on b: hit (18 vs 10)",
+			Rolls: []*vttv1.AbilityUsed_Roll{
+				{Expression: "1d20 + @brawn", Results: []int32{15}, Total: 18, TargetId: "b"},
+				{Expression: "1", Total: 1, TargetId: "b"},
+			},
+			OutcomeSummary: "Jab on b: hit, rolled 18",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 10)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "hit", Total: 18}},
 		}),
 		envResourceChanged("b", "vigor", 1, 1, "ability:jab:hit"),
@@ -439,8 +458,9 @@ func TestResolveMissFullEnvelope(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "jab", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @brawn", Results: []int32{2}, Total: 5}},
-			OutcomeSummary: "Jab on b: miss (5 vs 30)",
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @brawn", Results: []int32{2}, Total: 5, TargetId: "b"}},
+			OutcomeSummary: "Jab on b: miss, rolled 5",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 30)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "miss", Total: 5}},
 		}),
 		// jab's miss list is empty: no ResourceChanged, no threshold events.
@@ -579,10 +599,11 @@ func TestResolveThresholdRemovesConditionWhenFalse(t *testing.T) {
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "haymaker", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
-				{Expression: "1d20 + @brawn", Results: []int32{20}, Total: 23},
-				{Expression: "0 - 1d6", Results: []int32{3}, Total: -3},
+				{Expression: "1d20 + @brawn", Results: []int32{20}, Total: 23, TargetId: "b"},
+				{Expression: "0 - 1d6", Results: []int32{3}, Total: -3, TargetId: "b"},
 			},
-			OutcomeSummary: "Haymaker on b: hit (23 vs 10)",
+			OutcomeSummary: "Haymaker on b: hit, rolled 23",
+			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 10)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "hit", Total: 23}},
 		}),
 		envResourceChanged("b", "vigor", -3, 0, "ability:haymaker:hit"),
@@ -692,8 +713,12 @@ func TestResolveMultipleTargetsOrderPreserved(t *testing.T) {
 	if got := au.AbilityUsed.TargetIds; len(got) != 2 || got[0] != "c" || got[1] != "b" {
 		t.Errorf("AbilityUsed.TargetIds = %v, want [c b]", got)
 	}
-	if len(au.AbilityUsed.Rolls) != 2 {
-		t.Fatalf("len(Rolls) = %d, want 2", len(au.AbilityUsed.Rolls))
+	var rolledFor []string
+	for _, r := range au.AbilityUsed.Rolls {
+		rolledFor = append(rolledFor, r.GetTargetId())
+	}
+	if len(rolledFor) != 3 || rolledFor[0] != "c" || rolledFor[1] != "b" || rolledFor[2] != "b" {
+		t.Fatalf("Rolls are for %v, want [c b b]", rolledFor)
 	}
 	// Only b's ResourceChanged should appear (c missed, empty miss list).
 	var changed []string

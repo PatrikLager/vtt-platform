@@ -62,11 +62,13 @@ func TestOneAbilityUsedThroughTwoEntriesRollsEachEntrysValues(t *testing.T) {
 				envAbilityUsed(&vttv1.AbilityUsed{
 					ActorId: "ada", AbilityId: "golf", TargetIds: []string{"bo"},
 					Rolls: []*vttv1.AbilityUsed_Roll{
-						{Expression: "1d20 + @item.quebec", Results: []int32{1}, Total: 3},
-						{Expression: "((@item.quebec)d(@item.romeo))", Results: []int32{1, 1}, Total: 2},
+						{Expression: "1d20 + @item.quebec", Results: []int32{1}, Total: 3, TargetId: "bo"},
+						{Expression: "((@item.quebec)d(@item.romeo))", Results: []int32{1, 1}, Total: 2, TargetId: "bo"},
 					},
-					OutcomeSummary: "Golf on bo: hit (3 vs 0)",
+					OutcomeSummary: "Golf on bo: hit, rolled 3",
+					Compared:       []*vttv1.AbilityUsed_Roll{vsOf("bo", "@target.footing", 0)},
 					Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "bo", Result: "hit", Total: 3}},
+					ReferenceId:    c.ref, EntryId: c.ref[len("r-"):],
 				}),
 				envResourceChanged("bo", "drink", 2, 2, "ability:golf:hit"),
 				envConditionApplied("bo", "dazed-by-ale", "threshold:drink"),
@@ -80,13 +82,20 @@ func TestAUseReadsItsItemInAVsAndInAnUnconditionalDelta(t *testing.T) {
 	f := itemBase(t)
 	f.atom("item-contest")["vs"] = "@target.footing + @item.romeo"
 	rs := f.mustLoad(t)
-	for ref, word := range map[string]string{"r-echo": "hit (7 vs 6)", "r-foxtrot": "miss (7 vs 8)"} {
+	for ref, want := range map[string]struct {
+		word string
+		vs   int32
+	}{"r-echo": {"hit", 6}, "r-foxtrot": {"miss", 8}} {
 		envs, err := rules.Resolve(rs, itemState(), itemUse("golf", ref, "bo"), &queueRoller{queue: []int{5, 1, 1}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := envs[0].GetAbilityUsed().GetOutcomeSummary(); got != "Golf on bo: "+word {
-			t.Errorf("through %s: %q, want %q", ref, got, word)
+		u := envs[0].GetAbilityUsed()
+		if got := u.GetOutcomeSummary(); got != "Golf on bo: "+want.word+", rolled 7" {
+			t.Errorf("through %s: %q, want %q with a roll of 7", ref, got, want.word)
+		}
+		if got := u.GetCompared(); len(got) != 1 || got[0].GetTotal() != want.vs {
+			t.Errorf("through %s: compared %v, want one totalling %d", ref, got, want.vs)
 		}
 	}
 	st := itemState()
@@ -97,7 +106,8 @@ func TestAUseReadsItsItemInAVsAndInAnUnconditionalDelta(t *testing.T) {
 	}
 	assertEnvelopes(t, envs, []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{ActorId: "ada", AbilityId: "india", TargetIds: []string{"bo"},
-			OutcomeSummary: "India on bo"}),
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "(@item.romeo)", Total: 4, TargetId: "bo"}},
+			OutcomeSummary: "India on bo", ReferenceId: "r-delta", EntryId: "delta"}),
 		envResourceChanged("ada", "tango", -1, 1, "ability:india:usage"),
 		envResourceChanged("bo", "drink", 4, 4, "ability:india:effect"),
 		envConditionApplied("bo", "dazed-by-ale", "threshold:drink"),

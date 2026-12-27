@@ -4382,7 +4382,19 @@
           "results": [
             3
           ],
-          "total": 6
+          "total": 6,
+          "sides": [
+            6
+          ],
+          "targetId": "act-fighter",
+          "operands": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "con",
+              "value": 3
+            }
+          ]
         }
       ],
       "outcomeSummary": "Rally on act-fighter"

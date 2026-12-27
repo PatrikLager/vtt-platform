@@ -110,8 +110,28 @@ func TestSchemaForProducesArrayItemsForRepeatedMessageField(t *testing.T) {
 				"expression": map[string]any{"type": "string"},
 				"results":    map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
 				"total":      map[string]any{"type": "integer"},
+				"sides":      map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
+				"targetId":   map[string]any{"type": "string"},
+				"operands": map[string]any{"type": "array", "items": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"scope": map[string]any{"type": "string", "enum": []any{"SCOPE_CASTER", "SCOPE_TARGET", "SCOPE_ITEM"}},
+						"kind":  map[string]any{"type": "string", "enum": []any{"KIND_NUMBER", "KIND_CURRENT", "KIND_MAXIMUM"}},
+						"key":   map[string]any{"type": "string"},
+						"value": map[string]any{"type": "integer"},
+						"parts": map[string]any{"type": "array", "items": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"name":  map[string]any{"type": "string"},
+								"value": map[string]any{"type": "integer"},
+							},
+							"required": []any{"name", "value"},
+						}},
+					},
+					"required": []any{"scope", "kind", "key", "value", "parts"},
+				}},
 			},
-			"required": []any{"expression", "results", "total"},
+			"required": []any{"expression", "results", "total", "sides", "targetId", "operands"},
 		},
 	}
 	if !reflect.DeepEqual(rolls, want) {

@@ -37,14 +37,14 @@
 //	                                       // them, per target: the
 //	                                       // resolution roll first, then —
 //	                                       // for a v2 vs-with-dice
-//	                                       // resolution — the Vs roll
-//	                                       // (recorded only when it rolls),
+//	                                       // resolution — the Vs roll,
 //	                                       // then each hit/miss/effect
 //	                                       // resource_change that rolls
 //	  "want_error": "",                    // set XOR want_events, never both
 //	  "want_events": [
 //	    {"type": "AbilityUsed", "actor_id": "...", "ability_id": "...",
-//	     "target_ids": ["..."], "rolls": [...], "outcome_summary": "..."},
+//	     "target_ids": ["..."], "rolls": [...], "outcome_summary": "...",
+//	     "compared": [{"target_id": "...", "total": 0}]},
 //	    {"type": "ResourceChanged", "actor_id": "...", "resource": "...",
 //	     "delta": 0, "new_value": 0, "reason": "..."},
 //	    {"type": "ConditionApplied", "actor_id": "...",
@@ -57,7 +57,7 @@
 // A golden with want_error set expects Resolve to return a clean error
 // containing that substring and a nil event slice; one with want_events
 // set (want_error empty) expects Resolve to succeed and produce EXACTLY
-// that ordered batch, field for field.
+// that ordered batch, in the fields compareOneEvent reads.
 package conformance
 
 import (
@@ -586,12 +586,19 @@ type goldenEvent struct {
 	TargetIDs      []string          `json:"target_ids"`
 	Rolls          []goldenEventRoll `json:"rolls"`
 	OutcomeSummary string            `json:"outcome_summary"`
+	Compared       []goldenCompared  `json:"compared"`
 	Resource       string            `json:"resource"`
 	Delta          int32             `json:"delta"`
 	NewValue       int32             `json:"new_value"`
 	Reason         string            `json:"reason"`
 	ConditionID    string            `json:"condition_id"`
 	Source         string            `json:"source"`
+}
+
+// goldenCompared is what one target's resolution roll was compared with.
+type goldenCompared struct {
+	TargetID string `json:"target_id"`
+	Total    int32  `json:"total"`
 }
 
 type goldenEventRoll struct {
@@ -700,6 +707,20 @@ func compareEvents(name string, got []*vttv1.Envelope, want []goldenEvent) error
 	return nil
 }
 
+// compareCompared holds a use's compared to a golden's, whole and always: no
+// other field of a golden holds what a roll was compared with (VTT-1242).
+func compareCompared(got []*vttv1.AbilityUsed_Roll, want []goldenCompared) error {
+	if len(got) != len(want) {
+		return fmt.Errorf("AbilityUsed.Compared = %v, want %v", got, want)
+	}
+	for i, c := range want {
+		if got[i].TargetId != c.TargetID || got[i].Total != c.Total {
+			return fmt.Errorf("AbilityUsed.Compared[%d] = %+v, want %+v", i, got[i], c)
+		}
+	}
+	return nil
+}
+
 func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 	switch w.Type {
 	case "AbilityUsed":
@@ -723,7 +744,7 @@ func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 				return fmt.Errorf("AbilityUsed.Rolls[%d] = %+v, want %+v", i, got, r)
 			}
 		}
-		return nil
+		return compareCompared(au.Compared, w.Compared)
 
 	case "ResourceChanged":
 		p, ok := env.Payload.(*vttv1.Envelope_ResourceChanged)

@@ -25,7 +25,8 @@
         { "expression": "1d20 + @item.quebec + @caster.str", "results": [15], "total": 20 },
         { "expression": "(@item.quebec)d(@item.romeo)", "results": [3, 5], "total": 8 }
       ],
-      "outcome_summary": "Golf on target: hit (20 vs 10)"
+      "outcome_summary": "Golf on target: hit, rolled 20",
+      "compared": [{ "target_id": "target", "total": 10 }]
     },
     { "type": "ResourceChanged", "actor_id": "target", "resource": "pool", "delta": 8, "new_value": 8, "reason": "ability:golf:hit" }
   ]

@@ -117,6 +117,9 @@ func (pr *Projection) Event(eyes Eyes, env *vttv1.Envelope, shown, st *engine.St
 			// Name no recipient but this viewer's own eyes (VTT-584).
 			w.ToActorIds = slices.DeleteFunc(w.ToActorIds, func(id string) bool { return !now.eyes[id] })
 		}
+		if u := f.GetAbilityUsed(); u != nil {
+			cutUse(u, now.party)
+		}
 		out = append(out, f)
 	}
 	return out
@@ -1062,6 +1065,38 @@ func sameSet(a, b map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+// cutUse leaves in u what a log may hold of a use, party holding every party
+// member (VTT-1246 to VTT-1248, VTT-1250, VTT-1251). Hand it forwardable's
+// clone, never the event every seat shares.
+func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
+	u.Compared = nil
+	byParty := party[u.GetActorId()]
+	if !byParty {
+		u.ReferenceId, u.EntryId = "", ""
+	}
+	u.Rolls = slices.DeleteFunc(u.Rolls, func(r *vttv1.AbilityUsed_Roll) bool {
+		onParty := party[r.GetTargetId()]
+		read := len(r.Operands)
+		r.Operands = slices.DeleteFunc(r.Operands, func(o *vttv1.AbilityUsed_Operand) bool {
+			// Keep these ifs, never a switch (tools/mutation-scope.md).
+			if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_TARGET {
+				return !onParty
+			}
+			if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_CASTER || o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_ITEM {
+				return !byParty
+			}
+			return true
+		})
+		if len(r.Operands) == read {
+			return false
+		}
+		// Clear these: a die's size can be a value cut (VTT-1251). Drop the
+		// roll with no die: its total states the value cut (VTT-1250).
+		r.Sides = nil
+		return len(r.GetResults()) == 0
+	})
 }
 
 // forwardable is a copy of env without its issuer or any cause (SPEC-016).

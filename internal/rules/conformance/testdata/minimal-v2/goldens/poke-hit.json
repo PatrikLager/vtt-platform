@@ -14,8 +14,12 @@
       "actor_id": "caster",
       "ability_id": "poke",
       "target_ids": ["target"],
-      "rolls": [{ "expression": "1d20 + @caster.str", "results": [15], "total": 18 }],
-      "outcome_summary": "Poke on target: hit (18 vs 10)"
+      "rolls": [
+        { "expression": "1d20 + @caster.str", "results": [15], "total": 18 },
+        { "expression": "1", "results": [], "total": 1 }
+      ],
+      "outcome_summary": "Poke on target: hit, rolled 18",
+      "compared": [{ "target_id": "target", "total": 10 }]
     },
     { "type": "ResourceChanged", "actor_id": "target", "resource": "pool", "delta": 1, "new_value": 1, "reason": "ability:poke:hit" },
     { "type": "ConditionApplied", "actor_id": "target", "condition_id": "marked", "source": "threshold:pool" }

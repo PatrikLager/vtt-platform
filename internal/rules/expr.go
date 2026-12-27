@@ -447,10 +447,19 @@ func Eval(e *Expr, held EvalContext, roller Roller) (int, error) {
 // caster's context, the target's, or item, the values of the item an ability
 // is used with, nil for one that draws none (VTT-1089); a bare ref is an error.
 func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller Roller) (int, error) {
+	return evalRefs(e, scopedResolver(caster, target, item), roller)
+}
+
+func evalRefs(e *Expr, resolve refResolver, roller Roller) (int, error) {
 	if e == nil || e.root == nil {
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
 	}
-	resolve := func(n *Node) (int, error) {
+	return evalTree(e.root, resolve, roller)
+}
+
+// Read a scoped ref through this alone: a use's record wraps it (VTT-1240).
+func scopedResolver(caster, target EvalContext, item map[string]int) refResolver {
+	return func(n *Node) (int, error) {
 		if err := notEvaluated(n); err != nil {
 			return 0, err
 		}
@@ -489,7 +498,6 @@ func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller
 			return 0, fmt.Errorf("rules: expr: internal error: resolver called on non-ref node kind %d", n.kind)
 		}
 	}
-	return evalTree(e.root, resolve, roller)
 }
 
 // notEvaluated refuses a sum, which Eval and EvalScoped are handed nothing

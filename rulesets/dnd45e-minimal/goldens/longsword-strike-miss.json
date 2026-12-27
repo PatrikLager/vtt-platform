@@ -25,7 +25,8 @@
       "rolls": [
         { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [5], "total": 12 }
       ],
-      "outcome_summary": "Longsword Strike on goblin: miss (12 vs 15)"
+      "outcome_summary": "Longsword Strike on goblin: miss, rolled 12",
+      "compared": [{ "target_id": "goblin", "total": 15 }]
     }
   ]
 }

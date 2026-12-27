@@ -1,0 +1,62 @@
+{
+  "eventId": "evt-ability-operands-1",
+  "sequence": "46",
+  "occurredAt": "2026-12-27T09:02:00Z",
+  "sessionId": "sess-1",
+  "actorRole": "player",
+  "participantId": "p-1",
+  "abilityUsed": {
+    "actorId": "act-fighter",
+    "abilityId": "longsword-strike",
+    "targetIds": ["act-cutter"],
+    "rolls": [
+      {
+        "expression": "1d20 + @caster.str + @item.proficiency",
+        "results": [14],
+        "total": 21,
+        "sides": [20],
+        "targetId": "act-cutter",
+        "operands": [
+          { "scope": "SCOPE_CASTER", "kind": "KIND_NUMBER", "key": "str", "value": 4 },
+          { "scope": "SCOPE_ITEM", "kind": "KIND_NUMBER", "key": "proficiency", "value": 3 }
+        ]
+      },
+      {
+        "expression": "0 - (1d8 + 1d6 + #caster.surge + ^caster.surge)",
+        "results": [5, 2],
+        "total": -12,
+        "sides": [8, 6],
+        "targetId": "act-cutter",
+        "operands": [
+          { "scope": "SCOPE_CASTER", "kind": "KIND_CURRENT", "key": "surge", "value": 2 },
+          { "scope": "SCOPE_CASTER", "kind": "KIND_MAXIMUM", "key": "surge", "value": 3 }
+        ]
+      }
+    ],
+    "outcomeSummary": "Longsword Strike on act-cutter: hit, rolled 21",
+    "outcomes": [
+      { "targetId": "act-cutter", "result": "hit", "total": 21 }
+    ],
+    "compared": [
+      {
+        "expression": "@target.ac",
+        "total": 15,
+        "targetId": "act-cutter",
+        "operands": [
+          {
+            "scope": "SCOPE_TARGET",
+            "kind": "KIND_NUMBER",
+            "key": "ac",
+            "value": 15,
+            "parts": [
+              { "name": "base", "value": 13 },
+              { "name": "worn", "value": 2 }
+            ]
+          }
+        ]
+      }
+    ],
+    "referenceId": "ref-longsword",
+    "entryId": "longsword"
+  }
+}

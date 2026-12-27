@@ -331,16 +331,24 @@ func qaduOutcome(t *testing.T, envs []*vttv1.Envelope, result string, total int3
 	}
 }
 
-func qaduRollTotals(t *testing.T, envs []*vttv1.Envelope, want ...int32) {
+func qaduRollTotals(t *testing.T, envs []*vttv1.Envelope, roll, vs int32) {
 	t.Helper()
-	rolls := envs[0].GetAbilityUsed().GetRolls()
-	if len(rolls) != len(want) {
-		t.Fatalf("rolls: got %d, want %d: %v", len(rolls), len(want), rolls)
-	}
-	for i, w := range want {
-		if rolls[i].GetTotal() != w {
-			t.Errorf("roll %d total: got %d, want %d", i, rolls[i].GetTotal(), w)
+	used := envs[0].GetAbilityUsed()
+	changes := 0
+	for _, env := range envs {
+		if env.GetResourceChanged() != nil {
+			changes++
 		}
+	}
+	if len(used.GetRolls()) != 1+changes || len(used.GetCompared()) != 1 {
+		t.Fatalf("want a roll, one for each of %d changes, and one compared: %v",
+			changes, used)
+	}
+	if got := used.GetRolls()[0].GetTotal(); got != roll {
+		t.Errorf("roll total: got %d, want %d", got, roll)
+	}
+	if got := used.GetCompared()[0].GetTotal(); got != vs {
+		t.Errorf("compared total: got %d, want %d", got, vs)
 	}
 }
 

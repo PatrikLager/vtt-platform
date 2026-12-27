@@ -314,8 +314,8 @@ func TestQAASAnAbilityWithoutAResolutionCarriesNoOutcome(t *testing.T) {
 	}
 }
 
-// VTT-473
-func TestQAASTheOutcomeSummaryStillCarriesTheComparedValue(t *testing.T) {
+// VTT-1244 VTT-1242
+func TestQAASTheOutcomeSummaryCarriesNoComparedValue(t *testing.T) {
 	rs := qaasLoad(t)
 	envs, err := rules.Resolve(rs, qaasVolleyState(t), &vttv1.UseAbility{
 		ActorId: "caster", AbilityId: "volley", TargetIds: []string{"zed", "abe"},
@@ -323,11 +323,14 @@ func TestQAASTheOutcomeSummaryStillCarriesTheComparedValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	summary := qaasAbilityUsed(t, envs).GetOutcomeSummary()
-	for _, part := range []string{"zed: glanced (11 vs 18)", "abe: struck (23 vs 9)"} {
-		if !strings.Contains(summary, part) {
-			t.Errorf("outcome_summary = %q, want it to hold %q", summary, part)
-		}
+	used := qaasAbilityUsed(t, envs)
+	want := "Volley on zed: glanced, rolled 11; Volley on abe: struck, rolled 23"
+	if got := used.GetOutcomeSummary(); got != want {
+		t.Errorf("outcome_summary = %q, want %q", got, want)
+	}
+	compared := used.GetCompared()
+	if len(compared) != 2 || compared[0].GetTotal() != 18 || compared[1].GetTotal() != 9 {
+		t.Errorf("compared = %v, want totals 18 and 9", compared)
 	}
 }
 

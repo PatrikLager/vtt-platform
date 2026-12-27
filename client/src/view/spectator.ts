@@ -6,7 +6,10 @@
 
 import type { State } from "../state";
 import type { Participant } from "../session";
-import { ActorKind, NoteVisibility, type AbilityUsed, type Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
+import {
+  AbilityUsed_Operand_Kind, AbilityUsed_Operand_Scope, ActorKind, NoteVisibility,
+  type AbilityUsed, type AbilityUsed_Roll, type Envelope,
+} from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, CatalogueEntry, ConditionDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
 import { cellFromPoint, tokensOnScene, type Geometry, type TokenDisc } from "./grid";
@@ -219,6 +222,37 @@ function abilityLine(u: AbilityUsed, names: Namer): string {
   const head = `${names.actor(u.actorId)} used ${what}`;
   if (u.outcomes.length === 0) return `${head} on ${u.targetIds.map((id) => names.actor(id)).join(", ")}`;
   return head + u.outcomes.map((o) => ` on ${names.actor(o.targetId)}: ${o.result}, rolled ${o.total}`).join(";");
+}
+
+const SCOPES: Record<number, string> = {
+  [AbilityUsed_Operand_Scope.CASTER]: "caster.",
+  [AbilityUsed_Operand_Scope.TARGET]: "target.",
+  [AbilityUsed_Operand_Scope.ITEM]: "item.",
+};
+const SIGILS: Record<number, string> = {
+  [AbilityUsed_Operand_Kind.CURRENT]: "#",
+  [AbilityUsed_Operand_Kind.MAXIMUM]: "^",
+};
+
+function rollLine(r: AbilityUsed_Roll, names: Namer): string {
+  const made = r.results.map((v, i) => `d${r.sides[i]} ${v}`);
+  for (const o of r.operands) {
+    const parts = o.parts.map((p) => `${p.name} ${p.value}`).join(", ");
+    const read = `${SIGILS[o.kind] ?? "@"}${SCOPES[o.scope] ?? ""}${o.key} ${o.value}`;
+    made.push(parts === "" ? read : `${read} (${parts})`);
+  }
+  const line = `${names.actor(r.targetId)}: ${r.expression} = ${r.total}`;
+  return made.length === 0 ? line : `${line} [${made.join("; ")}]`;
+}
+
+/** useBreakdown is what the Events panel writes after a use's line (VTT-1249). */
+export function useBreakdown(u: AbilityUsed, names: Namer): string {
+  const through = u.entryId === "" ? [] : [`through ${names.entry(u.entryId)}`];
+  return [
+    ...through,
+    ...u.rolls.map((r) => rollLine(r, names)),
+    ...u.compared.map((r) => `vs ${rollLine(r, names)}`),
+  ].map((part) => ` | ${part}`).join("");
 }
 
 function square(at: { x: number; y: number } | undefined): string {
@@ -531,7 +565,8 @@ function renderTicker(log: Envelope[], names: Namer): HTMLElement {
   wrap.appendChild(el("h2", undefined, "Events"));
   // Keep it bounded: an all-night session is thousands of events.
   for (const e of log.slice(-40).reverse()) {
-    wrap.appendChild(el("p", "tick", describe(e, names)));
+    const more = e.payload.case === "abilityUsed" ? useBreakdown(e.payload.value, names) : "";
+    wrap.appendChild(el("p", "tick", describe(e, names) + more));
   }
   return wrap;
 }

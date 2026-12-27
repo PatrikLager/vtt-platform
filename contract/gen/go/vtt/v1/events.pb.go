@@ -182,6 +182,110 @@ func (NoteVisibility) EnumDescriptor() ([]byte, []int) {
 	return file_vtt_v1_events_proto_rawDescGZIP(), []int{1}
 }
 
+type AbilityUsed_Operand_Scope int32
+
+const (
+	AbilityUsed_Operand_SCOPE_UNSPECIFIED AbilityUsed_Operand_Scope = 0
+	AbilityUsed_Operand_SCOPE_CASTER      AbilityUsed_Operand_Scope = 1
+	AbilityUsed_Operand_SCOPE_TARGET      AbilityUsed_Operand_Scope = 2
+	AbilityUsed_Operand_SCOPE_ITEM        AbilityUsed_Operand_Scope = 3
+)
+
+// Enum value maps for AbilityUsed_Operand_Scope.
+var (
+	AbilityUsed_Operand_Scope_name = map[int32]string{
+		0: "SCOPE_UNSPECIFIED",
+		1: "SCOPE_CASTER",
+		2: "SCOPE_TARGET",
+		3: "SCOPE_ITEM",
+	}
+	AbilityUsed_Operand_Scope_value = map[string]int32{
+		"SCOPE_UNSPECIFIED": 0,
+		"SCOPE_CASTER":      1,
+		"SCOPE_TARGET":      2,
+		"SCOPE_ITEM":        3,
+	}
+)
+
+func (x AbilityUsed_Operand_Scope) Enum() *AbilityUsed_Operand_Scope {
+	p := new(AbilityUsed_Operand_Scope)
+	*p = x
+	return p
+}
+
+func (x AbilityUsed_Operand_Scope) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AbilityUsed_Operand_Scope) Descriptor() protoreflect.EnumDescriptor {
+	return file_vtt_v1_events_proto_enumTypes[2].Descriptor()
+}
+
+func (AbilityUsed_Operand_Scope) Type() protoreflect.EnumType {
+	return &file_vtt_v1_events_proto_enumTypes[2]
+}
+
+func (x AbilityUsed_Operand_Scope) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AbilityUsed_Operand_Scope.Descriptor instead.
+func (AbilityUsed_Operand_Scope) EnumDescriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0, 0}
+}
+
+type AbilityUsed_Operand_Kind int32
+
+const (
+	AbilityUsed_Operand_KIND_UNSPECIFIED AbilityUsed_Operand_Kind = 0
+	AbilityUsed_Operand_KIND_NUMBER      AbilityUsed_Operand_Kind = 1
+	AbilityUsed_Operand_KIND_CURRENT     AbilityUsed_Operand_Kind = 2
+	AbilityUsed_Operand_KIND_MAXIMUM     AbilityUsed_Operand_Kind = 3
+)
+
+// Enum value maps for AbilityUsed_Operand_Kind.
+var (
+	AbilityUsed_Operand_Kind_name = map[int32]string{
+		0: "KIND_UNSPECIFIED",
+		1: "KIND_NUMBER",
+		2: "KIND_CURRENT",
+		3: "KIND_MAXIMUM",
+	}
+	AbilityUsed_Operand_Kind_value = map[string]int32{
+		"KIND_UNSPECIFIED": 0,
+		"KIND_NUMBER":      1,
+		"KIND_CURRENT":     2,
+		"KIND_MAXIMUM":     3,
+	}
+)
+
+func (x AbilityUsed_Operand_Kind) Enum() *AbilityUsed_Operand_Kind {
+	p := new(AbilityUsed_Operand_Kind)
+	*p = x
+	return p
+}
+
+func (x AbilityUsed_Operand_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AbilityUsed_Operand_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_vtt_v1_events_proto_enumTypes[3].Descriptor()
+}
+
+func (AbilityUsed_Operand_Kind) Type() protoreflect.EnumType {
+	return &file_vtt_v1_events_proto_enumTypes[3]
+}
+
+func (x AbilityUsed_Operand_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AbilityUsed_Operand_Kind.Descriptor instead.
+func (AbilityUsed_Operand_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0, 1}
+}
+
 type GridPosition struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	X             int32                  `protobuf:"varint,1,opt,name=x,proto3" json:"x,omitempty"`
@@ -2013,8 +2117,17 @@ type AbilityUsed struct {
 	Rolls          []*AbilityUsed_Roll    `protobuf:"bytes,4,rep,name=rolls,proto3" json:"rolls,omitempty"`
 	OutcomeSummary string                 `protobuf:"bytes,5,opt,name=outcome_summary,json=outcomeSummary,proto3" json:"outcome_summary,omitempty"`
 	Outcomes       []*AbilityUsed_Outcome `protobuf:"bytes,6,rep,name=outcomes,proto3" json:"outcomes,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// One per target of an ability with a resolution: what that target's
+	// resolution roll was compared with. Never forward it to a player or
+	// spectator (SPEC-016).
+	Compared []*AbilityUsed_Roll `protobuf:"bytes,7,rep,name=compared,proto3" json:"compared,omitempty"`
+	// The reference a use drew and the catalogue entry it named, both empty
+	// for an ability that draws none. Never forward either to a player or
+	// spectator unless the user is a party member (SPEC-016).
+	ReferenceId   string `protobuf:"bytes,8,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
+	EntryId       string `protobuf:"bytes,9,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AbilityUsed) Reset() {
@@ -2087,6 +2200,27 @@ func (x *AbilityUsed) GetOutcomes() []*AbilityUsed_Outcome {
 		return x.Outcomes
 	}
 	return nil
+}
+
+func (x *AbilityUsed) GetCompared() []*AbilityUsed_Roll {
+	if x != nil {
+		return x.Compared
+	}
+	return nil
+}
+
+func (x *AbilityUsed) GetReferenceId() string {
+	if x != nil {
+		return x.ReferenceId
+	}
+	return ""
+}
+
+func (x *AbilityUsed) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
 }
 
 type ResourceChanged struct {
@@ -3572,18 +3706,104 @@ func (*Envelope_ReferenceRemoved) isEnvelope_Payload() {}
 
 func (*Envelope_ReferenceChanged) isEnvelope_Payload() {}
 
+// One value an expression read, once per place the expression names it.
+type AbilityUsed_Operand struct {
+	state protoimpl.MessageState    `protogen:"open.v1"`
+	Scope AbilityUsed_Operand_Scope `protobuf:"varint,1,opt,name=scope,proto3,enum=vtt.v1.AbilityUsed_Operand_Scope" json:"scope,omitempty"`
+	Kind  AbilityUsed_Operand_Kind  `protobuf:"varint,2,opt,name=kind,proto3,enum=vtt.v1.AbilityUsed_Operand_Kind" json:"kind,omitempty"`
+	Key   string                    `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	Value int32                     `protobuf:"varint,4,opt,name=value,proto3" json:"value,omitempty"`
+	// Set only for a derived value, in the order its ruleset declares them.
+	Parts         []*AbilityUsed_Operand_Part `protobuf:"bytes,5,rep,name=parts,proto3" json:"parts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbilityUsed_Operand) Reset() {
+	*x = AbilityUsed_Operand{}
+	mi := &file_vtt_v1_events_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbilityUsed_Operand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbilityUsed_Operand) ProtoMessage() {}
+
+func (x *AbilityUsed_Operand) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbilityUsed_Operand.ProtoReflect.Descriptor instead.
+func (*AbilityUsed_Operand) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0}
+}
+
+func (x *AbilityUsed_Operand) GetScope() AbilityUsed_Operand_Scope {
+	if x != nil {
+		return x.Scope
+	}
+	return AbilityUsed_Operand_SCOPE_UNSPECIFIED
+}
+
+func (x *AbilityUsed_Operand) GetKind() AbilityUsed_Operand_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return AbilityUsed_Operand_KIND_UNSPECIFIED
+}
+
+func (x *AbilityUsed_Operand) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Operand) GetValue() int32 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *AbilityUsed_Operand) GetParts() []*AbilityUsed_Operand_Part {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
 type AbilityUsed_Roll struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Expression    string                 `protobuf:"bytes,1,opt,name=expression,proto3" json:"expression,omitempty"`
-	Results       []int32                `protobuf:"varint,2,rep,packed,name=results,proto3" json:"results,omitempty"`
-	Total         int32                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Expression string                 `protobuf:"bytes,1,opt,name=expression,proto3" json:"expression,omitempty"`
+	Results    []int32                `protobuf:"varint,2,rep,packed,name=results,proto3" json:"results,omitempty"`
+	Total      int32                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	// Keep sides the length of results where a roll is recorded: sides[i] is
+	// the size of the die that showed results[i]. Never index it in a
+	// projected copy: a roll an operand was withheld from holds none (SPEC-016).
+	Sides    []int32 `protobuf:"varint,4,rep,packed,name=sides,proto3" json:"sides,omitempty"`
+	TargetId string  `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	// Never forward an operand read from a sheet that is no party member's
+	// to a player or spectator (SPEC-016).
+	Operands      []*AbilityUsed_Operand `protobuf:"bytes,6,rep,name=operands,proto3" json:"operands,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AbilityUsed_Roll) Reset() {
 	*x = AbilityUsed_Roll{}
-	mi := &file_vtt_v1_events_proto_msgTypes[45]
+	mi := &file_vtt_v1_events_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3595,7 +3815,7 @@ func (x *AbilityUsed_Roll) String() string {
 func (*AbilityUsed_Roll) ProtoMessage() {}
 
 func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[45]
+	mi := &file_vtt_v1_events_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3608,7 +3828,7 @@ func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Roll.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Roll) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 1}
 }
 
 func (x *AbilityUsed_Roll) GetExpression() string {
@@ -3632,6 +3852,27 @@ func (x *AbilityUsed_Roll) GetTotal() int32 {
 	return 0
 }
 
+func (x *AbilityUsed_Roll) GetSides() []int32 {
+	if x != nil {
+		return x.Sides
+	}
+	return nil
+}
+
+func (x *AbilityUsed_Roll) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Roll) GetOperands() []*AbilityUsed_Operand {
+	if x != nil {
+		return x.Operands
+	}
+	return nil
+}
+
 // One per target of an ability with a resolution: the branch it resolved
 // and the resolution roll's total, and nothing of what that total was
 // compared with.
@@ -3646,7 +3887,7 @@ type AbilityUsed_Outcome struct {
 
 func (x *AbilityUsed_Outcome) Reset() {
 	*x = AbilityUsed_Outcome{}
-	mi := &file_vtt_v1_events_proto_msgTypes[46]
+	mi := &file_vtt_v1_events_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3658,7 +3899,7 @@ func (x *AbilityUsed_Outcome) String() string {
 func (*AbilityUsed_Outcome) ProtoMessage() {}
 
 func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[46]
+	mi := &file_vtt_v1_events_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3671,7 +3912,7 @@ func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Outcome.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Outcome) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 1}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 2}
 }
 
 func (x *AbilityUsed_Outcome) GetTargetId() string {
@@ -3691,6 +3932,58 @@ func (x *AbilityUsed_Outcome) GetResult() string {
 func (x *AbilityUsed_Outcome) GetTotal() int32 {
 	if x != nil {
 		return x.Total
+	}
+	return 0
+}
+
+type AbilityUsed_Operand_Part struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         int32                  `protobuf:"varint,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbilityUsed_Operand_Part) Reset() {
+	*x = AbilityUsed_Operand_Part{}
+	mi := &file_vtt_v1_events_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbilityUsed_Operand_Part) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbilityUsed_Operand_Part) ProtoMessage() {}
+
+func (x *AbilityUsed_Operand_Part) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbilityUsed_Operand_Part.ProtoReflect.Descriptor instead.
+func (*AbilityUsed_Operand_Part) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0, 0}
+}
+
+func (x *AbilityUsed_Operand_Part) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Operand_Part) GetValue() int32 {
+	if x != nil {
+		return x.Value
 	}
 	return 0
 }
@@ -3841,7 +4134,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\"$\n" +
 	"\x0eSessionStarted\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x0e\n" +
-	"\fSessionEnded\"\xa6\x03\n" +
+	"\fSessionEnded\"\xbb\b\n" +
 	"\vAbilityUsed\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
@@ -3850,13 +4143,39 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"target_ids\x18\x03 \x03(\tR\ttargetIds\x12.\n" +
 	"\x05rolls\x18\x04 \x03(\v2\x18.vtt.v1.AbilityUsed.RollR\x05rolls\x12'\n" +
 	"\x0foutcome_summary\x18\x05 \x01(\tR\x0eoutcomeSummary\x127\n" +
-	"\boutcomes\x18\x06 \x03(\v2\x1b.vtt.v1.AbilityUsed.OutcomeR\boutcomes\x1aV\n" +
+	"\boutcomes\x18\x06 \x03(\v2\x1b.vtt.v1.AbilityUsed.OutcomeR\boutcomes\x124\n" +
+	"\bcompared\x18\a \x03(\v2\x18.vtt.v1.AbilityUsed.RollR\bcompared\x12!\n" +
+	"\freference_id\x18\b \x01(\tR\vreferenceId\x12\x19\n" +
+	"\bentry_id\x18\t \x01(\tR\aentryId\x1a\xb1\x03\n" +
+	"\aOperand\x127\n" +
+	"\x05scope\x18\x01 \x01(\x0e2!.vtt.v1.AbilityUsed.Operand.ScopeR\x05scope\x124\n" +
+	"\x04kind\x18\x02 \x01(\x0e2 .vtt.v1.AbilityUsed.Operand.KindR\x04kind\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x04 \x01(\x05R\x05value\x126\n" +
+	"\x05parts\x18\x05 \x03(\v2 .vtt.v1.AbilityUsed.Operand.PartR\x05parts\x1a0\n" +
+	"\x04Part\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value\"R\n" +
+	"\x05Scope\x12\x15\n" +
+	"\x11SCOPE_UNSPECIFIED\x10\x00\x12\x10\n" +
+	"\fSCOPE_CASTER\x10\x01\x12\x10\n" +
+	"\fSCOPE_TARGET\x10\x02\x12\x0e\n" +
+	"\n" +
+	"SCOPE_ITEM\x10\x03\"Q\n" +
+	"\x04Kind\x12\x14\n" +
+	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vKIND_NUMBER\x10\x01\x12\x10\n" +
+	"\fKIND_CURRENT\x10\x02\x12\x10\n" +
+	"\fKIND_MAXIMUM\x10\x03\x1a\xc2\x01\n" +
 	"\x04Roll\x12\x1e\n" +
 	"\n" +
 	"expression\x18\x01 \x01(\tR\n" +
 	"expression\x12\x18\n" +
 	"\aresults\x18\x02 \x03(\x05R\aresults\x12\x14\n" +
-	"\x05total\x18\x03 \x01(\x05R\x05total\x1aT\n" +
+	"\x05total\x18\x03 \x01(\x05R\x05total\x12\x14\n" +
+	"\x05sides\x18\x04 \x03(\x05R\x05sides\x12\x1b\n" +
+	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x127\n" +
+	"\boperands\x18\x06 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1aT\n" +
 	"\aOutcome\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\x12\x14\n" +
@@ -3991,127 +4310,136 @@ func file_vtt_v1_events_proto_rawDescGZIP() []byte {
 	return file_vtt_v1_events_proto_rawDescData
 }
 
-var file_vtt_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_vtt_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_vtt_v1_events_proto_goTypes = []any{
-	(ActorKind)(0),                // 0: vtt.v1.ActorKind
-	(NoteVisibility)(0),           // 1: vtt.v1.NoteVisibility
-	(*GridPosition)(nil),          // 2: vtt.v1.GridPosition
-	(*TokenMoved)(nil),            // 3: vtt.v1.TokenMoved
-	(*DieRoll)(nil),               // 4: vtt.v1.DieRoll
-	(*Modifier)(nil),              // 5: vtt.v1.Modifier
-	(*AttackRolled)(nil),          // 6: vtt.v1.AttackRolled
-	(*Resource)(nil),              // 7: vtt.v1.Resource
-	(*Actor)(nil),                 // 8: vtt.v1.Actor
-	(*Reference)(nil),             // 9: vtt.v1.Reference
-	(*ActorControlGranted)(nil),   // 10: vtt.v1.ActorControlGranted
-	(*ActorControlRevoked)(nil),   // 11: vtt.v1.ActorControlRevoked
-	(*TileRef)(nil),               // 12: vtt.v1.TileRef
-	(*SceneObject)(nil),           // 13: vtt.v1.SceneObject
-	(*SceneCreated)(nil),          // 14: vtt.v1.SceneCreated
-	(*TokenHidden)(nil),           // 15: vtt.v1.TokenHidden
-	(*SceneSeen)(nil),             // 16: vtt.v1.SceneSeen
-	(*DoorOpened)(nil),            // 17: vtt.v1.DoorOpened
-	(*DoorClosed)(nil),            // 18: vtt.v1.DoorClosed
-	(*ActorAdded)(nil),            // 19: vtt.v1.ActorAdded
-	(*TokenPlaced)(nil),           // 20: vtt.v1.TokenPlaced
-	(*TokenDescribed)(nil),        // 21: vtt.v1.TokenDescribed
-	(*TokenRemoved)(nil),          // 22: vtt.v1.TokenRemoved
-	(*ActorRemoved)(nil),          // 23: vtt.v1.ActorRemoved
-	(*SessionStarted)(nil),        // 24: vtt.v1.SessionStarted
-	(*SessionEnded)(nil),          // 25: vtt.v1.SessionEnded
-	(*AbilityUsed)(nil),           // 26: vtt.v1.AbilityUsed
-	(*ResourceChanged)(nil),       // 27: vtt.v1.ResourceChanged
-	(*ConditionApplied)(nil),      // 28: vtt.v1.ConditionApplied
-	(*ConditionRemoved)(nil),      // 29: vtt.v1.ConditionRemoved
-	(*NarrationAdded)(nil),        // 30: vtt.v1.NarrationAdded
-	(*WhisperAdded)(nil),          // 31: vtt.v1.WhisperAdded
-	(*ResourceAdded)(nil),         // 32: vtt.v1.ResourceAdded
-	(*ResourceRemoved)(nil),       // 33: vtt.v1.ResourceRemoved
-	(*ReferenceAdded)(nil),        // 34: vtt.v1.ReferenceAdded
-	(*ReferenceRemoved)(nil),      // 35: vtt.v1.ReferenceRemoved
-	(*ReferenceChanged)(nil),      // 36: vtt.v1.ReferenceChanged
-	(*RulesetNamed)(nil),          // 37: vtt.v1.RulesetNamed
-	(*NoteUpserted)(nil),          // 38: vtt.v1.NoteUpserted
-	(*NoteDeleted)(nil),           // 39: vtt.v1.NoteDeleted
-	(*AdventureLoaded)(nil),       // 40: vtt.v1.AdventureLoaded
-	(*Envelope)(nil),              // 41: vtt.v1.Envelope
-	nil,                           // 42: vtt.v1.Actor.AttributesEntry
-	nil,                           // 43: vtt.v1.Actor.ResourcesEntry
-	nil,                           // 44: vtt.v1.Actor.ReferencesEntry
-	nil,                           // 45: vtt.v1.SceneCreated.TilesEntry
-	nil,                           // 46: vtt.v1.SceneSeen.TilesEntry
-	(*AbilityUsed_Roll)(nil),      // 47: vtt.v1.AbilityUsed.Roll
-	(*AbilityUsed_Outcome)(nil),   // 48: vtt.v1.AbilityUsed.Outcome
-	(*structpb.Struct)(nil),       // 49: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 50: google.protobuf.Timestamp
+	(ActorKind)(0),                   // 0: vtt.v1.ActorKind
+	(NoteVisibility)(0),              // 1: vtt.v1.NoteVisibility
+	(AbilityUsed_Operand_Scope)(0),   // 2: vtt.v1.AbilityUsed.Operand.Scope
+	(AbilityUsed_Operand_Kind)(0),    // 3: vtt.v1.AbilityUsed.Operand.Kind
+	(*GridPosition)(nil),             // 4: vtt.v1.GridPosition
+	(*TokenMoved)(nil),               // 5: vtt.v1.TokenMoved
+	(*DieRoll)(nil),                  // 6: vtt.v1.DieRoll
+	(*Modifier)(nil),                 // 7: vtt.v1.Modifier
+	(*AttackRolled)(nil),             // 8: vtt.v1.AttackRolled
+	(*Resource)(nil),                 // 9: vtt.v1.Resource
+	(*Actor)(nil),                    // 10: vtt.v1.Actor
+	(*Reference)(nil),                // 11: vtt.v1.Reference
+	(*ActorControlGranted)(nil),      // 12: vtt.v1.ActorControlGranted
+	(*ActorControlRevoked)(nil),      // 13: vtt.v1.ActorControlRevoked
+	(*TileRef)(nil),                  // 14: vtt.v1.TileRef
+	(*SceneObject)(nil),              // 15: vtt.v1.SceneObject
+	(*SceneCreated)(nil),             // 16: vtt.v1.SceneCreated
+	(*TokenHidden)(nil),              // 17: vtt.v1.TokenHidden
+	(*SceneSeen)(nil),                // 18: vtt.v1.SceneSeen
+	(*DoorOpened)(nil),               // 19: vtt.v1.DoorOpened
+	(*DoorClosed)(nil),               // 20: vtt.v1.DoorClosed
+	(*ActorAdded)(nil),               // 21: vtt.v1.ActorAdded
+	(*TokenPlaced)(nil),              // 22: vtt.v1.TokenPlaced
+	(*TokenDescribed)(nil),           // 23: vtt.v1.TokenDescribed
+	(*TokenRemoved)(nil),             // 24: vtt.v1.TokenRemoved
+	(*ActorRemoved)(nil),             // 25: vtt.v1.ActorRemoved
+	(*SessionStarted)(nil),           // 26: vtt.v1.SessionStarted
+	(*SessionEnded)(nil),             // 27: vtt.v1.SessionEnded
+	(*AbilityUsed)(nil),              // 28: vtt.v1.AbilityUsed
+	(*ResourceChanged)(nil),          // 29: vtt.v1.ResourceChanged
+	(*ConditionApplied)(nil),         // 30: vtt.v1.ConditionApplied
+	(*ConditionRemoved)(nil),         // 31: vtt.v1.ConditionRemoved
+	(*NarrationAdded)(nil),           // 32: vtt.v1.NarrationAdded
+	(*WhisperAdded)(nil),             // 33: vtt.v1.WhisperAdded
+	(*ResourceAdded)(nil),            // 34: vtt.v1.ResourceAdded
+	(*ResourceRemoved)(nil),          // 35: vtt.v1.ResourceRemoved
+	(*ReferenceAdded)(nil),           // 36: vtt.v1.ReferenceAdded
+	(*ReferenceRemoved)(nil),         // 37: vtt.v1.ReferenceRemoved
+	(*ReferenceChanged)(nil),         // 38: vtt.v1.ReferenceChanged
+	(*RulesetNamed)(nil),             // 39: vtt.v1.RulesetNamed
+	(*NoteUpserted)(nil),             // 40: vtt.v1.NoteUpserted
+	(*NoteDeleted)(nil),              // 41: vtt.v1.NoteDeleted
+	(*AdventureLoaded)(nil),          // 42: vtt.v1.AdventureLoaded
+	(*Envelope)(nil),                 // 43: vtt.v1.Envelope
+	nil,                              // 44: vtt.v1.Actor.AttributesEntry
+	nil,                              // 45: vtt.v1.Actor.ResourcesEntry
+	nil,                              // 46: vtt.v1.Actor.ReferencesEntry
+	nil,                              // 47: vtt.v1.SceneCreated.TilesEntry
+	nil,                              // 48: vtt.v1.SceneSeen.TilesEntry
+	(*AbilityUsed_Operand)(nil),      // 49: vtt.v1.AbilityUsed.Operand
+	(*AbilityUsed_Roll)(nil),         // 50: vtt.v1.AbilityUsed.Roll
+	(*AbilityUsed_Outcome)(nil),      // 51: vtt.v1.AbilityUsed.Outcome
+	(*AbilityUsed_Operand_Part)(nil), // 52: vtt.v1.AbilityUsed.Operand.Part
+	(*structpb.Struct)(nil),          // 53: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),    // 54: google.protobuf.Timestamp
 }
 var file_vtt_v1_events_proto_depIdxs = []int32{
-	2,  // 0: vtt.v1.TokenMoved.from:type_name -> vtt.v1.GridPosition
-	2,  // 1: vtt.v1.TokenMoved.to:type_name -> vtt.v1.GridPosition
-	4,  // 2: vtt.v1.AttackRolled.rolls:type_name -> vtt.v1.DieRoll
-	5,  // 3: vtt.v1.AttackRolled.modifiers:type_name -> vtt.v1.Modifier
-	42, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
-	43, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
-	49, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
+	4,  // 0: vtt.v1.TokenMoved.from:type_name -> vtt.v1.GridPosition
+	4,  // 1: vtt.v1.TokenMoved.to:type_name -> vtt.v1.GridPosition
+	6,  // 2: vtt.v1.AttackRolled.rolls:type_name -> vtt.v1.DieRoll
+	7,  // 3: vtt.v1.AttackRolled.modifiers:type_name -> vtt.v1.Modifier
+	44, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
+	45, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
+	53, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
 	0,  // 7: vtt.v1.Actor.kind:type_name -> vtt.v1.ActorKind
-	44, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
+	46, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
 	0,  // 9: vtt.v1.ActorControlGranted.kind:type_name -> vtt.v1.ActorKind
-	2,  // 10: vtt.v1.SceneObject.at:type_name -> vtt.v1.GridPosition
-	45, // 11: vtt.v1.SceneCreated.tiles:type_name -> vtt.v1.SceneCreated.TilesEntry
-	13, // 12: vtt.v1.SceneCreated.objects:type_name -> vtt.v1.SceneObject
-	46, // 13: vtt.v1.SceneSeen.tiles:type_name -> vtt.v1.SceneSeen.TilesEntry
-	13, // 14: vtt.v1.SceneSeen.objects:type_name -> vtt.v1.SceneObject
-	2,  // 15: vtt.v1.DoorOpened.at:type_name -> vtt.v1.GridPosition
-	2,  // 16: vtt.v1.DoorClosed.at:type_name -> vtt.v1.GridPosition
-	8,  // 17: vtt.v1.ActorAdded.actor:type_name -> vtt.v1.Actor
-	2,  // 18: vtt.v1.TokenPlaced.position:type_name -> vtt.v1.GridPosition
-	47, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
-	48, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
-	7,  // 21: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
-	9,  // 22: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
-	1,  // 23: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
-	50, // 24: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
-	3,  // 25: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
-	6,  // 26: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
-	14, // 27: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
-	19, // 28: vtt.v1.Envelope.actor_added:type_name -> vtt.v1.ActorAdded
-	20, // 29: vtt.v1.Envelope.token_placed:type_name -> vtt.v1.TokenPlaced
-	24, // 30: vtt.v1.Envelope.session_started:type_name -> vtt.v1.SessionStarted
-	25, // 31: vtt.v1.Envelope.session_ended:type_name -> vtt.v1.SessionEnded
-	26, // 32: vtt.v1.Envelope.ability_used:type_name -> vtt.v1.AbilityUsed
-	27, // 33: vtt.v1.Envelope.resource_changed:type_name -> vtt.v1.ResourceChanged
-	28, // 34: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
-	29, // 35: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
-	30, // 36: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
-	38, // 37: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
-	39, // 38: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
-	40, // 39: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
-	10, // 40: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
-	11, // 41: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
-	17, // 42: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
-	18, // 43: vtt.v1.Envelope.door_closed:type_name -> vtt.v1.DoorClosed
-	15, // 44: vtt.v1.Envelope.token_hidden:type_name -> vtt.v1.TokenHidden
-	16, // 45: vtt.v1.Envelope.scene_seen:type_name -> vtt.v1.SceneSeen
-	22, // 46: vtt.v1.Envelope.token_removed:type_name -> vtt.v1.TokenRemoved
-	23, // 47: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
-	21, // 48: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
-	31, // 49: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
-	32, // 50: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
-	33, // 51: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
-	37, // 52: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
-	34, // 53: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
-	35, // 54: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
-	36, // 55: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
-	7,  // 56: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
-	9,  // 57: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
-	12, // 58: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
-	12, // 59: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
-	60, // [60:60] is the sub-list for method output_type
-	60, // [60:60] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	4,  // 10: vtt.v1.SceneObject.at:type_name -> vtt.v1.GridPosition
+	47, // 11: vtt.v1.SceneCreated.tiles:type_name -> vtt.v1.SceneCreated.TilesEntry
+	15, // 12: vtt.v1.SceneCreated.objects:type_name -> vtt.v1.SceneObject
+	48, // 13: vtt.v1.SceneSeen.tiles:type_name -> vtt.v1.SceneSeen.TilesEntry
+	15, // 14: vtt.v1.SceneSeen.objects:type_name -> vtt.v1.SceneObject
+	4,  // 15: vtt.v1.DoorOpened.at:type_name -> vtt.v1.GridPosition
+	4,  // 16: vtt.v1.DoorClosed.at:type_name -> vtt.v1.GridPosition
+	10, // 17: vtt.v1.ActorAdded.actor:type_name -> vtt.v1.Actor
+	4,  // 18: vtt.v1.TokenPlaced.position:type_name -> vtt.v1.GridPosition
+	50, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
+	51, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
+	50, // 21: vtt.v1.AbilityUsed.compared:type_name -> vtt.v1.AbilityUsed.Roll
+	9,  // 22: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
+	11, // 23: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
+	1,  // 24: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
+	54, // 25: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
+	5,  // 26: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
+	8,  // 27: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
+	16, // 28: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
+	21, // 29: vtt.v1.Envelope.actor_added:type_name -> vtt.v1.ActorAdded
+	22, // 30: vtt.v1.Envelope.token_placed:type_name -> vtt.v1.TokenPlaced
+	26, // 31: vtt.v1.Envelope.session_started:type_name -> vtt.v1.SessionStarted
+	27, // 32: vtt.v1.Envelope.session_ended:type_name -> vtt.v1.SessionEnded
+	28, // 33: vtt.v1.Envelope.ability_used:type_name -> vtt.v1.AbilityUsed
+	29, // 34: vtt.v1.Envelope.resource_changed:type_name -> vtt.v1.ResourceChanged
+	30, // 35: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
+	31, // 36: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
+	32, // 37: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
+	40, // 38: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
+	41, // 39: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
+	42, // 40: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
+	12, // 41: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
+	13, // 42: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
+	19, // 43: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
+	20, // 44: vtt.v1.Envelope.door_closed:type_name -> vtt.v1.DoorClosed
+	17, // 45: vtt.v1.Envelope.token_hidden:type_name -> vtt.v1.TokenHidden
+	18, // 46: vtt.v1.Envelope.scene_seen:type_name -> vtt.v1.SceneSeen
+	24, // 47: vtt.v1.Envelope.token_removed:type_name -> vtt.v1.TokenRemoved
+	25, // 48: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
+	23, // 49: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
+	33, // 50: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
+	34, // 51: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
+	35, // 52: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
+	39, // 53: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
+	36, // 54: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
+	37, // 55: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
+	38, // 56: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
+	9,  // 57: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
+	11, // 58: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
+	14, // 59: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
+	14, // 60: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
+	2,  // 61: vtt.v1.AbilityUsed.Operand.scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
+	3,  // 62: vtt.v1.AbilityUsed.Operand.kind:type_name -> vtt.v1.AbilityUsed.Operand.Kind
+	52, // 63: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
+	49, // 64: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	65, // [65:65] is the sub-list for method output_type
+	65, // [65:65] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_events_proto_init() }
@@ -4157,8 +4485,8 @@ func file_vtt_v1_events_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_events_proto_rawDesc), len(file_vtt_v1_events_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   47,
+			NumEnums:      4,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

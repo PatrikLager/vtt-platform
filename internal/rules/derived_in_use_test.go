@@ -333,33 +333,36 @@ func TestAnAbilityReadingADerivedValueCompiles(t *testing.T) {
 	}
 }
 
-func useOutcome(t *testing.T, envs []*vttv1.Envelope) (string, int32, string) {
+func useOutcome(t *testing.T, envs []*vttv1.Envelope) (string, int32, int32) {
 	t.Helper()
 	used := envs[0].GetAbilityUsed()
-	if used == nil || len(used.GetOutcomes()) != 1 {
+	if used == nil || len(used.GetOutcomes()) != 1 || len(used.GetCompared()) != 1 {
 		t.Fatalf("first event = %v, want an AbilityUsed with one outcome", envs[0])
 	}
 	o := used.GetOutcomes()[0]
-	return o.GetResult(), o.GetTotal(), used.GetOutcomeSummary()
+	return o.GetResult(), o.GetTotal(), used.GetCompared()[0].GetTotal()
 }
 
 // VTT-1184
 func TestMovingAReferenceOutOfASummedPlaceChangesTheOutcome(t *testing.T) {
 	rs := useRuleset{tango: []string{"@bravo", "sum(mike, quebec)"},
 		roll: "1d20 + @caster.alfa", vs: "@target.tango"}.load(t)
-	for place, want := range map[string][2]string{
-		"mike":  {"miss", "Golf on t1: miss (12 vs 14)"},
-		"oscar": {"hit", "Golf on t1: hit (12 vs 10)"},
+	for place, want := range map[string]struct {
+		word string
+		vs   int32
+	}{
+		"mike":  {"miss", 14},
+		"oscar": {"hit", 10},
 	} {
 		t.Run("the reference in "+place, func(t *testing.T) {
 			st := useState(
 				useActor{id: "c1", numbers: map[string]int32{"alfa": 3}, victor: -1},
 				useActor{id: "t1", numbers: map[string]int32{"bravo": 10}, victor: -1,
 					refs: map[string]string{place: "echo"}})
-			word, total, summary := useOutcome(t, mustUseGolf(t, rs, st, 9))
-			if word != want[0] || total != 12 || summary != want[1] {
-				t.Errorf("outcome = %q, %d, %q, want %q, 12, %q",
-					word, total, summary, want[0], want[1])
+			word, total, vs := useOutcome(t, mustUseGolf(t, rs, st, 9))
+			if word != want.word || total != 12 || vs != want.vs {
+				t.Errorf("outcome = %q, %d against %d, want %q, 12 against %d",
+					word, total, vs, want.word, want.vs)
 			}
 		})
 	}
@@ -374,9 +377,9 @@ func TestADerivedValueMovesWithAResourceChangedEarlierInTheUse(t *testing.T) {
 	t.Run("a roll reads it after the use's cost is spent", func(t *testing.T) {
 		rs := useRuleset{tango: []string{"#victor * 10"}, spends: "victor", cost: 2,
 			roll: "1d20 + @caster.tango", vs: "@target.tango"}.load(t)
-		word, total, summary := useOutcome(t, mustUseGolf(t, rs, st, 7))
-		if word != "miss" || total != 37 || summary != "Golf on t1: miss (37 vs 80)" {
-			t.Errorf("outcome = %q, %d, %q", word, total, summary)
+		word, total, vs := useOutcome(t, mustUseGolf(t, rs, st, 7))
+		if word != "miss" || total != 37 || vs != 80 {
+			t.Errorf("outcome = %q, %d against %d", word, total, vs)
 		}
 	})
 
@@ -435,9 +438,9 @@ func TestAMaximumIsReadInAThresholdAndATwoActorExpression(t *testing.T) {
 		st := useState(useActor{id: "c1", victor: 6, victorMax: 7},
 			useActor{id: "t1", victor: 5, victorMax: 10})
 		envs := mustUseGolf(t, rs, st, 2)
-		word, total, summary := useOutcome(t, envs)
-		if word != "miss" || total != 9 || summary != "Golf on t1: miss (9 vs 10)" {
-			t.Errorf("outcome = %q, %d, %q", word, total, summary)
+		word, total, vs := useOutcome(t, envs)
+		if word != "miss" || total != 9 || vs != 10 {
+			t.Errorf("outcome = %q, %d against %d", word, total, vs)
 		}
 		if got := useChanges(envs); len(got) != 1 ||
 			got[0] != [3]any{"t1", int32(-3), int32(2)} {
@@ -597,9 +600,9 @@ func TestAUseOfADerivedValueLeavesNoDerivedKeyOnASheet(t *testing.T) {
 			refs: map[string]string{"mike": "foxtrot"}})
 	envs := mustUseGolf(t, rs, st, 15)
 
-	word, total, summary := useOutcome(t, envs)
-	if word != "hit" || total != 25 || summary != "Golf on t1: hit (25 vs 24)" {
-		t.Fatalf("outcome = %q, %d, %q", word, total, summary)
+	word, total, vs := useOutcome(t, envs)
+	if word != "hit" || total != 25 || vs != 24 {
+		t.Fatalf("outcome = %q, %d against %d", word, total, vs)
 	}
 	if got := useHotel(envs); got != "c1 applied, t1 applied" {
 		t.Fatalf("hotel is %q, want it applied to c1 and then to t1", got)
@@ -636,9 +639,9 @@ func TestAUseReadsTheComputedValueNotASheetsOwnUnderADerivedKey(t *testing.T) {
 	st := useState(useActor{id: "c1", numbers: stray(1), victor: -1},
 		useActor{id: "t1", numbers: stray(4), victor: 9, victorMax: 9})
 	envs := mustUseGolf(t, rs, st, 2)
-	word, total, summary := useOutcome(t, envs)
-	if word != "miss" || total != 3 || summary != "Golf on t1: miss (3 vs 4)" {
-		t.Errorf("outcome = %q, %d, %q", word, total, summary)
+	word, total, vs := useOutcome(t, envs)
+	if word != "miss" || total != 3 || vs != 4 {
+		t.Errorf("outcome = %q, %d against %d", word, total, vs)
 	}
 	if got := useChanges(envs); len(got) != 1 || got[0] != [3]any{"t1", int32(-4), int32(5)} {
 		t.Errorf("changes = %v, want t1 by -4 to 5", got)

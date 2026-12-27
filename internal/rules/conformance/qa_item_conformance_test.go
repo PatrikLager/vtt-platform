@@ -147,16 +147,26 @@ func qaicGolden(name, abilityID, caster, referenceID, rolls, want string) string
 		name, abilityID, caster, qaicOscar, c.ID, ref, rolls, want)
 }
 
-func qaicEvents(caster, abilityID, expr string, total int, summary string, changes ...string) string {
+type qaicChange struct{ roll, event string }
+
+func qaicEvents(caster, abilityID, expr string, total int, summary string, vs int, changes ...qaicChange) string {
+	rolls := []string{fmt.Sprintf(`{"expression": %q, "results": [10], "total": %d}`, expr, total)}
+	var events []string
+	for _, c := range changes {
+		rolls, events = append(rolls, c.roll), append(events, c.event)
+	}
 	used := fmt.Sprintf(`{"type": "AbilityUsed", "actor_id": %q, "ability_id": %q,
-  "target_ids": ["oscar"], "rolls": [{"expression": %q, "results": [10], "total": %d}],
-  "outcome_summary": %q}`, caster, abilityID, expr, total, summary)
-	return `"want_events": [` + strings.Join(append([]string{used}, changes...), ", ") + `]`
+  "target_ids": ["oscar"], "rolls": [%s], "outcome_summary": %q,
+  "compared": [{"target_id": "oscar", "total": %d}]}`,
+		caster, abilityID, strings.Join(rolls, ", "), summary, vs)
+	return `"want_events": [` + strings.Join(append([]string{used}, events...), ", ") + `]`
 }
 
-func qaicPoolChanged(abilityID string, delta, newValue int) string {
-	return fmt.Sprintf(`{"type": "ResourceChanged", "actor_id": "oscar", "resource": "pool",
-  "delta": %d, "new_value": %d, "reason": "ability:%s:hit"}`, delta, newValue, abilityID)
+func qaicPoolChanged(abilityID, hit string, delta, newValue int) qaicChange {
+	return qaicChange{
+		roll: fmt.Sprintf(`{"expression": %q, "results": [], "total": %d}`, hit, delta),
+		event: fmt.Sprintf(`{"type": "ResourceChanged", "actor_id": "oscar", "resource": "pool",
+  "delta": %d, "new_value": %d, "reason": "ability:%s:hit"}`, delta, newValue, abilityID)}
 }
 
 var qaicPoke = qaicAbility{ID: "poke", Name: "Poke",
@@ -169,18 +179,18 @@ var qaicKick = qaicAbility{ID: "kick", Name: "Kick", Place: "kilo", Form: "yanke
 	Roll: "1d20 + @item.quebec", Vs: "@target.def", Hit: "0 - @item.romeo"}
 
 var qaicPokeGolden = qaicGolden("poke-none", "poke", qaicPapa, "", qaicOneRoll,
-	qaicEvents("papa", "poke", "1d20 + @caster.sierra", 13, "Poke on oscar: hit (13 vs 8)",
-		qaicPoolChanged("poke", 1, 11)))
+	qaicEvents("papa", "poke", "1d20 + @caster.sierra", 13, "Poke on oscar: hit, rolled 13", 8,
+		qaicPoolChanged("poke", "1", 1, 11)))
 
 var qaicJabThroughFoxtrot = qaicEvents("papa", "jab", "1d20 + @item.quebec", 19,
-	"Jab on oscar: hit (19 vs 15)", qaicPoolChanged("jab", -7, 3))
+	"Jab on oscar: hit, rolled 19", 15, qaicPoolChanged("jab", "0 - @item.romeo", -7, 3))
 
 var qaicJabThroughDelta = qaicEvents("papa", "jab", "1d20 + @item.quebec", 12,
-	"Jab on oscar: miss (12 vs 14)")
+	"Jab on oscar: miss, rolled 12", 14)
 
 var qaicKickGolden = qaicGolden("kick-charlie", "kick", qaicPapa, "ref-charlie", qaicOneRoll,
-	qaicEvents("papa", "kick", "1d20 + @item.quebec", 13, "Kick on oscar: hit (13 vs 8)",
-		qaicPoolChanged("kick", -5, 5)))
+	qaicEvents("papa", "kick", "1d20 + @item.quebec", 13, "Kick on oscar: hit, rolled 13", 8,
+		qaicPoolChanged("kick", "0 - @item.romeo", -5, 5)))
 
 // Keep delta, echo and foxtrot zulu's entries in that byte order, foxtrot
 // holding romeo through echo alone, and golf of yankee holding zeros.
@@ -270,8 +280,8 @@ var qaicDividedJab = qaicAbility{ID: "jab", Name: "Jab", Place: "mike", Form: "z
 	Roll: "1d20 + 10 / @item.quebec", Vs: "@target.def + @item.romeo", Hit: "0 - @item.romeo"}
 
 var qaicDividedJabGolden = qaicGolden("jab-alpha", "jab", qaicPapa, "ref-alpha", qaicOneRoll,
-	qaicEvents("papa", "jab", "1d20 + 10 / @item.quebec", 15, "Jab on oscar: hit (15 vs 14)",
-		qaicPoolChanged("jab", -6, 4)))
+	qaicEvents("papa", "jab", "1d20 + 10 / @item.quebec", 15, "Jab on oscar: hit, rolled 15", 14,
+		qaicPoolChanged("jab", "0 - @item.romeo", -6, 4)))
 
 // VTT-1096
 func TestQAICAnEntryOfAnotherFormIsNotResolvedThrough(t *testing.T) {
@@ -296,7 +306,8 @@ func TestQAICADieOfZeroThroughTheLastEntryFails(t *testing.T) {
 	f.jab(jab, qaicGolden("jab-alpha", "jab", qaicPapa, "ref-alpha", `[{"results": [3]}]`,
 		`"want_events": [{"type": "AbilityUsed", "actor_id": "papa", "ability_id": "jab",
   "target_ids": ["oscar"], "rolls": [{"expression": "10 + 1d(@item.romeo)",
-  "results": [3], "total": 13}], "outcome_summary": "Jab on oscar: miss (13 vs 14)"}]`))
+  "results": [3], "total": 13}], "outcome_summary": "Jab on oscar: miss, rolled 13",
+  "compared": [{"target_id": "oscar", "total": 14}]}]`))
 	f.entry("foxtrot", "zulu", "echo", map[string]int{"quebec": 9, "romeo": 0})
 	qaicFailsNaming(t, f, "jab", "foxtrot")
 }
@@ -307,7 +318,7 @@ func TestQAICAValueAnEntryHoldsThroughWhatItExtendsIsTheOneRead(t *testing.T) {
 	jab := qaicJab
 	jab.Roll = "1d20 + 10 / (@item.romeo - @item.quebec)"
 	f.jab(jab, qaicGolden("jab-alpha", "jab", qaicPapa, "ref-alpha", qaicOneRoll,
-		qaicEvents("papa", "jab", jab.Roll, 12, "Jab on oscar: miss (12 vs 14)")))
+		qaicEvents("papa", "jab", jab.Roll, 12, "Jab on oscar: miss, rolled 12", 14)))
 	f.entry("foxtrot", "zulu", "echo", map[string]int{"quebec": 7})
 	qaicFailsNaming(t, f, "jab", "foxtrot")
 }
@@ -318,8 +329,8 @@ func TestQAICABadValueInTheVsFails(t *testing.T) {
 	jab := qaicJab
 	jab.Vs = "@target.def + 10 / @item.romeo"
 	f.jab(jab, qaicGolden("jab-alpha", "jab", qaicPapa, "ref-alpha", qaicOneRoll,
-		qaicEvents("papa", "jab", jab.Roll, 12, "Jab on oscar: hit (12 vs 9)",
-			qaicPoolChanged("jab", -6, 4))))
+		qaicEvents("papa", "jab", jab.Roll, 12, "Jab on oscar: hit, rolled 12", 9,
+			qaicPoolChanged("jab", "0 - @item.romeo", -6, 4))))
 	f.entry("foxtrot", "zulu", "echo", map[string]int{"quebec": 9, "romeo": 0})
 	qaicFailsNaming(t, f, "jab", "foxtrot")
 }
@@ -343,8 +354,8 @@ func TestQAICABadValueOnTheBranchEveryRollTakesFails(t *testing.T) {
 	jab := qaicSureJab
 	jab.Hit = "0 - 10 / @item.romeo"
 	f.jab(jab, qaicGolden("jab-alpha", "jab", qaicPapa, "ref-alpha", qaicOneRoll,
-		qaicEvents("papa", "jab", "1d20", 10, "Jab on oscar: hit (10 vs 0)",
-			qaicPoolChanged("jab", -1, 9))))
+		qaicEvents("papa", "jab", "1d20", 10, "Jab on oscar: hit, rolled 10", 0,
+			qaicPoolChanged("jab", "0 - 10 / @item.romeo", -1, 9))))
 	f.entry("foxtrot", "zulu", "echo", map[string]int{"quebec": 9, "romeo": 0})
 	qaicFailsNaming(t, f, "jab", "foxtrot")
 }
@@ -355,8 +366,8 @@ func TestQAICABadValueOnABranchNoRollTakesFails(t *testing.T) {
 	jab := qaicSureJab
 	jab.Hit, jab.Miss = "1", "0 - 10 / @item.romeo"
 	f.jab(jab, qaicGolden("jab-alpha", "jab", qaicPapa, "ref-alpha", qaicOneRoll,
-		qaicEvents("papa", "jab", "1d20", 10, "Jab on oscar: hit (10 vs 0)",
-			qaicPoolChanged("jab", 1, 11))))
+		qaicEvents("papa", "jab", "1d20", 10, "Jab on oscar: hit, rolled 10", 0,
+			qaicPoolChanged("jab", "1", 1, 11))))
 	f.entry("foxtrot", "zulu", "echo", map[string]int{"quebec": 9, "romeo": 0})
 	qaicFailsNaming(t, f, "jab", "foxtrot")
 }
@@ -368,7 +379,7 @@ func TestQAICASecondItemAbilityIsResolvedThroughEachEntry(t *testing.T) {
 		Roll: "1d20 + 10 / (9 - @item.quebec)", Vs: "@target.def"})
 	f["goldens/lunge.json"] = qaicGolden("lunge-alpha", "lunge", qaicPapa, "ref-alpha",
 		qaicOneRoll, qaicEvents("papa", "lunge", "1d20 + 10 / (9 - @item.quebec)", 11,
-			"Lunge on oscar: hit (11 vs 8)"))
+			"Lunge on oscar: hit, rolled 11", 8))
 	qaicFailsNaming(t, f, "lunge", "foxtrot")
 }
 
@@ -385,7 +396,7 @@ func TestQAICAnItemInAPlaceNotTheFirstHoldingItsFormFailsNamingTheEntry(t *testi
 	kick := qaicKick
 	kick.Vs = "@target.def + 10 / @item.romeo"
 	f.kick(kick, qaicGolden("kick-xray", "kick", qaicPapa, "ref-xray", qaicOneRoll,
-		qaicEvents("papa", "kick", "1d20 + @item.quebec", 10, "Kick on oscar: miss (10 vs 13)")))
+		qaicEvents("papa", "kick", "1d20 + @item.quebec", 10, "Kick on oscar: miss, rolled 10", 13)))
 	f.entry("golf", "yankee", "", map[string]int{"quebec": 0, "romeo": 2})
 	f.entry("india", "yankee", "", map[string]int{"quebec": 3, "romeo": 0})
 	qaicFailsNaming(t, f, "kick", "india")
@@ -400,7 +411,7 @@ func TestQAICAnItemAbilityWhoseReachIsItsItemsConforms(t *testing.T) {
 	f.ability(qaicVault)
 	f["goldens/vault.json"] = qaicGolden("vault-alpha", "vault", qaicPapa, "ref-alpha",
 		qaicOneRoll, qaicEvents("papa", "vault", "1d20 + @item.quebec", 12,
-			"Vault on oscar: hit (12 vs 8)"))
+			"Vault on oscar: hit, rolled 12", 8))
 	qaicConforms(t, f)
 }
 
@@ -413,7 +424,7 @@ func (f qaicFiles) casterReader(id, key string) {
 	roll := "1d20 + @caster." + key
 	f.ability(qaicAbility{ID: id, Name: qaicTitle(id), Roll: roll, Vs: "@target.def"})
 	f["goldens/"+id+".json"] = qaicGolden(id+"-quinn", id, qaicQuinn, "", qaicOneRoll,
-		qaicEvents("quinn", id, roll, 14, qaicTitle(id)+" on oscar: hit (14 vs 8)"))
+		qaicEvents("quinn", id, roll, 14, qaicTitle(id)+" on oscar: hit, rolled 14", 8))
 }
 
 // VTT-1066
@@ -438,8 +449,8 @@ func TestQAICAnItemAbilityReadingAFormKeyFromItsCasterFails(t *testing.T) {
 	jab := qaicJab
 	jab.Roll = "1d20 + @caster.quebec + @item.quebec"
 	f.jab(jab, qaicGolden("jab-quinn", "jab", qaicQuinn, "ref-alpha", qaicOneRoll,
-		qaicEvents("quinn", "jab", jab.Roll, 16, "Jab on oscar: hit (16 vs 14)",
-			qaicPoolChanged("jab", -6, 4))))
+		qaicEvents("quinn", "jab", jab.Roll, 16, "Jab on oscar: hit, rolled 16", 14,
+			qaicPoolChanged("jab", "0 - @item.romeo", -6, 4))))
 	qaicFailsNaming(t, f, "jab")
 }
 
@@ -468,7 +479,7 @@ func TestQAICAGoldenWithAStatedReferenceResolvesThroughIt(t *testing.T) {
 	qaicConforms(t, f)
 	f["goldens/kick.json"] = qaicGolden("kick-charlie", "kick", qaicPapa, "ref-xray",
 		qaicOneRoll, qaicEvents("papa", "kick", "1d20 + @item.quebec", 13,
-			"Kick on oscar: hit (13 vs 8)", qaicPoolChanged("kick", -5, 5)))
+			"Kick on oscar: hit, rolled 13", 8, qaicPoolChanged("kick", "0 - @item.romeo", -5, 5)))
 	if err := conformance.Run(qaicDir(t, f)); err == nil {
 		t.Fatal("Run = nil, want the golden through ref-xray to fail on india's outcome")
 	}
@@ -483,7 +494,7 @@ func TestQAICAGoldensReferenceReachesTheUseOfAnAbilityWithNoItem(t *testing.T) {
 	f = qaicBase()
 	f["goldens/poke.json"] = qaicGolden("poke-alpha", "poke", qaicPapa, "ref-alpha",
 		qaicOneRoll, qaicEvents("papa", "poke", "1d20 + @caster.sierra", 13,
-			"Poke on oscar: hit (13 vs 8)", qaicPoolChanged("poke", 1, 11)))
+			"Poke on oscar: hit, rolled 13", 8, qaicPoolChanged("poke", "1", 1, 11)))
 	if err := conformance.Run(qaicDir(t, f)); err == nil {
 		t.Fatal("Run = nil, want a use of poke through ref-alpha refused")
 	}

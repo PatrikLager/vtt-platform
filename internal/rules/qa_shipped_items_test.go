@@ -362,7 +362,11 @@ func qasiSameBatch(a, b []*vttv1.Envelope) bool {
 		return false
 	}
 	for i := range a {
-		if !proto.Equal(a[i], b[i]) {
+		x, y := proto.Clone(a[i]).(*vttv1.Envelope), proto.Clone(b[i]).(*vttv1.Envelope)
+		if u := x.GetAbilityUsed(); u != nil {
+			u.ReferenceId = y.GetAbilityUsed().GetReferenceId()
+		}
+		if !proto.Equal(x, y) {
 			return false
 		}
 	}

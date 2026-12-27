@@ -29,7 +29,8 @@
         { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [3], "total": 7 },
         { "expression": "0 - half(((@item.damage_dice)d(@item.damage_die) + @caster.dex))", "results": [6], "total": -4 }
       ],
-      "outcome_summary": "Hunter's Flurry on goblin-cutter: hit (17 vs 15); Hunter's Flurry on goblin-archer: miss (7 vs 14)"
+      "outcome_summary": "Hunter's Flurry on goblin-cutter: hit, rolled 17; Hunter's Flurry on goblin-archer: miss, rolled 7",
+      "compared": [{ "target_id": "goblin-cutter", "total": 15 }, { "target_id": "goblin-archer", "total": 14 }]
     },
     { "type": "ResourceChanged", "actor_id": "fighter", "resource": "flurry_uses", "delta": -1, "new_value": 0, "reason": "ability:hunters-flurry:usage" },
     { "type": "ResourceChanged", "actor_id": "goblin-cutter", "resource": "hp", "delta": -7, "new_value": 1, "reason": "ability:hunters-flurry:hit" },

@@ -179,7 +179,8 @@ lines on 2026-09-01 when its scene declared its terrain, and 279 to 304 on
 `material` its tile name carries. Compare a fresh capture
 against the committed file, which is what the drift gate does; do not compare
 either against a number written here. The drift gate masks dice-decided fields — `results`,
-`total`, `outcomeSummary`, `delta`, `newValue`, `outcome` — on BOTH sides of
+`total`, `outcomeSummary`, `delta`, `newValue`, `outcome`, and the `value` of
+each of a use's `operands` and of its parts — on BOTH sides of
 its comparison, so everything else is still checked: event order, sequences,
 which events are emitted, and every non-dice field. The committed streams keep
 their REAL dice, because the fold gate needs them to reproduce the
