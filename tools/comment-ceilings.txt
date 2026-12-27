@@ -4,14 +4,14 @@
 # `python3 tools/check-comments.py --write-ledger`, never by hand and
 # never raised. SPEC-010.
 
-client/src/app.ts  35.5
+client/src/app.ts  35.2
 client/src/auth.ts  44.5
 client/src/commands.ts  32.4
 client/src/fold.ts  25.4
 client/src/join.ts  36.5
 client/src/main.ts  83.4
 client/src/metadata.ts  38.7
-client/src/player.ts  19.9
+client/src/player.ts  19.1
 client/src/session.ts  29.1
 client/src/state.ts  59.5
 client/src/view/art-assets.ts  68.9
@@ -23,11 +23,11 @@ client/src/view/feed.ts  14.2
 client/src/view/focus.ts  19.1
 client/src/view/grid.ts  26.7
 client/src/view/join.ts  29.9
-client/src/view/naming.ts  7.2
+client/src/view/naming.ts  7.1
 client/src/view/pack-assets.ts  62.7
-client/src/view/player.ts  9.6
+client/src/view/player.ts  9.4
 client/src/view/scene-plan.ts  52.9
-client/src/view/spectator.ts  37.2
+client/src/view/spectator.ts  37.0
 client/src/view/terrain.ts  23.1
 client/src/wire.ts  29.6
 cmd/vtt/adventures.go  57.9
@@ -384,10 +384,12 @@ internal/harness/states_equal_conditions_internal_test.go  17.3
 internal/harness/states_equal_notes_internal_test.go  12.5
 internal/harness/states_equal_ruleset_internal_test.go  0.0
 internal/harness/switch_quiet_internal_test.go  0.0
+internal/identity/close_internal_test.go  4.9
 internal/identity/fault_internal_test.go  5.7
-internal/identity/identity.go  19.6
+internal/identity/identity.go  19.2
 internal/identity/identity_failure_test.go  6.9
 internal/identity/identity_test.go  2.3
+internal/identity/qa_close_test.go  1.3
 internal/identity/qa_joining_internal_test.go  10.6
 internal/identity/qa_mint_test.go  0.0
 internal/identity/qa_names_test.go  0.0

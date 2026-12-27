@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	_ "modernc.org/sqlite"
 )
@@ -221,6 +222,10 @@ var ErrNameTaken = errors.New("identity: that name is already taken at this tabl
 // DB is a handle on a campaign's identity tables.
 type DB struct {
 	db *sql.DB
+	// Hold it shared for the whole of every exported operation, and never from
+	// a helper or from one exported method inside another: a Close waiting on
+	// it parks the second hold forever (VTT-1235).
+	underWay sync.RWMutex
 }
 
 // Set driverName only from this package's internal tests, and restore it: it
@@ -251,6 +256,8 @@ func Open(path string) (*DB, error) {
 // Answer false on any error: this gates an unauthenticated, row-minting
 // endpoint (VTT-048).
 func (d *DB) JoinOpen() bool {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	var open int
 	err := d.db.QueryRow(`SELECT open FROM join_access WHERE id = 1`).Scan(&open)
 	if err != nil {
@@ -264,6 +271,8 @@ func (d *DB) JoinOpen() bool {
 // spent; write the limit on every call too, JoinBudget reports it. Coerce a
 // non-positive limit to DefaultAdmitLimit: protojson omits zero values (SPEC-009).
 func (d *DB) SetJoinOpen(open bool, admitLimit int) error {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	v := 0
 	if open {
 		v = 1
@@ -290,6 +299,8 @@ func (d *DB) SetJoinOpen(open bool, admitLimit int) error {
 // Keep it read-only: the DM console polls it, and a poll must not take the
 // write lock on the file internal/store appends to.
 func (d *DB) JoinBudget() (admitted, limit int, err error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	err = d.db.QueryRow(
 		`SELECT admitted, admit_limit FROM join_access WHERE id = 1`).Scan(&admitted, &limit)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -304,6 +315,8 @@ func (d *DB) JoinBudget() (admitted, limit int, err error) {
 // JoinSecret returns the current join secret, minting one on first use.
 // Keep it stable between rotations: the DM shares it (VTT-040).
 func (d *DB) JoinSecret() (string, error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	return d.ensureJoinRow()
 }
 
@@ -319,6 +332,8 @@ const DefaultAdmitLimit = 8
 // be checked, and an empty stored secret must refuse ("" matches ""). Keep every
 // refusal before the UPDATE: one matching no rows still takes the write lock.
 func (d *DB) JoinAdmits(candidate, name string) (bool, error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	var (
 		secret                 string
 		open, admitted, budget int
@@ -384,6 +399,8 @@ func (d *DB) nameHeld(name string) error {
 // RotateJoinSecret replaces the secret and returns the new one; participants
 // already through keep their tokens (VTT-020).
 func (d *DB) RotateJoinSecret() (string, error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	secret := newSecret()
 	// Keep the DO UPDATE off `open` and `admit_limit`: rotating says nothing about
 	// the door (VTT-043) or the budget. Reset admitted: a new secret is a new
@@ -432,8 +449,11 @@ func newSecret() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// Close releases the underlying SQLite handle.
+// Close releases the underlying SQLite handle, once every operation under way
+// has returned (VTT-1235).
 func (d *DB) Close() error {
+	d.underWay.Lock()
+	defer d.underWay.Unlock()
 	return d.db.Close()
 }
 
@@ -443,6 +463,8 @@ func (d *DB) Close() error {
 // control is an ActorControlGranted in the log (SPEC-009). Refuse player: a
 // grant makes one (VTT-911).
 func (d *DB) CreateInvite(name string, role Role) (token string, id string, err error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	if _, err := ParseRole(string(role)); err != nil {
 		return "", "", err
 	}
@@ -480,6 +502,8 @@ func (d *DB) CreateInvite(name string, role Role) (token string, id string, err 
 // without the token) and the confirmation subtle.ConstantTimeCompare
 // (TestVerifyUsesConstantTimeCompare).
 func (d *DB) Verify(token string) (*Participant, error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	sum := sha256.Sum256([]byte(token))
 
 	row := d.db.QueryRow(
@@ -517,6 +541,8 @@ func (d *DB) Verify(token string) (*Participant, error) {
 // Keep revoked and unknown one error, as Verify does; the gateway re-resolves
 // through here on every command and delivery (SPEC-009).
 func (d *DB) Lookup(id string) (*Participant, error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	var (
 		name, roleStr string
 		revoked       int
@@ -545,6 +571,8 @@ func (d *DB) Lookup(id string) (*Participant, error) {
 // Keep revoked participants out (VTT-034). Order in SQL by display_name then
 // id, a total order, so two consumers agree.
 func (d *DB) List() ([]*Participant, error) {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	rows, err := d.db.Query(
 		`SELECT id, display_name, role FROM participants
 		 WHERE revoked = 0 ORDER BY display_name, id`)
@@ -576,6 +604,8 @@ func (d *DB) List() ([]*Participant, error) {
 // Revoke permanently flips the revoked flag for participant id; a table
 // mutation the log cannot undo (SPEC-009).
 func (d *DB) Revoke(id string) error {
+	d.underWay.RLock()
+	defer d.underWay.RUnlock()
 	res, err := d.db.Exec(`UPDATE participants SET revoked = 1 WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("identity: revoke %s: %w", id, err)
