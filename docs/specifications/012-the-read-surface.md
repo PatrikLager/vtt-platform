@@ -156,7 +156,10 @@ field, VTT-852; an ability whose targeting `range` is its item's answers
 any other answers its `range`, 0 included, and no `rangeFrom`, VTT-1100; an
 ability that names an item answers `item`, its `place` and its `form`, and
 one that names none answers no `item`, VTT-1098; what an item is, and where
-a reach taken from it is read, is SPEC-028's), `conditions`
+a reach taken from it is read, is SPEC-028's; under a ruleset that sorts
+aim by team an ability answers `aimAt`, the relations it may be aimed at,
+and otherwise none, VTT-1308, SPEC-031), `aimByTeam`, true or false,
+`conditions`
 as `conditionJSON` (`id`, `name`, `description`), `resources` as the keys of
 the ruleset's resource properties (VTT-631), and `properties` as
 `propertyJSON`, each property's `key`, `type`, `name` and `description`
@@ -275,6 +278,8 @@ draws none, and that a use of it names, as `use_ability`'s `referenceId`,
 the reference it goes through, whose entry is the item; that an ability
 whose targeting range is its item's answers `rangeFrom` in place of
 `range`, and any other its `range` and no `rangeFrom` (VTT-1101); that it
+answers, as `aimByTeam`, whether the ruleset sorts aim by team, and then
+each ability's `aimAt` (SPEC-031); that it
 answers, as `sheet`, the ruleset's pages of named sections, what
 each shows by its `kind`, and `[]` when it declares none (VTT-833); that
 each ability carries `description`, the ruleset's own words for what it
@@ -421,7 +426,8 @@ files, `os.` is called only in `handleArtFile`, and of its calls into
 **The two commands that spend it.** `handleCommand` runs `authorize`, which
 takes `st := s.campaign.State()`, and passes that snapshot to
 `handleUseAbility` (`rules.Resolve(s.ruleset, st, cmd, s.roller)`, once the
-sheet's refusal below has passed) or `handleLoadAdventure`
+sheet's refusal and the aim check (SPEC-013, SPEC-031) have passed) or
+`handleLoadAdventure`
 (`adventure.Compile(adv, st)`). `handleUseAbility` then puts first in the
 batch `Resolve` returns the `RulesetNamed` that `rulesetNamed` gives for
 that snapshot, when SPEC-026 says one opens a use's batch (VTT-975). Each
@@ -437,7 +443,8 @@ use's batch, and `handleLoadAdventure`'s carries the
 compile's `Warnings` for the issuer; nothing broadcasts a warning. Every
 failure is an ok=false `CommandResult` on a connection that stays open: no
 ruleset (`gateway: no ruleset loaded`), the sheet's refusal of a use
-(SPEC-013), no adventures (`gateway: no adventures available`), an unknown
+(SPEC-013), a use aimed at a target its ability may not be aimed at
+(SPEC-031), no adventures (`gateway: no adventures available`), an unknown
 adventure id, a command `rules.Resolve` refuses, a compile collision, an
 `AppendBatch` refusal. That the sheet's refusal leaves the connection
 usable is held by

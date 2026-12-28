@@ -114,8 +114,9 @@ version the log last names, its name or its abilities changed, gains no
 entry (VTT-978). `handleUseAbility` and `removalBatch` call it, and `git
 grep -n -E '\.rulesetNamed\(' -- '*.go' ':!*_test.go'` finds no other
 caller:
-- `handleUseAbility`, once the sheet's refusal (SPEC-013) and
-  `rules.Resolve` have passed, puts the entry first in the batch `Resolve`
+- `handleUseAbility`, once the sheet's refusal (SPEC-013), the aim
+  check (SPEC-031) and `rules.Resolve` have passed, puts the entry first in the
+  batch `Resolve`
   returns, so the use appends in one batch the entry and then the outcome
   (VTT-975). With no ruleset served the use is refused before anything is
   resolved or written (VTT-132), and a use refused anywhere appends neither.

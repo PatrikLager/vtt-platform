@@ -32,7 +32,8 @@ with `perceive.SeesActor` and `rules.UnknownTarget` for the sight gate,
 `rules.Ruleset.AbilitiesOf` and `rules.Ruleset.Spends` for an addition, a
 change and a removal of a reference,
 `rules.Ruleset.UseFault` and `rules.Ruleset.ItemFault` for the sheet's
-refusal of a use and
+refusal of a use, `rules.Ruleset.AimFault` for a use's targets by team
+(SPEC-031) and
 `engine.State.IsDoor` for the door gate, against `internal/engine`'s
 `State`; pinned by `internal/gateway/authz_test.go`,
 `grant_validate_test.go`, `add_actor_validate_test.go`,
@@ -384,7 +385,11 @@ that character's sight cannot be aimed at, not even by itself as caster.
 with no ruleset served (SPEC-012). Then, when the snapshot `authorize` took
 holds the command's actor, it asks `Ruleset.UseFault` of the actor and the
 command, and refuses with its error and appends nothing, for the DM, the
-agent and a player alike; only then does it call `rules.Resolve`.
+agent and a player alike. Next it asks `Ruleset.AimFault`, which under a
+ruleset that sorts aim by team judges each target by how it stands to the
+acting actor, a player's use by the own team alone (SPEC-031), and refuses
+likewise; only then does
+it call `rules.Resolve`.
 `UseFault` answers, first, a use of an ability the actor's sheet holds by
 no reference in a place that holds abilities (`AbilitiesOf` of its
 references), as `gateway: use_ability: actor "<id>" does not name ability

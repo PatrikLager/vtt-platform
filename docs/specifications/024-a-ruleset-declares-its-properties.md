@@ -98,9 +98,11 @@ Principles 13, 23, 24, 25, 27, 28 and 35 of `docs/blueprint.md`:
 
 **The manifest.** A ruleset's `ruleset.json` holds `id`, `name`,
 `format_version`, `version`, `properties` and, optionally, `sheet`,
-`free_usage_name`, `forms` and `places`; the forms, and the entries
-`rules.Load` reads from the ruleset's `catalogue/`, are SPEC-027's, and the
-places SPEC-028's. `loadManifest` decodes it with `decodeStrict`, which
+`free_usage_name`, `forms`, `places` and `aim_by_team`; the forms, and the
+entries `rules.Load` reads from the ruleset's `catalogue/`, are SPEC-027's,
+the places SPEC-028's, and `aim_by_team`, with the `aim_at` it makes every
+ability file state, SPEC-031's. `loadManifest` decodes it with `decodeStrict`,
+which
 refuses a field the format does not know, in the manifest, in a property,
 in the sheet, in a form or in a place, as
 `rules: <path>: json: unknown field "<field>"`, in a usage after `invalid
@@ -139,8 +141,7 @@ ones the log's entry naming the ruleset has (SPEC-018, SPEC-026).
 `ruleset.schema.json` lists `version` as required, a string of at least one
 character whose description states its bound (VTT-986), and the
 descriptions of `id` and `name` state theirs (VTT-1022 for the id).
-`rulesets/dnd45e-minimal` declares `"version": "3"` and
-`rulesets/tavern-brawl` `"version": "1"`. What the log makes of the version
+Both shipped rulesets declare one. What the log makes of the version
 is SPEC-026's.
 
 **A property.** Each entry of `properties` holds `key`, `type`, `name` and

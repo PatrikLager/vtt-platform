@@ -23,9 +23,13 @@ SPEC-018's; the windows are SPEC-022's. Pinned by
 `internal/harness/corpus_actor_team_test.go` and
 `client/test/fold-teams.test.ts`.
 
-No rule of play reads a stance or a team. The projection reads an actor's
-team to decide what a log is sent (SPEC-016), and the commands, a load and
-the console read teams and stances to refuse, add and show them.
+One rule of play reads a team and a stance: under a ruleset that sorts aim
+by team, a use of an ability is judged by how its target stands to the
+acting actor (SPEC-031). The projection reads an actor's
+team to decide what a log is sent (SPEC-016), the commands, a load and
+the console read teams and stances to refuse, add and show them, and a
+player's window reads an actor's team to offer targets and ask before a use
+(SPEC-022).
 
 ## Principles served
 
@@ -103,7 +107,9 @@ team, by its id and name, before the load is the remedy.
 - Whatever adds an actor through `add_actor` adds a team first, unless the
   campaign holds one.
 - Code that needs to know how two actors stand reads `State.Stance` of their
-  teams from the world's fold. A character log's fold cannot answer it, and a
+  teams from the world's fold, or `rules.RelationOf`, which also answers for
+  one actor, one team and no team (SPEC-031). A character log's fold cannot
+  answer it, and a
   client other than the DM's and the agent's cannot either.
 - A new stance is a contract change and a new value in `IsStance`,
   `stanceWords`, `setStanceFault`'s words, and the client's `isStance` in

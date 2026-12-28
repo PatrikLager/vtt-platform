@@ -180,12 +180,17 @@ disarms, and that the targets reach as far as the ability's range or the
 armed reference's entry's value, by `client/test/panel-item-offers.test.ts`,
 `client/test/qa-ability-target.test.ts`,
 `client/test/qa-panel-by-reference.test.ts` and
-`client/test/commands.test.ts` (VTT-1233, VTT-1125); that a board click
+`client/test/commands.test.ts` (VTT-1312, VTT-1313); that a board click
 with an offered pair armed and the door tool not armed aims it at the one
 reachable token of a seen square and else sends nothing, and that a player is asked before a use at
-another party member, by `client/test/aim-by-click.test.ts`,
-`client/test/qa-aim-by-click.test.ts`, `client/test/app.test.ts` and
-`client/test/qa-switch.test.ts` (VTT-1221, VTT-1222, VTT-1224, VTT-1225);
+another actor of the acting actor's team with an ability that may be aimed
+at an enemy, by `client/test/aim-by-click.test.ts`,
+`client/test/qa-aim-by-click.test.ts`, `client/test/app.test.ts`,
+`client/test/qa-switch.test.ts` and `client/test/aim-by-team.test.ts`
+(VTT-1221, VTT-1222, VTT-1310, VTT-1311); that a player's panel, reach
+marks and click leave out the tokens the check of a player's use would
+refuse, by `client/test/aim-by-team.test.ts` and
+`client/test/qa-aim-by-team.test.ts` (VTT-1309);
 that the board marks the tokens an armed pair reaches, and that a target
 button and its token mark each other under the pointer, by
 `client/test/app.test.ts` and `client/test/qa-aim-marks.test.ts` (VTT-1226,
@@ -393,8 +398,9 @@ Principles 7, 11, 12, 13, 14, 20, 22, 23, 27 and 35 of `docs/blueprint.md`:
   one's token and no other listed member's sends nothing. The reach mark
   and the aim mark are classes on one window's own elements, and the
   pointer that sets the aim mark sends nothing (VTT-1226, VTT-1227). A
-  player's use aimed at another party member is sent only once the player
-  has answered a question yes (VTT-1224).
+  player's use aimed at another actor of the acting actor's team, with an
+  ability that may be aimed at an enemy, is sent only once the player has
+  answered a question yes (VTT-1310).
 - **20.** A player's board click on a square the `Visible` their window
   holds for the scene does not name sends nothing, whatever stands on it.
 - **22.** A reload keeps the viewpoint.
@@ -738,32 +744,53 @@ board's reach marks and an armed board click all read it. While it answers
 an offer and the
 acting actor has a token, the panel draws "Targets (range <reach>)" and one
 target button per token on the acting token's scene at a Chebyshev distance
-of at most the reach, the acting token included, by token id
+of at most the reach, the acting token included, in a player's window less
+those left out below, by token id
 (`targetableTokens`), each named as the panel's namer names a token. The
 reach is `reachOf`'s: the ability's `range`, or, for an ability whose
 `rangeFrom` names a key of its item, the value the armed reference's entry
 holds under that key in the window's catalogue, when that value is a number
-(VTT-1125, SPEC-012). With no reach it draws neither the heading nor a target
-button, and the button stays armed. A press of a target button, once any
-question below is answered yes, sends one
-`use_ability` as the acting actor, the selected one, else the first the chips
+(VTT-1313, SPEC-012). With no reach it draws neither the heading nor a target
+button, and the button stays armed.
+
+In a window whose role the page last read is `player`, `armedAim` in
+`client/src/player.ts` leaves out of those tokens each one the server's
+check of a player's use would refuse (SPEC-031). `onOwnTeam` holds as of
+the own team the acting actor itself, and an actor whose team the window
+holds and holds as the acting actor's; a player's log carries an actor's
+team only when it is the log's own (SPEC-016). `mayAim` passes a token of
+the own team when the armed ability's `aimAt` holds `own_team`, and any
+other token when it holds a word besides `own_team`. An ability with no
+`aimAt`, which is every ability of a ruleset that does not sort aim by
+team, passes every token, and a DM's and an agent's window leaves none out
+(VTT-1309). The reach marks and the board click read the same `armedAim`,
+so all three leave out the same tokens. When the filter leaves none, the
+panel draws the heading, and the hint when the door tool is not armed, and
+no target button.
+
+A press of a target button, once any question below is answered yes, sends
+one `use_ability` as the acting actor, the selected one, else the first the
+chips
 list, naming the armed ability, the target's actor and the armed reference,
-and disarms (VTT-1233); `useAbility` in `client/src/commands.ts` takes the
+and disarms (VTT-1312); `useAbility` in `client/src/commands.ts` takes the
 reference id, and an ability that names no item is sent the empty one, which
 the wire carries as no `reference_id` (SPEC-007).
 
 Every aimed use, a button's and a board click's, goes through `sendAimed`
 in `client/src/view/player.ts`. In a window whose role the page last read
-is `player`, a use aimed at a party member's actor other than the acting
-actor first asks "Use <ability> on <name>?" through the browser's own
+is `player`, a use aimed at an actor other than the acting one that
+`onOwnTeam` holds as of the acting actor's team, with an ability whose
+`aimAt` holds `enemy`, first asks "Use <ability> on <name>?" through the
+browser's own
 confirm: the ability by its display name, else its id, without its item,
 and the target as a player's window names that token. Answered yes, the
 use is sent and the pair disarms; answered no, nothing is sent and the pair
-stays armed (VTT-1224). A use aimed at the acting actor or at an actor that
-is no party member, and every use in a DM's or an agent's window, asks
-nothing (VTT-1225). The question is asked of every ability, since the
-ruleset's `Targeting` does not say whom an ability is for (the owner's
-ruling of 2026-12-26).
+stays armed (VTT-1310). A use aimed at the acting actor, or at an actor the
+window does not hold on the acting actor's team, or with an ability whose
+`aimAt` lacks `enemy` or that has none, and every use in a DM's or an
+agent's window, asks nothing (VTT-1311). Being a party member decides
+nothing here: a party member on another team is asked nothing about, and a
+creature on the acting actor's team is asked about.
 
 While a pair is armed and the door tool is not, the board's element for
 each token `armedAim` reaches carries the reach mark, the class `aimable`,
@@ -1569,10 +1596,14 @@ followed by its name and "added"; a `stanceChanged` as the two teams' names,
 "allied"; and an `actorTeamChanged` as the actor's naming followed by "is
 now on" and the team's name, or by "left the team" when it names none, a
 team the window does not hold being "a team". The Story holds none of the
-three (`feed.ts`). A player's and a spectator's window, whose log holds no
-team and no stance (SPEC-016), draws a log that carries teams as it draws
-the same log with every team removed: the Story, the board and the panel
-(VTT-1294, `client/test/player-teams.test.ts`). The Events panel is drawn
+three (`feed.ts`). A player's and a spectator's log holds no team and no
+stance, and names an
+actor's team only when it is the log's own (SPEC-016). A spectator's window
+draws a log that carries teams as it draws
+the same log with every team removed: the Story, the board and the panel.
+So does a player's, apart from the target buttons, the reach marks and the
+question of an armed ability that holds an `aimAt`
+(VTT-1314, `client/test/player-teams.test.ts`). The Events panel is drawn
 for a DM and an agent alone.
 
 **The console's roster.** `renderDMConsole` draws "Who may do what" whenever
@@ -1864,9 +1895,10 @@ VTT-955, VTT-956, VTT-957, VTT-958, VTT-959, VTT-960, VTT-961, VTT-962,
 VTT-963, VTT-964, VTT-965, VTT-966, VTT-967, VTT-968, VTT-969, VTT-974,
 VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
 VTT-1026, VTT-1028, VTT-1030, VTT-1055, VTT-1057, VTT-1058, VTT-1074,
-VTT-1075, VTT-1120, VTT-1121, VTT-1122, VTT-1125,
+VTT-1075, VTT-1120, VTT-1121, VTT-1122,
 VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
 VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
-VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223, VTT-1224,
-VTT-1225, VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
-VTT-1233, VTT-1234, VTT-1249, VTT-1294, VTT-1295, VTT-1296.
+VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223,
+VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
+VTT-1234, VTT-1249, VTT-1295, VTT-1296, VTT-1309, VTT-1310, VTT-1311,
+VTT-1312, VTT-1313, VTT-1314.

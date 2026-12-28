@@ -539,7 +539,9 @@ resource, so an ability whose cost, `resource` binding or
 **Where a use is refused before it resolves.** With a ruleset served,
 `handleUseAbility` asks `Ruleset.UseFault` of the acting actor, when the
 campaign holds it, for every role and after authorization and a player's
-sight gate (SPEC-013), and then `Resolve`. `UseFault` refuses an ability
+sight gate (SPEC-013), then `Ruleset.AimFault`, which under a ruleset that
+sorts aim by team judges the targets (SPEC-031), and then `Resolve`.
+`UseFault` refuses an ability
 the actor's sheet holds by no reference in a place that holds abilities,
 `AbilitiesOf` its references not holding it, as `gateway: use_ability:
 actor "<actor>" does not name ability "<ability>"`, before any refusal of
