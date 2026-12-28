@@ -708,7 +708,8 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
     }
   });
   // VTT-1296
-  for (const a of Object.values(d.st.Actors).sort((x, y) => (x.actorId < y.actorId ? -1 : 1))) {
+  for (const id of Object.keys(d.st.Actors).sort()) {
+    const a = d.st.Actors[id]!;
     const row = el("span", "actor-team-row");
     row.dataset["actor"] = a.actorId;
     const on = a.teamId === "" ? "no team" : names.team(a.teamId);
