@@ -176,6 +176,7 @@ func qadr8Serve(t *testing.T, rs *rules.Ruleset) *qadr8Table {
 	if err != nil {
 		t.Fatal(err)
 	}
+	holdSeedTeam(t, camp)
 	ids, err := identity.Open(filepath.Join(dir, "ids.db"))
 	if err != nil {
 		_ = camp.Close()
@@ -270,7 +271,7 @@ func (tb *qadr8Table) add(t *testing.T, s qadr8Sheet) {
 	}
 	tb.dm.must(&vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{
 		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{
-			ActorId: s.id, Name: "QA " + s.id, Kind: kind,
+			ActorId: s.id, Name: "QA " + s.id, Kind: kind, TeamId: seedTeam,
 			Attributes: s.attrs, Resources: s.pools, References: refs,
 		}},
 	}})
@@ -969,6 +970,7 @@ func TestQADR8AnActorHoldingADerivedKeyIsRefused(t *testing.T) {
 	add := func(id string, attrs map[string]int32) *vttv1.CommandResult {
 		actor := &vttv1.Actor{
 			ActorId: id, Name: "QA", Kind: qadr8NP, Attributes: attrs,
+			TeamId: seedTeam,
 		}
 		return tb.dm.send(&vttv1.ClientCommand{
 			Command: &vttv1.ClientCommand_AddActor{

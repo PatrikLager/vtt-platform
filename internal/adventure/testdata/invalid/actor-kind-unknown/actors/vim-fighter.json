@@ -2,6 +2,7 @@
   "actor_id": "vim-fighter",
   "name": "Vim Fighter",
   "kind": "monster",
+  "team": "pack",
   "attributes": {
     "vim": 14,
     "vigor": 12,

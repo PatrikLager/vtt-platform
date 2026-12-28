@@ -4,5 +4,7 @@
   "format_version": "1",
   "ruleset": "proving-grounds-mini",
   "opening_narration": "The yard is quiet before the bell rings.",
-  "bogus_field": true
+  "bogus_field": true,
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]
 }

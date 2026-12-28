@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/mapdef"
@@ -38,15 +39,12 @@ const (
 // TestLoadInvalidFixtures hold the refusal of any other.
 var supportedFormatVersions = map[string]bool{"1": true}
 
-// Load reads and fully validates the adventure directory at dir against rs
-// (the already-loaded ruleset the adventure declares itself written for):
-// strict JSON decoding of adventure.json/scenes/*.json/actors/*.json/
-// notes/*.json (no unknown fields tolerated), the ruleset-id match, every
-// statblock's attribute/resource vocabulary against rs, every world-layer
-// byte cap, every id/token uniqueness rule WITHIN the adventure, and every
-// placement's actor reference and grid-bounds sanity. Every error names the
-// offending file and field; nothing is left half-loaded on any failure —
-// Load returns (nil, err) as soon as the first violation is found.
+// Load reads and validates the adventure directory at dir against rs, the
+// ruleset it declares: strict JSON, the ruleset id, each statblock's
+// vocabulary, every byte cap and uniqueness rule within the adventure, its
+// teams with one stance for each pair, each actor's team, and each placement.
+// Every error names the offending file and field, and the first one returns
+// (nil, err).
 func Load(dir string, rs *rules.Ruleset) (*Adventure, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -77,7 +75,12 @@ func Load(dir string, rs *rules.Ruleset) (*Adventure, error) {
 			fmt.Sprintf("must be at most %d bytes, got %d", maxTextBytes, len(manifest.OpeningNarration)))
 	}
 
-	actors, actorIDs, err := loadActors(filepath.Join(dir, "actors"), rs)
+	teams, stances, err := manifestTeams(filepath.Join(dir, "adventure.json"), manifest)
+	if err != nil {
+		return nil, err
+	}
+
+	actors, actorIDs, err := loadActors(filepath.Join(dir, "actors"), rs, teams)
 	if err != nil {
 		return nil, err
 	}
@@ -125,6 +128,8 @@ func Load(dir string, rs *rules.Ruleset) (*Adventure, error) {
 		Scenes:           scenes,
 		Actors:           actors,
 		Notes:            notes,
+		Teams:            teams,
+		stances:          stances,
 		ArtDir:           artDir,
 		GuidePath:        filepath.Join(dir, "guide.md"),
 	}, nil
@@ -136,11 +141,86 @@ func Load(dir string, rs *rules.Ruleset) (*Adventure, error) {
 const maxNameBytes = 256
 
 type manifestJSON struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	FormatVersion    string `json:"format_version"`
-	Ruleset          string `json:"ruleset"`
-	OpeningNarration string `json:"opening_narration"`
+	ID               string       `json:"id"`
+	Name             string       `json:"name"`
+	FormatVersion    string       `json:"format_version"`
+	Ruleset          string       `json:"ruleset"`
+	OpeningNarration string       `json:"opening_narration"`
+	Teams            []teamJSON   `json:"teams"`
+	Stances          []stanceJSON `json:"stances"`
+}
+
+type teamJSON struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type stanceJSON struct {
+	Between []string `json:"between"`
+	Stance  string   `json:"stance"`
+}
+
+var stanceWords = map[string]vttv1.Stance{
+	"enemy":   vttv1.Stance_STANCE_ENEMY,
+	"neutral": vttv1.Stance_STANCE_NEUTRAL,
+	"allied":  vttv1.Stance_STANCE_ALLIED,
+}
+
+// manifestTeams checks the manifest's teams, then that each two of them have
+// exactly one stance (VTT-1278, VTT-1279, VTT-1280, VTT-1281).
+func manifestTeams(path string, raw *manifestJSON) ([]Team, map[[2]string]vttv1.Stance, error) {
+	listed := map[string]bool{}
+	teams := make([]Team, 0, len(raw.Teams))
+	for i, tm := range raw.Teams {
+		id, name := fmt.Sprintf("teams[%d].id", i), fmt.Sprintf("teams[%d].name", i)
+		switch {
+		case tm.ID == "":
+			return nil, nil, fieldErr(path, id, "must not be empty")
+		case len(tm.ID) > maxIDBytes:
+			return nil, nil, fieldErr(path, id, fmt.Sprintf("must be at most %d bytes, got %d", maxIDBytes, len(tm.ID)))
+		case listed[tm.ID]:
+			return nil, nil, fieldErr(path, id, fmt.Sprintf("duplicate team id %q", tm.ID))
+		case tm.Name == "":
+			return nil, nil, fieldErr(path, name, "must not be empty")
+		case len(tm.Name) > maxNameBytes:
+			return nil, nil, fieldErr(path, name, fmt.Sprintf("must be at most %d bytes, got %d", maxNameBytes, len(tm.Name)))
+		}
+		listed[tm.ID] = true
+		teams = append(teams, Team(tm))
+	}
+	stances := map[[2]string]vttv1.Stance{}
+	for i, s := range raw.Stances {
+		between := fmt.Sprintf("stances[%d].between", i)
+		if len(s.Between) != 2 {
+			return nil, nil, fieldErr(path, between, fmt.Sprintf("must name two teams, got %d", len(s.Between)))
+		}
+		a, b := s.Between[0], s.Between[1]
+		for _, id := range s.Between {
+			if !listed[id] {
+				return nil, nil, fieldErr(path, between, fmt.Sprintf("unknown team %q", id))
+			}
+		}
+		if a == b {
+			return nil, nil, fieldErr(path, between, fmt.Sprintf("names %q twice", a))
+		}
+		if _, ok := stances[pairOf(a, b)]; ok {
+			return nil, nil, fieldErr(path, between, fmt.Sprintf("%q and %q already have a stance", a, b))
+		}
+		stance, ok := stanceWords[s.Stance]
+		if !ok {
+			return nil, nil, fieldErr(path, fmt.Sprintf("stances[%d].stance", i), fmt.Sprintf(
+				"unknown stance %q (want %q, %q or %q)", s.Stance, "enemy", "neutral", "allied"))
+		}
+		stances[pairOf(a, b)] = stance
+	}
+	for i, a := range teams {
+		for _, b := range teams[i+1:] {
+			if _, ok := stances[pairOf(a.ID, b.ID)]; !ok {
+				return nil, nil, fieldErr(path, "stances", fmt.Sprintf("no stance between %q and %q", a.ID, b.ID))
+			}
+		}
+	}
+	return teams, stances, nil
 }
 
 func loadManifest(path string) (*manifestJSON, error) {
@@ -177,6 +257,7 @@ type actorJSON struct {
 	// What this creature IS — see actorKinds below for the vocabulary and for
 	// why an authored actor may not leave it out.
 	Kind string `json:"kind"`
+	Team string `json:"team"`
 	// Keep these pointers: a value written as null must be seen (VTT-670).
 	Attributes map[string]*int32           `json:"attributes"`
 	Resources  map[string]*resourceValJSON `json:"resources"`
@@ -220,9 +301,9 @@ type referenceJSON struct {
 }
 
 // loadActors decodes every actors/*.json file in file-name order, which Compile
-// keeps, checking its KIND, keys (SheetKeyFault), values (actorValues), then
+// keeps, checking its KIND, team, keys (SheetKeyFault), values (actorValues), then
 // references (VTT-1115, VTT-1116) and the spend rule over them (VTT-1117).
-func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]bool, error) {
+func loadActors(dir string, rs *rules.Ruleset, teams []Team) ([]AdventureActor, map[string]bool, error) {
 	paths, err := jsonFilesIn(dir)
 	if err != nil {
 		return nil, nil, err
@@ -289,6 +370,10 @@ func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]boo
 				"unknown kind %q (want %q or %q)", raw.Kind, actorKindNames[0], actorKindNames[1]))
 		}
 
+		if reason := actorTeamFault(raw.Team, teams); reason != "" {
+			return nil, nil, fieldErr(path, "team", reason)
+		}
+
 		if f := rs.SheetKeyFault(slices.Collect(maps.Keys(raw.Attributes)), slices.Collect(maps.Keys(raw.Resources))); f != nil {
 			return nil, nil, fieldErr(path, f.Field, f.Reason)
 		}
@@ -309,13 +394,34 @@ func loadActors(dir string, rs *rules.Ruleset) ([]AdventureActor, map[string]boo
 
 		actorIDs[raw.ActorID] = true
 		out = append(out, AdventureActor{
-			ID: raw.ActorID, Name: raw.Name, Kind: kind,
+			ID: raw.ActorID, Name: raw.Name, Kind: kind, Team: raw.Team,
 			Attributes: attributes,
 			Resources:  resources,
 			References: references,
 		})
 	}
 	return out, actorIDs, nil
+}
+
+// actorTeamFault is why team is not one of the manifest's teams, or "" (VTT-1276,
+// VTT-1277).
+func actorTeamFault(team string, teams []Team) string {
+	ids := make([]string, len(teams))
+	for i, tm := range teams {
+		ids[i] = fmt.Sprintf("%q", tm.ID)
+	}
+	listed := "the adventure lists no team"
+	if len(ids) > 0 {
+		listed = "the adventure lists " + strings.Join(ids, ", ")
+	}
+	switch {
+	case team == "":
+		return "must say which of the adventure's teams this actor is on, by the team's id; " +
+			"there is no default (" + listed + ")"
+	case !slices.ContainsFunc(teams, func(tm Team) bool { return tm.ID == team }):
+		return fmt.Sprintf("%q is not one of the adventure's teams (%s)", team, listed)
+	}
+	return ""
 }
 
 // Refuse an empty id, then a reference written null, before rs reads them

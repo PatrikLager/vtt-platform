@@ -138,6 +138,7 @@ func qaRuleServe(t *testing.T, rs *rules.Ruleset) *qaRuleTable {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		_ = c.Close()
@@ -281,27 +282,27 @@ func qaRuleBoard(t *testing.T, dm *qaRuleConn, resources map[string]*vttv1.Resou
 	t.Helper()
 	res := qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "board", Command: &vttv1.ClientCommand_LoadMap{
 		LoadMap: &vttv1.LoadMap{MapId: "qa-board"},
-	}}, 1)
+	}}, 2)
 	scene := dm.event(res.GetSequence()).GetSceneCreated()
 	if scene == nil {
 		t.Fatalf("load_map's first event is not a SceneCreated")
 	}
 	qaRuleOK(t, dm, qaRuleAdd("hero", &vttv1.Actor{
 		ActorId: qaRuleHero, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, Resources: resources,
-		References: qaRuleHeld(abilityIDs...),
-	}), 2)
+		References: qaRuleHeld(abilityIDs...), TeamId: seedTeam,
+	}), 3)
 	qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "place", Command: &vttv1.ClientCommand_PlaceToken{
 		PlaceToken: &vttv1.PlaceToken{
 			TokenId: "qa-tok", SceneId: scene.GetSceneId(), ActorId: qaRuleHero, Position: &vttv1.GridPosition{X: 1, Y: 1},
 		},
-	}}, 3)
+	}}, 4)
 }
 
 func qaRuleBoardWritten(t *testing.T, tb *qaRuleTable, dm *qaRuleConn, abilityIDs ...string) {
 	t.Helper()
 	res := qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "board", Command: &vttv1.ClientCommand_LoadMap{
 		LoadMap: &vttv1.LoadMap{MapId: "qa-board"},
-	}}, 1)
+	}}, 2)
 	scene := dm.event(res.GetSequence()).GetSceneCreated()
 	if _, err := tb.camp.Append(&vttv1.Envelope{EventId: "qa-hero", Payload: &vttv1.Envelope_ActorAdded{
 		ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
@@ -311,17 +312,18 @@ func qaRuleBoardWritten(t *testing.T, tb *qaRuleTable, dm *qaRuleConn, abilityID
 	}}); err != nil {
 		t.Fatalf("append the hero: %v", err)
 	}
-	dm.event(2)
+	dm.event(3)
 	qaRuleOK(t, dm, &vttv1.ClientCommand{RequestId: "place", Command: &vttv1.ClientCommand_PlaceToken{
 		PlaceToken: &vttv1.PlaceToken{
 			TokenId: "qa-tok", SceneId: scene.GetSceneId(), ActorId: qaRuleHero, Position: &vttv1.GridPosition{X: 1, Y: 1},
 		},
-	}}, 3)
+	}}, 4)
 }
 
 func qaRuleStillOpenNothingAppended(t *testing.T, tb *qaRuleTable, issuer, observer *qaRuleConn, h0 int64) {
 	t.Helper()
-	follow := qaRuleAdd("follow", &vttv1.Actor{ActorId: "qa-follow", Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY})
+	follow := qaRuleAdd("follow", &vttv1.Actor{ActorId: "qa-follow", Name: "qa",
+		Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam})
 	next := issuer.send(follow)
 	if !next.GetOk() {
 		t.Fatalf("the connection did not take the next command: %q", next.GetError())
@@ -419,7 +421,7 @@ func TestQARuleAUseWhoseAbilityIDCrossesTheBoundIsRefusedWithTheFoldsText(t *tes
 			if !strings.Contains(res.GetError(), want) {
 				t.Fatalf("refusal %q does not carry %q", qaRuleElide(res.GetError(), c.id), qaRuleElide(want, c.id))
 			}
-			qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 3)
+			qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 4)
 		})
 	}
 }
@@ -444,7 +446,7 @@ func TestQARuleAUseWhoseConditionIDCrossesTheBoundIsRefusedWithTheFoldsText(t *t
 			if !strings.Contains(res.GetError(), want) {
 				t.Fatalf("refusal %q does not carry %q", qaRuleElide(res.GetError(), c.id), qaRuleElide(want, c.id))
 			}
-			qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 3)
+			qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 4)
 		})
 	}
 }
@@ -459,7 +461,7 @@ func TestQARuleAUseWhoseIDsAreAtTheBoundIsRecordedWhole(t *testing.T) {
 			tb := qaRuleServe(t, rs)
 			dm := qaRuleDial(t, tb, tb.dmToken)
 			qaRuleBoard(t, dm, nil, c.id)
-			res := qaRuleOK(t, dm, qaRuleUse("use", c.id), 4)
+			res := qaRuleOK(t, dm, qaRuleUse("use", c.id), 5)
 			seq := res.GetSequence()
 			for dm.event(seq).GetAbilityUsed() == nil {
 				seq++
@@ -500,7 +502,7 @@ func TestQARuleAThresholdRefusalOnTheWireNamesTheResourceNotTheExpression(t *tes
 	if strings.Contains(res.GetError(), failing) || strings.Contains(res.GetError(), qaRuleMarker) {
 		t.Errorf("refusal %q carries the threshold's expression", res.GetError())
 	}
-	qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 3)
+	qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 4)
 }
 
 // VTT-132 VTT-162 VTT-624
@@ -524,7 +526,7 @@ func TestQARuleAUseRefusedForAResourceNameAtTheBoundIsAnsweredOnAnOpenConnection
 	if !strings.Contains(res.GetError(), want) {
 		t.Errorf("refusal %q does not carry Resolve's %q", qaRuleElide(res.GetError(), name), qaRuleElide(want, name))
 	}
-	qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 3)
+	qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 4)
 }
 
 // VTT-132 VTT-162
@@ -551,7 +553,7 @@ func TestQARuleAUseOfAnAbilityTheServerCannotServeIsRefusedOnAnOpenConnection(t 
 			if res.GetOk() || res.GetError() == "" {
 				t.Fatalf("use_ability the server cannot serve: ok=%v err=%q", res.GetOk(), res.GetError())
 			}
-			qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 3)
+			qaRuleStillOpenNothingAppended(t, tb, issuer, observer, 4)
 		})
 	}
 }

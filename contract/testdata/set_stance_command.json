@@ -1,0 +1,8 @@
+{
+  "requestId": "req-01JC3G1VE0STANCE0SET000001",
+  "setStance": {
+    "teamA": "band",
+    "teamB": "pack",
+    "stance": "STANCE_NEUTRAL"
+  }
+}

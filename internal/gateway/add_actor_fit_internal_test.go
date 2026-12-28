@@ -11,6 +11,17 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
+const seedTeam = "heroes"
+
+func holdSeedTeam(t *testing.T, c *campaign.Campaign) {
+	t.Helper()
+	if _, err := c.Append(&vttv1.Envelope{EventId: "seed-team",
+		Payload: &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: seedTeam, Name: "The Heroes"}}}); err != nil {
+		t.Fatalf("seed team: %v", err)
+	}
+}
+
 // fitServer serves a fresh campaign to a DM, with rs as its ruleset when rs
 // is not nil.
 func fitServer(t *testing.T, rs *rules.Ruleset) (*Server, *campaign.Campaign, *identity.Participant) {
@@ -21,6 +32,7 @@ func fitServer(t *testing.T, rs *rules.Ruleset) (*Server, *campaign.Campaign, *i
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.Close() })
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(path))
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +59,7 @@ func fitRuleset() *rules.Ruleset {
 func fitAddActor(id string, attributes map[string]int32, resources map[string]*vttv1.Resource) *vttv1.ClientCommand {
 	return &vttv1.ClientCommand{RequestId: "add", Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 		Actor: &vttv1.Actor{ActorId: id, Name: "Fit", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
-			Attributes: attributes, Resources: resources}}}}
+			TeamId: seedTeam, Attributes: attributes, Resources: resources}}}}
 }
 
 // VTT-677

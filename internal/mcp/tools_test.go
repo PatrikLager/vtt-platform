@@ -44,6 +44,7 @@ var wantCommandToolNames = []string{
 	"start_session", "end_session",
 	"use_ability", "remove_condition",
 	"add_reference", "change_reference", "remove_reference",
+	"add_team", "set_stance", "set_actor_team",
 	"add_narration", "add_whisper", "upsert_note", "delete_note",
 	"load_adventure",
 	"grant_actor_control", "revoke_actor_control",

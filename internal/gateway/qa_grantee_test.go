@@ -65,6 +65,7 @@ func qaGROpen(t *testing.T) *qaGRTable {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, camp)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		_ = camp.Close()
@@ -226,7 +227,7 @@ func (tb *qaGRTable) addActor(id, name string) {
 	tb.t.Helper()
 	r := tb.dmc.send(&vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{
 		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{
-			ActorId: id, Name: name, Kind: qaGRParty}}}})
+			ActorId: id, Name: name, Kind: qaGRParty, TeamId: seedTeam}}}})
 	if !r.GetOk() {
 		tb.t.Fatalf("add_actor %s: %q", id, r.GetError())
 	}

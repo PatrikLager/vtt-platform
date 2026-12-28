@@ -1,0 +1,13 @@
+{
+  "requestId": "req-01JC3G1VE0TEAM0ADD00000001",
+  "addTeam": {
+    "teamId": "pack",
+    "name": "The Pack",
+    "stances": [
+      {
+        "teamId": "band",
+        "stance": "STANCE_ENEMY"
+      }
+    ]
+  }
+}

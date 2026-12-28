@@ -47,6 +47,7 @@ var soakCommandRoles = map[string]map[string]bool{
 	// dm/agent then and it is dm/agent now (internal/gateway/authz.go).
 	"load_map":  {"dm": true, "agent": true},
 	"add_actor": {"dm": true, "agent": true},
+	"add_team":  {"dm": true, "agent": true},
 	// The soak's addActor lifecycle is TWO commands as of 2026-08-24: create
 	// the actor, then grant it. Without this row the grant lands in the
 	// unknown-command arm below and comes back denied, which would fail the
@@ -65,6 +66,8 @@ func soakCommandKind(cmd *vttv1.ClientCommand) string {
 		return "load_map"
 	case *vttv1.ClientCommand_AddActor:
 		return "add_actor"
+	case *vttv1.ClientCommand_AddTeam:
+		return "add_team"
 	case *vttv1.ClientCommand_GrantActorControl:
 		return "grant_actor_control"
 	case *vttv1.ClientCommand_PlaceToken:
@@ -354,6 +357,9 @@ func (w *soakWorld) toEnvelope(name string, cmd *vttv1.ClientCommand) *vttv1.Env
 		}}
 	case *vttv1.ClientCommand_AddActor:
 		env.Payload = &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: c.AddActor.GetActor()}}
+	case *vttv1.ClientCommand_AddTeam:
+		env.Payload = &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: c.AddTeam.GetTeamId(), Name: c.AddTeam.GetName()}}
 	case *vttv1.ClientCommand_GrantActorControl:
 		// KIND CARRIED THROUGH, not dropped: the real gateway refuses a grant
 		// that states none, so a fake that silently discarded it would let the

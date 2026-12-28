@@ -22,6 +22,7 @@ function actor(id: string, name: string, { holds = [], ...o }: Partial<Actor> & 
     controllerIds: ["p1"],
     kind: ActorKind.PARTY_MEMBER,
     references: abilityRefs(...holds),
+    teamId: "",
     ...o,
   };
 }

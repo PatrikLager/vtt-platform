@@ -6,15 +6,16 @@
   ],
   "steps": [
     {"by": "dm", "command": {"startSession": {"name": "Two Shoulders"}}, "expect": {"ok": true}},
-    {"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-ash", "name": "Ash", "kind": "ACTOR_KIND_PARTY_MEMBER"}}}, "expect": {"ok": true}},
-    {"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-bram", "name": "Bram", "kind": "ACTOR_KIND_PARTY_MEMBER"}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addTeam": {"teamId": "cast", "name": "The Cast"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-ash", "name": "Ash", "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast"}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-bram", "name": "Bram", "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast"}}}, "expect": {"ok": true}},
     {"by": "dm", "command": {"grantActorControl": {"actorId": "act-ash", "participantId": "{{id:Anna}}", "kind": "ACTOR_KIND_PARTY_MEMBER"}}, "expect": {"ok": true}},
     {"by": "dm", "command": {"grantActorControl": {"actorId": "act-bram", "participantId": "{{id:Anna}}", "kind": "ACTOR_KIND_PARTY_MEMBER"}}, "expect": {"ok": true}},
     {"by": "Anna", "command": {"setViewpoint": {"actorId": "act-bram"}}, "expect": {"ok": true}},
     {"by": "dm", "command": {"addNarration": {"text": "Bram hears the door before Ash does."}}, "expect": {"ok": true}},
     {"by": "Anna", "reconnect": {"afterSequence": 0}},
     {"by": "dm", "command": {"addNarration": {"text": "The door opens."}}, "expect": {"ok": true}},
-    {"by": "Anna", "reconnect": {"afterSequence": 4}}
+    {"by": "Anna", "reconnect": {"afterSequence": 5}}
   ],
   "probes": [
     {"sessionCount": {"open": 1, "total": 1}},

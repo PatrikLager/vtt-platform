@@ -126,11 +126,16 @@
               },
               "description": "The actor's resources, each under a key the served ruleset declares as a resource property (get_ruleset lists them), each giving its current, 0 included, and its max if it has one; a sheet holds only the properties this actor has. A resource whose current is null or left out refuses the whole command, and with a ruleset served so does a key it does not declare, or one it declares as a number; with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
               "type": "object"
+            },
+            "teamId": {
+              "description": "REQUIRED. The id of the team this actor is on, one the campaign holds (get_state's Teams; add_team adds one). There is no default: an actor naming no team, or one the campaign does not hold, refuses the whole command. Only set_actor_team changes it afterwards.",
+              "type": "string"
             }
           },
           "required": [
             "actorId",
-            "kind"
+            "kind",
+            "teamId"
           ],
           "type": "object"
         }
@@ -426,6 +431,105 @@
       "type": "object"
     },
     "name": "change_reference"
+  },
+  {
+    "description": "Add a team to the campaign. Every actor is on one team, and each two teams stand to each other as enemies, as neutral or as allied; nothing is assumed, so this names the new team's stance toward every team the campaign already holds, and the first team of a campaign names none. A team is never removed or renamed. Refused, appending nothing: an id the campaign holds, an empty id or name, an id over 128 bytes or a name over 256, a stance toward a team the campaign does not hold, one team named twice, a stance left out, and a team the campaign holds left without a stance. No player or spectator is told that a team was added or how two teams stand. DM/agent only.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "The team's name, at most 256 bytes.",
+          "type": "string"
+        },
+        "stances": {
+          "description": "One entry for every team the campaign holds (get_state's Teams), and none for any other: the team's id and the stance toward it. Leave it out for the campaign's first team.",
+          "items": {
+            "properties": {
+              "stance": {
+                "description": "REQUIRED. How the two teams stand to each other; the same read from either.",
+                "enum": [
+                  "STANCE_ENEMY",
+                  "STANCE_NEUTRAL",
+                  "STANCE_ALLIED"
+                ],
+                "type": "string"
+              },
+              "teamId": {
+                "description": "The id of a team the campaign holds.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "teamId",
+              "stance"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "teamId": {
+          "description": "The new team's id, at most 128 bytes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "teamId",
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "add_team"
+  },
+  {
+    "description": "Set how two teams stand to each other: enemies, neutral or allied. One stance holds for the pair, whichever team is named first. Refused, appending nothing: a team the campaign does not hold, one team named twice, a stance left out, and the stance the two already have. No player or spectator is sent a stance. DM/agent only.",
+    "inputSchema": {
+      "properties": {
+        "stance": {
+          "description": "REQUIRED. The stance the two teams have afterwards.",
+          "enum": [
+            "STANCE_ENEMY",
+            "STANCE_NEUTRAL",
+            "STANCE_ALLIED"
+          ],
+          "type": "string"
+        },
+        "teamA": {
+          "description": "The id of one team of the pair.",
+          "type": "string"
+        },
+        "teamB": {
+          "description": "The id of the other team of the pair.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "teamA",
+        "teamB",
+        "stance"
+      ],
+      "type": "object"
+    },
+    "name": "set_stance"
+  },
+  {
+    "description": "Move an actor to another team the campaign holds, when the story changes whose side it is on. Only the actor's team changes. Refused, appending nothing: an actor the campaign does not hold, a team the campaign does not hold, and the team the actor is already on. A player is told of the change only as an actor joining or leaving their own character's team, and only when their character sees that actor; when the actor is their own character they are told its new team, and of each actor in sight whether it is on that team. DM/agent only.",
+    "inputSchema": {
+      "properties": {
+        "actorId": {
+          "description": "The id of the actor that changes team.",
+          "type": "string"
+        },
+        "teamId": {
+          "description": "The id of the team the actor is on afterwards (get_state's Teams).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actorId",
+        "teamId"
+      ],
+      "type": "object"
+    },
+    "name": "set_actor_team"
   },
   {
     "description": "Take one reference off an actor's sheet. With a ruleset served, a reference to an ability takes with it the resource that ability spends, when the sheet holds it and no ability the sheet still holds by reference spends it; no other resource leaves, and with no ruleset served none does. add_reference adds the ability again with that resource's value under resources, once the resource has left. Only the sheet's references change, and a resource leaving with an ability: nothing else about the actor changes. Refused, appending nothing, with a ruleset served or none: an actor the campaign does not hold, and a reference id the sheet does not hold; nothing else is read for a refusal. With a ruleset served, each player who controls the actor while it is a party member is told when an ability is added or removed. No player is sent a message of a change to a reference to a catalogue entry: whoever is sent the sheet sees the change there. DM/agent only.",

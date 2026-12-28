@@ -5,7 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { ClientCommandSchema, CommandResultSchema } from "../../contract/gen/ts/vtt/v1/commands_pb";
 import * as commands from "../src/commands";
 import { newState, type State } from "../src/state";
-import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, Me } from "../src/metadata";
 import { renderDMConsole } from "../src/view/dm";
 import { renderPlayerPanel, type PlayerUIState } from "../src/view/player";
@@ -100,6 +100,9 @@ export const COMMAND_SURFACE: Record<
   addReference: { surface: "dm-console", action: "add-reference" },
   changeReference: { surface: "dm-console", action: "change-reference" },
   removeReference: { surface: "dm-console", action: "remove-reference" },
+  addTeam: { surface: "dm-console", action: "add-team" },
+  setStance: { surface: "dm-console", action: "set-stance" },
+  setActorTeam: { surface: "dm-console", action: "set-actor-team" },
   grantActorControl: { surface: "dm-console", action: "grant-actor-control" },
   revokeActorControl: { surface: "dm-console", action: "revoke-actor-control" },
   promoteParticipant: { surface: "dm-console", action: "demote-", dynamic: true },
@@ -248,11 +251,16 @@ function richState(): State {
   st.Scenes["s1"] = { ID: "s1", Name: "Hall", GridWidth: 4, GridHeight: 4 };
   st.Actors["a1"] = {
     actorId: "a1", name: "Hero", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, 
+    controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, 
     references: { "r-1": { entryId: "echo", place: "mike", state: "lima" } },
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "s1", ActorID: "a1", X: 1, Y: 1 };
   st.Conditions["a1"] = [{ ID: "prone", Source: "src", AppliedSeq: 1 }];
+  // Two teams, so the Teams group draws a pair to set.
+  st.Teams = {
+    band: { Name: "The Band", Stances: { pack: Stance.ENEMY } },
+    pack: { Name: "The Pack", Stances: { band: Stance.ENEMY } },
+  };
   return st;
 }
 

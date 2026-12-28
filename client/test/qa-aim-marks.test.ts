@@ -114,7 +114,7 @@ function world(role: Role): State {
       resources: {},
       controllerId: who[0] ?? "",
       controllerIds: who,
-      kind,
+      teamId: "", kind,
       references: {},
     };
   };

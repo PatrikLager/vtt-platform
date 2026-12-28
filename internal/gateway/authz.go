@@ -34,6 +34,9 @@ var commandRoles = map[string]map[identity.Role]bool{
 	"upsert_note":          {identity.RoleDM: true, identity.RoleAgent: true},
 	"delete_note":          {identity.RoleDM: true, identity.RoleAgent: true},
 	"load_adventure":       {identity.RoleDM: true, identity.RoleAgent: true},
+	"add_team":             {identity.RoleDM: true, identity.RoleAgent: true},
+	"set_stance":           {identity.RoleDM: true, identity.RoleAgent: true},
+	"set_actor_team":       {identity.RoleDM: true, identity.RoleAgent: true},
 	"load_map":             {identity.RoleDM: true, identity.RoleAgent: true},
 	"grant_actor_control":  {identity.RoleDM: true, identity.RoleAgent: true},
 	"revoke_actor_control": {identity.RoleDM: true, identity.RoleAgent: true, identity.RolePlayer: true},
@@ -379,6 +382,20 @@ func referenceCommandName(cmd *vttv1.ClientCommand) string {
 		return "change_reference"
 	case *vttv1.ClientCommand_RemoveReference:
 		return "remove_reference"
+	default:
+		return teamCommandName(cmd)
+	}
+}
+
+// Keep each name the proto field's (TestEveryClientCommandHasRoleCells).
+func teamCommandName(cmd *vttv1.ClientCommand) string {
+	switch cmd.GetCommand().(type) {
+	case *vttv1.ClientCommand_AddTeam:
+		return "add_team"
+	case *vttv1.ClientCommand_SetStance:
+		return "set_stance"
+	case *vttv1.ClientCommand_SetActorTeam:
+		return "set_actor_team"
 	default:
 		return ""
 	}

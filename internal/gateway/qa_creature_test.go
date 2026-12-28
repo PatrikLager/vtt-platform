@@ -219,6 +219,7 @@ func qaCreatureOpen(t *testing.T) *qaCreatureTable {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		t.Fatalf("identity.Open: %v", err)
@@ -271,7 +272,7 @@ func (tb *qaCreatureTable) log(actorID string) []campaign.CharacterEntry {
 
 func qaCreatureAddActor(id string, kind vttv1.ActorKind) *vttv1.ClientCommand {
 	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
-		Actor: &vttv1.Actor{ActorId: id, Name: id, Kind: kind},
+		Actor: &vttv1.Actor{ActorId: id, Name: id, Kind: kind, TeamId: seedTeam},
 	}}}
 }
 
@@ -1152,7 +1153,7 @@ func TestQACreatureAnActorAddedAgainAsItIsNow(t *testing.T) {
 	paused := tb.log(qaCreatureGoblin)
 	held := qaCreatureHeld(paused)
 	a := tb.dm.mustOK(&vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
-		Actor: &vttv1.Actor{ActorId: qaCreatureGoblin, Name: "Goblin Reborn", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, Attributes: map[string]int32{"str": 9}},
+		Actor: &vttv1.Actor{ActorId: qaCreatureGoblin, Name: "Goblin Reborn", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam, Attributes: map[string]int32{"str": 9}},
 	}}}).GetSequence()
 	tb.dm.mustOK(qaCreaturePlace("tok-goblin-again", tb.scene, qaCreatureGoblin, 5, 0))
 	tb.dm.mustOK(qaCreatureGrant(qaCreatureGoblin, pID, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER))

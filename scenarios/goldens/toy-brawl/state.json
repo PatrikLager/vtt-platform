@@ -38,7 +38,8 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
-      }
+      },
+      "team_id": "cast"
     },
     "act-patron": {
       "actor_id": "act-patron",
@@ -80,7 +81,8 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
-      }
+      },
+      "team_id": "cast"
     }
   },
   "Conditions": {
@@ -232,9 +234,15 @@
       "ID": "sess-1",
       "Name": "Toy Brawl",
       "StartSeq": 1,
-      "EndSeq": 14
+      "EndSeq": 15
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-brawler": {
       "ID": "tok-brawler",
@@ -251,5 +259,5 @@
       "Y": 0
     }
   },
-  "headSequence": 14
+  "headSequence": 15
 }

@@ -15,7 +15,7 @@ func reannounceAdd(tb *qaPRTable, by *qaPRConn, actorID string) {
 	tb.t.Helper()
 	res := by.ask(&vttv1.ClientCommand{RequestId: tb.request(), Command: &vttv1.ClientCommand_AddActor{
 		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: actorID, Name: actorID,
-			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER}},
+			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam}},
 	}})
 	if !res.GetOk() {
 		tb.t.Fatalf("%s: adding %s was refused: %q", by.label, actorID, res.GetError())

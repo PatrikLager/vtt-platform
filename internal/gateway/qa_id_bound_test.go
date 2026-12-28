@@ -293,6 +293,7 @@ func qaIDServe(t *testing.T, configure func(*gateway.Server) *gateway.Server) *q
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		_ = c.Close()
@@ -404,7 +405,8 @@ func (qc *qaIDConn) event(seq int64) *vttv1.Envelope {
 
 func qaIDAdd(req, actorID string, kind vttv1.ActorKind) *vttv1.ClientCommand {
 	return &vttv1.ClientCommand{RequestId: req, Command: &vttv1.ClientCommand_AddActor{
-		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: actorID, Name: "qa", Kind: kind}},
+		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: actorID, Name: "qa", Kind: kind,
+			TeamId: seedTeam}},
 	}}
 }
 
@@ -495,12 +497,12 @@ func qaIDMapsDir(t *testing.T) string {
 
 func qaIDBoard(t *testing.T, dm *qaIDConn) string {
 	t.Helper()
-	res := qaIDOK(t, dm, qaIDLoadMap("board", "qa-board"), 1)
+	res := qaIDOK(t, dm, qaIDLoadMap("board", "qa-board"), 2)
 	scene := dm.event(res.GetSequence()).GetSceneCreated()
 	if scene == nil {
 		t.Fatalf("load_map's first event is not a SceneCreated")
 	}
-	qaIDOK(t, dm, qaIDAdd("actor", "qa-actor", vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 2)
+	qaIDOK(t, dm, qaIDAdd("actor", "qa-actor", vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 3)
 	return scene.GetSceneId()
 }
 
@@ -528,7 +530,7 @@ func TestQAIDAddActorOverTheBoundIsRefusedOnTheWireWithTheFoldsText(t *testing.T
 			if res.GetError() != want {
 				t.Fatalf("refusal\n got %q\nwant %q (the fold's)", res.GetError(), want)
 			}
-			qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 0)
+			qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 1)
 		})
 	}
 }
@@ -553,7 +555,7 @@ func TestQAIDPlaceTokenOverTheBoundIsRefusedOnTheWireWithTheFoldsText(t *testing
 			if res.GetError() != want {
 				t.Fatalf("refusal\n got %q\nwant %q (the fold's)", res.GetError(), want)
 			}
-			qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 2)
+			qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 3)
 		})
 	}
 }
@@ -568,7 +570,7 @@ func TestQAIDAnEmptyIDIsRefusedOnTheWireWithTheFoldsText(t *testing.T) {
 	if res.GetOk() || res.GetError() != qaIDActorWithoutID {
 		t.Fatalf("add_actor with no id: ok=%v err=%q, want %q", res.GetOk(), res.GetError(), qaIDActorWithoutID)
 	}
-	qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 2)
+	qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 3)
 	env := qaIDEvent(qaIDToken, "")
 	env.GetTokenPlaced().SceneId = sceneID
 	want := qaIDFoldText(t, tb.camp.State(), env)
@@ -577,7 +579,7 @@ func TestQAIDAnEmptyIDIsRefusedOnTheWireWithTheFoldsText(t *testing.T) {
 	if res.GetOk() || res.GetError() != want {
 		t.Fatalf("place_token with no id: ok=%v err=%q, want %q", res.GetOk(), res.GetError(), want)
 	}
-	qaIDStillOpenNothingAppended(t, tb, issuer, observer, 2, 3)
+	qaIDStillOpenNothingAppended(t, tb, issuer, observer, 2, 4)
 }
 
 // VTT-277
@@ -587,11 +589,11 @@ func TestQAIDAddActorAndPlaceTokenAtTheBoundAreRecordedWhole(t *testing.T) {
 			tb := qaIDBoardServer(t)
 			dm := qaIDDial(t, tb, tb.dmToken)
 			sceneID := qaIDBoard(t, dm)
-			res := qaIDOK(t, dm, qaIDAdd("edge-actor", c.id, vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 3)
+			res := qaIDOK(t, dm, qaIDAdd("edge-actor", c.id, vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 4)
 			if got := dm.event(res.GetSequence()).GetActorAdded().GetActor().GetActorId(); got != c.id {
 				t.Fatalf("recorded actor id is %d bytes, sent %d", len(got), len(c.id))
 			}
-			res = qaIDOK(t, dm, qaIDPlace("edge-token", c.id, sceneID, c.id), 4)
+			res = qaIDOK(t, dm, qaIDPlace("edge-token", c.id, sceneID, c.id), 5)
 			if got := dm.event(res.GetSequence()).GetTokenPlaced().GetTokenId(); got != c.id {
 				t.Fatalf("recorded token id is %d bytes, sent %d", len(got), len(c.id))
 			}
@@ -625,7 +627,7 @@ func TestQAIDAddActorsValidatorRefusesBeforeTheFoldMeasuresTheID(t *testing.T) {
 				c.label, len(long), got.GetOk(), got.GetError(), want.GetError())
 		}
 	}
-	qaIDOK(t, dm, qaIDFollow(1), 1)
+	qaIDOK(t, dm, qaIDFollow(1), 2)
 }
 
 // VTT-161 VTT-162 VTT-279 VTT-280
@@ -641,8 +643,8 @@ func TestQAIDLoadMapOfAnInstalledMapOverTheBoundIsRefusedWithLoadInstalledsText(
 	tb := qaIDServe(t, func(s *gateway.Server) *gateway.Server { return s.WithMapsDir(mapsDir) })
 	issuer := qaIDDial(t, tb, tb.dmToken)
 	observer := qaIDDial(t, tb, tb.obsToken)
-	qaIDOK(t, issuer, qaIDAdd("actor", "qa-actor", vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 1)
-	h := int64(1)
+	qaIDOK(t, issuer, qaIDAdd("actor", "qa-actor", vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 2)
+	h := int64(2)
 	for n, id := range []string{longID, "qa-long-token", "qa-empty-token"} {
 		_, lerr := mapdef.LoadInstalled(mapsDir, id, "")
 		if lerr == nil {
@@ -725,10 +727,10 @@ func TestQAIDAHeldMapWhoseIDsCrossTheBoundIsRefusedByTheFold(t *testing.T) {
 			})
 			issuer := qaIDDial(t, tb, tb.dmToken)
 			observer := qaIDDial(t, tb, tb.obsToken)
-			qaIDOK(t, issuer, qaIDAdd("actor", "qa-actor", vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 1)
+			qaIDOK(t, issuer, qaIDAdd("actor", "qa-actor", vttv1.ActorKind_ACTOR_KIND_NON_PARTY), 2)
 			res := issuer.send(qaIDLoadMap("held", m.ID))
 			if !c.refused {
-				if !res.GetOk() || res.GetSequence() != 2 {
+				if !res.GetOk() || res.GetSequence() != 3 {
 					t.Fatalf("load_map at the bound: ok=%v seq=%d err=%q", res.GetOk(), res.GetSequence(), res.GetError())
 				}
 				return
@@ -737,7 +739,7 @@ func TestQAIDAHeldMapWhoseIDsCrossTheBoundIsRefusedByTheFold(t *testing.T) {
 			if res.GetOk() || !strings.Contains(res.GetError(), foldErr.Error()) {
 				t.Fatalf("load_map: ok=%v err=%q, want a refusal carrying %q", res.GetOk(), res.GetError(), foldErr.Error())
 			}
-			qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 1)
+			qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 2)
 		})
 	}
 }
@@ -766,6 +768,7 @@ func qaIDAdventureOnDisk(t *testing.T) (*rules.Ruleset, *adventure.Adventure) {
 	})
 	qaIDWriteJSON(t, filepath.Join(advDir, "adventure.json"), map[string]any{
 		"id": "qa-adv", "name": "QA", "format_version": "1", "ruleset": "qa-rules", "opening_narration": "qa",
+		"teams": []map[string]string{{"id": seedTeam, "name": "The Heroes"}},
 	})
 	qaIDWriteJSON(t, filepath.Join(advDir, "scenes", "qa-scene.json"), map[string]any{
 		"id": "qa-scene", "name": "QA", "grid_width": 3, "grid_height": 3,
@@ -774,6 +777,7 @@ func qaIDAdventureOnDisk(t *testing.T) (*rules.Ruleset, *adventure.Adventure) {
 	for _, id := range []string{"qa-hero", "qa-extra"} {
 		qaIDWriteJSON(t, filepath.Join(advDir, "actors", id+".json"), map[string]any{
 			"actor_id": id, "name": "QA", "kind": "non_party", "attributes": map[string]int{"vim": 1},
+			"team": seedTeam,
 		})
 	}
 	for _, d := range []string{rsDir, advDir} {
@@ -852,14 +856,14 @@ func TestQAIDAHeldAdventureWhoseIDsCrossTheBoundIsRefusedByTheFold(t *testing.T)
 					if res.GetOk() {
 						t.Fatalf("load_adventure with a %d-byte %s accepted", len(c.id), field)
 					}
-					qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 0)
+					qaIDStillOpenNothingAppended(t, tb, issuer, observer, 1, 1)
 					return
 				}
-				if !res.GetOk() || res.GetSequence() != 1 {
+				if !res.GetOk() || res.GetSequence() != 2 {
 					t.Fatalf("load_adventure at the bound: ok=%v seq=%d err=%q", res.GetOk(), res.GetSequence(), res.GetError())
 				}
 				next := qaIDOK(t, issuer, qaIDFollow(1), 0)
-				if !qaIDBatchCarries(t, issuer, 1, next.GetSequence(), field, c.id) {
+				if !qaIDBatchCarries(t, issuer, 2, next.GetSequence(), field, c.id) {
 					t.Fatalf("no event of the loaded batch carries the %d-byte %s", len(c.id), field)
 				}
 			})

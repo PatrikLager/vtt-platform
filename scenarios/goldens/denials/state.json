@@ -7,12 +7,14 @@
       "controller_ids": [
         "p-Anna"
       ],
-      "kind": 1
+      "kind": 1,
+      "team_id": "cast"
     },
     "act-npc": {
       "actor_id": "act-npc",
       "name": "NPC",
-      "kind": 2
+      "kind": 2,
+      "team_id": "cast"
     }
   },
   "Conditions": {},
@@ -162,6 +164,12 @@
       "EndSeq": 0
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-npc": {
       "ID": "tok-npc",
@@ -171,5 +179,5 @@
       "Y": 0
     }
   },
-  "headSequence": 6
+  "headSequence": 7
 }

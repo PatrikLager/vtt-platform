@@ -56,7 +56,7 @@ func commandFor(t *testing.T, name string) *vttv1.ClientCommand {
 	case "add_actor":
 		return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{
 			AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: "a2", Name: "Goblin",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}},
 		}}
 	case "place_token":
 		return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_PlaceToken{
@@ -98,6 +98,12 @@ func commandFor(t *testing.T, name string) *vttv1.ClientCommand {
 		return changeReferenceCmd("a1", "r1", "mike", "oscar")
 	case "remove_reference":
 		return removeReferenceCmd("a1", "r1")
+	case "add_team":
+		return addTeamCmd("band", "The Band")
+	case "set_stance":
+		return setStanceCmd("band", "pack", enemy)
+	case "set_actor_team":
+		return setActorTeamCmd("a1", "band")
 	case "add_narration":
 		return addNarrationCmd()
 	case "add_whisper":
@@ -399,6 +405,18 @@ var authzCases = []authzCase{
 	{"change_reference", identity.RoleAgent, true},
 	{"change_reference", identity.RolePlayer, false},
 	{"change_reference", identity.RoleSpectator, false},
+	{"add_team", identity.RoleDM, true},
+	{"add_team", identity.RoleAgent, true},
+	{"add_team", identity.RolePlayer, false},
+	{"add_team", identity.RoleSpectator, false},
+	{"set_stance", identity.RoleDM, true},
+	{"set_stance", identity.RoleAgent, true},
+	{"set_stance", identity.RolePlayer, false},
+	{"set_stance", identity.RoleSpectator, false},
+	{"set_actor_team", identity.RoleDM, true},
+	{"set_actor_team", identity.RoleAgent, true},
+	{"set_actor_team", identity.RolePlayer, false},
+	{"set_actor_team", identity.RoleSpectator, false},
 
 	{"remove_reference", identity.RoleDM, true},
 	{"remove_reference", identity.RoleAgent, true},
@@ -573,8 +591,8 @@ func authzCaseID(role identity.Role) string {
 
 // VTT-028 VTT-139 VTT-140 VTT-450 VTT-344 VTT-565 VTT-590
 func TestAuthorizeTableAllCommandsAllRoles(t *testing.T) {
-	if len(authzCases) != 112 {
-		t.Fatalf("authzCases has %d entries, want 112 (28 commands x 4 roles)", len(authzCases))
+	if len(authzCases) != 124 {
+		t.Fatalf("authzCases has %d entries, want 124 (31 commands x 4 roles)", len(authzCases))
 	}
 	st := ownershipFixture()
 	for _, tc := range authzCases {

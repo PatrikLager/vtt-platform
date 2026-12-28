@@ -17,6 +17,7 @@ func writeBraceGuard(t *testing.T, attributes, resources string) string {
 	dir := copyFixtureDirExcluding(t, "testdata/valid")
 	path := filepath.Join(dir, "actors", "brace-guard.json")
 	body := `{"actor_id": "brace-guard", "name": "Brace Guard", "kind": "non_party",
+		"team": "pack",
 		"attributes": ` + attributes + `, "resources": ` + resources + `}`
 	if !json.Valid([]byte(body)) {
 		t.Fatalf("test input is not JSON: %s", body)

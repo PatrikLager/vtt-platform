@@ -3,5 +3,7 @@
   "name": "Cellar Adventure",
   "format_version": "1",
   "ruleset": "proving-grounds-mini",
-  "opening_narration": "A single torch gutters over damp flagstones."
+  "opening_narration": "A single torch gutters over damp flagstones.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]
 }

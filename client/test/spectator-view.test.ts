@@ -11,13 +11,14 @@ import {
   TokenRemovedSchema, ActorRemovedSchema, TokenHiddenSchema, TokenDescribedSchema,
   ActorControlGrantedSchema, ActorControlRevokedSchema, DoorOpenedSchema, DoorClosedSchema,
   WhisperAddedSchema, ResourceAddedSchema, ResourceRemovedSchema,
-  RulesetNamedSchema, ReferenceAddedSchema, ReferenceRemovedSchema, ReferenceChangedSchema, type Envelope,
+  RulesetNamedSchema, ReferenceAddedSchema, ReferenceRemovedSchema, ReferenceChangedSchema,
+  TeamAddedSchema, StanceChangedSchema, ActorTeamChangedSchema, type Envelope,
 } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { renderSpectator, describe as describeEvent, CELL, boardCamera, paneSize,
   DEFAULT_PANE_W, DEFAULT_PANE_H, type ViewExtras } from "../src/view/spectator";
 import { newState, type State } from "../src/state";
 import { fold } from "../src/fold";
-import { ActorKind, NoteVisibility } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, NoteVisibility, Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { renderPlayerPanel, type PlayerUIState } from "../src/view/player";
 import type { Ability, Me, Property } from "../src/metadata";
 import type { ClientCommand, CommandResult } from "../../contract/gen/ts/vtt/v1/commands_pb";
@@ -47,7 +48,7 @@ function world(): State {
   st.Scenes["s1"] = { ID: "s1", Name: "The Hall", GridWidth: 6, GridHeight: 4 };
   st.Actors["a1"] = {
     actorId: "a1", name: "Lera", moduleId: "", attributes: {},
-    resources: { vigor: { current: 3, max: 10 } }, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
+    resources: { vigor: { current: 3, max: 10 } }, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "s1", ActorID: "a1", X: 2, Y: 1 };
   st.Conditions["a1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 4 }];
@@ -192,14 +193,15 @@ function storyWorld(): State {
   const st = newState();
   st.Actors["act-ama"] = {
     actorId: "act-ama", name: "Ama", moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references: {},
+    controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   st.Actors["act-gob"] = {
     actorId: "act-gob", name: "Goblin Cutter", moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.NON_PARTY, references: {},
+    controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.NON_PARTY, references: {},
   };
   st.Tokens["tok-ama"] = { ID: "tok-ama", SceneID: "s", ActorID: "act-ama", X: 0, Y: 0 };
   st.Tokens["tok-gob"] = { ID: "tok-gob", SceneID: "s", ActorID: "act-gob", X: 1, Y: 0, Name: "a hunched goblin" };
+  st.Teams = { pack: { Name: "The Pack", Stances: {} } };
   return st;
 }
 const STORY = namer(storyWorld(), [], false, [{ id: "cleave", name: "Cleave" }]);
@@ -291,6 +293,18 @@ test("describe renders a real label for every event kind, not the fallback", () 
     [env(39, { case: "referenceChanged", value: create(ReferenceChangedSchema, {
       actorId: "act-ama", referenceId: "r-echo", place: "kilo" }) }),
       "Ama's r-echo is now in kilo"],
+    [env(40, { case: "teamAdded", value: create(TeamAddedSchema, { teamId: "pack", name: "The Pack" }) }),
+      "team The Pack added"],
+    [env(41, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "pack", teamB: "herd", stance: Stance.ENEMY }) }),
+      "The Pack and a team are now enemies"],
+    [env(42, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "herd", teamB: "pack", stance: Stance.NEUTRAL }) }),
+      "a team and The Pack are now neutral"],
+    [env(43, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "pack", teamB: "pack", stance: Stance.ALLIED }) }),
+      "The Pack and The Pack are now allied"],
+    [env(44, { case: "actorTeamChanged", value: create(ActorTeamChangedSchema, { actorId: "act-ama", teamId: "pack" }) }),
+      "Ama is now on The Pack"],
+    [env(45, { case: "actorTeamChanged", value: create(ActorTeamChangedSchema, { actorId: "act-gob" }) }),
+      "a hunched goblin left the team"],
   ];
 
   for (const [e, want] of cases) {
@@ -998,7 +1012,7 @@ test("a token's screen position and size scale with the camera, not just its gri
   const st = bigSceneState(32, 32);
   st.Actors["a1"] = {
     actorId: "a1", name: "Scout", moduleId: "", attributes: {},
-    resources: {}, controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED, references: {},
+    resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "big", ActorID: "a1", X: 5, Y: 3 };
 
@@ -1038,7 +1052,7 @@ test("a token's INNER content shrinks with the camera too, not just its outer bo
   const st = bigSceneState(32, 32);
   st.Actors["a1"] = {
     actorId: "a1", name: "Scout", moduleId: "", attributes: { vigor: 1 },
-    resources: { vigor: { current: 3, max: 10 } }, controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED, references: {},
+    resources: { vigor: { current: 3, max: 10 } }, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "big", ActorID: "a1", X: 5, Y: 3 };
   st.Conditions["a1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 1 }];
@@ -1773,7 +1787,7 @@ test("omitted extras leave no trace, not the word 'undefined'", () => {
 test("the selected actor's chip is marked, and the others are not", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   const p = panel(st, [atWill], { selectedActorId: "a2", selectedAbilityId: "" });
   expect(p.button("Bran").className).toBe("chip sel");
@@ -1783,7 +1797,7 @@ test("the selected actor's chip is marked, and the others are not", () => {
 test("clicking an actor selects it, drops any armed ability, and repaints", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.UNSPECIFIED, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: abilityRefs("jab", "poke", "m", "swing", "surge"),
   };
   const p = panel(st, [atWill], { selectedActorId: "a1", selectedAbilityId: "swing" });
   p.button("Bran").click();
@@ -1926,7 +1940,7 @@ test("with no token there is no move hint either", () => {
 test("a target button sends the ability at that token's actor, then disarms", () => {
   const st = world();
   st.Actors["a2"] = {
-    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-them", controllerIds: ["p-them"], kind: ActorKind.UNSPECIFIED, references: {},
+    actorId: "a2", name: "Bran", moduleId: "", attributes: {}, resources: {}, controllerId: "p-them", controllerIds: ["p-them"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t2"] = { ID: "t2", SceneID: "s1", ActorID: "a2", X: 3, Y: 1, Name: "a tall stranger" };
   const p = panel(st, [atWill], { selectedActorId: "a1", selectedAbilityId: "swing" });
@@ -2225,11 +2239,11 @@ function party(): State {
   st.Actors["a1"]!.kind = ActorKind.PARTY_MEMBER;
   st.Actors["a2"] = {
     actorId: "a2", name: "Armak", moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references: {},
+    controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   st.Actors["g1"] = {
     actorId: "g1", name: "Goblin Archer", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-dm", controllerIds: ["p-dm"], kind: ActorKind.NON_PARTY, references: {},
+    controllerId: "p-dm", controllerIds: ["p-dm"], teamId: "", kind: ActorKind.NON_PARTY, references: {},
   };
   return st;
 }

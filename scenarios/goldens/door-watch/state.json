@@ -40,7 +40,8 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
-      }
+      },
+      "team_id": "cast"
     },
     "act-latecomer": {
       "actor_id": "act-latecomer",
@@ -80,7 +81,8 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
-      }
+      },
+      "team_id": "cast"
     },
     "act-watcher": {
       "actor_id": "act-watcher",
@@ -120,7 +122,8 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
-      }
+      },
+      "team_id": "cast"
     }
   },
   "Conditions": {
@@ -128,7 +131,7 @@
       {
         "ID": "dazed-by-ale",
         "Source": "threshold:drink",
-        "AppliedSeq": 12
+        "AppliedSeq": 13
       }
     ]
   },
@@ -190,9 +193,15 @@
       "ID": "sess-1",
       "Name": "Door Watch",
       "StartSeq": 1,
-      "EndSeq": 19
+      "EndSeq": 20
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-hidden": {
       "ID": "tok-hidden",
@@ -216,5 +225,5 @@
       "Y": 0
     }
   },
-  "headSequence": 19
+  "headSequence": 20
 }

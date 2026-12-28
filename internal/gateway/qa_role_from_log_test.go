@@ -59,6 +59,7 @@ func qaRLOpen(t *testing.T) *qaRLTable {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, camp)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		_ = camp.Close()
@@ -326,7 +327,7 @@ func (tb *qaRLTable) head() int64 {
 
 func qaRLAddActor(id, name string, kind vttv1.ActorKind) *vttv1.ClientCommand {
 	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
-		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind},
+		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind, TeamId: seedTeam},
 	}}}
 }
 

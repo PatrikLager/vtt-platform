@@ -297,13 +297,14 @@ narrates turn order and calls `use_ability` for whichever token acts next:
 
 ## Reference statblocks
 
-Each JSON block below is the EXACT `actor` argument to pass to `add_actor`
-— copy it verbatim, wire field for wire field, INCLUDING `kind`.
+Each JSON block below is the `actor` argument to pass to `add_actor` but
+for its `teamId`, which you add — copy the rest verbatim, wire field for
+wire field, INCLUDING `kind`.
 
-`add_actor`'s wire schema holds `actorId`/`kind`/`name`/`attributes`/
-`resources`/`references` (plus the opaque `moduleId`/`moduleData` pair this
-slice doesn't use). Two of those fields are not optional in the way the rest
-are:
+`add_actor`'s wire schema holds `actorId`/`kind`/`teamId`/`name`/
+`attributes`/`resources`/`references` (plus the opaque `moduleId`/
+`moduleData` pair this slice doesn't use). Some of those fields are not
+optional in the way the rest are:
 
 - **`actorId` and `kind` are REQUIRED.** `kind` is `ACTOR_KIND_PARTY_MEMBER`
   for a player's character and `ACTOR_KIND_NON_PARTY` for every monster, NPC
@@ -311,6 +312,12 @@ are:
   omitting it is refused outright, because an unstated kind cannot be told
   from a deliberate one. It decides whether the whole party is told the
   actor exists, so getting it wrong on a monster spoils the ambush.
+- **`teamId` is REQUIRED, and no statblock below sets it.** It is the id of
+  a team THIS campaign holds, and a team belongs to a campaign, not to this
+  ruleset: `get_state` lists them under `Teams`, `add_team` adds one, and
+  `load_adventure` adds the adventure's own. An `add_actor` that names no
+  team, or one the campaign does not hold, is refused. `set_actor_team`
+  moves a creature to another team afterwards.
 - **`controllerId` and `controllerIds` exist on the wire but you must NOT
   set them.** A request that does is REFUSED whatever else it contains.
   Control is conferred afterwards by `grant_actor_control` — add first, then
@@ -433,11 +440,15 @@ combatant to a usable state, every time:
    authoring terrain is iterative work and a one-shot command could not
    edit what it made.) If `load_map` answers "unknown map", the file is not
    installed yet — that is an act outside the platform, not another call.
-2. `add_actor` — once per combatant, using the statblocks above verbatim.
-3. `place_token` — once per combatant, in that scene, at a starting
+2. `add_team` — once per side, unless the campaign holds the team
+   already. Each team after the first states how it stands toward every
+   team held: `STANCE_ENEMY`, `STANCE_NEUTRAL` or `STANCE_ALLIED`.
+3. `add_actor` — once per combatant, using the statblocks above with the
+   `teamId` of its side.
+4. `place_token` — once per combatant, in that scene, at a starting
    position. Positioning happens HERE, not in `add_actor` (which has no
    `x`/`y` field — see "Reference statblocks" above).
-4. THEN, and only then, `use_ability` — call it before every combatant has
+5. THEN, and only then, `use_ability` — call it before every combatant has
    a placed token and the very first attack fails with "no token placed".
 
 Range is Chebyshev distance between the two tokens (diagonals cost the same
@@ -476,7 +487,7 @@ its own map file installed under `<campaign>/maps/<id>.json` first.
 ### add_actor
 
 Already documented — see "Reference statblocks" above; each JSON block
-there IS the exact `actor` argument, wire field for wire field.
+there is the `actor` argument but for its `teamId`, which you add.
 
 ### place_token
 
@@ -622,8 +633,9 @@ To run this ruleset live:
    `VTT_TOKEN`) with this repo's `.mcp.json` in scope.
 6. Suggested opening prompt for the DMing agent:
    > Read the ruleset guide with `get_ruleset_guide`. Then follow the
-   > "Combat setup sequence" it describes: `load_map`, then `add_actor` for
-   > the fighter and two goblins from the reference statblocks, then
+   > "Combat setup sequence" it describes: `load_map`, then `add_team` for
+   > each side, then `add_actor` for the fighter and two goblins from the
+   > reference statblocks, each with its side's `teamId`, then
    > `place_token` for all three — positioned so the goblins start within
    > the fighter's melee/shortbow range, not out at crossbow range. Only
    > once every combatant has a placed token, run the fight turn by turn

@@ -3,7 +3,8 @@
     "act-smoke": {
       "actor_id": "act-smoke",
       "name": "Smoke Actor",
-      "kind": 2
+      "kind": 2,
+      "team_id": "cast"
     }
   },
   "Conditions": {},
@@ -150,9 +151,15 @@
       "ID": "sess-1",
       "Name": "Smoke Session",
       "StartSeq": 1,
-      "EndSeq": 6
+      "EndSeq": 7
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-smoke": {
       "ID": "tok-smoke",
@@ -162,5 +169,5 @@
       "Y": 1
     }
   },
-  "headSequence": 6
+  "headSequence": 7
 }

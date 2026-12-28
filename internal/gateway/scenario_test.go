@@ -471,6 +471,13 @@ func TestThreeRoleExitScenarioOverLiveWebSockets(t *testing.T) {
 	dmLive = append(dmLive, env)
 
 	env = issueAndVerify(t, dm, &vttv1.ClientCommand{
+		RequestId: "dm-add-team",
+		Command: &vttv1.ClientCommand_AddTeam{AddTeam: &vttv1.AddTeam{
+			TeamId: seedTeam, Name: "The Heroes"}},
+	}, dm.id, unfiltered)
+	dmLive = append(dmLive, env)
+
+	env = issueAndVerify(t, dm, &vttv1.ClientCommand{
 		RequestId: "dm-add-ursus",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			// ControllerId left empty AND non-party: this actor is DM/agent-run,
@@ -478,7 +485,7 @@ func TestThreeRoleExitScenarioOverLiveWebSockets(t *testing.T) {
 			// three-role-exit.json says the same of act-ursus, and the two must
 			// agree — this file is the gateway-level mirror of that scenario.
 			Actor: &vttv1.Actor{ActorId: "act-ursus", Name: "Ursus",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam},
 		}},
 	}, dm.id, unfiltered)
 	aa, ok := env.Payload.(*vttv1.Envelope_ActorAdded)
@@ -497,7 +504,7 @@ func TestThreeRoleExitScenarioOverLiveWebSockets(t *testing.T) {
 		RequestId: "dm-add-lera",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-lera", Name: "Lera",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	}, dm.id, unfiltered)
 	aa, ok = env.Payload.(*vttv1.Envelope_ActorAdded)

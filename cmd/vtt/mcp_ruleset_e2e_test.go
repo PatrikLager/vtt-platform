@@ -135,7 +135,7 @@ var tavernMap = func() string {
 }()
 
 // setUpTavernBrawlActorsViaMCP drives the same setup a toy-brawl scenario
-// would (session/scene/two actors/two adjacent tokens) through MCP command
+// would (session/scene/team/two actors/two adjacent tokens) through MCP command
 // tools — every call MUST succeed (isError=false, ok=true), asserted
 // inline so a setup failure names exactly which step broke.
 func setUpTavernBrawlActorsViaMCP(t *testing.T, cs *mcpsdk.ClientSession) {
@@ -146,15 +146,18 @@ func setUpTavernBrawlActorsViaMCP(t *testing.T, cs *mcpsdk.ClientSession) {
 	}{
 		{"start_session", map[string]any{"name": "mcp ruleset e2e"}},
 		{"load_map", map[string]any{"mapId": tavernSceneID}},
+		{"add_team", map[string]any{"teamId": "cast", "name": "The Cast"}},
 		{"add_actor", map[string]any{"actor": map[string]any{
 			"actorId": "brawler", "name": "Brawler",
 			"kind":       "ACTOR_KIND_PARTY_MEMBER",
+			"teamId":     "cast",
 			"attributes": map[string]any{"brawn": 3, "grit": 1},
 			"references": map[string]any{"fists": map[string]any{"entryId": "fists", "place": "moves"}},
 		}}},
 		{"add_actor", map[string]any{"actor": map[string]any{
 			"actorId": "patron", "name": "Patron",
 			"kind":       "ACTOR_KIND_PARTY_MEMBER",
+			"teamId":     "cast",
 			"attributes": map[string]any{"footing": 0},
 			"resources":  map[string]any{"drink": map[string]any{"current": 0, "max": 5}},
 		}}},
@@ -185,7 +188,8 @@ func TestMCPUseAbilityTheCastersSheetDoesNotNameIsAToolError(t *testing.T) {
 		args map[string]any
 	}{
 		{"add_actor", map[string]any{"actor": map[string]any{"actorId": "rookie", "name": "Rookie",
-			"kind": "ACTOR_KIND_PARTY_MEMBER", "attributes": map[string]any{"brawn": 3}}}},
+			"kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast",
+			"attributes": map[string]any{"brawn": 3}}}},
 		{"place_token", map[string]any{"tokenId": "tok-rookie", "sceneId": "tavern", "actorId": "rookie",
 			"position": map[string]any{"x": 0, "y": 1}}},
 	} {

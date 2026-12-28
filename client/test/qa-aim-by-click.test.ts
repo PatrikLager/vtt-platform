@@ -101,7 +101,7 @@ function world(o: Options): State {
       resources: {},
       controllerId: controllers[0] ?? "",
       controllerIds: controllers,
-      kind,
+      teamId: "", kind,
       references: {
         r1: { entryId: "sword", place: "hand", state: "" },
         r2: { entryId: "glaive", place: "hand", state: "" },

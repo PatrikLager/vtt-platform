@@ -369,9 +369,9 @@ test("addActor states what the actor IS, and the kind reaches the wire", () => {
   //
   // BOTH VALUES, because a builder that hardwired either would pass a
   // single-valued assertion while making half the callers wrong.
-  const pc = toJson(ClientCommandSchema, addActor("a1", "Lera", ActorKind.PARTY_MEMBER)) as Record<string, any>;
+  const pc = toJson(ClientCommandSchema, addActor("a1", "Lera", ActorKind.PARTY_MEMBER, "")) as Record<string, any>;
   expect(pc["addActor"]["actor"]["kind"]).toBe("ACTOR_KIND_PARTY_MEMBER");
-  const npc = toJson(ClientCommandSchema, addActor("a2", "Goblin", ActorKind.NON_PARTY)) as Record<string, any>;
+  const npc = toJson(ClientCommandSchema, addActor("a2", "Goblin", ActorKind.NON_PARTY, "")) as Record<string, any>;
   expect(npc["addActor"]["actor"]["kind"]).toBe("ACTOR_KIND_NON_PARTY");
 });
 
@@ -387,7 +387,7 @@ test("addActor cannot confer control, whatever a caller passes it", () => {
   // shape assertion written against a two-argument call and fail here. The
   // cast is what lets a JS caller try what the type system has stopped
   // forbidding, which is exactly the caller the server's refusal exists for.
-  const npc = toJson(ClientCommandSchema, addActor("a1", "Goblin", ActorKind.NON_PARTY)) as Record<string, any>;
+  const npc = toJson(ClientCommandSchema, addActor("a1", "Goblin", ActorKind.NON_PARTY, "")) as Record<string, any>;
   expect(npc["addActor"]["actor"]).not.toHaveProperty("controllerId");
   expect(npc["addActor"]["actor"]).not.toHaveProperty("controllerIds");
 

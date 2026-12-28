@@ -145,6 +145,27 @@ func TestReferenceRemovedEnvelopeRoundTrip(t *testing.T) {
 func TestReferenceChangedEnvelopeRoundTrip(t *testing.T) {
 	roundTrip(t, "reference_changed_envelope.json", &vttv1.Envelope{})
 }
+func TestTeamAddedEnvelopeRoundTrip(t *testing.T) {
+	roundTrip(t, "team_added_envelope.json", &vttv1.Envelope{})
+}
+func TestStanceChangedEnvelopeRoundTrip(t *testing.T) {
+	roundTrip(t, "stance_changed_envelope.json", &vttv1.Envelope{})
+}
+func TestActorTeamChangedEnvelopeRoundTrip(t *testing.T) {
+	roundTrip(t, "actor_team_changed_envelope.json", &vttv1.Envelope{})
+}
+func TestAddTeamCommandRoundTrip(t *testing.T) {
+	roundTrip(t, "add_team_command.json", &vttv1.ClientCommand{})
+}
+func TestSetStanceCommandRoundTrip(t *testing.T) {
+	roundTrip(t, "set_stance_command.json", &vttv1.ClientCommand{})
+}
+func TestSetActorTeamCommandRoundTrip(t *testing.T) {
+	roundTrip(t, "set_actor_team_command.json", &vttv1.ClientCommand{})
+}
+func TestActorWithATeamRoundTrip(t *testing.T) {
+	roundTrip(t, "actor_team.json", &vttv1.Actor{})
+}
 func TestUpsertNoteCommandRoundTrip(t *testing.T) {
 	roundTrip(t, "upsert_note_command.json", &vttv1.ClientCommand{})
 }

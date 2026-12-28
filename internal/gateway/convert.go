@@ -93,6 +93,23 @@ func ToEvent(cmd *vttv1.ClientCommand, p *identity.Participant) (*vttv1.Envelope
 			Place:       c.ChangeReference.GetPlace(),
 			State:       c.ChangeReference.GetState(),
 		}}
+	case *vttv1.ClientCommand_AddTeam:
+		env.Payload = &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId:  c.AddTeam.GetTeamId(),
+			Name:    c.AddTeam.GetName(),
+			Stances: c.AddTeam.GetStances(),
+		}}
+	case *vttv1.ClientCommand_SetStance:
+		env.Payload = &vttv1.Envelope_StanceChanged{StanceChanged: &vttv1.StanceChanged{
+			TeamA:  c.SetStance.GetTeamA(),
+			TeamB:  c.SetStance.GetTeamB(),
+			Stance: c.SetStance.GetStance(),
+		}}
+	case *vttv1.ClientCommand_SetActorTeam:
+		env.Payload = &vttv1.Envelope_ActorTeamChanged{ActorTeamChanged: &vttv1.ActorTeamChanged{
+			ActorId: c.SetActorTeam.GetActorId(),
+			TeamId:  c.SetActorTeam.GetTeamId(),
+		}}
 	case *vttv1.ClientCommand_AddNarration:
 		env.Payload = &vttv1.Envelope_NarrationAdded{NarrationAdded: &vttv1.NarrationAdded{
 			Text:           c.AddNarration.GetText(),

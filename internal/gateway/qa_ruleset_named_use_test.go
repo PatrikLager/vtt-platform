@@ -162,10 +162,11 @@ func (tb *qaruTable) shut() {
 // the first; it returns the DM's connection, dialled with log naming an actor.
 func (tb *qaruTable) boot() *qaruConn {
 	tb.t.Helper()
+	holdSeedTeam(tb.t, tb.c)
 	dm := tb.dial("dm", "&after=0&log="+qaruOne)
 	sheet := func(id string, kind vttv1.ActorKind) *vttv1.ClientCommand {
 		return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{
-			ActorId: id, Name: id, Kind: kind,
+			ActorId: id, Name: id, Kind: kind, TeamId: seedTeam,
 			Attributes: map[string]int32{"brawn": 2, "grit": 1, "footing": 10},
 			Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 4}},
 			References: abilityRefs("moves", qaruStrike, "sober-up", "splash-of-water"),

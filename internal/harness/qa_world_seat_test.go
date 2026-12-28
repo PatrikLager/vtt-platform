@@ -560,6 +560,9 @@ func (s *qaWSSoak) eventFor(c *qaWSConn, cmd *vttv1.ClientCommand) (*vttv1.Envel
 	case *vttv1.ClientCommand_AddActor:
 		env.Payload = &vttv1.Envelope_ActorAdded{
 			ActorAdded: &vttv1.ActorAdded{Actor: x.AddActor.GetActor()}}
+	case *vttv1.ClientCommand_AddTeam:
+		env.Payload = &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: x.AddTeam.GetTeamId(), Name: x.AddTeam.GetName()}}
 	case *vttv1.ClientCommand_GrantActorControl:
 		g := x.GrantActorControl
 		env.Payload = &vttv1.Envelope_ActorControlGranted{

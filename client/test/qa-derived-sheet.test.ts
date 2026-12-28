@@ -14,7 +14,7 @@ function actor(o: Partial<Actor> = {}): Actor {
   return {
     actorId: "a1", name: "Ann", moduleId: "", attributes: { ...HELD },
     resources: { ...POOLS }, controllerId: "p1", controllerIds: ["p1"],
-    kind: ActorKind.PARTY_MEMBER, references: {}, ...o,
+    kind: ActorKind.PARTY_MEMBER, references: {}, teamId: "", ...o,
   };
 }
 

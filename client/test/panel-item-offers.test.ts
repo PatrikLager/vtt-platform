@@ -56,7 +56,7 @@ const AGENT: Me = { participantId: "p-agent", name: "Agent", role: "agent" };
 function sheet(references: Record<string, Reference> = HELD, controller = PLAYER.participantId, id = "a-1"): Actor {
   return {
     actorId: id, name: "Ayla", moduleId: "", attributes: {}, resources: { tango: { current: 2, max: 2 } },
-    controllerId: controller, controllerIds: [controller], kind: ActorKind.PARTY_MEMBER,
+    controllerId: controller, controllerIds: [controller], teamId: "", kind: ActorKind.PARTY_MEMBER,
     references,
   };
 }

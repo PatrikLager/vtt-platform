@@ -42,11 +42,24 @@
     {
       "by": "dm",
       "command": {
+        "addTeam": {
+          "teamId": "cast",
+          "name": "The Cast"
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "by": "dm",
+      "command": {
         "addActor": {
           "actor": {
             "actorId": "act-watcher",
             "name": "Watcher",
             "kind": "ACTOR_KIND_PARTY_MEMBER",
+            "teamId": "cast",
             "attributes": {
               "brawn": 2,
               "grit": 1
@@ -124,6 +137,7 @@
             "actorId": "act-hidden",
             "name": "Hidden",
             "kind": "ACTOR_KIND_NON_PARTY",
+            "teamId": "cast",
             "attributes": {
               "brawn": 1,
               "grit": 0,
@@ -262,6 +276,7 @@
             "actorId": "act-latecomer",
             "name": "Latecomer",
             "kind": "ACTOR_KIND_PARTY_MEMBER",
+            "teamId": "cast",
             "attributes": {
               "brawn": 1,
               "grit": 1

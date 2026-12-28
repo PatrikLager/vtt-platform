@@ -70,6 +70,15 @@ func TestCompileValidFixtureExactEnvelopeList(t *testing.T) {
 		{Payload: &vttv1.Envelope_AdventureLoaded{AdventureLoaded: &vttv1.AdventureLoaded{
 			AdventureId: "brace-yard", Name: "Brace Yard",
 		}}},
+		{Payload: &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: "band", Name: "The Band",
+		}}},
+		{Payload: &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: "pack", Name: "The Pack",
+			Stances: []*vttv1.TeamStance{
+				{TeamId: "band", Stance: vttv1.Stance_STANCE_ENEMY},
+			},
+		}}},
 		// scenes/*.json file-name order: cellar, gate, hall, loft, yard. None
 		// of these fixture scenes declares "tiles" (Patrik's ruling,
 		// 2026-08-13: tiles is optional, and this fixture is about
@@ -98,6 +107,7 @@ func TestCompileValidFixtureExactEnvelopeList(t *testing.T) {
 				ActorId:    "brace-guard",
 				Name:       "Brace Guard",
 				Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+				TeamId:     "pack",
 				Attributes: map[string]int32{"vim": 10, "vigor": 10, "brace": 14},
 				Resources:  map[string]*vttv1.Resource{"focus": {Current: 10, Max: 10}},
 			},
@@ -107,6 +117,7 @@ func TestCompileValidFixtureExactEnvelopeList(t *testing.T) {
 				ActorId:    "grit-scout",
 				Name:       "Grit Scout",
 				Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+				TeamId:     "pack",
 				Attributes: map[string]int32{"vim": 8, "vigor": 16, "brace": 8},
 				Resources:  map[string]*vttv1.Resource{"focus": {Current: 6, Max: 8}},
 			},
@@ -116,6 +127,7 @@ func TestCompileValidFixtureExactEnvelopeList(t *testing.T) {
 				ActorId:    "vim-fighter",
 				Name:       "Vim Fighter",
 				Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+				TeamId:     "band",
 				Attributes: map[string]int32{"vim": 14, "vigor": 12, "brace": 10},
 				Resources:  map[string]*vttv1.Resource{"focus": {Current: 8, Max: 10}},
 			},

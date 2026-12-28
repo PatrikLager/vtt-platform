@@ -7,6 +7,26 @@
     }
   },
   {
+    "type": "team_added",
+    "team_added": {
+      "team_id": "hollis-corner",
+      "name": "Hollis's Corner"
+    }
+  },
+  {
+    "type": "team_added",
+    "team_added": {
+      "team_id": "mara-corner",
+      "name": "Mara's Corner",
+      "stances": [
+        {
+          "team_id": "hollis-corner",
+          "stance": "STANCE_ENEMY"
+        }
+      ]
+    }
+  },
+  {
     "type": "scene_created",
     "scene_created": {
       "scene_id": "cellar",
@@ -167,6 +187,7 @@
       "actor_id": "hollis",
       "name": "Hollis Ketch",
       "kind": "ACTOR_KIND_PARTY_MEMBER",
+      "team_id": "hollis-corner",
       "attributes": {
         "brawn": 3,
         "grit": 2,
@@ -208,6 +229,7 @@
       "actor_id": "mara",
       "name": "Mara Voss",
       "kind": "ACTOR_KIND_PARTY_MEMBER",
+      "team_id": "mara-corner",
       "attributes": {
         "brawn": 4,
         "grit": 1,

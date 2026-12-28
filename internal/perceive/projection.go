@@ -62,6 +62,8 @@ type Projection struct {
 	gone map[string]bool
 	// Re-introduce a reshaped actor only in sight: unseen, it waits (VTT-481, VTT-664).
 	reshaped map[string]bool
+	// Set only by Opening, which perches through no eyes for a log's team.
+	openingTeam string
 }
 
 // New starts a projection through eyes whose viewer has been brought up to
@@ -76,7 +78,7 @@ func New(eyes Eyes, world *engine.State) *Projection {
 
 // Resume starts a projection through eyes for a viewer whose non-nil fold is
 // shown, seeing as the non-nil world does only when shown holds every actor in
-// sight as shownAs makes it of world, and otherwise nothing yet (VTT-325).
+// sight as shownAs and teamShown make it of world, else nothing yet (VTT-325).
 func Resume(eyes Eyes, shown, world *engine.State) *Projection {
 	pr := New(eyes, world)
 	for id := range pr.sighted {
@@ -85,7 +87,9 @@ func Resume(eyes Eyes, shown, world *engine.State) *Projection {
 		if !holds || !sameIncarnation(held, shownAs(a)) {
 			return New(eyes, nil)
 		}
-		if fix, ok := statusFrames(id, 0, beliefOf(held, shown.Conditions[id]), shownAs(a), world.Conditions[id]); !ok || len(fix) > 0 {
+		fix, ok := statusFrames(id, 0, beliefOf(held, shown.Conditions[id]), shownAs(a),
+			pr.teamShown(a, world), world.Conditions[id])
+		if !ok || len(fix) > 0 {
 			return New(eyes, nil)
 		}
 	}
@@ -133,6 +137,30 @@ func (pr *Projection) Perch(eyes Eyes, shown, st *engine.State, seq int64) []*vt
 	// Pass no cause: doorTransitions then skips no door, and new eyes need every
 	// door they see corrected (TestAPerchArrivesWithTheDoorsItCanSeeAlreadyOpen).
 	return pr.transitions(nil, seq, pr.look(st), st)
+}
+
+// Opening introduces st's party unseen to a log on team (VTT-981, SPEC-030).
+func Opening(st *engine.State, team string) []*vttv1.Envelope {
+	pr := New(Eyes{}, nil)
+	pr.openingTeam = team
+	return pr.Perch(Eyes{}, engine.NewState(), st, 0)
+}
+
+// logTeam is the team of the log's actor in st, or the opening's (SPEC-030).
+func (pr *Projection) logTeam(st *engine.State) string {
+	if pr.through.Shoulder == "" {
+		return pr.openingTeam
+	}
+	return st.Actors[pr.through.Shoulder].GetTeamId()
+}
+
+// teamShown is a's team as this log may hold it: the log's own, or none
+// (VTT-1288, VTT-1289). Send an actor's team through nothing else.
+func (pr *Projection) teamShown(a *vttv1.Actor, st *engine.State) string {
+	if team := pr.logTeam(st); a.GetTeamId() == team {
+		return team
+	}
+	return ""
 }
 
 // CanSee reports whether eyes see the square at in sceneID in st, and records
@@ -221,8 +249,8 @@ func kindMovesList(a, w *vttv1.Actor) bool {
 		len(a.GetResources())+len(shown.GetResources())+len(a.GetReferences())+len(shown.GetReferences()) > 0
 }
 
-// shownAs is what a log may hold of a once seen: a party member whole,
-// any other actor its id, module, kind and controllers alone (VTT-465, VTT-793).
+// shownAs is what a log may hold of a once seen, its team apart: a party member
+// whole, any other its id, module, kind and controllers (VTT-465, VTT-793).
 func shownAs(a *vttv1.Actor) *vttv1.Actor { return shownWith(a, engine.IsPartyMember(a)) }
 
 // unseenAs is what a log may hold of a party member its eyes never saw (VTT-658).
@@ -394,6 +422,11 @@ func (pr *Projection) transitions(cause *vttv1.Envelope, seq int64, now sightVie
 		}
 		if now.sees[id] && !pr.sighted[id] {
 			out = append(out, pr.correct(id, seq, a, st)...)
+			continue
+		}
+		// Tell a change of team at once only of an actor in sight (VTT-1290, VTT-1292).
+		if team := pr.teamShown(a, st); now.sees[id] && pr.belief[id].team != team {
+			out = append(out, teamFrame(id, seq, team))
 		}
 	}
 
@@ -568,9 +601,11 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 		// made secret gets, so the two cannot be told apart (SPEC-016).
 		return withheld
 
-	case *vttv1.Envelope_AdventureLoaded:
+	case *vttv1.Envelope_AdventureLoaded, *vttv1.Envelope_TeamAdded,
+		*vttv1.Envelope_StanceChanged, *vttv1.Envelope_ActorTeamChanged:
 		// Withhold: the load names the adventure, and each event of its batch is
-		// projected on its own.
+		// projected on its own. Never forward a team, a stance or a change of
+		// team: transitions tells a log its own team (VTT-1286, VTT-1287, VTT-1290).
 		return withheld
 
 	case *vttv1.Envelope_TokenMoved:
@@ -811,6 +846,7 @@ func (pr *Projection) introduce(id string, seq int64, a *vttv1.Actor, seen bool,
 	controllers := clone.GetControllerIds()
 	clone.ControllerId = ""
 	clone.ControllerIds = nil
+	clone.TeamId = pr.teamShown(a, st)
 	out := []*vttv1.Envelope{{Sequence: seq,
 		Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: clone}}}}
 	for _, cid := range controllers {
@@ -863,6 +899,12 @@ type actorBelief struct {
 	references  map[string]heldReference
 	controllers []string
 	kind        vttv1.ActorKind
+	team        string
+}
+
+func teamFrame(id string, seq int64, team string) *vttv1.Envelope {
+	return &vttv1.Envelope{Sequence: seq, Payload: &vttv1.Envelope_ActorTeamChanged{
+		ActorTeamChanged: &vttv1.ActorTeamChanged{ActorId: id, TeamId: team}}}
 }
 
 type heldResource struct{ current, max int32 }
@@ -876,7 +918,8 @@ func heldAs(r *vttv1.Reference) heldReference {
 }
 
 func beliefOf(a *vttv1.Actor, conditions []engine.ActorCondition) actorBelief {
-	b := actorBelief{resources: map[string]heldResource{}, references: map[string]heldReference{}, kind: a.GetKind()}
+	b := actorBelief{resources: map[string]heldResource{}, references: map[string]heldReference{},
+		kind: a.GetKind(), team: a.GetTeamId()}
 	for name, r := range a.GetResources() {
 		b.resources[name] = heldResource{current: r.GetCurrent(), max: r.GetMax()}
 	}
@@ -895,7 +938,7 @@ func beliefOf(a *vttv1.Actor, conditions []engine.ActorCondition) actorBelief {
 // changed it (SPEC-016).
 func (pr *Projection) correct(id string, seq int64, a *vttv1.Actor, st *engine.State) []*vttv1.Envelope {
 	b := pr.belief[id]
-	fix, ok := statusFrames(id, seq, b, shownAs(a), st.Conditions[id])
+	fix, ok := statusFrames(id, seq, b, shownAs(a), pr.teamShown(a, st), st.Conditions[id])
 	if !ok {
 		// Re-introduce what no grant can carry.
 		out := append(pr.hideTokensOf(id, seq), pr.withdraw(id, seq))
@@ -904,13 +947,16 @@ func (pr *Projection) correct(id string, seq int64, a *vttv1.Actor, st *engine.S
 	return fix
 }
 
-// statusFrames are the frames that bring belief b to actor a, or false when
-// none can: a kind no held controller carries (SPEC-016).
-func statusFrames(id string, seq int64, b actorBelief, a *vttv1.Actor, conditions []engine.ActorCondition) ([]*vttv1.Envelope, bool) {
+// statusFrames are the frames that bring belief b to actor a on team, or false
+// when none can: a kind no held controller carries (SPEC-016).
+func statusFrames(id string, seq int64, b actorBelief, a *vttv1.Actor, team string, conditions []engine.ActorCondition) ([]*vttv1.Envelope, bool) {
 	var out []*vttv1.Envelope
 	frame := func(e *vttv1.Envelope) {
 		e.Sequence = seq
 		out = append(out, e)
+	}
+	if b.team != team {
+		frame(teamFrame(id, seq, team))
 	}
 
 	for _, f := range resourceFrames(id, b, a) {

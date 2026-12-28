@@ -40,7 +40,7 @@ const actor = (actorId: string, name: string,
   resources: Record<string, Resource>,
   references: Record<string, Reference> = {}): Actor => ({
   actorId, name, moduleId: "", attributes: {}, resources,
-  controllerId: "", controllerIds: [], kind: ActorKind.PARTY_MEMBER, references,
+  controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references,
 });
 
 // Warning: drafts and locks outlive a test; give each test's actors unused ids.

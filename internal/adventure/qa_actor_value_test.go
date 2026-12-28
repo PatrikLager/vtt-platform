@@ -48,8 +48,8 @@ const (
 )
 
 func qaAVAActor(id, attrs, res string) string {
-	return fmt.Sprintf(`{"actor_id":%q,"name":%q,"kind":"non_party","attributes":%s,"resources":%s}`,
-		id, "Actor "+id, attrs, res)
+	return fmt.Sprintf(`{"actor_id":%q,"name":%q,"kind":"non_party","team":"pack",`+
+		`"attributes":%s,"resources":%s}`, id, "Actor "+id, attrs, res)
 }
 
 // Keep the sheet under test in qa-m, the middle file, never the first or last.
@@ -57,7 +57,8 @@ func qaAVAAdventure(t *testing.T, attrs, res string) (dir, faultPath string) {
 	t.Helper()
 	dir = t.TempDir()
 	qaAVAWrite(t, filepath.Join(dir, "adventure.json"),
-		`{"id":"qa-adv","name":"QA Adventure","format_version":"1","ruleset":"qa-avrs","opening_narration":"A quiet room."}`)
+		`{"id":"qa-adv","name":"QA Adventure","format_version":"1","ruleset":"qa-avrs",`+
+			`"opening_narration":"A quiet room.","teams":[{"id":"pack","name":"The Pack"}]}`)
 	qaAVAWrite(t, filepath.Join(dir, "actors", "qa-a.json"), qaAVAActor("qa-a", qaAVAGoodAttrs, qaAVAGoodRes))
 	faultPath = filepath.Join(dir, "actors", "qa-m.json")
 	qaAVAWrite(t, faultPath, qaAVAActor("qa-m", attrs, res))
@@ -355,7 +356,7 @@ func TestQAAVASheetHoldingNoValueForADeclaredPropertyLoads(t *testing.T) {
 	}{
 		{"both maps empty", qaAVAActor("qa-m", `{}`, `{}`)},
 		{"some properties given", qaAVAActor("qa-m", `{"qa_num": 4}`, `{"qa_well": {"current": 5, "max": 6}}`)},
-		{"both maps left out", `{"actor_id":"qa-m","name":"Actor qa-m","kind":"non_party"}`},
+		{"both maps left out", `{"actor_id":"qa-m","name":"Actor qa-m","kind":"non_party","team":"pack"}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -3,5 +3,7 @@
   "name": "Fixture Adventure",
   "format_version": "1",
   "ruleset": "does-not-exist-ruleset",
-  "opening_narration": "This adventure never gets far enough to matter."
+  "opening_narration": "This adventure never gets far enough to matter.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]
 }

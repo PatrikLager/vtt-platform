@@ -49,7 +49,10 @@ const getStateDescription = `Return the campaign's current folded state, ` +
 	`"Visibility", a plain JSON number: 1 for NOTE_VISIBILITY_PUBLIC (every ` +
 	`player and spectator holds the note), 2 for NOTE_VISIBILITY_SECRET (the ` +
 	`DM and you alone); a note recorded without one has no "Visibility" key ` +
-	`and is the DM's and yours alone — while nested ` +
+	`and is the DM's and yours alone; "Teams" holds each team by its id, ` +
+	`with its "Name" and its "Stances", the stance toward each other team ` +
+	`by that team's id as a plain JSON number: 1 for STANCE_ENEMY, 2 for ` +
+	`STANCE_NEUTRAL, 3 for STANCE_ALLIED — while nested ` +
 	`Actor values use their ` +
 	`protobuf-generated snake_case tags instead (e.g. "actor_id"). ` +
 	`Neither matches protojson's camelCase; headSequence, wireConnected and ` +

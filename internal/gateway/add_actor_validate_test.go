@@ -103,16 +103,16 @@ func TestAddActorWithoutAControllerIsAccepted(t *testing.T) {
 		actor *vttv1.Actor
 	}{
 		{"a bandit the DM just invented", &vttv1.Actor{ActorId: "act-bandit", Name: "Bandit",
-			Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}},
+			Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}},
 		{"a pregenerated character nobody is assigned to yet",
 			&vttv1.Actor{ActorId: "act-hollis", Name: "Hollis Ketch",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER}},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam}},
 		{"an empty controller_id, which is what protojson sends for none",
 			&vttv1.Actor{ActorId: "act-bandit", ControllerId: "",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}},
 		{"an empty controller set, which is what an omitted repeated field is",
 			&vttv1.Actor{ActorId: "act-bandit", ControllerIds: []string{},
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := validateAddActor(&vttv1.AddActor{Actor: tc.actor}); err != nil {
@@ -169,7 +169,8 @@ func TestAddActorAcceptsAKindTheEnumDoesNotYetDefine(t *testing.T) {
 	if future == vttv1.ActorKind_ACTOR_KIND_UNSPECIFIED {
 		t.Fatal("fixture check: 99 must not be the zero value")
 	}
-	cmd := &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: "act-familiar", Kind: future}}
+	cmd := &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: "act-familiar", Kind: future,
+		TeamId: seedTeam}}
 	if err := validateAddActor(cmd); err != nil {
 		t.Fatalf("an unknown-but-stated kind is not silence; refusing it makes additive "+
 			"enum growth a broken command: %v", err)
@@ -195,7 +196,7 @@ func TestAddActorAcceptsAKindTheEnumDoesNotYetDefine(t *testing.T) {
 func TestAddActorDeclaresAPartyMemberWithoutGrantingIt(t *testing.T) {
 	cmd := &vttv1.AddActor{Actor: &vttv1.Actor{
 		ActorId: "act-hollis", Name: "Hollis Ketch",
-		Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER}}
+		Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam}}
 	if err := validateAddActor(cmd); err != nil {
 		t.Fatalf("an actor may still say what it is at creation: %v", err)
 	}

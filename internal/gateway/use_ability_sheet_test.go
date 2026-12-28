@@ -20,7 +20,7 @@ func rookieAt(t *testing.T, f *rulesetFixture) {
 	for _, c := range []*vttv1.ClientCommand{
 		{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{
 			ActorId: "rookie", Name: "Rookie", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
-			Attributes: map[string]int32{"brawn": 3}}}}},
+			TeamId: seedTeam, Attributes: map[string]int32{"brawn": 3}}}}},
 		{Command: &vttv1.ClientCommand_PlaceToken{PlaceToken: &vttv1.PlaceToken{
 			TokenId: "tok-rookie", SceneId: "tavern", ActorId: "rookie", Position: &vttv1.GridPosition{X: 1, Y: 1}}}},
 		{Command: &vttv1.ClientCommand_GrantActorControl{GrantActorControl: &vttv1.GrantActorControl{

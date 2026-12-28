@@ -48,8 +48,9 @@ test("the Story names who opened and closed a door to whoever saw them, and the 
   await openAs(dm, tokens.dm);
   await asDM(dm, tokens.dm, [
     { startSession: { name: "Doors" } },
-    { addActor: { actor: { actorId: "act-fighter", name: "Brannoc", kind: party, ...sheet } } },
-    { addActor: { actor: { actorId: "act-cutpurse", name: "Cutpurse", kind: npc, ...sheet } } },
+    { addTeam: { teamId: "cast", name: "The Cast" } },
+    { addActor: { actor: { actorId: "act-fighter", name: "Brannoc", kind: party, teamId: "cast", ...sheet } } },
+    { addActor: { actor: { actorId: "act-cutpurse", name: "Cutpurse", kind: npc, teamId: "cast", ...sheet } } },
     { grantActorControl: { actorId: "act-fighter", participantId: ids.player, kind: party } },
     { loadMap: { mapId: cellar.id } },
     { moveToken: { tokenId: "tok-fighter", to: west } },

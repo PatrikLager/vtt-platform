@@ -7,12 +7,14 @@
       "controller_ids": [
         "p-Anna"
       ],
-      "kind": 1
+      "kind": 1,
+      "team_id": "cast"
     },
     "act-goblin-archer": {
       "actor_id": "act-goblin-archer",
       "name": "Goblin Archer",
-      "kind": 2
+      "kind": 2,
+      "team_id": "cast"
     },
     "act-healer": {
       "actor_id": "act-healer",
@@ -21,7 +23,8 @@
       "controller_ids": [
         "p-Anna"
       ],
-      "kind": 1
+      "kind": 1,
+      "team_id": "cast"
     }
   },
   "Conditions": {},
@@ -998,9 +1001,15 @@
       "ID": "sess-1",
       "Name": "Session Zero",
       "StartSeq": 1,
-      "EndSeq": 15
+      "EndSeq": 16
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-fighter": {
       "ID": "tok-fighter",
@@ -1024,5 +1033,5 @@
       "Y": 1
     }
   },
-  "headSequence": 15
+  "headSequence": 16
 }

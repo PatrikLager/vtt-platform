@@ -30,7 +30,7 @@ const PLACES: PlaceDef[] = [
 
 function actor(actorId: string, name: string, kind: ActorKind): Actor {
   return {
-    actorId, name, moduleId: "", attributes: {}, resources: {}, controllerId: "", controllerIds: [], kind,
+    actorId, name, moduleId: "", attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind,
     references: {},
   };
 }

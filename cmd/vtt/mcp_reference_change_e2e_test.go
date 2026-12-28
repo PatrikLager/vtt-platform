@@ -39,8 +39,10 @@ func mcpReferenceFixture(t *testing.T) *mcpAbilitySession {
 	cs, cleanup := startMCPSession(t, fx.wsURL, fx.agentToken)
 	t.Cleanup(cleanup)
 	s := &mcpAbilitySession{t: t, cs: cs}
+	s.mustSucceed("add_team", map[string]any{"teamId": "cast", "name": "The Cast"})
 	s.mustSucceed("add_actor", map[string]any{"actor": map[string]any{"actorId": "ada", "name": "Ada",
-		"kind": "ACTOR_KIND_NON_PARTY", "references": map[string]any{"k": map[string]any{"entryId": "delta", "place": "kilo"}}}})
+		"kind": "ACTOR_KIND_NON_PARTY", "teamId": "cast",
+		"references": map[string]any{"k": map[string]any{"entryId": "delta", "place": "kilo"}}}})
 	return s
 }
 

@@ -130,6 +130,17 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
+    "teamAdded": {
+      "teamId": "cast",
+      "name": "The Cast"
+    }
+  },
+  {
+    "eventId": "evt-4",
+    "sequence": "4",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
     "actorAdded": {
       "actor": {
         "actorId": "act-brawler",
@@ -165,13 +176,14 @@
             "entryId": "splash-of-water",
             "place": "moves"
           }
-        }
+        },
+        "teamId": "cast"
       }
     }
   },
   {
-    "eventId": "evt-4",
-    "sequence": "4",
+    "eventId": "evt-5",
+    "sequence": "5",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -211,13 +223,14 @@
             "entryId": "splash-of-water",
             "place": "moves"
           }
-        }
+        },
+        "teamId": "cast"
       }
     }
   },
   {
-    "eventId": "evt-5",
-    "sequence": "5",
+    "eventId": "evt-6",
+    "sequence": "6",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -228,8 +241,8 @@
     }
   },
   {
-    "eventId": "evt-6",
-    "sequence": "6",
+    "eventId": "evt-7",
+    "sequence": "7",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -240,8 +253,8 @@
     }
   },
   {
-    "eventId": "evt-7",
-    "sequence": "7",
+    "eventId": "evt-8",
+    "sequence": "8",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -253,8 +266,8 @@
     }
   },
   {
-    "eventId": "evt-8",
-    "sequence": "8",
+    "eventId": "evt-9",
+    "sequence": "9",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -268,8 +281,8 @@
     }
   },
   {
-    "eventId": "evt-9",
-    "sequence": "9",
+    "eventId": "evt-10",
+    "sequence": "10",
     "sessionId": "sess-1",
     "actorRole": "player",
     "participantId": "p-brawler",
@@ -280,8 +293,8 @@
     }
   },
   {
-    "eventId": "evt-10",
-    "sequence": "10",
+    "eventId": "evt-11",
+    "sequence": "11",
     "sessionId": "sess-1",
     "actorRole": "player",
     "participantId": "p-brawler",
@@ -341,8 +354,8 @@
     }
   },
   {
-    "eventId": "evt-11",
-    "sequence": "11",
+    "eventId": "evt-12",
+    "sequence": "12",
     "sessionId": "sess-1",
     "actorRole": "player",
     "participantId": "p-brawler",
@@ -355,8 +368,8 @@
     }
   },
   {
-    "eventId": "evt-12",
-    "sequence": "12",
+    "eventId": "evt-13",
+    "sequence": "13",
     "sessionId": "sess-1",
     "actorRole": "player",
     "participantId": "p-brawler",
@@ -367,8 +380,8 @@
     }
   },
   {
-    "eventId": "evt-13",
-    "sequence": "13",
+    "eventId": "evt-14",
+    "sequence": "14",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -379,8 +392,8 @@
     }
   },
   {
-    "eventId": "evt-14",
-    "sequence": "14",
+    "eventId": "evt-15",
+    "sequence": "15",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",

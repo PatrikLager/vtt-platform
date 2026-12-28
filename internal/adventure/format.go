@@ -41,6 +41,10 @@ type Adventure struct {
 	Actors []AdventureActor
 	Notes  []AdventureNote
 
+	// Teams is in the manifest's order, which Compile keeps (SPEC-030).
+	Teams   []Team
+	stances map[[2]string]vttv1.Stance
+
 	// ArtDir is the adventure's own flat art directory (dir/art), the root
 	// every scene's Overrides and object art resolve against through
 	// internal/artlib. It is the successor to the embedded tiles/pack.json
@@ -74,6 +78,22 @@ type Adventure struct {
 	ArtDir string
 
 	GuidePath string
+}
+
+// Team is one team an adventure lists.
+type Team struct{ ID, Name string }
+
+// Stance is the stance the adventure states between its teams a and b, in
+// either order.
+func (adv *Adventure) Stance(a, b string) vttv1.Stance {
+	return adv.stances[pairOf(a, b)]
+}
+
+func pairOf(a, b string) [2]string {
+	if b < a {
+		a, b = b, a
+	}
+	return [2]string{a, b}
 }
 
 // AdventureScene is one scenes/*.json file: a scene plus its terrain and
@@ -120,6 +140,7 @@ type Placement struct {
 type AdventureActor struct {
 	ID, Name   string
 	Kind       vttv1.ActorKind
+	Team       string
 	Attributes map[string]int32
 	Resources  map[string]ResourceVal
 	References map[string]Reference

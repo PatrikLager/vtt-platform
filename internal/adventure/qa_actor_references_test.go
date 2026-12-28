@@ -79,7 +79,7 @@ func qaarRuleset(t *testing.T) *rules.Ruleset {
 
 func qaarActor(id, extra string) string {
 	return `{"actor_id": "` + id + `", "name": "Actor ` + id +
-		`", "kind": "non_party"` + extra + `}`
+		`", "kind": "non_party", "team": "pack"` + extra + `}`
 }
 
 func qaarAdventureDir(t *testing.T, actors map[string]string) string {
@@ -88,7 +88,9 @@ func qaarAdventureDir(t *testing.T, actors map[string]string) string {
 	files := map[string]string{
 		"adventure.json": `{"id": "qa-ar", "name": "QA AR",
   "format_version": "1", "ruleset": "qa-ar-rules",
-  "opening_narration": "It begins."}`,
+  "opening_narration": "It begins.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]}`,
 		"guide.md": "# QA AR\n",
 	}
 	for name, body := range actors {
@@ -428,7 +430,7 @@ func TestQAAREarlierRefusalsComeBeforeReferences(t *testing.T) {
 		head, sheet, want string
 	}
 	full := `, "kind": "non_party"`
-	ok := `{"actor_id": "x", "name": "N"` + full
+	ok := `{"actor_id": "x", "name": "N"` + full + `, "team": "pack"`
 	cases := map[string]earlier{
 		"actor id": {`{"actor_id": "", "name": "N"` + full, "",
 			`field "actor_id"`},

@@ -61,7 +61,7 @@ message Resource {
 // whole stat block published to the party.
 //
 // AN ENUM RATHER THAN A BOOL, and not for symmetry with JoinDoor/PresenceState.
-// A third case is foreseeable — a neutral, say — and a bool would have to be
+// A third case is foreseeable, and a bool would have to be
 // RENAMED to admit it, which ADR-007 forbids. A creature a player runs for a
 // while, summoned or possessed, is not that case: it is a party member while
 // they run it (VTT-913). Growing this enum is additive; every future value is
@@ -163,6 +163,9 @@ message Actor {
   // The sheet's references to catalogue entries and abilities, keyed by the
   // reference's id; SPEC-028.
   map<string, Reference> references = 11;
+  // The team this actor is on (SPEC-030). Never forward it to a player or
+  // spectator unless it is the team of the log's own actor (SPEC-016).
+  string team_id = 12;
 }
 
 // Reference names a catalogue entry, or an ability in a place that holds
@@ -647,6 +650,44 @@ message ReferenceChanged {
   string state = 4;
 }
 
+// Stance is how two teams stand to each other (SPEC-030).
+enum Stance {
+  STANCE_UNSPECIFIED = 0;
+  STANCE_ENEMY = 1;
+  STANCE_NEUTRAL = 2;
+  STANCE_ALLIED = 3;
+}
+
+// TeamStance is one team and the stance toward it.
+message TeamStance {
+  string team_id = 1;
+  Stance stance = 2;
+}
+
+// TeamAdded adds a team with its stance toward every team already held
+// (SPEC-030). Never forward it to a player or spectator (SPEC-016).
+message TeamAdded {
+  string team_id = 1;
+  string name = 2;
+  repeated TeamStance stances = 3;
+}
+
+// StanceChanged sets the stance of two teams, whichever is named first
+// (SPEC-030). Never forward it to a player or spectator (SPEC-016).
+message StanceChanged {
+  string team_a = 1;
+  string team_b = 2;
+  Stance stance = 3;
+}
+
+// ActorTeamChanged sets the team an actor is on (SPEC-030). An empty
+// team_id is written only by the projection, for an actor that left the
+// team of the log's own actor (SPEC-016).
+message ActorTeamChanged {
+  string actor_id = 1;
+  string team_id = 2;
+}
+
 // RulesetNamed names the ruleset, and its version, the outcomes after it are
 // decided under (SPEC-026).
 message RulesetNamed {
@@ -742,5 +783,8 @@ message Envelope {
     ReferenceAdded reference_added = 41;
     ReferenceRemoved reference_removed = 42;
     ReferenceChanged reference_changed = 43;
+    TeamAdded team_added = 44;
+    StanceChanged stance_changed = 45;
+    ActorTeamChanged actor_team_changed = 46;
   }
 }

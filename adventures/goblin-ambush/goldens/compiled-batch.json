@@ -7,6 +7,26 @@
     }
   },
   {
+    "type": "team_added",
+    "team_added": {
+      "team_id": "travellers",
+      "name": "The Travellers"
+    }
+  },
+  {
+    "type": "team_added",
+    "team_added": {
+      "team_id": "goblins",
+      "name": "The Goblins",
+      "stances": [
+        {
+          "team_id": "travellers",
+          "stance": "STANCE_ENEMY"
+        }
+      ]
+    }
+  },
+  {
     "type": "scene_created",
     "scene_created": {
       "scene_id": "ravine",
@@ -4119,6 +4139,7 @@
       "actor_id": "act-archer",
       "name": "Goblin Archer",
       "kind": "ACTOR_KIND_NON_PARTY",
+      "team_id": "goblins",
       "attributes": {
         "str": 0,
         "dex": 4,
@@ -4164,6 +4185,7 @@
       "actor_id": "act-cutter",
       "name": "Goblin Cutter",
       "kind": "ACTOR_KIND_NON_PARTY",
+      "team_id": "goblins",
       "attributes": {
         "str": 1,
         "dex": 3,
@@ -4201,6 +4223,7 @@
       "actor_id": "act-fighter",
       "name": "Human Fighter",
       "kind": "ACTOR_KIND_PARTY_MEMBER",
+      "team_id": "travellers",
       "attributes": {
         "str": 4,
         "dex": 2,

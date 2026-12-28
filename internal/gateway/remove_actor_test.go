@@ -311,7 +311,7 @@ func TestRemovingAnActorWithNoTokensYieldsABatchOfOne(t *testing.T) {
 	sendCommand(t, dmConn, &vttv1.ClientCommand{RequestId: "seed-a2",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "a2", Name: "Goblin",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}}}})
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}}}})
 	if r := readResult(t, dmConn); !r.Ok {
 		t.Fatalf("seed add_actor a2: %s", r.Error)
 	}

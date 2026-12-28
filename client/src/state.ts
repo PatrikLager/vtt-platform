@@ -5,7 +5,7 @@
 // types, whose keys are snake_case and whose empty values vanish; a nil
 // Sessions slice marshals as null.
 
-import type { ActorKind, NoteVisibility } from "../../contract/gen/ts/vtt/v1/events_pb";
+import type { ActorKind, NoteVisibility, Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
 
 /**
  * Tile mirrors internal/engine's Tile: one square's terrain, translated out
@@ -200,6 +200,8 @@ export interface Actor {
   kind: ActorKind;
   /** The catalogue entries this actor's sheet refers to, by reference id; SPEC-028. */
   references: Record<string, Reference>;
+  /** The id of the actor's team, or "" for none the log names; SPEC-030. */
+  teamId: string;
 }
 
 export interface State {
@@ -213,6 +215,14 @@ export interface State {
   RulesetID?: string;
   RulesetVersion?: string;
   RulesetName?: string;
+  /** The teams the log holds, by id; absent while it holds none (SPEC-030). */
+  Teams?: Record<string, Team>;
+}
+
+/** Team mirrors engine.Team: each pair's stance is written under both teams. */
+export interface Team {
+  Name: string;
+  Stances: Record<string, Stance>;
 }
 
 /**

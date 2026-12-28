@@ -52,8 +52,9 @@ test("a player's click on a square they no longer see sends nothing, and one on 
   await openAs(dm, tokens.dm);
   await asDM(dm, tokens.dm, [
     { startSession: { name: "Board clicks" } },
-    { addActor: { actor: { actorId: "act-fighter", name: "Brannoc", kind: party, ...sheet } } },
-    { addActor: { actor: { actorId: "act-cutpurse", name: "Cutpurse", kind: "ACTOR_KIND_NON_PARTY", ...sheet } } },
+    { addTeam: { teamId: "cast", name: "The Cast" } },
+    { addActor: { actor: { actorId: "act-fighter", name: "Brannoc", kind: party, teamId: "cast", ...sheet } } },
+    { addActor: { actor: { actorId: "act-cutpurse", name: "Cutpurse", kind: "ACTOR_KIND_NON_PARTY", teamId: "cast", ...sheet } } },
     { grantActorControl: { actorId: "act-fighter", participantId: ids.player, kind: party } },
     { loadMap: { mapId: cellar.id } },
     { moveToken: { tokenId: "tok-fighter", to: west } },

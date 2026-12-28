@@ -56,6 +56,7 @@ func qaAbNewTable(t *testing.T, rs *rules.Ruleset) *qaAbTable {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	t.Cleanup(func() { _ = c.Close() })
 	ids, err := identity.Open(filepath.Join(t.TempDir(), "identity.db"))
 	if err != nil {
@@ -146,6 +147,7 @@ func qaAbPC(id string, abilities ...string) *vttv1.Actor {
 		ActorId:    id,
 		Name:       "Qa " + id,
 		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+		TeamId:     seedTeam,
 		Attributes: map[string]int32{"brawn": 2, "grit": 1},
 		Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 4}},
 		References: abilityRefs("moves", abilities...),

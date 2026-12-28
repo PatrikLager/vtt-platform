@@ -66,6 +66,7 @@ func qaCmdAdvWrite(t *testing.T, objectIDs []string) string {
 	dir := filepath.Join(t.TempDir(), "qa-adventure")
 	qaCmdAdvWriteJSON(t, filepath.Join(dir, "adventure.json"), map[string]any{
 		"id": "qa-adv", "name": "QA", "format_version": "1", "ruleset": "qa-rules", "opening_narration": "qa",
+		"teams": []map[string]string{{"id": "pack", "name": "The Pack"}},
 	})
 	qaCmdAdvWriteJSON(t, filepath.Join(dir, "scenes", "qa-scene.json"), map[string]any{
 		"id": "qa-scene", "name": "QA", "grid_width": 4, "grid_height": 4,
@@ -73,7 +74,8 @@ func qaCmdAdvWrite(t *testing.T, objectIDs []string) string {
 		"placements": []map[string]any{{"token_id": "qa-tok", "actor_id": "qa-hero", "x": 3, "y": 3}},
 	})
 	qaCmdAdvWriteJSON(t, filepath.Join(dir, "actors", "qa-hero.json"), map[string]any{
-		"actor_id": "qa-hero", "name": "QA", "kind": "non_party", "attributes": map[string]int{"vim": 1},
+		"actor_id": "qa-hero", "name": "QA", "kind": "non_party", "team": "pack",
+		"attributes": map[string]int{"vim": 1},
 	})
 	if err := os.MkdirAll(filepath.Join(dir, "art"), 0o700); err != nil {
 		t.Fatal(err)

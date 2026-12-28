@@ -2,41 +2,26 @@ package adventure
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 	"github.com/PatrikLager/vtt-platform/internal/mapdef"
 )
 
-// Compile turns adv into the deterministic, ordered list of setup envelopes
-// (payloads only — sequence/session/participant/event_id/actor_role are
-// stamped later by whatever calls campaign.AppendBatch with this list,
-// exactly as gateway/convert.go's ToEvent leaves them for one-event
-// commands) that one atomic AppendBatch will apply (spec §3/§5). Order is
-// binding: AdventureLoaded (testimony, first — makes the log
-// self-describing about what was loaded), scenes (file-name order), actors
-// (file-name order), placements (scene order, then declared order within
-// each scene), notes (declared order), and finally the opening narration
-// (last).
-//
-// Every id/key adv declares is checked against st (the live campaign
-// snapshot) for a collision BEFORE any envelope is built — spec §5:
-// "checked against the live snapshot before the batch — rejection, not
-// overwrite". A collision rejects the whole call; nothing is emitted.
-//
-// Compile carries no internal state and its only iteration over adv is
-// positional (slices, in Load order) — it never ranges a Go map to decide
-// output order — so two calls with the same (adv, st) always produce
-// deep-equal results, warnings included.
-//
-// THE SECOND RETURN IS EVERY WARNING mapdef.BuildSceneCreated produced for any
-// scene, each prefixed with the scene that produced it. handleLoadAdventure
-// (internal/gateway/adventure.go) puts them on its CommandResult, the same
-// channel handleLoadMap uses — spec §4's "the DM is told which references did
-// not resolve, once, as a warning on the load — not an error, and not
-// silence". Nothing else in this package interprets them.
+// Compile turns adv into the ordered setup envelopes one AppendBatch applies,
+// and the scenes' warnings. Keep the order: AdventureLoaded, the teams st does
+// not hold, scenes, actors, placements, notes, the opening narration. An id or
+// key st already holds refuses the whole call, a team held under the same id
+// and name excepted (VTT-1283). Never range a map to decide output order: two
+// calls with the same adv and st return deep-equal results.
 func Compile(adv *Adventure, st *engine.State) ([]*vttv1.Envelope, []string, error) {
 	if err := checkCollisions(adv, st); err != nil {
+		return nil, nil, err
+	}
+	teams, err := teamsToAdd(adv, st)
+	if err != nil {
 		return nil, nil, err
 	}
 	var warnings []string
@@ -48,6 +33,8 @@ func Compile(adv *Adventure, st *engine.State) ([]*vttv1.Envelope, []string, err
 			AdventureId: adv.ID, Name: adv.Name,
 		}},
 	})
+
+	envs = append(envs, teams...)
 
 	for _, sc := range adv.Scenes {
 		// Delegated, not built here: mapdef.BuildSceneCreated is the ONE
@@ -119,6 +106,42 @@ func Compile(adv *Adventure, st *engine.State) ([]*vttv1.Envelope, []string, err
 	return envs, warnings, nil
 }
 
+// teamsToAdd is a TeamAdded for each team of adv that st does not hold, in the
+// manifest's order, each naming every team held by then in id order; or the
+// refusal of a load the fold would refuse (VTT-1282 to VTT-1285). Keep it
+// before the first envelope: a refused load emits nothing.
+func teamsToAdd(adv *Adventure, st *engine.State) ([]*vttv1.Envelope, error) {
+	listed := map[string]string{}
+	for _, tm := range adv.Teams {
+		listed[tm.ID] = tm.Name
+		if held, ok := st.Teams[tm.ID]; ok && held.Name != tm.Name {
+			return nil, fmt.Errorf("adventure: compile: team id %q is %s in the adventure and %s in this campaign",
+				tm.ID, tm.Name, held.Name)
+		}
+	}
+	held := slices.Sorted(maps.Keys(st.Teams))
+	var out []*vttv1.Envelope
+	for _, tm := range adv.Teams {
+		if _, ok := st.Teams[tm.ID]; ok {
+			continue
+		}
+		ta := &vttv1.TeamAdded{TeamId: tm.ID, Name: tm.Name}
+		for _, other := range held {
+			if _, ok := listed[other]; !ok {
+				return nil, fmt.Errorf("adventure: compile: the adventure's team %s has no stance toward %s, "+
+					"a team this campaign holds and the adventure does not list: "+
+					"add the team with add_team, id %q and name %q, then load again",
+					tm.Name, st.Teams[other].Name, tm.ID, tm.Name)
+			}
+			ta.Stances = append(ta.Stances, &vttv1.TeamStance{TeamId: other, Stance: adv.Stance(tm.ID, other)})
+		}
+		held = append(held, tm.ID)
+		slices.Sort(held)
+		out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_TeamAdded{TeamAdded: ta}})
+	}
+	return out, nil
+}
+
 func countPlacements(adv *Adventure) int {
 	n := 0
 	for _, sc := range adv.Scenes {
@@ -155,6 +178,7 @@ func buildActor(a AdventureActor) *vttv1.Actor {
 		ActorId:    a.ID,
 		Name:       a.Name,
 		Kind:       a.Kind,
+		TeamId:     a.Team,
 		Attributes: attrs,
 		Resources:  res,
 		References: wireReferences(a.References),

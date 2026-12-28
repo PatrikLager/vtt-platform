@@ -575,8 +575,8 @@ func TestMCPSpecSevenExitCriteria(t *testing.T) {
 	// --- play smoke.json through the tools ---
 
 	lastSeq := playScenarioThroughTools(t, cs, sc)
-	if lastSeq != 6 {
-		t.Fatalf("playScenarioThroughTools: last accepted sequence = %d, want 6 (smoke.json's 6 steps, one event each)", lastSeq)
+	if lastSeq != 7 {
+		t.Fatalf("playScenarioThroughTools: last accepted sequence = %d, want 7 (smoke.json's 7 steps, one event each)", lastSeq)
 	}
 
 	// --- get_state == harness.Fold of a separate wire observation ---
@@ -615,7 +615,7 @@ func TestMCPSpecSevenExitCriteria(t *testing.T) {
 }
 
 // assertGetEventsSinceWalksFullLog pages through the full history two at a
-// time (smoke.json's 6 events -> 3 pages), asserting the walk's sequences
+// time (smoke.json's 7 events -> 4 pages), asserting the walk's sequences
 // are contiguous 1..head and `more` is true for every page except the last.
 func assertGetEventsSinceWalksFullLog(t *testing.T, cs *mcpsdk.ClientSession, head int64) {
 	t.Helper()

@@ -739,6 +739,9 @@ func (s *Server) handleCommand(p *identity.Participant, cmd *vttv1.ClientCommand
 	if refusal := s.granteeRefusal(requestID, cmd, st); refusal != nil {
 		return refusal
 	}
+	if refusal := teamRefusal(requestID, cmd, st); refusal != nil {
+		return refusal
+	}
 
 	// Dispatch these before ToEvent: each appends its events in one append, or
 	// nothing (SPEC-012, SPEC-013).

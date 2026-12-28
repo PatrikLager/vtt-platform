@@ -390,7 +390,7 @@ func quActor(id string, kind vttv1.ActorKind,
 	if _, ok := res["pool"]; !ok {
 		res["pool"] = &vttv1.Resource{Current: 40, Max: 50}
 	}
-	return &vttv1.Actor{ActorId: id, Name: id, Kind: kind,
+	return &vttv1.Actor{ActorId: id, Name: id, Kind: kind, TeamId: seedTeam,
 		References: refs, Resources: res}
 }
 
@@ -447,6 +447,7 @@ func quSetUp(t *testing.T, pre, actors []*vttv1.Actor, controlled []string) *quF
 	m, scene := quMap(t)
 	f := &quFixture{}
 	first := quOpen(t, dir, nil, nil)
+	holdSeedTeam(t, first.camp)
 	f.dmTok, _ = first.invite("Dana", identity.RoleDM)
 	f.agTok, _ = first.invite("Aggie", identity.RoleAgent)
 	f.plTok, f.plID = first.invite("Pell", identity.RoleSpectator)
@@ -787,6 +788,7 @@ func quSetIs(t *testing.T, which string, w *vttv1.WatchableChanged, want map[str
 // VTT-1106: with no ruleset served a set carries no ability.
 func TestQAURTheWatchableSetCarriesNoAbilityWithNoRulesetServed(t *testing.T) {
 	tb := quOpen(t, t.TempDir(), nil, nil)
+	holdSeedTeam(t, tb.camp)
 	t.Cleanup(tb.close)
 	dmTok, _ := tb.invite("Dana", identity.RoleDM)
 	plTok, plID := tb.invite("Pell", identity.RoleSpectator)

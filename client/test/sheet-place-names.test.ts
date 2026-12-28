@@ -42,7 +42,7 @@ function fighter(): Actor {
   for (const [id, r] of Object.entries(f.references)) references[id] = { entryId: r.entry_id, place: r.place, state: r.state ?? "" };
   return {
     actorId: f.actor_id, name: f.name, moduleId: "", attributes: f.attributes, resources: f.resources,
-    controllerId: "p1", controllerIds: ["p1"], kind: ActorKind.PARTY_MEMBER, references,
+    controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER, references,
   };
 }
 
@@ -87,7 +87,7 @@ const CARRIED: Record<string, Reference> = {
 function carrier(): Actor {
   return {
     actorId: "c1", name: "Ivo", moduleId: "", attributes: {}, resources: {}, controllerId: "p1", controllerIds: ["p1"],
-    kind: ActorKind.PARTY_MEMBER, references: CARRIED,
+    teamId: "", kind: ActorKind.PARTY_MEMBER, references: CARRIED,
   };
 }
 

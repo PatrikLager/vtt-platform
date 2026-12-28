@@ -100,6 +100,7 @@ func qaRF2Open(t *testing.T, rs *rules.Ruleset) *qaRF2Table {
 	if err != nil {
 		t.Fatal(err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +222,7 @@ func qaRF2GwRef(entry, place, state string) *vttv1.Reference {
 
 func qaRF2Actor(id string, refs map[string]*vttv1.Reference) *vttv1.Actor {
 	return &vttv1.Actor{ActorId: id, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
-		References: refs}
+		TeamId: seedTeam, References: refs}
 }
 
 func qaRF2RefErr(t *testing.T, rs *rules.Ruleset, actor string,

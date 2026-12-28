@@ -18,7 +18,7 @@ function table(): State {
   for (const [id, name, x] of [["a1", "Lera", 1], ["a2", "Bram", 3]] as const) {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: { alfa: 4 }, resources: { tango: { current: 3, max: 9 } },
-      controllerId: "p-me", controllerIds: ["p-me"], kind: ActorKind.PARTY_MEMBER, references: {},
+      controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
     };
     st.Tokens[`t-${id}`] = { ID: `t-${id}`, SceneID: "s1", ActorID: id, X: x, Y: 1 };
   }

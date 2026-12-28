@@ -1,5 +1,6 @@
 {
   "actor_id": "wraith",
   "name": "Wraith",
+  "team": "pack",
   "kind": "non_party"
 }

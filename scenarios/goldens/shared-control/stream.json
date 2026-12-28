@@ -286,17 +286,29 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
-    "actorAdded": {
-      "actor": {
-        "actorId": "act-warden",
-        "name": "Warden",
-        "kind": "ACTOR_KIND_PARTY_MEMBER"
-      }
+    "teamAdded": {
+      "teamId": "cast",
+      "name": "The Cast"
     }
   },
   {
     "eventId": "evt-4",
     "sequence": "4",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-warden",
+        "name": "Warden",
+        "kind": "ACTOR_KIND_PARTY_MEMBER",
+        "teamId": "cast"
+      }
+    }
+  },
+  {
+    "eventId": "evt-5",
+    "sequence": "5",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -307,8 +319,8 @@
     }
   },
   {
-    "eventId": "evt-5",
-    "sequence": "5",
+    "eventId": "evt-6",
+    "sequence": "6",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -323,8 +335,8 @@
     }
   },
   {
-    "eventId": "evt-6",
-    "sequence": "6",
+    "eventId": "evt-7",
+    "sequence": "7",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -332,20 +344,9 @@
       "actor": {
         "actorId": "act-scout",
         "name": "Scout",
-        "kind": "ACTOR_KIND_PARTY_MEMBER"
+        "kind": "ACTOR_KIND_PARTY_MEMBER",
+        "teamId": "cast"
       }
-    }
-  },
-  {
-    "eventId": "evt-7",
-    "sequence": "7",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "actorControlGranted": {
-      "actorId": "act-scout",
-      "participantId": "p-dee",
-      "kind": "ACTOR_KIND_PARTY_MEMBER"
     }
   },
   {
@@ -355,8 +356,8 @@
     "actorRole": "dm",
     "participantId": "p-dm",
     "actorControlGranted": {
-      "actorId": "act-warden",
-      "participantId": "p-bo",
+      "actorId": "act-scout",
+      "participantId": "p-dee",
       "kind": "ACTOR_KIND_PARTY_MEMBER"
     }
   },
@@ -378,9 +379,10 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
-    "actorControlRevoked": {
+    "actorControlGranted": {
       "actorId": "act-warden",
-      "participantId": "p-ana"
+      "participantId": "p-bo",
+      "kind": "ACTOR_KIND_PARTY_MEMBER"
     }
   },
   {
@@ -391,12 +393,23 @@
     "participantId": "p-dm",
     "actorControlRevoked": {
       "actorId": "act-warden",
-      "participantId": "p-cy"
+      "participantId": "p-ana"
     }
   },
   {
     "eventId": "evt-12",
     "sequence": "12",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorControlRevoked": {
+      "actorId": "act-warden",
+      "participantId": "p-cy"
+    }
+  },
+  {
+    "eventId": "evt-13",
+    "sequence": "13",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -407,8 +420,8 @@
     }
   },
   {
-    "eventId": "evt-13",
-    "sequence": "13",
+    "eventId": "evt-14",
+    "sequence": "14",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -418,8 +431,8 @@
     }
   },
   {
-    "eventId": "evt-14",
-    "sequence": "14",
+    "eventId": "evt-15",
+    "sequence": "15",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -427,13 +440,14 @@
       "actor": {
         "actorId": "act-herald",
         "name": "Herald",
-        "kind": "ACTOR_KIND_NON_PARTY"
+        "kind": "ACTOR_KIND_NON_PARTY",
+        "teamId": "cast"
       }
     }
   },
   {
-    "eventId": "evt-15",
-    "sequence": "15",
+    "eventId": "evt-16",
+    "sequence": "16",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",

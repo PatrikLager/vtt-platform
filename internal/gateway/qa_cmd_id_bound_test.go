@@ -43,6 +43,7 @@ func qaCmdServe(t *testing.T, configure func(*gateway.Server) *gateway.Server) *
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		_ = c.Close()
@@ -166,7 +167,8 @@ func qaCmdActorCmd(req string, a *vttv1.Actor) *vttv1.ClientCommand {
 }
 
 func qaCmdPlainActor(id string) *vttv1.Actor {
-	return &vttv1.Actor{ActorId: id, Name: "qa", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}
+	return &vttv1.Actor{ActorId: id, Name: "qa", TeamId: seedTeam,
+		Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}
 }
 
 func qaCmdFollow(n int) *vttv1.ClientCommand {
@@ -278,7 +280,7 @@ func TestQACmdAddActorOverTheBoundIsRefusedOnTheWireWithTheFoldsText(t *testing.
 		if res.GetOk() || res.GetError() != want {
 			t.Fatalf("%s: ok=%v err=%q, want the fold's %q", c.label, res.GetOk(), res.GetError(), want)
 		}
-		qaCmdStillOpenNothingAppended(t, tb, issuer, observer, n, int64(n))
+		qaCmdStillOpenNothingAppended(t, tb, issuer, observer, n, int64(n+1))
 	}
 }
 
@@ -290,7 +292,7 @@ func TestQACmdAddActorAtTheBoundIsRecordedWhole(t *testing.T) {
 	module, resource, attribute := strings.Repeat("😀", 32), strings.Repeat("é", 64), strings.Repeat("€", 42)+"ab"
 	a := qaCmdPlainActor("qa-edge")
 	a.ModuleId, a.Resources, a.Attributes = module, qaCmdKeys("focus", resource), qaCmdAttrs(attribute, "vim")
-	res := qaCmdOK(t, dm, qaCmdActorCmd("edge", a), 1)
+	res := qaCmdOK(t, dm, qaCmdActorCmd("edge", a), 2)
 	got := observer.event(res.GetSequence()).GetActorAdded().GetActor()
 	if got.GetModuleId() != module {
 		t.Errorf("recorded module id is %d bytes, sent %d", len(got.GetModuleId()), len(module))
@@ -323,7 +325,7 @@ func TestQACmdControlOverTheBoundIsRefusedOnTheWireAndAppendsNothing(t *testing.
 	tb := qaCmdServe(t, nil)
 	issuer := qaCmdDial(t, tb, tb.dmToken)
 	observer := qaCmdDial(t, tb, tb.obsToken)
-	qaCmdOK(t, issuer, qaCmdActorCmd("actor", qaCmdPlainActor("qa-actor")), 1)
+	qaCmdOK(t, issuer, qaCmdActorCmd("actor", qaCmdPlainActor("qa-actor")), 2)
 	for n, c := range cases {
 		want := "There is no such participant."
 		cmd := qaCmdGrantCmd(fmt.Sprintf("bad-%d", n), "qa-actor", c.participant, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER)
@@ -336,7 +338,7 @@ func TestQACmdControlOverTheBoundIsRefusedOnTheWireAndAppendsNothing(t *testing.
 		if res.GetOk() || res.GetError() != want {
 			t.Fatalf("%s: ok=%v err=%q, want %q", c.label, res.GetOk(), res.GetError(), want)
 		}
-		qaCmdStillOpenNothingAppended(t, tb, issuer, observer, n, int64(n+1))
+		qaCmdStillOpenNothingAppended(t, tb, issuer, observer, n, int64(n+2))
 	}
 }
 
@@ -345,9 +347,9 @@ func TestQACmdControlAtTheBoundIsRecordedWhole(t *testing.T) {
 	tb := qaCmdServe(t, nil)
 	dm := qaCmdDial(t, tb, tb.dmToken)
 	observer := qaCmdDial(t, tb, tb.obsToken)
-	qaCmdOK(t, dm, qaCmdActorCmd("actor", qaCmdPlainActor("qa-actor")), 1)
+	qaCmdOK(t, dm, qaCmdActorCmd("actor", qaCmdPlainActor("qa-actor")), 2)
 	for n, p := range []string{"S" + strings.Repeat("a", 126) + "E", strings.Repeat("é", 64), strings.Repeat("😀", 32)} {
-		res := qaCmdOK(t, dm, qaCmdRevokeCmd(fmt.Sprintf("revoke-%d", n), "qa-actor", p), int64(n+2))
+		res := qaCmdOK(t, dm, qaCmdRevokeCmd(fmt.Sprintf("revoke-%d", n), "qa-actor", p), int64(n+3))
 		if got := observer.event(res.GetSequence()).GetActorControlRevoked().GetParticipantId(); got != p {
 			t.Fatalf("recorded revoke's participant id is %d bytes, sent %d", len(got), len(p))
 		}
@@ -358,7 +360,7 @@ func TestQACmdControlAtTheBoundIsRecordedWhole(t *testing.T) {
 func TestQACmdTheValidatorsRefuseBeforeTheFoldMeasures(t *testing.T) {
 	tb := qaCmdServe(t, nil)
 	dm := qaCmdDial(t, tb, tb.dmToken)
-	qaCmdOK(t, dm, qaCmdActorCmd("actor", qaCmdPlainActor("qa-actor")), 1)
+	qaCmdOK(t, dm, qaCmdActorCmd("actor", qaCmdPlainActor("qa-actor")), 2)
 	long := strings.Repeat("a", qaCmdBound+1)
 	unkinded := func(req string, edit func(*vttv1.Actor)) *vttv1.ClientCommand {
 		a := qaCmdPlainActor("qa-new")
@@ -394,7 +396,7 @@ func TestQACmdTheValidatorsRefuseBeforeTheFoldMeasures(t *testing.T) {
 			t.Errorf("%s: ok=%v %q, want the validator's %q", c.label, got.GetOk(), got.GetError(), want.GetError())
 		}
 	}
-	qaCmdOK(t, dm, qaCmdFollow(1), 2)
+	qaCmdOK(t, dm, qaCmdFollow(1), 3)
 }
 
 func qaCmdObjects(ids []string) []map[string]any {
@@ -454,9 +456,9 @@ func TestQACmdLoadMapOfAnInstalledMapWithABadObjectIDIsRefusedWithLoadInstalleds
 		if strings.Contains(res.GetError(), mapsDir) {
 			t.Errorf("refusal %q names the server's maps directory", res.GetError())
 		}
-		qaCmdStillOpenNothingAppended(t, tb, issuer, observer, n, int64(n))
+		qaCmdStillOpenNothingAppended(t, tb, issuer, observer, n, int64(n+1))
 	}
-	res := qaCmdOK(t, issuer, qaCmdLoadMap("edge", "qa-edge"), 4)
+	res := qaCmdOK(t, issuer, qaCmdLoadMap("edge", "qa-edge"), 5)
 	var got []string
 	for _, o := range observer.event(res.GetSequence()).GetSceneCreated().GetObjects() {
 		got = append(got, o.GetObjectId())
@@ -510,7 +512,7 @@ func TestQACmdLoadMapOfAHeldMapWithABadObjectIDIsRefused(t *testing.T) {
 			if res.GetOk() || !strings.Contains(res.GetError(), want) {
 				t.Fatalf("load_map: ok=%v err=%q, want a refusal carrying %q", res.GetOk(), res.GetError(), want)
 			}
-			qaCmdStillOpenNothingAppended(t, tb, issuer, observer, 1, 0)
+			qaCmdStillOpenNothingAppended(t, tb, issuer, observer, 1, 1)
 		})
 	}
 }
@@ -525,6 +527,7 @@ func qaCmdAdventureOnDisk(t *testing.T) (*rules.Ruleset, *adventure.Adventure) {
 	})
 	qaCmdWriteJSON(t, filepath.Join(advDir, "adventure.json"), map[string]any{
 		"id": "qa-adv", "name": "QA", "format_version": "1", "ruleset": "qa-rules", "opening_narration": "qa",
+		"teams": []map[string]string{{"id": seedTeam, "name": "The Heroes"}},
 	})
 	qaCmdWriteJSON(t, filepath.Join(advDir, "scenes", "qa-scene.json"), map[string]any{
 		"id": "qa-scene", "name": "QA", "grid_width": 4, "grid_height": 4,
@@ -532,6 +535,7 @@ func qaCmdAdventureOnDisk(t *testing.T) (*rules.Ruleset, *adventure.Adventure) {
 	})
 	qaCmdWriteJSON(t, filepath.Join(advDir, "actors", "qa-hero.json"), map[string]any{
 		"actor_id": "qa-hero", "name": "QA", "kind": "non_party", "attributes": map[string]int{"vim": 1},
+		"team": seedTeam,
 	})
 	if err := os.MkdirAll(filepath.Join(advDir, "art"), 0o700); err != nil {
 		t.Fatal(err)
@@ -577,7 +581,7 @@ func TestQACmdLoadAdventureWithABadObjectIDIsRefused(t *testing.T) {
 			if res.GetOk() {
 				t.Fatalf("load_adventure with an object id that is %s accepted at %d", c.label, res.GetSequence())
 			}
-			qaCmdStillOpenNothingAppended(t, tb, issuer, observer, 1, 0)
+			qaCmdStillOpenNothingAppended(t, tb, issuer, observer, 1, 1)
 		})
 	}
 }
@@ -591,12 +595,12 @@ func TestQACmdASessionAndAMoveCarryTheirIDsToEverySeat(t *testing.T) {
 	player := qaCmdDial(t, tb, tb.playerToken)
 	res := qaCmdOK(t, dm, &vttv1.ClientCommand{RequestId: "session", Command: &vttv1.ClientCommand_StartSession{
 		StartSession: &vttv1.StartSession{Name: "qa"},
-	}}, 1)
+	}}, 2)
 	session := dm.event(res.GetSequence()).GetSessionId()
 	if session == "" || len(session) > qaCmdBound {
 		t.Fatalf("recorded session id is %d bytes", len(session))
 	}
-	qaCmdOK(t, dm, qaCmdLoadMap("board", "qa-board"), 2)
+	qaCmdOK(t, dm, qaCmdLoadMap("board", "qa-board"), 3)
 	qaCmdOK(t, dm, qaCmdActorCmd("actor", qaCmdPlainActor("qa-hero")), 0)
 	qaCmdOK(t, dm, qaCmdGrantCmd("grant", "qa-hero", tb.playerID, vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER), 0)
 	qaCmdOK(t, dm, &vttv1.ClientCommand{RequestId: "place", Command: &vttv1.ClientCommand_PlaceToken{

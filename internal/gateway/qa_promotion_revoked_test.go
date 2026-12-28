@@ -52,6 +52,7 @@ func qaPRNewTable(t *testing.T) *qaPRTable {
 	if err != nil {
 		t.Fatalf("open the campaign: %v", err)
 	}
+	holdSeedTeam(t, camp)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		t.Fatalf("open the identity store: %v", err)

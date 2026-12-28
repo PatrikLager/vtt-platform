@@ -63,6 +63,7 @@ var qasbAdventureRuleset = map[string]string{
 }
 
 const qasbFitsFile = `{"actor_id": "aa-fits", "name": "AA", "kind": "party_member",
+  "team": "band",
   "resources": {"quebec": {"current": 1, "max": 3}},
   "references": {"g1": {"entry_id": "golf", "place": "november"}}}`
 
@@ -114,7 +115,7 @@ func qasbObject(m map[string]string) string {
 
 func (s *qasbSheet) file(id string) string {
 	return fmt.Sprintf(`{"actor_id": %q, "name": "QA", "kind": "party_member",
-  "attributes": %s, "resources": %s, "references": %s}`,
+  "team": "band", "attributes": %s, "resources": %s, "references": %s}`,
 		id, qasbObject(s.attrs), qasbObject(s.resources), qasbObject(s.refs))
 }
 
@@ -124,7 +125,9 @@ func qasbLoad(t *testing.T, rs *rules.Ruleset,
 	dir := t.TempDir()
 	files := map[string]string{
 		"adventure.json": `{"id": "qasb-adv", "name": "QASB Adventure", "format_version": "1",
-  "ruleset": "qasb", "opening_narration": "Begin."}`,
+  "ruleset": "qasb", "opening_narration": "Begin.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]}`,
 		"guide.md": "# QASB Adventure\n",
 		"scenes/plaza.json": `{"id": "plaza", "name": "Plaza", "grid_width": 3,
   "grid_height": 3, "tiles": {}, "placements": []}`,
@@ -345,7 +348,7 @@ func TestQASBLoadRefusesAnActorFileHoldingAbilityIds(t *testing.T) {
 	rs := qasbAdventureRules(t)
 	for _, ids := range []string{`["hotel"]`, `[]`} {
 		file := fmt.Sprintf(`{"actor_id": "qa-actor", "name": "QA", "kind": "party_member",
-  "ability_ids": %s, "references": {"h1": {"entry_id": "hotel", "place": "november"}}}`, ids)
+  "team": "band", "ability_ids": %s, "references": {"h1": {"entry_id": "hotel", "place": "november"}}}`, ids)
 		_, err := qasbLoad(t, rs, map[string]string{"qa-actor.json": file})
 		if err == nil {
 			t.Fatalf("adventure.Load accepted an actor file holding ability_ids %s", ids)

@@ -194,6 +194,7 @@ func TestQANameTheGoFoldChecksTheEarlierFaultBeforeTheName(t *testing.T) {
 
 type qaNameTable struct {
 	srv      *httptest.Server
+	camp     *campaign.Campaign
 	dmToken  string
 	obsToken string
 }
@@ -228,7 +229,7 @@ func qaNameServe(t *testing.T, configure func(*gateway.Server) *gateway.Server) 
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	return &qaNameTable{srv: hs, dmToken: dmToken, obsToken: obsToken}
+	return &qaNameTable{srv: hs, camp: c, dmToken: dmToken, obsToken: obsToken}
 }
 
 type qaNameConn struct {
@@ -324,6 +325,7 @@ func qaNameAdd(id, actorID, name string) *vttv1.ClientCommand {
 	return &vttv1.ClientCommand{RequestId: id, Command: &vttv1.ClientCommand_AddActor{
 		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{
 			ActorId: actorID, Name: name, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+			TeamId: seedTeam,
 		}},
 	}}
 }
@@ -377,6 +379,7 @@ func qaNameHeadIs(t *testing.T, tb *qaNameTable, want int64) {
 func qaNameRefusedOnTheWire(t *testing.T, refused, follow *vttv1.ClientCommand, want string) {
 	t.Helper()
 	tb := qaNameServe(t, nil)
+	holdSeedTeam(t, tb.camp)
 	issuer := qaNameDial(t, tb, tb.dmToken)
 	observer := qaNameDial(t, tb, tb.obsToken)
 	h0 := issuer.head
@@ -396,7 +399,7 @@ func qaNameRefusedOnTheWire(t *testing.T, refused, follow *vttv1.ClientCommand, 
 		t.Fatalf("next command landed at %d, want %d: the refusal appended", next.GetSequence(), h0+1)
 	}
 	seen := observer.event(h0 + 1)
-	if len(observer.events) != 1 || seen.GetEventId() != issuer.event(h0+1).GetEventId() {
+	if len(observer.events) != 2 || seen.GetEventId() != issuer.event(h0+1).GetEventId() {
 		t.Fatalf("observer received %d events before the follow-up's", len(observer.events)-1)
 	}
 	qaNameHeadIs(t, tb, h0+1)
@@ -428,6 +431,7 @@ func TestQANameStartSessionAndAddActorAtTheBoundAreAcceptedWhole(t *testing.T) {
 	for _, c := range qaNameAccepted()[1:] {
 		t.Run(c.label, func(t *testing.T) {
 			tb := qaNameServe(t, nil)
+			holdSeedTeam(t, tb.camp)
 			dm := qaNameDial(t, tb, tb.dmToken)
 			for _, cmd := range []*vttv1.ClientCommand{
 				qaNameStart("r1", c.name), qaNameAdd("r2", "qa-actor", c.name),

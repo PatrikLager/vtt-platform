@@ -128,7 +128,7 @@ function world(holding: Holding, heroOnBoard: boolean): State {
       resources: { focus: { current: 1, max: 5 } },
       controllerId: who[0] ?? "",
       controllerIds: who,
-      kind,
+      teamId: "", kind,
       references: {},
     };
   };

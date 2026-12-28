@@ -54,10 +54,10 @@ func qaPFAdvRuleset(t *testing.T) *rules.Ruleset {
 
 func qaPFAdvActors() map[string]qaPFAdvDoc {
 	return map[string]qaPFAdvDoc{
-		"scout": {"actor_id": "scout", "name": "Scout", "kind": "non_party",
+		"scout": {"actor_id": "scout", "name": "Scout", "kind": "non_party", "team": "pack",
 			"attributes": qaPFAdvDoc{"vim": 3, "brace": 12},
 			"resources":  qaPFAdvDoc{"focus": qaPFAdvDoc{"current": 5, "max": 10}, "pool_b": qaPFAdvDoc{"current": 1, "max": 2}}},
-		"runner": {"actor_id": "runner", "name": "Runner", "kind": "party_member",
+		"runner": {"actor_id": "runner", "name": "Runner", "kind": "party_member", "team": "band",
 			"attributes": qaPFAdvDoc{"vim": 6, "brace": 9},
 			"resources":  qaPFAdvDoc{"focus": qaPFAdvDoc{"current": 2, "max": 4}, "pool_b": qaPFAdvDoc{"current": 0, "max": 3}}},
 	}
@@ -67,7 +67,9 @@ func qaPFAdvLoad(t *testing.T, actors map[string]qaPFAdvDoc) (string, *adventure
 	t.Helper()
 	files := map[string]string{
 		"adventure.json": `{"id": "qa-yard", "name": "QA Yard", "format_version": "1", "ruleset": "qa-pf-adv",
-  "opening_narration": "The yard is quiet."}`,
+  "opening_narration": "The yard is quiet.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]}`,
 		"guide.md": "# QA Yard\n",
 		"scenes/yard.json": `{"id": "yard", "name": "The Yard", "grid_width": 6, "grid_height": 6,
   "placements": [{"token_id": "tok-1", "actor_id": "scout", "x": 1, "y": 1},

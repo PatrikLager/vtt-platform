@@ -22,7 +22,7 @@ const PLACES: PlaceDef[] = [
 const ref = (entryId: string, place: string, state = ""): Reference => ({ entryId, place, state });
 
 const character = (actorId: string, name: string, references: Record<string, Reference>): Actor => ({
-  actorId, name, moduleId: "", controllerId: "p1", controllerIds: ["p1"], kind: ActorKind.PARTY_MEMBER,
+  actorId, name, moduleId: "", controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER,
   attributes: {}, resources: {}, references,
 });
 

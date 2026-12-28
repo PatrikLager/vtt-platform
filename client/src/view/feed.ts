@@ -41,6 +41,9 @@ const STORY: Record<Kind, boolean> = {
   noteUpserted: false,
   noteDeleted: false,
   adventureLoaded: false,
+  teamAdded: false,
+  stanceChanged: false,
+  actorTeamChanged: false,
 };
 
 export interface Narration {

@@ -50,6 +50,12 @@ const cases = [
   ["remove_reference_command.json", ClientCommandSchema],
   ["open_door_command.json", ClientCommandSchema],
   ["door_opened_envelope.json", EnvelopeSchema],
+  ["team_added_envelope.json", EnvelopeSchema],
+  ["stance_changed_envelope.json", EnvelopeSchema],
+  ["actor_team_changed_envelope.json", EnvelopeSchema],
+  ["add_team_command.json", ClientCommandSchema],
+  ["set_stance_command.json", ClientCommandSchema],
+  ["set_actor_team_command.json", ClientCommandSchema],
 ] as const;
 
 for (const [fixture, schema] of cases) {

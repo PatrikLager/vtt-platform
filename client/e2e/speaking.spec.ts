@@ -34,7 +34,7 @@ test("another player's Story names a line by its speaker, in character and out o
       { startSession: { name: "Speaking" } },
       { loadAdventure: { adventureId: "goblin-ambush" } },
       { grantActorControl: { actorId: "act-fighter", participantId: ids.player, kind: party } },
-      { addActor: { actor: { actorId: "act-wren", name: "Wren", kind: party } } },
+      { addActor: { actor: { actorId: "act-wren", name: "Wren", kind: party, teamId: "travellers" } } },
       { grantActorControl: { actorId: "act-wren", participantId: ids.spectator, kind: party } },
     ]);
 

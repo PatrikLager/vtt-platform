@@ -59,6 +59,8 @@ rules:
           - pattern: $S.Tokens[$K] = $V
           - pattern: $S.Conditions[$K] = $V
           - pattern: $S.Notes[$K] = $V
+          - pattern: $S.Teams[$K] = $V
+          - pattern: $S.Teams[$K].Stances[$J] = $V
           # Sessions is a slice, so its real mutation is an append back onto
           # itself. Narrow on purpose: `out.Sessions = someSlice` on a DTO is
           # not this.

@@ -88,6 +88,14 @@ test("a DM hands a second character over, and the player keeps both across a rec
     // the one shape where controller_id actually MOVES: everywhere else the
     // mirror is controller_ids[0] and a grant appends, so it does not change.
     // That is precisely the transition the Go/TS fold divergence shipped on.
+    await dm.locator('[data-field="add-team-id"]').fill("cast");
+    await dm.locator('[data-field="add-team-name"]').fill("The Cast");
+    for (const toward of await dm.locator(".add-team-toward").all()) {
+      await toward.selectOption("STANCE_NEUTRAL");
+    }
+    await dm.locator('[data-action="add-team"]').click();
+    await expect(dm.locator('.add-actor-team option[value="cast"]')).toHaveCount(1, { timeout: 10_000 });
+    await expectNoRefusal(dm, "add team");
     for (const [id, name] of [[FIRST, "Ash"], [SECOND, "Bram"]] as const) {
       await dm.locator('[data-field="actor-id"]').fill(id);
       await dm.locator('[data-field="actor-name"]').fill(name);
@@ -95,6 +103,7 @@ test("a DM hands a second character over, and the player keeps both across a rec
       // the DM say so (actor-kind Task 7) — the server refuses an add_actor
       // that states no kind.
       await dm.locator(".actor-kind").selectOption("ACTOR_KIND_PARTY_MEMBER");
+      await dm.locator(".add-actor-team").selectOption("cast");
       await dm.locator('[data-action="add-actor"]').click();
       await dm.waitForTimeout(300);
       await expectNoRefusal(dm, `add actor ${id}`);

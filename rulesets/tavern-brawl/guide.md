@@ -25,6 +25,11 @@ its current value and maximum, and the actor's abilities are its
 `use_ability` refuses an actor any ability its sheet does not hold by
 reference in `moves`, so an actor that holds none can use none.
 
+Every `add_actor` also names a `teamId`: the id of a team this campaign
+holds. A team belongs to a campaign, not to this ruleset: `get_state` lists
+them under `Teams` and `add_team` adds one, each team after the first
+stating how it stands toward every team held.
+
 ## Conditions
 
 - **dazed-by-ale** — stumbling, slow, easy to rattle. Purely a DM-narrated

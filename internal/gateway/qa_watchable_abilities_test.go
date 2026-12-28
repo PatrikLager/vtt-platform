@@ -244,7 +244,8 @@ func qaWAAdd(id, name string, kind vttv1.ActorKind, ids ...string) *vttv1.Client
 		refs[ability] = qaWAHeld(ability)
 	}
 	return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
-		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind, References: refs},
+		Actor: &vttv1.Actor{ActorId: id, Name: name, Kind: kind, References: refs,
+			TeamId: seedTeam},
 	}}}
 }
 
@@ -310,6 +311,7 @@ func qaWANewTable(t *testing.T) *qaWATable {
 	if err != nil {
 		t.Fatal(err)
 	}
+	holdSeedTeam(t, camp)
 	ids, err := identity.Open(filepath.Join(dir, "ids.db"))
 	if err != nil {
 		t.Fatal(err)

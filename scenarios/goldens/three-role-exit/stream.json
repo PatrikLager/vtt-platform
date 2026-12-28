@@ -430,12 +430,9 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
-    "actorAdded": {
-      "actor": {
-        "actorId": "act-ursus",
-        "name": "Ursus",
-        "kind": "ACTOR_KIND_NON_PARTY"
-      }
+    "teamAdded": {
+      "teamId": "cast",
+      "name": "The Cast"
     }
   },
   {
@@ -446,15 +443,31 @@
     "participantId": "p-dm",
     "actorAdded": {
       "actor": {
-        "actorId": "act-lera",
-        "name": "Lera",
-        "kind": "ACTOR_KIND_PARTY_MEMBER"
+        "actorId": "act-ursus",
+        "name": "Ursus",
+        "kind": "ACTOR_KIND_NON_PARTY",
+        "teamId": "cast"
       }
     }
   },
   {
     "eventId": "evt-5",
     "sequence": "5",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-lera",
+        "name": "Lera",
+        "kind": "ACTOR_KIND_PARTY_MEMBER",
+        "teamId": "cast"
+      }
+    }
+  },
+  {
+    "eventId": "evt-6",
+    "sequence": "6",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -465,8 +478,8 @@
     }
   },
   {
-    "eventId": "evt-6",
-    "sequence": "6",
+    "eventId": "evt-7",
+    "sequence": "7",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -478,8 +491,8 @@
     }
   },
   {
-    "eventId": "evt-7",
-    "sequence": "7",
+    "eventId": "evt-8",
+    "sequence": "8",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -494,8 +507,8 @@
     }
   },
   {
-    "eventId": "evt-8",
-    "sequence": "8",
+    "eventId": "evt-9",
+    "sequence": "9",
     "sessionId": "sess-1",
     "actorRole": "player",
     "participantId": "p-Anna",
@@ -513,8 +526,8 @@
     }
   },
   {
-    "eventId": "evt-9",
-    "sequence": "9",
+    "eventId": "evt-10",
+    "sequence": "10",
     "sessionId": "sess-1",
     "actorRole": "agent",
     "participantId": "p-agent",
@@ -529,8 +542,8 @@
     }
   },
   {
-    "eventId": "evt-10",
-    "sequence": "10",
+    "eventId": "evt-11",
+    "sequence": "11",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",

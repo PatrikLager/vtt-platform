@@ -714,11 +714,16 @@ func TestSoakIssuerChoiceIsPinnedForASeed(t *testing.T) {
 			t.Fatalf("RunSoak: %v", err)
 		}
 
-		if len(w.dispatchIssuers) < 6 {
-			t.Fatalf("seed 7 dispatched only %d commands; the golden needs at least 6",
+		if len(w.dispatchIssuers) < 7 {
+			t.Fatalf("seed 7 dispatched only %d commands; the golden needs at least 7",
 				len(w.dispatchIssuers))
 		}
-		issuers := w.dispatchIssuers
+		// Skip the run's add_team: the DM issues it and it draws no issuer.
+		if w.dispatchIssuers[0] != "dm" {
+			t.Errorf("the run's first command is issued by %q, want the dm adding the team",
+				w.dispatchIssuers[0])
+		}
+		issuers := w.dispatchIssuers[1:]
 		got := strings.Join(issuers[:6], ",")
 		const want = "dm,agent,agent,dm,dm,dm"
 		if got != want {

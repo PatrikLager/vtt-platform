@@ -7,6 +7,26 @@
     }
   },
   {
+    "type": "team_added",
+    "team_added": {
+      "team_id": "band",
+      "name": "The Band"
+    }
+  },
+  {
+    "type": "team_added",
+    "team_added": {
+      "team_id": "pack",
+      "name": "The Pack",
+      "stances": [
+        {
+          "team_id": "band",
+          "stance": "STANCE_ENEMY"
+        }
+      ]
+    }
+  },
+  {
     "type": "scene_created",
     "scene_created": {
       "scene_id": "room",
@@ -21,6 +41,7 @@
       "actor_id": "hero",
       "name": "Hero",
       "kind": "ACTOR_KIND_PARTY_MEMBER",
+      "team_id": "band",
       "attributes": {
         "vim": 10,
         "vigor": 8,

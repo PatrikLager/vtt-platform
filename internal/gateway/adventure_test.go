@@ -345,20 +345,18 @@ func adventurePayloadKind(env *vttv1.Envelope) string {
 		return "noteUpserted"
 	case *vttv1.Envelope_NarrationAdded:
 		return "narrationAdded"
+	case *vttv1.Envelope_TeamAdded:
+		return "teamAdded"
 	default:
 		return "other"
 	}
 }
 
-// TestLoadAdventureProducesBatchFirstSequenceReachesAllParticipants is the
-// wiring payoff: loading goblin-ambush against a fresh campaign produces an
-// ok=true CommandResult carrying the FIRST sequence of the batch (sequence
-// 1 — nothing else has been appended yet), and the WHOLE 10-envelope batch
-// (AdventureLoaded, one SceneCreated, three ActorAdded, three TokenPlaced,
-// one NoteUpserted, one NarrationAdded — internal/adventure/conformance's
-// own hand-derived goblin-ambush golden, .superpowers/sdd/p12-task-3-
-// report.md) reaches a second, uninvolved connection as broadcasts, in
-// Compile's own binding order.
+// TestLoadAdventureProducesBatchFirstSequenceReachesAllParticipants loads
+// goblin-ambush into a fresh campaign: the result is ok and carries the
+// batch's first sequence, and the whole batch (AdventureLoaded, two TeamAdded,
+// one SceneCreated, three ActorAdded, three TokenPlaced, one NoteUpserted, one
+// NarrationAdded) reaches a second connection in Compile's order.
 // VTT-137
 func TestLoadAdventureProducesBatchFirstSequenceReachesAllParticipants(t *testing.T) {
 	f := newAdventureFixture(t, true)
@@ -378,7 +376,7 @@ func TestLoadAdventureProducesBatchFirstSequenceReachesAllParticipants(t *testin
 	}
 
 	wantKinds := []string{
-		"adventureLoaded", "sceneCreated",
+		"adventureLoaded", "teamAdded", "teamAdded", "sceneCreated",
 		"actorAdded", "actorAdded", "actorAdded",
 		"tokenPlaced", "tokenPlaced", "tokenPlaced",
 		"noteUpserted", "narrationAdded",
@@ -483,9 +481,12 @@ func TestLoadAdventureWithMultipleAdventuresLoadedServesRequestedContent(t *test
 			// the AdventureLoaded testimony's own id field, matches the
 			// requested content.
 			sceneEnv := readEvent(t, agentConn)
+			for sceneEnv.GetTeamAdded() != nil {
+				sceneEnv = readEvent(t, agentConn)
+			}
 			sc := sceneEnv.GetSceneCreated()
 			if sc == nil {
-				t.Fatalf("second batch envelope = %+v, want SceneCreated", sceneEnv)
+				t.Fatalf("the envelope after the teams = %+v, want SceneCreated", sceneEnv)
 			}
 			if sc.GetSceneId() != c.wantSceneID {
 				t.Fatalf("SceneCreated.SceneId = %q, want %q (the requested adventure %q's own scene, not the other loaded adventure's)", sc.GetSceneId(), c.wantSceneID, c.requestID)

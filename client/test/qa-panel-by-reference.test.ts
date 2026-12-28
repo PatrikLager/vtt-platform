@@ -75,7 +75,7 @@ function actor(id: string, name: string, controllers: string[], references: Reco
   kind: ActorKind = ActorKind.PARTY_MEMBER): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: { romeo: 7 }, resources: { quebec: { current: 3, max: 5 } },
-    controllerId: controllers[0] ?? "", controllerIds: [...controllers], kind,
+    controllerId: controllers[0] ?? "", controllerIds: [...controllers], teamId: "", kind,
     references,
   };
 }

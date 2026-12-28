@@ -10,7 +10,7 @@ import (
 // set.
 func byRefAddActor(attributes map[string]int32, tango bool, refs map[string]*vttv1.Reference) *vttv1.ClientCommand {
 	a := &vttv1.Actor{ActorId: "c1", Name: "Cy", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
-		Attributes: attributes, References: refs}
+		TeamId: seedTeam, Attributes: attributes, References: refs}
 	if tango {
 		a.Resources = map[string]*vttv1.Resource{"tango": {Current: 0, Max: 2}}
 	}

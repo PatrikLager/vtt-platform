@@ -49,6 +49,7 @@ func qaRejudgeNewEnv(t *testing.T) *qaRejudgeEnv {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	t.Cleanup(func() { _ = c.Close() })
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
@@ -219,7 +220,7 @@ func (e *qaRejudgeEnv) do(t *testing.T, dm *qaRejudgeConn, cmd *vttv1.ClientComm
 func (e *qaRejudgeEnv) addActor(t *testing.T, dm *qaRejudgeConn, id string, kind vttv1.ActorKind) {
 	t.Helper()
 	e.do(t, dm, &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
-		Actor: &vttv1.Actor{ActorId: id, Name: id, Kind: kind},
+		Actor: &vttv1.Actor{ActorId: id, Name: id, Kind: kind, TeamId: seedTeam},
 	}}})
 }
 

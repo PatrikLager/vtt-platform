@@ -248,6 +248,10 @@ func qaAbText(res *mcpsdk.CallToolResult) string {
 // VTT-1112
 func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 	m := qaAbMCP(t)
+	team := map[string]any{"teamId": "cast", "name": "The Cast"}
+	if res := mustCallTool(t, m.cs, "add_team", team); res.IsError {
+		t.Fatalf("fixture: add_team answered %s", qaAbText(res))
+	}
 	before := len(m.c.State().Actors)
 	refs := map[string]any{}
 	for _, id := range []string{"zz-unheld", "fists", "Zed-unheld"} {
@@ -256,6 +260,7 @@ func TestQAAbTheMCPToolIsRefusedForAnUnheldIdAndAppendsNothing(t *testing.T) {
 	res := m.addActor(t, map[string]any{
 		"actorId":    "qa-mcp-unheld",
 		"kind":       "ACTOR_KIND_NON_PARTY",
+		"teamId":     "cast",
 		"references": refs,
 	})
 	text := qaAbText(res)

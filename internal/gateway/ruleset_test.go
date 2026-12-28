@@ -72,7 +72,7 @@ type rulesetFixture struct {
 
 // rfSeedHead is the sequence of the last event newRulesetFixture seeds. See
 // gwSeedHead (server_test.go) for why it is a name rather than a literal.
-const rfSeedHead int64 = 8
+const rfSeedHead int64 = 9
 
 func newRulesetFixture(t *testing.T, withRuleset bool) *rulesetFixture {
 	t.Helper()
@@ -121,6 +121,8 @@ func newRulesetFixtureServing(t *testing.T, rs *rules.Ruleset) *rulesetFixture {
 		t.Fatal(err)
 	}
 
+	mustAppend(t, c, "rf-seed-0", &vttv1.Envelope_TeamAdded{
+		TeamAdded: &vttv1.TeamAdded{TeamId: seedTeam, Name: "The Heroes"}})
 	mustAppend(t, c, "rf-seed-1", &vttv1.Envelope_SessionStarted{SessionStarted: &vttv1.SessionStarted{Name: "brawl"}})
 	mustAppend(t, c, "rf-seed-2", &vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
 		SceneId: "tavern", Name: "Tavern", GridWidth: 5, GridHeight: 5,

@@ -14,6 +14,32 @@
     "sequence": "2",
     "actorRole": "dm",
     "participantId": "p-dm",
+    "teamAdded": {
+      "teamId": "travellers",
+      "name": "The Travellers"
+    }
+  },
+  {
+    "eventId": "evt-3",
+    "sequence": "3",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "teamAdded": {
+      "teamId": "goblins",
+      "name": "The Goblins",
+      "stances": [
+        {
+          "teamId": "travellers",
+          "stance": "STANCE_ENEMY"
+        }
+      ]
+    }
+  },
+  {
+    "eventId": "evt-4",
+    "sequence": "4",
+    "actorRole": "dm",
+    "participantId": "p-dm",
     "sceneCreated": {
       "sceneId": "ravine",
       "name": "The Ravine Trail",
@@ -4120,8 +4146,8 @@
     }
   },
   {
-    "eventId": "evt-3",
-    "sequence": "3",
+    "eventId": "evt-5",
+    "sequence": "5",
     "actorRole": "dm",
     "participantId": "p-dm",
     "actorAdded": {
@@ -4165,13 +4191,14 @@
             "entryId": "shortbow",
             "place": "wielded"
           }
-        }
+        },
+        "teamId": "goblins"
       }
     }
   },
   {
-    "eventId": "evt-4",
-    "sequence": "4",
+    "eventId": "evt-6",
+    "sequence": "6",
     "actorRole": "dm",
     "participantId": "p-dm",
     "actorAdded": {
@@ -4207,13 +4234,14 @@
             "entryId": "scimitar",
             "place": "wielded"
           }
-        }
+        },
+        "teamId": "goblins"
       }
     }
   },
   {
-    "eventId": "evt-5",
-    "sequence": "5",
+    "eventId": "evt-7",
+    "sequence": "7",
     "actorRole": "dm",
     "participantId": "p-dm",
     "actorAdded": {
@@ -4273,13 +4301,14 @@
             "entryId": "staggering-blow",
             "place": "powers"
           }
-        }
+        },
+        "teamId": "travellers"
       }
     }
   },
   {
-    "eventId": "evt-6",
-    "sequence": "6",
+    "eventId": "evt-8",
+    "sequence": "8",
     "actorRole": "dm",
     "participantId": "p-dm",
     "tokenPlaced": {
@@ -4290,8 +4319,8 @@
     }
   },
   {
-    "eventId": "evt-7",
-    "sequence": "7",
+    "eventId": "evt-9",
+    "sequence": "9",
     "actorRole": "dm",
     "participantId": "p-dm",
     "tokenPlaced": {
@@ -4306,8 +4335,8 @@
     }
   },
   {
-    "eventId": "evt-8",
-    "sequence": "8",
+    "eventId": "evt-10",
+    "sequence": "10",
     "actorRole": "dm",
     "participantId": "p-dm",
     "tokenPlaced": {
@@ -4323,8 +4352,8 @@
     }
   },
   {
-    "eventId": "evt-9",
-    "sequence": "9",
+    "eventId": "evt-11",
+    "sequence": "11",
     "actorRole": "dm",
     "participantId": "p-dm",
     "noteUpserted": {
@@ -4335,8 +4364,8 @@
     }
   },
   {
-    "eventId": "evt-10",
-    "sequence": "10",
+    "eventId": "evt-12",
+    "sequence": "12",
     "actorRole": "dm",
     "participantId": "p-dm",
     "narrationAdded": {
@@ -4344,8 +4373,8 @@
     }
   },
   {
-    "eventId": "evt-11",
-    "sequence": "11",
+    "eventId": "evt-13",
+    "sequence": "13",
     "actorRole": "dm",
     "participantId": "p-dm",
     "actorControlGranted": {
@@ -4355,8 +4384,8 @@
     }
   },
   {
-    "eventId": "evt-12",
-    "sequence": "12",
+    "eventId": "evt-14",
+    "sequence": "14",
     "actorRole": "dm",
     "participantId": "p-dm",
     "rulesetNamed": {
@@ -4366,8 +4395,8 @@
     }
   },
   {
-    "eventId": "evt-13",
-    "sequence": "13",
+    "eventId": "evt-15",
+    "sequence": "15",
     "actorRole": "dm",
     "participantId": "p-dm",
     "abilityUsed": {
@@ -4401,8 +4430,8 @@
     }
   },
   {
-    "eventId": "evt-14",
-    "sequence": "14",
+    "eventId": "evt-16",
+    "sequence": "16",
     "actorRole": "dm",
     "participantId": "p-dm",
     "resourceChanged": {

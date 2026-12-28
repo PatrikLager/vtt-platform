@@ -4,6 +4,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   ActorKind,
   EnvelopeSchema,
+  Stance,
   type Envelope,
 } from "../../contract/gen/ts/vtt/v1/events_pb";
 import type { ClientCommand } from "../../contract/gen/ts/vtt/v1/commands_pb";
@@ -30,7 +31,7 @@ const ABILITIES: Ability[] = [{
 const IDS = [
   "act-p1", "act-p2", "act-c1", "act-c2", "act-c3", "act-c4",
   "tok-p1", "tok-p2", "tok-c1a", "tok-c1b", "tok-c2a", "tok-c2b",
-  "tok-c3", "tok-c4",
+  "tok-c3", "tok-c4", "team-pack", "team-band",
 ];
 const SECRETS = [
   "Lurker Prime", "Shade Twin", "Old Hermit",
@@ -40,7 +41,7 @@ const SECRETS = [
 function actor(id: string, name: string, kind: ActorKind, ctl: string[] = []): Actor {
   return {
     actorId: id, name, moduleId: "mod-x", attributes: {}, resources: {},
-    controllerId: ctl[0] ?? "", controllerIds: ctl, kind, references: abilityRefs("ab-strike"),
+    controllerId: ctl[0] ?? "", controllerIds: ctl, teamId: "", kind, references: abilityRefs("ab-strike"),
   };
 }
 
@@ -655,6 +656,11 @@ function everyCase(): Record<PayloadCase, Envelope> {
       actorId: "act-c1", referenceId: "ref-delta" } } }),
     referenceChanged: env({ payload: { case: "referenceChanged", value: {
       actorId: "act-p1", referenceId: "ref-echo", place: "kilo" } } }),
+    teamAdded: env({ payload: { case: "teamAdded", value: { teamId: "team-pack", name: "The Pack" } } }),
+    stanceChanged: env({ payload: { case: "stanceChanged", value: {
+      teamA: "team-pack", teamB: "team-band", stance: Stance.ENEMY } } }),
+    actorTeamChanged: env({ payload: { case: "actorTeamChanged", value: {
+      actorId: "act-c1", teamId: "team-pack" } } }),
   };
 }
 

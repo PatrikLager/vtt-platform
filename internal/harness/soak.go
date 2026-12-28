@@ -714,6 +714,9 @@ func statesEqual(a, b *engine.State) bool {
 	if a.RulesetID != b.RulesetID || a.RulesetVersion != b.RulesetVersion || a.RulesetName != b.RulesetName {
 		return false
 	}
+	if !reflect.DeepEqual(a.Teams, b.Teams) {
+		return false
+	}
 	if len(a.Actors) != len(b.Actors) {
 		return false
 	}
@@ -974,7 +977,13 @@ type soakModel struct {
 	// is what keeps a grant from ever being planned against an actor the
 	// server has not accepted yet.
 	pendingGrant *soakGrant
+
+	// teamHeld is false until planStep has issued the run's one add_team.
+	teamHeld bool
 }
+
+// soakTeam is the one team a soak adds, and every generated actor's.
+const soakTeam = "soak-team"
 
 // soakGrant is one owed grant: who issues it, over which actor, to which
 // player. The ISSUER is carried rather than redrawn on purpose — a fresh
@@ -1020,6 +1029,14 @@ func (m *soakModel) canLoadMap() bool { return len(m.mapPool) > 0 }
 // its own would have to be given a share of a mix that is tuned, and would
 // then fire on runs where no assignment is owed.
 func (m *soakModel) planStep(rng *rand.Rand, ids map[string]string) soakStep {
+	if !m.teamHeld {
+		// Issue the team first, drawing nothing and counted as addActor, as an
+		// owed grant is: the gateway refuses an actor on no team (SPEC-030).
+		m.teamHeld = true
+		return soakStep{issuer: soakDM, kind: actionAddActor, apply: func(int64) {},
+			cmd: &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddTeam{
+				AddTeam: &vttv1.AddTeam{TeamId: soakTeam, Name: "Soak Team"}}}}
+	}
 	if step, ok := m.planPendingGrant(); ok {
 		return step
 	}
@@ -1183,7 +1200,7 @@ func (m *soakModel) planAddActor(rng *rand.Rand, ids map[string]string) soakStep
 	if controllerName != "" {
 		actorKind = vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 	}
-	actor := &vttv1.Actor{ActorId: id, Name: id, Kind: actorKind}
+	actor := &vttv1.Actor{ActorId: id, Name: id, Kind: actorKind, TeamId: soakTeam}
 	cmd := &vttv1.ClientCommand{Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{Actor: actor}}}
 	return soakStep{issuer: issuer, cmd: cmd, kind: actionAddActor, apply: func(int64) {
 		m.actors = append(m.actors, id)

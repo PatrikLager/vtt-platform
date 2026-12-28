@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixture } from "./setup";
-import { asDM } from "./as-dm";
+import { asDM, holdTeam } from "./as-dm";
 
 // The DM whispers to one character and the character answers; the other
 // character's window, a spectator over the first one's shoulder and the DM's
@@ -46,9 +46,10 @@ test("the DM whispers to Tobbe and Tobbe answers, and only the DM and whoever wa
     const [dm, leraPage, tobbePage, eye] = await Promise.all(contexts.map((c) => c.newPage()));
 
     await openAs(dm!, tokens.dm);
+    await holdTeam(dm!, tokens.dm, "cast");
     await asDM(dm!, tokens.dm, [
-      { addActor: { actor: { actorId: `w-tobbe-${i}`, name: tobbe, kind: party } } },
-      { addActor: { actor: { actorId: `w-lera-${i}`, name: lera, kind: party } } },
+      { addActor: { actor: { actorId: `w-tobbe-${i}`, name: tobbe, kind: party, teamId: "cast" } } },
+      { addActor: { actor: { actorId: `w-lera-${i}`, name: lera, kind: party, teamId: "cast" } } },
       { grantActorControl: { actorId: `w-lera-${i}`, participantId: ids.player, kind: party } },
       { grantActorControl: { actorId: `w-tobbe-${i}`, participantId: ids.spectator, kind: party } },
       { setJoinDoor: { door: "JOIN_DOOR_OPEN" } },

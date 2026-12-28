@@ -3,5 +3,7 @@
   "name": "Fixture Adventure",
   "format_version": "1",
   "ruleset": "fixture-ruleset",
-  "opening_narration": "A quiet room, waiting for something to happen."
+  "opening_narration": "A quiet room, waiting for something to happen.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]
 }

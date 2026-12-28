@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixture } from "./setup";
-import { asDM } from "./as-dm";
+import { asDM, holdTeam } from "./as-dm";
 
 // The DM boots a participant from the console, and the removed participant's
 // own window says so, and the share link admits them again. Every name and
@@ -69,7 +69,10 @@ test("the DM boots a player, who leaves the table and their characters, and can 
   const guest = await guestCtx.newPage();
 
   const link = await openDM(dm);
-  await asDM(dm, tokens.dm, [{ addActor: { actor: { actorId: hero, name: `Hero ${i}`, kind: party } } }]);
+  await holdTeam(dm, tokens.dm, "cast");
+  await asDM(dm, tokens.dm, [
+    { addActor: { actor: { actorId: hero, name: `Hero ${i}`, kind: party, teamId: "cast" } } },
+  ]);
   await join(guest, link, kit);
   const id = await participantId(dm, kit);
   await asDM(dm, tokens.dm, [{ grantActorControl: { actorId: hero, participantId: id, kind: party } }]);
@@ -103,7 +106,10 @@ test("a player removed while away is told so when they come back, and can join a
   const dm = await dmCtx.newPage();
 
   const link = await openDM(dm);
-  await asDM(dm, tokens.dm, [{ addActor: { actor: { actorId: hero, name: `Away ${i}`, kind: party } } }]);
+  await holdTeam(dm, tokens.dm, "cast");
+  await asDM(dm, tokens.dm, [
+    { addActor: { actor: { actorId: hero, name: `Away ${i}`, kind: party, teamId: "cast" } } },
+  ]);
   const away = await guestCtx.newPage();
   await join(away, link, jo);
   const id = await participantId(dm, jo);

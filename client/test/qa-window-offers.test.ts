@@ -21,7 +21,7 @@ function qaWinActor(actorId: string, name: string, controllerIds: string[], hold
   const references = Object.fromEntries(holds.map((id, i) => [`r-${i}`, { entryId: id, place: NOVEMBER.key, state: "" }]));
   return {
     actorId, name, moduleId: "qa", attributes: {}, resources: { hp: { current: 9, max: 9 } },
-    controllerId: "", controllerIds, kind, references,
+    controllerId: "", controllerIds, teamId: "", kind, references,
   };
 }
 

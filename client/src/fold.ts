@@ -24,7 +24,7 @@
 // ActorKind is imported as a VALUE, not just a type: the grant arm below
 // compares against ACTOR_KIND_UNSPECIFIED, and `v.kind !== 0` would state the
 // same rule in a form no reader can check against the contract.
-import { ActorKind, NoteVisibility, type Envelope } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, NoteVisibility, Stance, type Envelope } from "../../contract/gen/ts/vtt/v1/events_pb";
 import {
   FoldError,
   emptyMap,
@@ -35,6 +35,7 @@ import {
   type Scene,
   type SceneObject,
   type State,
+  type Team,
   type Tile,
 } from "./state";
 
@@ -509,6 +510,46 @@ function apply(st: State, env: Envelope): void {
     case "abilityUsed":
       checkLen("ability id", p.value.abilityId, 1, 128);
       return;
+    case "teamAdded": {
+      const v = p.value;
+      const teams = st.Teams ?? emptyMap<Team>();
+      checkLen("team id", v.teamId, 1, 128);
+      checkLen("team name", v.name, 1, 256);
+      if (teams[v.teamId]) throw new FoldError(`team "${v.teamId}" is already held`);
+      const stances = emptyMap<Stance>();
+      for (const s of v.stances) {
+        if (!teams[s.teamId]) throw new FoldError(`team "${v.teamId}" names a stance toward team "${s.teamId}", which is not held`);
+        if (stances[s.teamId] !== undefined) throw new FoldError(`team "${v.teamId}" names team "${s.teamId}" twice`);
+        if (!isStance(s.stance)) throw new FoldError(`team "${v.teamId}" names no stance toward team "${s.teamId}"`);
+        stances[s.teamId] = s.stance;
+      }
+      for (const other of Object.keys(teams)) {
+        if (stances[other] === undefined) throw new FoldError(`team "${v.teamId}" has no stance toward team "${other}"`);
+      }
+      for (const [other, s] of Object.entries(stances)) teams[other]!.Stances[v.teamId] = s;
+      teams[v.teamId] = { Name: v.name, Stances: stances };
+      st.Teams = teams;
+      return;
+    }
+    case "stanceChanged": {
+      const v = p.value;
+      const a = st.Teams?.[v.teamA], b = st.Teams?.[v.teamB];
+      if (!a) throw new FoldError(`stance changed for team "${v.teamA}", which is not held`);
+      if (!b) throw new FoldError(`stance changed for team "${v.teamB}", which is not held`);
+      if (v.teamA === v.teamB) throw new FoldError(`stance changed for team "${v.teamA}" toward itself`);
+      if (!isStance(v.stance)) throw new FoldError(`stance changed for teams "${v.teamA}" and "${v.teamB}" names no stance`);
+      a.Stances[v.teamB] = v.stance;
+      b.Stances[v.teamA] = v.stance;
+      return;
+    }
+    case "actorTeamChanged": {
+      // Refuse nothing of the team: a player's log names teams it does not
+      // hold (SPEC-030).
+      const a = st.Actors[p.value.actorId];
+      if (!a) throw new FoldError(`team changed for unknown actor "${p.value.actorId}"`);
+      a.teamId = p.value.teamId;
+      return;
+    }
     // Recorded on the log, no effect on folded state; an unknown variant is
     // skipped, as the server's own replay skips it.
     case "attackRolled":
@@ -560,6 +601,10 @@ function checkKeys(what: string, m: Record<string, unknown>): void {
   for (const k of keys) checkLen(what, k, 0, 128);
 }
 
+function isStance(s: Stance): boolean {
+  return s === Stance.ENEMY || s === Stance.NEUTRAL || s === Stance.ALLIED;
+}
+
 function checkLen(what: string, s: string, min: number, max: number): void {
   const n = new TextEncoder().encode(s).length; // BYTE length, as Go measures
   if (n < min) throw new FoldError(`${what} is shorter than ${min} bytes`);
@@ -600,6 +645,7 @@ function copyActor(a: {
   controllerIds: string[];
   kind: ActorKind;
   references: Record<string, Reference>;
+  teamId: string;
 }): Actor {
   const resources = emptyMap<Resource>();
   for (const [k, v] of Object.entries(a.resources ?? {})) {
@@ -616,6 +662,7 @@ function copyActor(a: {
     attributes: Object.assign(emptyMap<number>(), a.attributes),
     resources,
     references,
+    teamId: a.teamId,
     // VERBATIM, and no migration here — the strict mirror of internal/engine's
     // Apply, which gets this for free from proto.Clone. "Absent + a controller
     // means a party member" (visibility spec §5.1) is a READER's rule: applying
@@ -725,6 +772,8 @@ export function foldToDumpJSON(envelopes: Envelope[]): string {
       StartSeq: s.StartSeq,
       EndSeq: s.EndSeq,
     })),
+    // Keep Teams optional in State, as the three ruleset keys are.
+    Teams: st.Teams && sortedMap(st.Teams, (t) => ({ Name: t.Name, Stances: sortedMap(t.Stances, (s) => s) })),
     Tokens: sortedMap(st.Tokens, (t) => {
       const tok: Record<string, unknown> = { ID: t.ID, SceneID: t.SceneID, ActorID: t.ActorID, X: t.X, Y: t.Y };
       if (t.Name) tok["Name"] = t.Name;
@@ -810,5 +859,6 @@ function actorJSON(a: Actor): Record<string, unknown> {
       return o;
     });
   }
+  if (a.teamId !== "") out["team_id"] = a.teamId;
   return out;
 }

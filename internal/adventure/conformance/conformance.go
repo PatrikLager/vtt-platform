@@ -21,18 +21,20 @@
 //
 // <adventureDir>/goldens/compiled-batch.json is a top-level JSON ARRAY, one
 // entry per envelope Compile emits, in Compile's own binding order
-// (AdventureLoaded first; scenes; actors; placements; notes; opening
+// (AdventureLoaded first; teams; scenes; actors; placements; notes; opening
 // narration last — see internal/adventure/compile.go's doc comment). Each
-// entry is a "type"-tagged union with exactly one of the following six
+// entry is a "type"-tagged union with exactly one of the following
 // sibling objects populated, matching that "type" value:
 //
 //	{"type": "adventure_loaded", "adventure_loaded": {"adventure_id": "...", "name": "..."}}
+//	{"type": "team_added", "team_added": {"team_id": "...", "name": "...",
+//	  "stances": [{"team_id": "...", "stance": "STANCE_..."}]}}
 //	{"type": "scene_created", "scene_created": {"scene_id": "...", "name": "...", "grid_width": 0, "grid_height": 0,
 //	  "tiles": {"...": {"kind": "...", "material": "...", "art": "..."}},
 //	  "objects": [{"object_id": "...", "kind": "...", "at": {"x": 0, "y": 0}, "width": 0, "height": 0,
 //	    "rotation_degrees": 0, "blocks_sight": false, "blocks_move": false, "art": "..."}]}}
 //	{"type": "actor_added", "actor_added": {"actor_id": "...", "name": "...",
-//	  "kind": "ACTOR_KIND_PARTY_MEMBER|ACTOR_KIND_NON_PARTY",
+//	  "kind": "ACTOR_KIND_PARTY_MEMBER|ACTOR_KIND_NON_PARTY", "team_id": "...",
 //	  "attributes": {"...": 0}, "resources": {"...": {"current": 0, "max": 0}},
 //	  "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}}}}
 //	{"type": "token_placed", "token_placed": {"token_id": "...", "scene_id": "...", "actor_id": "...", "x": 0, "y": 0}}
@@ -227,6 +229,7 @@ type envelopeDump struct {
 	Type string `json:"type"`
 
 	AdventureLoaded *adventureLoadedDump `json:"adventure_loaded,omitempty"`
+	TeamAdded       *teamAddedDump       `json:"team_added,omitempty"`
 	SceneCreated    *sceneCreatedDump    `json:"scene_created,omitempty"`
 	ActorAdded      *actorAddedDump      `json:"actor_added,omitempty"`
 	TokenPlaced     *tokenPlacedDump     `json:"token_placed,omitempty"`
@@ -236,6 +239,7 @@ type envelopeDump struct {
 
 const (
 	typeAdventureLoaded = "adventure_loaded"
+	typeTeamAdded       = "team_added"
 	typeSceneCreated    = "scene_created"
 	typeActorAdded      = "actor_added"
 	typeTokenPlaced     = "token_placed"
@@ -246,6 +250,17 @@ const (
 type adventureLoadedDump struct {
 	AdventureID string `json:"adventure_id"`
 	Name        string `json:"name"`
+}
+
+type teamAddedDump struct {
+	TeamID  string           `json:"team_id"`
+	Name    string           `json:"name"`
+	Stances []teamStanceDump `json:"stances,omitempty"`
+}
+
+type teamStanceDump struct {
+	TeamID string `json:"team_id"`
+	Stance string `json:"stance"`
 }
 
 // sceneCreatedDump gained Tiles/Objects at maps-as-geometry Task 4, the same
@@ -307,6 +322,7 @@ type actorAddedDump struct {
 	ActorID    string                   `json:"actor_id"`
 	Name       string                   `json:"name"`
 	Kind       string                   `json:"kind"`
+	TeamID     string                   `json:"team_id"`
 	Attributes map[string]int32         `json:"attributes,omitempty"`
 	Resources  map[string]resourceDump  `json:"resources,omitempty"`
 	References map[string]referenceDump `json:"references,omitempty"`
@@ -353,6 +369,13 @@ func toEnvelopeDump(env *vttv1.Envelope) (envelopeDump, error) {
 		return envelopeDump{Type: typeAdventureLoaded, AdventureLoaded: &adventureLoadedDump{
 			AdventureID: al.AdventureId, Name: al.Name,
 		}}, nil
+
+	case *vttv1.Envelope_TeamAdded:
+		d := &teamAddedDump{TeamID: p.TeamAdded.GetTeamId(), Name: p.TeamAdded.GetName()}
+		for _, s := range p.TeamAdded.GetStances() {
+			d.Stances = append(d.Stances, teamStanceDump{TeamID: s.GetTeamId(), Stance: s.GetStance().String()})
+		}
+		return envelopeDump{Type: typeTeamAdded, TeamAdded: d}, nil
 
 	case *vttv1.Envelope_SceneCreated:
 		sc := p.SceneCreated
@@ -424,7 +447,7 @@ func toObjectsDump(objects []*vttv1.SceneObject) []sceneObjectDump {
 }
 
 func toActorAddedDump(a *vttv1.Actor) *actorAddedDump {
-	d := &actorAddedDump{ActorID: a.ActorId, Name: a.Name, Kind: a.GetKind().String()}
+	d := &actorAddedDump{ActorID: a.ActorId, Name: a.Name, Kind: a.GetKind().String(), TeamID: a.GetTeamId()}
 	if len(a.Attributes) > 0 {
 		d.Attributes = make(map[string]int32, len(a.Attributes))
 		for k, v := range a.Attributes {

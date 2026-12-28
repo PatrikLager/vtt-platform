@@ -125,7 +125,7 @@ func (c *Campaign) fanOutLocked(envs []*vttv1.Envelope) ([]store.Entry, map[stri
 			case l == nil:
 				l = &characterLog{fold: engine.NewState()}
 				logs[id] = l
-				lead = opening(before)
+				lead = opening(before, world.Actors[id].GetTeamId())
 				l.decision = perceive.New(eyesOf(id), nil)
 			case l.decision == nil:
 				lead = resume(l.fold, before)
@@ -248,8 +248,9 @@ func appendEntries(entries []store.Entry, id string, cause int, frames []*vttv1.
 }
 
 // opening is what before holds of the open session, the ruleset it names, the
-// public notes and the party, each party member introduced unseen (VTT-981).
-func opening(before *engine.State) []*vttv1.Envelope {
+// public notes and the party, each party member introduced unseen (VTT-981) to
+// a log whose team is team.
+func opening(before *engine.State, team string) []*vttv1.Envelope {
 	var out []*vttv1.Envelope
 	if s, ok := openSession(before); ok {
 		out = append(out, &vttv1.Envelope{SessionId: s.ID,
@@ -258,8 +259,7 @@ func opening(before *engine.State) []*vttv1.Envelope {
 	if before.RulesetID != "" {
 		out = append(out, rulesetNamed(before))
 	}
-	// Perch through no eyes introduces exactly the party (SPEC-016).
-	out = append(out, perceive.New(perceive.Eyes{}, nil).Perch(perceive.Eyes{}, engine.NewState(), before, 0)...)
+	out = append(out, perceive.Opening(before, team)...)
 	keys := make([]string, 0, len(before.Notes))
 	for k, n := range before.Notes {
 		if n.Visibility == vttv1.NoteVisibility_NOTE_VISIBILITY_PUBLIC {

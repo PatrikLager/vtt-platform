@@ -1126,6 +1126,182 @@ func (x *ChangeReference) GetState() string {
 	return ""
 }
 
+// AddTeam adds a team, naming its stance toward every team the campaign
+// holds (SPEC-030).
+type AddTeam struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Stances       []*TeamStance          `protobuf:"bytes,3,rep,name=stances,proto3" json:"stances,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddTeam) Reset() {
+	*x = AddTeam{}
+	mi := &file_vtt_v1_commands_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddTeam) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddTeam) ProtoMessage() {}
+
+func (x *AddTeam) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_commands_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddTeam.ProtoReflect.Descriptor instead.
+func (*AddTeam) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *AddTeam) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *AddTeam) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AddTeam) GetStances() []*TeamStance {
+	if x != nil {
+		return x.Stances
+	}
+	return nil
+}
+
+// SetStance sets the stance of two teams (SPEC-030).
+type SetStance struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamA         string                 `protobuf:"bytes,1,opt,name=team_a,json=teamA,proto3" json:"team_a,omitempty"`
+	TeamB         string                 `protobuf:"bytes,2,opt,name=team_b,json=teamB,proto3" json:"team_b,omitempty"`
+	Stance        Stance                 `protobuf:"varint,3,opt,name=stance,proto3,enum=vtt.v1.Stance" json:"stance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetStance) Reset() {
+	*x = SetStance{}
+	mi := &file_vtt_v1_commands_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetStance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetStance) ProtoMessage() {}
+
+func (x *SetStance) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_commands_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetStance.ProtoReflect.Descriptor instead.
+func (*SetStance) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetStance) GetTeamA() string {
+	if x != nil {
+		return x.TeamA
+	}
+	return ""
+}
+
+func (x *SetStance) GetTeamB() string {
+	if x != nil {
+		return x.TeamB
+	}
+	return ""
+}
+
+func (x *SetStance) GetStance() Stance {
+	if x != nil {
+		return x.Stance
+	}
+	return Stance_STANCE_UNSPECIFIED
+}
+
+// SetActorTeam moves an actor to a team the campaign holds (SPEC-030).
+type SetActorTeam struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ActorId       string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	TeamId        string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetActorTeam) Reset() {
+	*x = SetActorTeam{}
+	mi := &file_vtt_v1_commands_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetActorTeam) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetActorTeam) ProtoMessage() {}
+
+func (x *SetActorTeam) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_commands_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetActorTeam.ProtoReflect.Descriptor instead.
+func (*SetActorTeam) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetActorTeam) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *SetActorTeam) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
 type AddNarration struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -1142,7 +1318,7 @@ type AddNarration struct {
 
 func (x *AddNarration) Reset() {
 	*x = AddNarration{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[16]
+	mi := &file_vtt_v1_commands_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1154,7 +1330,7 @@ func (x *AddNarration) String() string {
 func (*AddNarration) ProtoMessage() {}
 
 func (x *AddNarration) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[16]
+	mi := &file_vtt_v1_commands_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1167,7 +1343,7 @@ func (x *AddNarration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNarration.ProtoReflect.Descriptor instead.
 func (*AddNarration) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{16}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AddNarration) GetText() string {
@@ -1225,7 +1401,7 @@ type AddWhisper struct {
 
 func (x *AddWhisper) Reset() {
 	*x = AddWhisper{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[17]
+	mi := &file_vtt_v1_commands_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1413,7 @@ func (x *AddWhisper) String() string {
 func (*AddWhisper) ProtoMessage() {}
 
 func (x *AddWhisper) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[17]
+	mi := &file_vtt_v1_commands_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1426,7 @@ func (x *AddWhisper) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddWhisper.ProtoReflect.Descriptor instead.
 func (*AddWhisper) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{17}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AddWhisper) GetText() string {
@@ -1286,7 +1462,7 @@ type UpsertNote struct {
 
 func (x *UpsertNote) Reset() {
 	*x = UpsertNote{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[18]
+	mi := &file_vtt_v1_commands_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1298,7 +1474,7 @@ func (x *UpsertNote) String() string {
 func (*UpsertNote) ProtoMessage() {}
 
 func (x *UpsertNote) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[18]
+	mi := &file_vtt_v1_commands_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1311,7 +1487,7 @@ func (x *UpsertNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertNote.ProtoReflect.Descriptor instead.
 func (*UpsertNote) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{18}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UpsertNote) GetKey() string {
@@ -1351,7 +1527,7 @@ type DeleteNote struct {
 
 func (x *DeleteNote) Reset() {
 	*x = DeleteNote{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[19]
+	mi := &file_vtt_v1_commands_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1539,7 @@ func (x *DeleteNote) String() string {
 func (*DeleteNote) ProtoMessage() {}
 
 func (x *DeleteNote) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[19]
+	mi := &file_vtt_v1_commands_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,7 +1552,7 @@ func (x *DeleteNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNote.ProtoReflect.Descriptor instead.
 func (*DeleteNote) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{19}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeleteNote) GetKey() string {
@@ -1395,7 +1571,7 @@ type LoadAdventure struct {
 
 func (x *LoadAdventure) Reset() {
 	*x = LoadAdventure{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[20]
+	mi := &file_vtt_v1_commands_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1407,7 +1583,7 @@ func (x *LoadAdventure) String() string {
 func (*LoadAdventure) ProtoMessage() {}
 
 func (x *LoadAdventure) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[20]
+	mi := &file_vtt_v1_commands_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1420,7 +1596,7 @@ func (x *LoadAdventure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadAdventure.ProtoReflect.Descriptor instead.
 func (*LoadAdventure) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{20}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LoadAdventure) GetAdventureId() string {
@@ -1453,7 +1629,7 @@ type LoadMap struct {
 
 func (x *LoadMap) Reset() {
 	*x = LoadMap{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[21]
+	mi := &file_vtt_v1_commands_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1465,7 +1641,7 @@ func (x *LoadMap) String() string {
 func (*LoadMap) ProtoMessage() {}
 
 func (x *LoadMap) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[21]
+	mi := &file_vtt_v1_commands_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1478,7 +1654,7 @@ func (x *LoadMap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadMap.ProtoReflect.Descriptor instead.
 func (*LoadMap) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{21}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LoadMap) GetMapId() string {
@@ -1500,7 +1676,7 @@ type SetViewpoint struct {
 
 func (x *SetViewpoint) Reset() {
 	*x = SetViewpoint{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[22]
+	mi := &file_vtt_v1_commands_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1512,7 +1688,7 @@ func (x *SetViewpoint) String() string {
 func (*SetViewpoint) ProtoMessage() {}
 
 func (x *SetViewpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[22]
+	mi := &file_vtt_v1_commands_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1525,7 +1701,7 @@ func (x *SetViewpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetViewpoint.ProtoReflect.Descriptor instead.
 func (*SetViewpoint) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{22}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SetViewpoint) GetActorId() string {
@@ -1568,6 +1744,9 @@ type ClientCommand struct {
 	//	*ClientCommand_AddReference
 	//	*ClientCommand_RemoveReference
 	//	*ClientCommand_ChangeReference
+	//	*ClientCommand_AddTeam
+	//	*ClientCommand_SetStance
+	//	*ClientCommand_SetActorTeam
 	Command       isClientCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1575,7 +1754,7 @@ type ClientCommand struct {
 
 func (x *ClientCommand) Reset() {
 	*x = ClientCommand{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[23]
+	mi := &file_vtt_v1_commands_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1766,7 @@ func (x *ClientCommand) String() string {
 func (*ClientCommand) ProtoMessage() {}
 
 func (x *ClientCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[23]
+	mi := &file_vtt_v1_commands_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1779,7 @@ func (x *ClientCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientCommand.ProtoReflect.Descriptor instead.
 func (*ClientCommand) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{23}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ClientCommand) GetRequestId() string {
@@ -1869,6 +2048,33 @@ func (x *ClientCommand) GetChangeReference() *ChangeReference {
 	return nil
 }
 
+func (x *ClientCommand) GetAddTeam() *AddTeam {
+	if x != nil {
+		if x, ok := x.Command.(*ClientCommand_AddTeam); ok {
+			return x.AddTeam
+		}
+	}
+	return nil
+}
+
+func (x *ClientCommand) GetSetStance() *SetStance {
+	if x != nil {
+		if x, ok := x.Command.(*ClientCommand_SetStance); ok {
+			return x.SetStance
+		}
+	}
+	return nil
+}
+
+func (x *ClientCommand) GetSetActorTeam() *SetActorTeam {
+	if x != nil {
+		if x, ok := x.Command.(*ClientCommand_SetActorTeam); ok {
+			return x.SetActorTeam
+		}
+	}
+	return nil
+}
+
 type isClientCommand_Command interface {
 	isClientCommand_Command()
 }
@@ -1992,6 +2198,18 @@ type ClientCommand_ChangeReference struct {
 	ChangeReference *ChangeReference `protobuf:"bytes,41,opt,name=change_reference,json=changeReference,proto3,oneof"`
 }
 
+type ClientCommand_AddTeam struct {
+	AddTeam *AddTeam `protobuf:"bytes,42,opt,name=add_team,json=addTeam,proto3,oneof"`
+}
+
+type ClientCommand_SetStance struct {
+	SetStance *SetStance `protobuf:"bytes,43,opt,name=set_stance,json=setStance,proto3,oneof"`
+}
+
+type ClientCommand_SetActorTeam struct {
+	SetActorTeam *SetActorTeam `protobuf:"bytes,44,opt,name=set_actor_team,json=setActorTeam,proto3,oneof"`
+}
+
 func (*ClientCommand_MoveToken) isClientCommand_Command() {}
 
 func (*ClientCommand_AddActor) isClientCommand_Command() {}
@@ -2048,6 +2266,12 @@ func (*ClientCommand_RemoveReference) isClientCommand_Command() {}
 
 func (*ClientCommand_ChangeReference) isClientCommand_Command() {}
 
+func (*ClientCommand_AddTeam) isClientCommand_Command() {}
+
+func (*ClientCommand_SetStance) isClientCommand_Command() {}
+
+func (*ClientCommand_SetActorTeam) isClientCommand_Command() {}
+
 // SetJoinDoor opens or closes the shared join link.
 //
 // DM and agent only (spec §5), by the same argument that gates
@@ -2080,7 +2304,7 @@ type SetJoinDoor struct {
 
 func (x *SetJoinDoor) Reset() {
 	*x = SetJoinDoor{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[24]
+	mi := &file_vtt_v1_commands_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2092,7 +2316,7 @@ func (x *SetJoinDoor) String() string {
 func (*SetJoinDoor) ProtoMessage() {}
 
 func (x *SetJoinDoor) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[24]
+	mi := &file_vtt_v1_commands_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2105,7 +2329,7 @@ func (x *SetJoinDoor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJoinDoor.ProtoReflect.Descriptor instead.
 func (*SetJoinDoor) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{24}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetJoinDoor) GetDoor() JoinDoor {
@@ -2136,7 +2360,7 @@ type RotateJoinLink struct {
 
 func (x *RotateJoinLink) Reset() {
 	*x = RotateJoinLink{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[25]
+	mi := &file_vtt_v1_commands_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2148,7 +2372,7 @@ func (x *RotateJoinLink) String() string {
 func (*RotateJoinLink) ProtoMessage() {}
 
 func (x *RotateJoinLink) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[25]
+	mi := &file_vtt_v1_commands_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2161,7 +2385,7 @@ func (x *RotateJoinLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateJoinLink.ProtoReflect.Descriptor instead.
 func (*RotateJoinLink) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{25}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{28}
 }
 
 // GrantActorControl adds participant_id to actor_id's controller set, which
@@ -2196,7 +2420,7 @@ type GrantActorControl struct {
 
 func (x *GrantActorControl) Reset() {
 	*x = GrantActorControl{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[26]
+	mi := &file_vtt_v1_commands_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2208,7 +2432,7 @@ func (x *GrantActorControl) String() string {
 func (*GrantActorControl) ProtoMessage() {}
 
 func (x *GrantActorControl) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[26]
+	mi := &file_vtt_v1_commands_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2221,7 +2445,7 @@ func (x *GrantActorControl) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantActorControl.ProtoReflect.Descriptor instead.
 func (*GrantActorControl) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{26}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GrantActorControl) GetActorId() string {
@@ -2258,7 +2482,7 @@ type RevokeActorControl struct {
 
 func (x *RevokeActorControl) Reset() {
 	*x = RevokeActorControl{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[27]
+	mi := &file_vtt_v1_commands_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2270,7 +2494,7 @@ func (x *RevokeActorControl) String() string {
 func (*RevokeActorControl) ProtoMessage() {}
 
 func (x *RevokeActorControl) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[27]
+	mi := &file_vtt_v1_commands_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +2507,7 @@ func (x *RevokeActorControl) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeActorControl.ProtoReflect.Descriptor instead.
 func (*RevokeActorControl) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{27}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RevokeActorControl) GetActorId() string {
@@ -2314,7 +2538,7 @@ type PromoteParticipant struct {
 
 func (x *PromoteParticipant) Reset() {
 	*x = PromoteParticipant{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[28]
+	mi := &file_vtt_v1_commands_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2326,7 +2550,7 @@ func (x *PromoteParticipant) String() string {
 func (*PromoteParticipant) ProtoMessage() {}
 
 func (x *PromoteParticipant) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[28]
+	mi := &file_vtt_v1_commands_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2339,7 +2563,7 @@ func (x *PromoteParticipant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteParticipant.ProtoReflect.Descriptor instead.
 func (*PromoteParticipant) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{28}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PromoteParticipant) GetParticipantId() string {
@@ -2373,7 +2597,7 @@ type RemoveParticipant struct {
 
 func (x *RemoveParticipant) Reset() {
 	*x = RemoveParticipant{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[29]
+	mi := &file_vtt_v1_commands_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2385,7 +2609,7 @@ func (x *RemoveParticipant) String() string {
 func (*RemoveParticipant) ProtoMessage() {}
 
 func (x *RemoveParticipant) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[29]
+	mi := &file_vtt_v1_commands_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2398,7 +2622,7 @@ func (x *RemoveParticipant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveParticipant.ProtoReflect.Descriptor instead.
 func (*RemoveParticipant) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{29}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RemoveParticipant) GetParticipantId() string {
@@ -2430,7 +2654,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[30]
+	mi := &file_vtt_v1_commands_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2442,7 +2666,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[30]
+	mi := &file_vtt_v1_commands_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2455,7 +2679,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{30}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CommandResult) GetRequestId() string {
@@ -2521,7 +2745,7 @@ type CatchUpHead struct {
 
 func (x *CatchUpHead) Reset() {
 	*x = CatchUpHead{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[31]
+	mi := &file_vtt_v1_commands_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2533,7 +2757,7 @@ func (x *CatchUpHead) String() string {
 func (*CatchUpHead) ProtoMessage() {}
 
 func (x *CatchUpHead) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[31]
+	mi := &file_vtt_v1_commands_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2546,7 +2770,7 @@ func (x *CatchUpHead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatchUpHead.ProtoReflect.Descriptor instead.
 func (*CatchUpHead) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{31}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CatchUpHead) GetHeadSequence() int64 {
@@ -2567,7 +2791,7 @@ type ViewpointChanged struct {
 
 func (x *ViewpointChanged) Reset() {
 	*x = ViewpointChanged{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[32]
+	mi := &file_vtt_v1_commands_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2579,7 +2803,7 @@ func (x *ViewpointChanged) String() string {
 func (*ViewpointChanged) ProtoMessage() {}
 
 func (x *ViewpointChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[32]
+	mi := &file_vtt_v1_commands_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2592,7 +2816,7 @@ func (x *ViewpointChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewpointChanged.ProtoReflect.Descriptor instead.
 func (*ViewpointChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{32}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ViewpointChanged) GetActorId() string {
@@ -2617,7 +2841,7 @@ type WatchableChanged struct {
 
 func (x *WatchableChanged) Reset() {
 	*x = WatchableChanged{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[33]
+	mi := &file_vtt_v1_commands_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2629,7 +2853,7 @@ func (x *WatchableChanged) String() string {
 func (*WatchableChanged) ProtoMessage() {}
 
 func (x *WatchableChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[33]
+	mi := &file_vtt_v1_commands_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2642,7 +2866,7 @@ func (x *WatchableChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchableChanged.ProtoReflect.Descriptor instead.
 func (*WatchableChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{33}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *WatchableChanged) GetActors() []*WatchableActor {
@@ -2672,7 +2896,7 @@ type WatchableActor struct {
 
 func (x *WatchableActor) Reset() {
 	*x = WatchableActor{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[34]
+	mi := &file_vtt_v1_commands_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2684,7 +2908,7 @@ func (x *WatchableActor) String() string {
 func (*WatchableActor) ProtoMessage() {}
 
 func (x *WatchableActor) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[34]
+	mi := &file_vtt_v1_commands_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2697,7 +2921,7 @@ func (x *WatchableActor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchableActor.ProtoReflect.Descriptor instead.
 func (*WatchableActor) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{34}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *WatchableActor) GetActorId() string {
@@ -2769,7 +2993,7 @@ type ServerFrame struct {
 
 func (x *ServerFrame) Reset() {
 	*x = ServerFrame{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[35]
+	mi := &file_vtt_v1_commands_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2781,7 +3005,7 @@ func (x *ServerFrame) String() string {
 func (*ServerFrame) ProtoMessage() {}
 
 func (x *ServerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[35]
+	mi := &file_vtt_v1_commands_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2794,7 +3018,7 @@ func (x *ServerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerFrame.ProtoReflect.Descriptor instead.
 func (*ServerFrame) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{35}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ServerFrame) GetFrame() isServerFrame_Frame {
@@ -2940,7 +3164,7 @@ type PresenceChanged struct {
 
 func (x *PresenceChanged) Reset() {
 	*x = PresenceChanged{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[36]
+	mi := &file_vtt_v1_commands_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2952,7 +3176,7 @@ func (x *PresenceChanged) String() string {
 func (*PresenceChanged) ProtoMessage() {}
 
 func (x *PresenceChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[36]
+	mi := &file_vtt_v1_commands_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2965,7 +3189,7 @@ func (x *PresenceChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresenceChanged.ProtoReflect.Descriptor instead.
 func (*PresenceChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{36}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PresenceChanged) GetParticipantId() string {
@@ -3003,7 +3227,7 @@ type PresenceSnapshot struct {
 
 func (x *PresenceSnapshot) Reset() {
 	*x = PresenceSnapshot{}
-	mi := &file_vtt_v1_commands_proto_msgTypes[37]
+	mi := &file_vtt_v1_commands_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3015,7 +3239,7 @@ func (x *PresenceSnapshot) String() string {
 func (*PresenceSnapshot) ProtoMessage() {}
 
 func (x *PresenceSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_commands_proto_msgTypes[37]
+	mi := &file_vtt_v1_commands_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3028,7 +3252,7 @@ func (x *PresenceSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresenceSnapshot.ProtoReflect.Descriptor instead.
 func (*PresenceSnapshot) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{37}
+	return file_vtt_v1_commands_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PresenceSnapshot) GetPresent() []*PresenceChanged {
@@ -3112,7 +3336,18 @@ const file_vtt_v1_commands_proto_rawDesc = "" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\freference_id\x18\x02 \x01(\tR\vreferenceId\x12\x14\n" +
 	"\x05place\x18\x03 \x01(\tR\x05place\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\tR\x05state\"\xc3\x01\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\"d\n" +
+	"\aAddTeam\x12\x17\n" +
+	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12,\n" +
+	"\astances\x18\x03 \x03(\v2\x12.vtt.v1.TeamStanceR\astances\"a\n" +
+	"\tSetStance\x12\x15\n" +
+	"\x06team_a\x18\x01 \x01(\tR\x05teamA\x12\x15\n" +
+	"\x06team_b\x18\x02 \x01(\tR\x05teamB\x12&\n" +
+	"\x06stance\x18\x03 \x01(\x0e2\x0e.vtt.v1.StanceR\x06stance\"B\n" +
+	"\fSetActorTeam\x12\x19\n" +
+	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\"\xc3\x01\n" +
 	"\fAddNarration\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x0e\n" +
 	"\x02as\x18\x02 \x01(\tR\x02as\x12&\n" +
@@ -3142,7 +3377,7 @@ const file_vtt_v1_commands_proto_rawDesc = "" +
 	"\aLoadMap\x12\x15\n" +
 	"\x06map_id\x18\x01 \x01(\tR\x05mapId\")\n" +
 	"\fSetViewpoint\x12\x19\n" +
-	"\bactor_id\x18\x01 \x01(\tR\aactorId\"\xff\r\n" +
+	"\bactor_id\x18\x01 \x01(\tR\aactorId\"\x9f\x0f\n" +
 	"\rClientCommand\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x129\n" +
@@ -3182,7 +3417,11 @@ const file_vtt_v1_commands_proto_rawDesc = "" +
 	"addWhisper\x12;\n" +
 	"\radd_reference\x18' \x01(\v2\x14.vtt.v1.AddReferenceH\x00R\faddReference\x12D\n" +
 	"\x10remove_reference\x18( \x01(\v2\x17.vtt.v1.RemoveReferenceH\x00R\x0fremoveReference\x12D\n" +
-	"\x10change_reference\x18) \x01(\v2\x17.vtt.v1.ChangeReferenceH\x00R\x0fchangeReferenceB\t\n" +
+	"\x10change_reference\x18) \x01(\v2\x17.vtt.v1.ChangeReferenceH\x00R\x0fchangeReference\x12,\n" +
+	"\badd_team\x18* \x01(\v2\x0f.vtt.v1.AddTeamH\x00R\aaddTeam\x122\n" +
+	"\n" +
+	"set_stance\x18+ \x01(\v2\x11.vtt.v1.SetStanceH\x00R\tsetStance\x12<\n" +
+	"\x0eset_actor_team\x18, \x01(\v2\x14.vtt.v1.SetActorTeamH\x00R\fsetActorTeamB\t\n" +
 	"\acommandJ\x04\b%\x10&J\x04\b&\x10'\"T\n" +
 	"\vSetJoinDoor\x12$\n" +
 	"\x04door\x18\x01 \x01(\x0e2\x10.vtt.v1.JoinDoorR\x04door\x12\x1f\n" +
@@ -3257,7 +3496,7 @@ func file_vtt_v1_commands_proto_rawDescGZIP() []byte {
 }
 
 var file_vtt_v1_commands_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_vtt_v1_commands_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_vtt_v1_commands_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_vtt_v1_commands_proto_goTypes = []any{
 	(JoinDoor)(0),              // 0: vtt.v1.JoinDoor
 	(PresenceState)(0),         // 1: vtt.v1.PresenceState
@@ -3277,94 +3516,104 @@ var file_vtt_v1_commands_proto_goTypes = []any{
 	(*AddReference)(nil),       // 15: vtt.v1.AddReference
 	(*RemoveReference)(nil),    // 16: vtt.v1.RemoveReference
 	(*ChangeReference)(nil),    // 17: vtt.v1.ChangeReference
-	(*AddNarration)(nil),       // 18: vtt.v1.AddNarration
-	(*AddWhisper)(nil),         // 19: vtt.v1.AddWhisper
-	(*UpsertNote)(nil),         // 20: vtt.v1.UpsertNote
-	(*DeleteNote)(nil),         // 21: vtt.v1.DeleteNote
-	(*LoadAdventure)(nil),      // 22: vtt.v1.LoadAdventure
-	(*LoadMap)(nil),            // 23: vtt.v1.LoadMap
-	(*SetViewpoint)(nil),       // 24: vtt.v1.SetViewpoint
-	(*ClientCommand)(nil),      // 25: vtt.v1.ClientCommand
-	(*SetJoinDoor)(nil),        // 26: vtt.v1.SetJoinDoor
-	(*RotateJoinLink)(nil),     // 27: vtt.v1.RotateJoinLink
-	(*GrantActorControl)(nil),  // 28: vtt.v1.GrantActorControl
-	(*RevokeActorControl)(nil), // 29: vtt.v1.RevokeActorControl
-	(*PromoteParticipant)(nil), // 30: vtt.v1.PromoteParticipant
-	(*RemoveParticipant)(nil),  // 31: vtt.v1.RemoveParticipant
-	(*CommandResult)(nil),      // 32: vtt.v1.CommandResult
-	(*CatchUpHead)(nil),        // 33: vtt.v1.CatchUpHead
-	(*ViewpointChanged)(nil),   // 34: vtt.v1.ViewpointChanged
-	(*WatchableChanged)(nil),   // 35: vtt.v1.WatchableChanged
-	(*WatchableActor)(nil),     // 36: vtt.v1.WatchableActor
-	(*ServerFrame)(nil),        // 37: vtt.v1.ServerFrame
-	(*PresenceChanged)(nil),    // 38: vtt.v1.PresenceChanged
-	(*PresenceSnapshot)(nil),   // 39: vtt.v1.PresenceSnapshot
-	nil,                        // 40: vtt.v1.AddReference.ResourcesEntry
-	(*GridPosition)(nil),       // 41: vtt.v1.GridPosition
-	(*TokenMoved)(nil),         // 42: vtt.v1.TokenMoved
-	(*Actor)(nil),              // 43: vtt.v1.Actor
-	(*Reference)(nil),          // 44: vtt.v1.Reference
-	(NoteVisibility)(0),        // 45: vtt.v1.NoteVisibility
-	(ActorKind)(0),             // 46: vtt.v1.ActorKind
-	(*Envelope)(nil),           // 47: vtt.v1.Envelope
-	(*Resource)(nil),           // 48: vtt.v1.Resource
+	(*AddTeam)(nil),            // 18: vtt.v1.AddTeam
+	(*SetStance)(nil),          // 19: vtt.v1.SetStance
+	(*SetActorTeam)(nil),       // 20: vtt.v1.SetActorTeam
+	(*AddNarration)(nil),       // 21: vtt.v1.AddNarration
+	(*AddWhisper)(nil),         // 22: vtt.v1.AddWhisper
+	(*UpsertNote)(nil),         // 23: vtt.v1.UpsertNote
+	(*DeleteNote)(nil),         // 24: vtt.v1.DeleteNote
+	(*LoadAdventure)(nil),      // 25: vtt.v1.LoadAdventure
+	(*LoadMap)(nil),            // 26: vtt.v1.LoadMap
+	(*SetViewpoint)(nil),       // 27: vtt.v1.SetViewpoint
+	(*ClientCommand)(nil),      // 28: vtt.v1.ClientCommand
+	(*SetJoinDoor)(nil),        // 29: vtt.v1.SetJoinDoor
+	(*RotateJoinLink)(nil),     // 30: vtt.v1.RotateJoinLink
+	(*GrantActorControl)(nil),  // 31: vtt.v1.GrantActorControl
+	(*RevokeActorControl)(nil), // 32: vtt.v1.RevokeActorControl
+	(*PromoteParticipant)(nil), // 33: vtt.v1.PromoteParticipant
+	(*RemoveParticipant)(nil),  // 34: vtt.v1.RemoveParticipant
+	(*CommandResult)(nil),      // 35: vtt.v1.CommandResult
+	(*CatchUpHead)(nil),        // 36: vtt.v1.CatchUpHead
+	(*ViewpointChanged)(nil),   // 37: vtt.v1.ViewpointChanged
+	(*WatchableChanged)(nil),   // 38: vtt.v1.WatchableChanged
+	(*WatchableActor)(nil),     // 39: vtt.v1.WatchableActor
+	(*ServerFrame)(nil),        // 40: vtt.v1.ServerFrame
+	(*PresenceChanged)(nil),    // 41: vtt.v1.PresenceChanged
+	(*PresenceSnapshot)(nil),   // 42: vtt.v1.PresenceSnapshot
+	nil,                        // 43: vtt.v1.AddReference.ResourcesEntry
+	(*GridPosition)(nil),       // 44: vtt.v1.GridPosition
+	(*TokenMoved)(nil),         // 45: vtt.v1.TokenMoved
+	(*Actor)(nil),              // 46: vtt.v1.Actor
+	(*Reference)(nil),          // 47: vtt.v1.Reference
+	(*TeamStance)(nil),         // 48: vtt.v1.TeamStance
+	(Stance)(0),                // 49: vtt.v1.Stance
+	(NoteVisibility)(0),        // 50: vtt.v1.NoteVisibility
+	(ActorKind)(0),             // 51: vtt.v1.ActorKind
+	(*Envelope)(nil),           // 52: vtt.v1.Envelope
+	(*Resource)(nil),           // 53: vtt.v1.Resource
 }
 var file_vtt_v1_commands_proto_depIdxs = []int32{
-	41, // 0: vtt.v1.MoveTokenRequest.to:type_name -> vtt.v1.GridPosition
-	42, // 1: vtt.v1.MoveTokenResponse.event:type_name -> vtt.v1.TokenMoved
-	41, // 2: vtt.v1.OpenDoor.at:type_name -> vtt.v1.GridPosition
-	41, // 3: vtt.v1.CloseDoor.at:type_name -> vtt.v1.GridPosition
-	43, // 4: vtt.v1.AddActor.actor:type_name -> vtt.v1.Actor
-	41, // 5: vtt.v1.PlaceToken.position:type_name -> vtt.v1.GridPosition
-	44, // 6: vtt.v1.AddReference.reference:type_name -> vtt.v1.Reference
-	40, // 7: vtt.v1.AddReference.resources:type_name -> vtt.v1.AddReference.ResourcesEntry
-	45, // 8: vtt.v1.UpsertNote.visibility:type_name -> vtt.v1.NoteVisibility
-	2,  // 9: vtt.v1.ClientCommand.move_token:type_name -> vtt.v1.MoveTokenRequest
-	6,  // 10: vtt.v1.ClientCommand.add_actor:type_name -> vtt.v1.AddActor
-	7,  // 11: vtt.v1.ClientCommand.place_token:type_name -> vtt.v1.PlaceToken
-	11, // 12: vtt.v1.ClientCommand.start_session:type_name -> vtt.v1.StartSession
-	12, // 13: vtt.v1.ClientCommand.end_session:type_name -> vtt.v1.EndSession
-	13, // 14: vtt.v1.ClientCommand.use_ability:type_name -> vtt.v1.UseAbility
-	14, // 15: vtt.v1.ClientCommand.remove_condition:type_name -> vtt.v1.RemoveCondition
-	18, // 16: vtt.v1.ClientCommand.add_narration:type_name -> vtt.v1.AddNarration
-	20, // 17: vtt.v1.ClientCommand.upsert_note:type_name -> vtt.v1.UpsertNote
-	21, // 18: vtt.v1.ClientCommand.delete_note:type_name -> vtt.v1.DeleteNote
-	22, // 19: vtt.v1.ClientCommand.load_adventure:type_name -> vtt.v1.LoadAdventure
-	28, // 20: vtt.v1.ClientCommand.grant_actor_control:type_name -> vtt.v1.GrantActorControl
-	29, // 21: vtt.v1.ClientCommand.revoke_actor_control:type_name -> vtt.v1.RevokeActorControl
-	30, // 22: vtt.v1.ClientCommand.promote_participant:type_name -> vtt.v1.PromoteParticipant
-	26, // 23: vtt.v1.ClientCommand.set_join_door:type_name -> vtt.v1.SetJoinDoor
-	27, // 24: vtt.v1.ClientCommand.rotate_join_link:type_name -> vtt.v1.RotateJoinLink
-	4,  // 25: vtt.v1.ClientCommand.open_door:type_name -> vtt.v1.OpenDoor
-	5,  // 26: vtt.v1.ClientCommand.close_door:type_name -> vtt.v1.CloseDoor
-	23, // 27: vtt.v1.ClientCommand.load_map:type_name -> vtt.v1.LoadMap
-	24, // 28: vtt.v1.ClientCommand.set_viewpoint:type_name -> vtt.v1.SetViewpoint
-	9,  // 29: vtt.v1.ClientCommand.remove_token:type_name -> vtt.v1.RemoveToken
-	10, // 30: vtt.v1.ClientCommand.remove_actor:type_name -> vtt.v1.RemoveActor
-	8,  // 31: vtt.v1.ClientCommand.describe_token:type_name -> vtt.v1.DescribeToken
-	31, // 32: vtt.v1.ClientCommand.remove_participant:type_name -> vtt.v1.RemoveParticipant
-	19, // 33: vtt.v1.ClientCommand.add_whisper:type_name -> vtt.v1.AddWhisper
-	15, // 34: vtt.v1.ClientCommand.add_reference:type_name -> vtt.v1.AddReference
-	16, // 35: vtt.v1.ClientCommand.remove_reference:type_name -> vtt.v1.RemoveReference
-	17, // 36: vtt.v1.ClientCommand.change_reference:type_name -> vtt.v1.ChangeReference
-	0,  // 37: vtt.v1.SetJoinDoor.door:type_name -> vtt.v1.JoinDoor
-	46, // 38: vtt.v1.GrantActorControl.kind:type_name -> vtt.v1.ActorKind
-	36, // 39: vtt.v1.WatchableChanged.actors:type_name -> vtt.v1.WatchableActor
-	32, // 40: vtt.v1.ServerFrame.result:type_name -> vtt.v1.CommandResult
-	47, // 41: vtt.v1.ServerFrame.event:type_name -> vtt.v1.Envelope
-	33, // 42: vtt.v1.ServerFrame.catch_up_head:type_name -> vtt.v1.CatchUpHead
-	39, // 43: vtt.v1.ServerFrame.presence_snapshot:type_name -> vtt.v1.PresenceSnapshot
-	38, // 44: vtt.v1.ServerFrame.presence_changed:type_name -> vtt.v1.PresenceChanged
-	34, // 45: vtt.v1.ServerFrame.viewpoint_changed:type_name -> vtt.v1.ViewpointChanged
-	35, // 46: vtt.v1.ServerFrame.watchable_changed:type_name -> vtt.v1.WatchableChanged
-	1,  // 47: vtt.v1.PresenceChanged.state:type_name -> vtt.v1.PresenceState
-	38, // 48: vtt.v1.PresenceSnapshot.present:type_name -> vtt.v1.PresenceChanged
-	48, // 49: vtt.v1.AddReference.ResourcesEntry.value:type_name -> vtt.v1.Resource
-	50, // [50:50] is the sub-list for method output_type
-	50, // [50:50] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	44, // 0: vtt.v1.MoveTokenRequest.to:type_name -> vtt.v1.GridPosition
+	45, // 1: vtt.v1.MoveTokenResponse.event:type_name -> vtt.v1.TokenMoved
+	44, // 2: vtt.v1.OpenDoor.at:type_name -> vtt.v1.GridPosition
+	44, // 3: vtt.v1.CloseDoor.at:type_name -> vtt.v1.GridPosition
+	46, // 4: vtt.v1.AddActor.actor:type_name -> vtt.v1.Actor
+	44, // 5: vtt.v1.PlaceToken.position:type_name -> vtt.v1.GridPosition
+	47, // 6: vtt.v1.AddReference.reference:type_name -> vtt.v1.Reference
+	43, // 7: vtt.v1.AddReference.resources:type_name -> vtt.v1.AddReference.ResourcesEntry
+	48, // 8: vtt.v1.AddTeam.stances:type_name -> vtt.v1.TeamStance
+	49, // 9: vtt.v1.SetStance.stance:type_name -> vtt.v1.Stance
+	50, // 10: vtt.v1.UpsertNote.visibility:type_name -> vtt.v1.NoteVisibility
+	2,  // 11: vtt.v1.ClientCommand.move_token:type_name -> vtt.v1.MoveTokenRequest
+	6,  // 12: vtt.v1.ClientCommand.add_actor:type_name -> vtt.v1.AddActor
+	7,  // 13: vtt.v1.ClientCommand.place_token:type_name -> vtt.v1.PlaceToken
+	11, // 14: vtt.v1.ClientCommand.start_session:type_name -> vtt.v1.StartSession
+	12, // 15: vtt.v1.ClientCommand.end_session:type_name -> vtt.v1.EndSession
+	13, // 16: vtt.v1.ClientCommand.use_ability:type_name -> vtt.v1.UseAbility
+	14, // 17: vtt.v1.ClientCommand.remove_condition:type_name -> vtt.v1.RemoveCondition
+	21, // 18: vtt.v1.ClientCommand.add_narration:type_name -> vtt.v1.AddNarration
+	23, // 19: vtt.v1.ClientCommand.upsert_note:type_name -> vtt.v1.UpsertNote
+	24, // 20: vtt.v1.ClientCommand.delete_note:type_name -> vtt.v1.DeleteNote
+	25, // 21: vtt.v1.ClientCommand.load_adventure:type_name -> vtt.v1.LoadAdventure
+	31, // 22: vtt.v1.ClientCommand.grant_actor_control:type_name -> vtt.v1.GrantActorControl
+	32, // 23: vtt.v1.ClientCommand.revoke_actor_control:type_name -> vtt.v1.RevokeActorControl
+	33, // 24: vtt.v1.ClientCommand.promote_participant:type_name -> vtt.v1.PromoteParticipant
+	29, // 25: vtt.v1.ClientCommand.set_join_door:type_name -> vtt.v1.SetJoinDoor
+	30, // 26: vtt.v1.ClientCommand.rotate_join_link:type_name -> vtt.v1.RotateJoinLink
+	4,  // 27: vtt.v1.ClientCommand.open_door:type_name -> vtt.v1.OpenDoor
+	5,  // 28: vtt.v1.ClientCommand.close_door:type_name -> vtt.v1.CloseDoor
+	26, // 29: vtt.v1.ClientCommand.load_map:type_name -> vtt.v1.LoadMap
+	27, // 30: vtt.v1.ClientCommand.set_viewpoint:type_name -> vtt.v1.SetViewpoint
+	9,  // 31: vtt.v1.ClientCommand.remove_token:type_name -> vtt.v1.RemoveToken
+	10, // 32: vtt.v1.ClientCommand.remove_actor:type_name -> vtt.v1.RemoveActor
+	8,  // 33: vtt.v1.ClientCommand.describe_token:type_name -> vtt.v1.DescribeToken
+	34, // 34: vtt.v1.ClientCommand.remove_participant:type_name -> vtt.v1.RemoveParticipant
+	22, // 35: vtt.v1.ClientCommand.add_whisper:type_name -> vtt.v1.AddWhisper
+	15, // 36: vtt.v1.ClientCommand.add_reference:type_name -> vtt.v1.AddReference
+	16, // 37: vtt.v1.ClientCommand.remove_reference:type_name -> vtt.v1.RemoveReference
+	17, // 38: vtt.v1.ClientCommand.change_reference:type_name -> vtt.v1.ChangeReference
+	18, // 39: vtt.v1.ClientCommand.add_team:type_name -> vtt.v1.AddTeam
+	19, // 40: vtt.v1.ClientCommand.set_stance:type_name -> vtt.v1.SetStance
+	20, // 41: vtt.v1.ClientCommand.set_actor_team:type_name -> vtt.v1.SetActorTeam
+	0,  // 42: vtt.v1.SetJoinDoor.door:type_name -> vtt.v1.JoinDoor
+	51, // 43: vtt.v1.GrantActorControl.kind:type_name -> vtt.v1.ActorKind
+	39, // 44: vtt.v1.WatchableChanged.actors:type_name -> vtt.v1.WatchableActor
+	35, // 45: vtt.v1.ServerFrame.result:type_name -> vtt.v1.CommandResult
+	52, // 46: vtt.v1.ServerFrame.event:type_name -> vtt.v1.Envelope
+	36, // 47: vtt.v1.ServerFrame.catch_up_head:type_name -> vtt.v1.CatchUpHead
+	42, // 48: vtt.v1.ServerFrame.presence_snapshot:type_name -> vtt.v1.PresenceSnapshot
+	41, // 49: vtt.v1.ServerFrame.presence_changed:type_name -> vtt.v1.PresenceChanged
+	37, // 50: vtt.v1.ServerFrame.viewpoint_changed:type_name -> vtt.v1.ViewpointChanged
+	38, // 51: vtt.v1.ServerFrame.watchable_changed:type_name -> vtt.v1.WatchableChanged
+	1,  // 52: vtt.v1.PresenceChanged.state:type_name -> vtt.v1.PresenceState
+	41, // 53: vtt.v1.PresenceSnapshot.present:type_name -> vtt.v1.PresenceChanged
+	53, // 54: vtt.v1.AddReference.ResourcesEntry.value:type_name -> vtt.v1.Resource
+	55, // [55:55] is the sub-list for method output_type
+	55, // [55:55] is the sub-list for method input_type
+	55, // [55:55] is the sub-list for extension type_name
+	55, // [55:55] is the sub-list for extension extendee
+	0,  // [0:55] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_commands_proto_init() }
@@ -3374,7 +3623,7 @@ func file_vtt_v1_commands_proto_init() {
 	}
 	file_vtt_v1_events_proto_init()
 	file_vtt_v1_commands_proto_msgTypes[0].OneofWrappers = []any{}
-	file_vtt_v1_commands_proto_msgTypes[23].OneofWrappers = []any{
+	file_vtt_v1_commands_proto_msgTypes[26].OneofWrappers = []any{
 		(*ClientCommand_MoveToken)(nil),
 		(*ClientCommand_AddActor)(nil),
 		(*ClientCommand_PlaceToken)(nil),
@@ -3403,8 +3652,11 @@ func file_vtt_v1_commands_proto_init() {
 		(*ClientCommand_AddReference)(nil),
 		(*ClientCommand_RemoveReference)(nil),
 		(*ClientCommand_ChangeReference)(nil),
+		(*ClientCommand_AddTeam)(nil),
+		(*ClientCommand_SetStance)(nil),
+		(*ClientCommand_SetActorTeam)(nil),
 	}
-	file_vtt_v1_commands_proto_msgTypes[35].OneofWrappers = []any{
+	file_vtt_v1_commands_proto_msgTypes[38].OneofWrappers = []any{
 		(*ServerFrame_Result)(nil),
 		(*ServerFrame_Event)(nil),
 		(*ServerFrame_CatchUpHead)(nil),
@@ -3419,7 +3671,7 @@ func file_vtt_v1_commands_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_commands_proto_rawDesc), len(file_vtt_v1_commands_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   39,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

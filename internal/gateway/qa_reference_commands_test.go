@@ -111,6 +111,7 @@ func qarc2Open(t *testing.T) *qarc2Table {
 	if err != nil {
 		t.Fatal(err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		t.Fatal(err)
@@ -341,26 +342,26 @@ func qarc2Cast(t *testing.T, tb *qarc2Table) {
 	party := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 	other := vttv1.ActorKind_ACTOR_KIND_NON_PARTY
 	cast := []*vttv1.Actor{
-		{ActorId: "pc", Name: "Pea", Kind: party,
+		{ActorId: "pc", Name: "Pea", Kind: party, TeamId: seedTeam,
 			References: map[string]*vttv1.Reference{
 				"ref-stay": qarc2Ref("stay", "november", ""),
 				"ref-m":    qarc2Ref("echo", "kilo", ""),
 				"ref-p":    qarc2Ref("echo", "mike", "lima"),
 				"ref-d":    qarc2Ref("delta", "mike", "oscar"),
 			}},
-		{ActorId: "npc", Name: "Nil", Kind: other},
-		{ActorId: "kin", Name: "Kin", Kind: other,
+		{ActorId: "npc", Name: "Nil", Kind: other, TeamId: seedTeam},
+		{ActorId: "kin", Name: "Kin", Kind: other, TeamId: seedTeam,
 			References: map[string]*vttv1.Reference{
 				"ref-stay": qarc2Ref("stay", "november", ""),
 				"ref-k":    qarc2Ref("echo", "mike", "lima"),
 			}},
-		{ActorId: "twin", Name: "Twin", Kind: other,
+		{ActorId: "twin", Name: "Twin", Kind: other, TeamId: seedTeam,
 			References: map[string]*vttv1.Reference{
 				"ref-x1": qarc2Ref("echo", "kilo", ""),
 				"ref-x2": qarc2Ref("echo", "kilo", ""),
 				"ref-q":  qarc2Ref("delta", "mike", "lima"),
 			}},
-		{ActorId: "odd", Name: "Odd", Kind: other,
+		{ActorId: "odd", Name: "Odd", Kind: other, TeamId: seedTeam,
 			References: map[string]*vttv1.Reference{
 				"ref-f": qarc2Ref("foxtrot", "mike", "lima"),
 				"ref-o": qarc2Ref("delta", "mike", "lima"),

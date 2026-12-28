@@ -14,7 +14,7 @@ const TAIL = "? Nothing in the console puts it back.";
 function actor(id: string, name: string): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: {}, resources: {},
-    controllerId: "", controllerIds: [], kind: ActorKind.UNSPECIFIED,
+    controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED,
     references: {},
   };
 }

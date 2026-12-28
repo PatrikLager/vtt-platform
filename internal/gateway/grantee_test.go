@@ -16,7 +16,8 @@ const (
 func granteeAdd(tb *qaPRTable, by *qaPRConn, actorID, name string, kind vttv1.ActorKind) {
 	tb.t.Helper()
 	res := by.ask(&vttv1.ClientCommand{RequestId: tb.request(), Command: &vttv1.ClientCommand_AddActor{
-		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: actorID, Name: name, Kind: kind}},
+		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: actorID, Name: name, Kind: kind,
+			TeamId: seedTeam}},
 	}})
 	if !res.GetOk() {
 		tb.t.Fatalf("%s: adding %s was refused: %q", by.label, actorID, res.GetError())

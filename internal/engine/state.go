@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"maps"
+
 	"google.golang.org/protobuf/proto"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
@@ -117,6 +119,13 @@ type Note struct {
 	Visibility  vttv1.NoteVisibility `json:",omitempty"`
 }
 
+// Team is one team and its stance toward every other team held (SPEC-030).
+type Team struct {
+	Name string
+	// Read a pair through State.Stance: Apply writes both teams' entries.
+	Stances map[string]vttv1.Stance
+}
+
 type State struct {
 	Scenes     map[string]Scene
 	Actors     map[string]*vttv1.Actor
@@ -130,6 +139,16 @@ type State struct {
 	RulesetID      string `json:",omitempty"`
 	RulesetVersion string `json:",omitempty"`
 	RulesetName    string `json:",omitempty"`
+
+	// Keep `json:",omitempty"`: the dump of a log that adds no team writes
+	// none (SPEC-030).
+	Teams map[string]Team `json:",omitempty"`
+}
+
+// Stance is the stance of teams a and b, unspecified when either is not
+// held or they are one team (VTT-1260).
+func (st *State) Stance(a, b string) vttv1.Stance {
+	return st.Teams[a].Stances[b]
 }
 
 func NewState() *State {
@@ -139,6 +158,7 @@ func NewState() *State {
 		Tokens:     map[string]Token{},
 		Conditions: map[string][]ActorCondition{},
 		Notes:      map[string]Note{},
+		Teams:      map[string]Team{},
 	}
 }
 
@@ -224,6 +244,9 @@ func (st *State) Snapshot() *State {
 		out.Notes[k] = v
 	}
 	out.RulesetID, out.RulesetVersion, out.RulesetName = st.RulesetID, st.RulesetVersion, st.RulesetName
+	for k, v := range st.Teams {
+		out.Teams[k] = Team{Name: v.Name, Stances: maps.Clone(v.Stances)}
+	}
 	return out
 }
 

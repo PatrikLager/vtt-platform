@@ -94,12 +94,23 @@ test("a DM starts a session and loads an adventure", async ({ page }) => {
   // could not state a kind, which made Lera a party member by accident of the
   // migration rule rather than by anybody's decision.
   const sceneId = await page.locator(".grid").getAttribute("data-scene-id");
+  // The server refuses an actor on no team, so the DM adds the team first and
+  // the Add actor form offers it.
+  await page.locator('[data-field="add-team-id"]').fill("cast");
+  await page.locator('[data-field="add-team-name"]').fill("The Cast");
+  for (const toward of await page.locator(".add-team-toward").all()) {
+    await toward.selectOption("STANCE_NEUTRAL");
+  }
+  await page.locator('[data-action="add-team"]').click();
+  await expect(page.locator('.add-actor-team option[value="cast"]')).toHaveCount(1, { timeout: 10_000 });
+  await expectNoRefusal(page, "add team");
   await page.locator('[data-field="actor-id"]').fill("act-lera");
   await page.locator('[data-field="actor-name"]').fill("Lera");
   // The form asks what the creature IS, and the server refuses the command
   // without an answer (actor-kind Task 7). Lera is a player character before
   // anybody is assigned to her — that is what a pregenerated sheet is.
   await page.locator(".actor-kind").selectOption("ACTOR_KIND_PARTY_MEMBER");
+  await page.locator(".add-actor-team").selectOption("cast");
   await page.locator('[data-action="add-actor"]').click();
   await page.waitForTimeout(400);
   // Checked here so a refusal is reported at the action that caused it,

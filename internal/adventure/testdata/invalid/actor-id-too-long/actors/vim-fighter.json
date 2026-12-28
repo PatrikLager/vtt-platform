@@ -2,6 +2,7 @@
   "actor_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "name": "Vim Fighter",
   "kind": "party_member",
+  "team": "band",
   "attributes": {
     "vim": 14,
     "vigor": 12,

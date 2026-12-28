@@ -2,6 +2,7 @@
   "actor_id": "act-cutter",
   "name": "Goblin Cutter",
   "kind": "non_party",
+  "team": "goblins",
   "attributes": {
     "str": 1,
     "dex": 3,

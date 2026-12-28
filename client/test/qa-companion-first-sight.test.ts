@@ -130,7 +130,7 @@ const MECHANICAL = new Set([
   "referenceAdded", "referenceRemoved", "referenceChanged",
   "actorControlGranted", "actorControlRevoked", "tokenPlaced", "tokenMoved", "tokenHidden",
   "tokenRemoved", "tokenDescribed", "sceneCreated", "sceneSeen", "noteUpserted", "noteDeleted",
-  "adventureLoaded",
+  "adventureLoaded", "teamAdded", "stanceChanged", "actorTeamChanged",
 ]);
 
 function expectedSequences(entries: Entry[]): bigint[] {

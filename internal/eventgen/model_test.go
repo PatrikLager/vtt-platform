@@ -69,6 +69,7 @@ func TestAWalkDrawsEveryKind(t *testing.T) {
 		"applyCondition", "removeCondition", "removeToken", "removeActor",
 		"addResource", "removeResource", "rulesetNamed",
 		"addReference", "removeReference", "changeReference",
+		"addTeam", "setStance", "setActorTeam",
 	}
 	seen := map[string]int{}
 	for seed := int64(1); seed <= 5; seed++ {

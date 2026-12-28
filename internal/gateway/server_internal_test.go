@@ -122,6 +122,7 @@ func TestAWedgedConnectionIsTornDownAndOthersKeepServing(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(path))
 	if err != nil {
 		t.Fatal(err)
@@ -316,7 +317,7 @@ func TestAWedgedConnectionIsTornDownAndOthersKeepServing(t *testing.T) {
 			RequestId: strconv.Itoa(i),
 			Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 				Actor: &vttv1.Actor{ActorId: "act-" + strconv.Itoa(i), ModuleData: bigPadding(t),
-					Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+					Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 			}},
 		}
 		raw, err := protojson.Marshal(cmd)
@@ -398,7 +399,7 @@ func TestAWedgedConnectionIsTornDownAndOthersKeepServing(t *testing.T) {
 	defer freshConn.CloseNow()
 	cmd := &vttv1.ClientCommand{RequestId: "fresh", Command: &vttv1.ClientCommand_AddActor{
 		AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: "act-fresh", Name: "s",
-			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER}},
+			Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam}},
 	}}
 	raw, err := protojson.Marshal(cmd)
 	if err != nil {
@@ -535,6 +536,7 @@ func TestAClientThatStopsReadingEntirelyIsTornDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(path))
 	if err != nil {
 		t.Fatal(err)
@@ -619,7 +621,7 @@ func TestAClientThatStopsReadingEntirelyIsTornDown(t *testing.T) {
 			RequestId: strconv.Itoa(i),
 			Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 				Actor: &vttv1.Actor{ActorId: "deaf-" + strconv.Itoa(i), ModuleData: bigPadding(t),
-					Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+					Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 			}},
 		}
 		raw, merr := protojson.Marshal(cmd)
@@ -662,6 +664,7 @@ func TestAForceClosedClientIsAnnouncedGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(path))
 	if err != nil {
 		t.Fatal(err)
@@ -772,7 +775,7 @@ func TestAForceClosedClientIsAnnouncedGone(t *testing.T) {
 			RequestId: strconv.Itoa(i),
 			Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 				Actor: &vttv1.Actor{ActorId: "deaf-" + strconv.Itoa(i), ModuleData: bigPadding(t),
-					Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+					Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 			}},
 		}
 		raw, merr := protojson.Marshal(cmd)
@@ -819,6 +822,7 @@ func TestASecondDeviceIsNotASecondArrivalOrDeparture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(path))
 	if err != nil {
 		t.Fatal(err)
@@ -911,7 +915,7 @@ func TestASecondDeviceIsNotASecondArrivalOrDeparture(t *testing.T) {
 		RequestId: "marker",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "marker-actor", Name: "Marker",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if err != nil {

@@ -69,6 +69,7 @@ func sameExcept(t *testing.T, before, after *engine.State, skip protoreflect.Nam
 		"Sessions":   {before.Sessions, after.Sessions},
 		"Conditions": {before.Conditions, after.Conditions},
 		"Notes":      {before.Notes, after.Notes},
+		"Teams":      {before.Teams, after.Teams},
 	} {
 		if !reflect.DeepEqual(pair[0], pair[1]) {
 			t.Errorf("the state's %s changed: was %v, now %v", name, pair[0], pair[1])

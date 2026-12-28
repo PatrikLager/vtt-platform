@@ -2,6 +2,7 @@
   "actor_id": "brace-guard",
   "name": "Brace Guard",
   "kind": "non_party",
+  "team": "pack",
   "attributes": {
     "vim": 10,
     "vigor": 10,

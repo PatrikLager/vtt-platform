@@ -79,11 +79,12 @@ func mcpTangoFixture(t *testing.T) *mcpAbilitySession {
 	s := &mcpAbilitySession{t: t, cs: cs}
 	s.mustSucceed("start_session", map[string]any{"name": "tango"})
 	s.mustSucceed("load_map", map[string]any{"mapId": tavernSceneID})
+	s.mustSucceed("add_team", map[string]any{"teamId": "cast", "name": "The Cast"})
 	s.mustSucceed("add_actor", map[string]any{"actor": map[string]any{"actorId": "ada", "name": "Ada",
-		"kind": "ACTOR_KIND_NON_PARTY", "references": map[string]any{
+		"kind": "ACTOR_KIND_NON_PARTY", "teamId": "cast", "references": map[string]any{
 			"k": map[string]any{"entryId": "delta", "place": "kilo", "state": "lima"}}}})
 	s.mustSucceed("add_actor", map[string]any{"actor": map[string]any{"actorId": "bo", "name": "Bo",
-		"kind": "ACTOR_KIND_NON_PARTY", "references": map[string]any{
+		"kind": "ACTOR_KIND_NON_PARTY", "teamId": "cast", "references": map[string]any{
 			"r-juliet": map[string]any{"entryId": "juliet", "place": "november"}},
 		"resources": map[string]any{"tango": map[string]any{"current": 0, "max": 99}}}})
 	for actor, x := range map[string]int{"ada": 0, "bo": 1} {

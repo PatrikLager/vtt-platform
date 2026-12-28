@@ -178,6 +178,10 @@ type mapFixture struct {
 	artDir string
 }
 
+// mapSeedHead is the sequence of the one event newMapFixtureAt seeds, the
+// team its campaign holds.
+const mapSeedHead int64 = 1
+
 // newMapFixture builds the pre-Task-6 shapes: a server whose map set is
 // whatever WithMaps was given at boot and which cannot look anything up on
 // disk. Its two states are the two this file pinned before on-demand
@@ -223,6 +227,7 @@ func newMapFixtureAt(t *testing.T, withMaps, installable bool, artDir string) *m
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ids.Close() })
+	holdSeedTeam(t, c)
 
 	dmToken, _, err := ids.CreateInvite("DM", identity.RoleDM)
 	if err != nil {
@@ -462,13 +467,13 @@ func TestLoadMapProducesBatchCarryingTilesAndObjects(t *testing.T) {
 	// The AGENT seat reads the batch back, not the player: this test follows a
 	// whole load_map batch envelope for envelope, and a map is terrain a player
 	// has not entered — the visibility projection withholds it by design.
-	agentConn := f.dial(f.agentToken, 0)
+	agentConn := f.dial(f.agentToken, mapSeedHead)
 
 	sendCommand(t, dmConn, &vttv1.ClientCommand{
 		RequestId: "seed-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Fighter",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if r0 := readResult(t, dmConn); !r0.Ok {
@@ -484,9 +489,9 @@ func TestLoadMapProducesBatchCarryingTilesAndObjects(t *testing.T) {
 	if !res.Ok {
 		t.Fatalf("want ok=true loading maps/cellar, got %+v", res)
 	}
-	// Second sequence overall: seq 1 was the seed AddActor above.
-	if res.Sequence != 2 {
-		t.Fatalf("result.Sequence = %d, want 2 (first event of the load_map batch, after the seed AddActor)", res.Sequence)
+	// One past the seed AddActor above, which is one past the fixture's team.
+	if want := mapSeedHead + 2; res.Sequence != want {
+		t.Fatalf("result.Sequence = %d, want %d (first event of the load_map batch, after the seed AddActor)", res.Sequence, want)
 	}
 
 	// Read the batch from the SECOND, uninvolved connection — not dmConn,
@@ -604,13 +609,13 @@ func TestTheShippedCampaignResolvesItsOwnArt(t *testing.T) {
 	// The agent seat, for the reason TestLoadMapProducesBatchCarryingTilesAndObjects
 	// gives: a map is terrain a player has not walked into, and the visibility
 	// projection withholds it.
-	agentConn := f.dial(f.agentToken, 0)
+	agentConn := f.dial(f.agentToken, mapSeedHead)
 
 	sendCommand(t, dmConn, &vttv1.ClientCommand{
 		RequestId: "seed-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Fighter",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if r0 := readResult(t, dmConn); !r0.Ok {
@@ -699,7 +704,7 @@ func TestLoadMapDoubleLoadCollisionRejectedCleanNotPoisoned(t *testing.T) {
 		RequestId: "seed-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Fighter",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if r0 := readResult(t, conn); !r0.Ok {
@@ -763,7 +768,7 @@ func TestAMapInstalledAfterBootIsLoadable(t *testing.T) {
 	// nobody has walked into yet, and the visibility projection withholds
 	// exactly that from a player (this file's own note on
 	// TestLoadMapProducesBatchCarryingTilesAndObjects).
-	agentConn := f.dial(f.agentToken, 0)
+	agentConn := f.dial(f.agentToken, mapSeedHead)
 
 	installMap(t, f.mapsDir, "level-2", oneSquareMap("level-2"))
 
@@ -1311,7 +1316,7 @@ func TestAMapWithArtFromALaterFormatIsRefusedOnDemandExactlyAsAtBoot(t *testing.
 func TestArtInstalledAfterBootDrawsWithoutARestart(t *testing.T) {
 	f := newInstallableMapFixture(t)
 	conn := f.dial(f.dmToken, 0)
-	agentConn := f.dial(f.agentToken, 0)
+	agentConn := f.dial(f.agentToken, mapSeedHead)
 
 	installArt(t, f.artDir, "late-stone", `{"format_version":1,"kind":"wall","material":"stone"}`)
 	installMap(t, f.mapsDir, "hall", `{"format_version":1,"id":"hall","name":"Hall",
@@ -1350,7 +1355,7 @@ func TestAMapInTheSetWhoseArtStoppedCompilingIsRefused(t *testing.T) {
 		RequestId: "seed-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Fighter",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if r := readResult(t, conn); !r.Ok {
@@ -1481,7 +1486,7 @@ func TestASecondLoadTellsTheDMTheMapIsLoadedAndHowToReload(t *testing.T) {
 		RequestId: "seed-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Fighter",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if r0 := readResult(t, conn); !r0.Ok {

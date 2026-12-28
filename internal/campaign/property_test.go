@@ -211,6 +211,7 @@ func assertKindCoverage(t *testing.T, scope string, counts map[string]int) {
 		// green it looks.
 		"openDoor", "closeDoor", "grantControl", "revokeControl",
 		"applyCondition", "removeCondition", "removeToken", "removeActor",
+		"addTeam", "setStance", "setActorTeam",
 	} {
 		if counts[kind] == 0 {
 			t.Errorf("property test (%s): action type %q was never exercised in %s",

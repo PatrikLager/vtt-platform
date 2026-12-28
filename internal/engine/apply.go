@@ -570,6 +570,37 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		st.RulesetID, st.RulesetVersion, st.RulesetName = rn.GetRulesetId(), rn.GetVersion(), rn.GetName()
 		return nil
 
+	case *vttv1.Envelope_TeamAdded:
+		return addTeam(st, p.TeamAdded)
+
+	case *vttv1.Envelope_StanceChanged:
+		sc := p.StanceChanged
+		for _, id := range []string{sc.GetTeamA(), sc.GetTeamB()} {
+			if _, ok := st.Teams[id]; !ok {
+				return fmt.Errorf("engine: stance changed for team %q, which is not held", id)
+			}
+		}
+		if sc.GetTeamA() == sc.GetTeamB() {
+			return fmt.Errorf("engine: stance changed for team %q toward itself", sc.GetTeamA())
+		}
+		if !IsStance(sc.GetStance()) {
+			return fmt.Errorf("engine: stance changed for teams %q and %q names no stance", sc.GetTeamA(), sc.GetTeamB())
+		}
+		st.Teams[sc.GetTeamA()].Stances[sc.GetTeamB()] = sc.GetStance()
+		st.Teams[sc.GetTeamB()].Stances[sc.GetTeamA()] = sc.GetStance()
+		return nil
+
+	case *vttv1.Envelope_ActorTeamChanged:
+		// Refuse nothing of the team: a character log folds this naming a team
+		// it does not hold, or none (SPEC-030).
+		tc := p.ActorTeamChanged
+		actor, ok := st.Actors[tc.GetActorId()]
+		if !ok {
+			return fmt.Errorf("engine: team changed for unknown actor %q", tc.GetActorId())
+		}
+		actor.TeamId = tc.GetTeamId()
+		return nil
+
 	case *vttv1.Envelope_ResourceChanged:
 		rc := p.ResourceChanged
 		actor, ok := st.Actors[rc.ActorId]
@@ -840,4 +871,48 @@ func keyLength[V any](m map[string]V) (n int, ok bool) {
 		n = max(n, len(k))
 	}
 	return n, true
+}
+
+// IsStance reports whether s is one of the stances two teams can have.
+func IsStance(s vttv1.Stance) bool {
+	return s == vttv1.Stance_STANCE_ENEMY || s == vttv1.Stance_STANCE_NEUTRAL || s == vttv1.Stance_STANCE_ALLIED
+}
+
+// addTeam folds a TeamAdded, refusing one that would leave two teams with no
+// stance (SPEC-030).
+func addTeam(st *State, ta *vttv1.TeamAdded) error {
+	id := ta.GetTeamId()
+	if n := len(id); n == 0 || n > maxIDBytes {
+		return fmt.Errorf("engine: team id must be 1-%d bytes, got %d", maxIDBytes, n)
+	}
+	if n := len(ta.GetName()); n == 0 || n > maxNameBytes {
+		return fmt.Errorf("engine: team name must be 1-%d bytes, got %d", maxNameBytes, n)
+	}
+	if _, ok := st.Teams[id]; ok {
+		return fmt.Errorf("engine: team %q is already held", id)
+	}
+	stances := map[string]vttv1.Stance{}
+	for _, ts := range ta.GetStances() {
+		other := ts.GetTeamId()
+		if _, ok := st.Teams[other]; !ok {
+			return fmt.Errorf("engine: team %q names a stance toward team %q, which is not held", id, other)
+		}
+		if _, ok := stances[other]; ok {
+			return fmt.Errorf("engine: team %q names team %q twice", id, other)
+		}
+		if !IsStance(ts.GetStance()) {
+			return fmt.Errorf("engine: team %q names no stance toward team %q", id, other)
+		}
+		stances[other] = ts.GetStance()
+	}
+	for other := range st.Teams {
+		if _, ok := stances[other]; !ok {
+			return fmt.Errorf("engine: team %q has no stance toward team %q", id, other)
+		}
+	}
+	for other, s := range stances {
+		st.Teams[other].Stances[id] = s
+	}
+	st.Teams[id] = Team{Name: ta.GetName(), Stances: stances}
+	return nil
 }

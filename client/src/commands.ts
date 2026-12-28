@@ -10,7 +10,7 @@ import {
   JoinDoor,
   type ClientCommand,
 } from "../../contract/gen/ts/vtt/v1/commands_pb";
-import { ActorKind, ActorSchema, type NoteVisibility } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, ActorSchema, type NoteVisibility, type Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { fromJson } from "@bufbuild/protobuf";
 
 export interface Point {
@@ -241,6 +241,30 @@ export function removeReference(actorId: string, referenceId: string): ClientCom
   });
 }
 
+/** Add a team, with its stance toward each team the campaign holds (SPEC-030). */
+export function addTeam(teamId: string, name: string, stances: { teamId: string; stance: Stance }[]): ClientCommand {
+  return create(ClientCommandSchema, {
+    requestId: requestId(),
+    command: { case: "addTeam", value: { teamId, name, stances } },
+  });
+}
+
+/** Set the stance two teams have (SPEC-030). */
+export function setStance(teamA: string, teamB: string, stance: Stance): ClientCommand {
+  return create(ClientCommandSchema, {
+    requestId: requestId(),
+    command: { case: "setStance", value: { teamA, teamB, stance } },
+  });
+}
+
+/** Put an actor on a team (SPEC-030). */
+export function setActorTeam(actorId: string, teamId: string): ClientCommand {
+  return create(ClientCommandSchema, {
+    requestId: requestId(),
+    command: { case: "setActorTeam", value: { actorId, teamId } },
+  });
+}
+
 /**
  * parseActorJSON turns a DM's pasted actor into an addActor command.
  *
@@ -342,10 +366,10 @@ function valuelessCurrent(parsed: unknown): string | null {
  * checks it — the caller would get a bounced command instead of a type error.
  * Every caller must ASK, which is what dm.ts's kind selector is.
  */
-export function addActor(actorId: string, name: string, kind: ActorKind): ClientCommand {
+export function addActor(actorId: string, name: string, kind: ActorKind, teamId: string): ClientCommand {
   return create(ClientCommandSchema, {
     requestId: requestId(),
-    command: { case: "addActor", value: { actor: { actorId, name, kind } } },
+    command: { case: "addActor", value: { actor: { actorId, name, kind, teamId } } },
   });
 }
 

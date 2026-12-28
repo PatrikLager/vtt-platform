@@ -81,6 +81,7 @@ func qaKeysServe(t *testing.T, rs *rules.Ruleset) *qaKeysTable {
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, camp)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		_ = camp.Close()
@@ -126,6 +127,7 @@ func qaNonParty(id string, attrs map[string]int32, res map[string]*vttv1.Resourc
 		ActorId:    id,
 		Name:       "QA " + id,
 		Kind:       vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+		TeamId:     seedTeam,
 		Attributes: attrs,
 		Resources:  res,
 	}

@@ -49,6 +49,7 @@ type Model struct {
 
 	scenes []string
 	actors []string
+	teams  []string
 
 	tokenIDs   []string
 	tokenScene map[string]string
@@ -165,6 +166,12 @@ func (m *Model) env(payload any) *vttv1.Envelope {
 		e.Payload = &vttv1.Envelope_ReferenceChanged{ReferenceChanged: p}
 	case *vttv1.RulesetNamed:
 		e.Payload = &vttv1.Envelope_RulesetNamed{RulesetNamed: p}
+	case *vttv1.TeamAdded:
+		e.Payload = &vttv1.Envelope_TeamAdded{TeamAdded: p}
+	case *vttv1.StanceChanged:
+		e.Payload = &vttv1.Envelope_StanceChanged{StanceChanged: p}
+	case *vttv1.ActorTeamChanged:
+		e.Payload = &vttv1.Envelope_ActorTeamChanged{ActorTeamChanged: p}
 	default:
 		// A NIL-PAYLOAD ENVELOPE FAILS TWO LAYERS AWAY as "unknown event
 		// variant", which reads as a missing arm in the fold rather than a
@@ -204,7 +211,7 @@ func (m *Model) Step(rng *rand.Rand, idx int) Action {
 	case r < 0.52 && m.canMoveToken():
 		return m.describeToken(rng, idx)
 	case r < 0.58:
-		return m.addNarration(rng, idx)
+		return m.teamOrNarration(rng, idx, r)
 	case r < 0.60:
 		return m.nameRuleset(idx)
 	case r < 0.64:
@@ -263,10 +270,49 @@ func (m *Model) addActor() Action {
 	id := fmt.Sprintf("prop-actor-%d", m.actorN)
 	m.actors = append(m.actors, id)
 	m.resources[id] = []string{"pool"}
+	team := ""
+	if len(m.teams) > 0 {
+		team = m.teams[m.actorN%len(m.teams)]
+	}
 	return Action{Env: m.env(&vttv1.ActorAdded{
-		Actor: &vttv1.Actor{ActorId: id, Name: id, ModuleId: "prop-module",
+		Actor: &vttv1.Actor{ActorId: id, Name: id, ModuleId: "prop-module", TeamId: team,
 			Resources: map[string]*vttv1.Resource{"pool": {Current: 3, Max: 5}}},
 	}), Kind: "addActor", Anchors: true}
+}
+
+const maxDrawnTeams = 4
+
+func (m *Model) teamOrNarration(rng *rand.Rand, idx int, r float64) Action {
+	if r < 0.54 {
+		return m.drawTeam(rng, idx)
+	}
+	return m.addNarration(rng, idx)
+}
+
+func (m *Model) drawTeam(rng *rand.Rand, idx int) Action {
+	stance := vttv1.Stance(1 + idx%3)
+	switch {
+	case len(m.teams) < 2 || (idx%5 == 0 && len(m.teams) < maxDrawnTeams):
+		id := fmt.Sprintf("prop-team-%d", len(m.teams)+1)
+		var toward []*vttv1.TeamStance
+		for _, held := range m.teams {
+			toward = append(toward, &vttv1.TeamStance{TeamId: held, Stance: stance})
+		}
+		m.teams = append(m.teams, id)
+		return Action{Env: m.env(&vttv1.TeamAdded{TeamId: id, Name: id, Stances: toward}),
+			Kind: "addTeam", Anchors: true}
+	case idx%2 == 0 && len(m.actors) > 0:
+		actor := m.actors[rng.Intn(len(m.actors))]
+		team := m.teams[rng.Intn(len(m.teams))]
+		return Action{Env: m.env(&vttv1.ActorTeamChanged{ActorId: actor, TeamId: team}),
+			Kind: "setActorTeam", Anchors: true}
+	default:
+		a := rng.Intn(len(m.teams))
+		b := (a + 1 + rng.Intn(len(m.teams)-1)) % len(m.teams)
+		return Action{Env: m.env(&vttv1.StanceChanged{
+			TeamA: m.teams[a], TeamB: m.teams[b], Stance: stance,
+		}), Kind: "setStance", Anchors: true}
+	}
 }
 
 // Int31n RATHER THAN int32(rng.Intn(...)) at every coordinate below, and it is

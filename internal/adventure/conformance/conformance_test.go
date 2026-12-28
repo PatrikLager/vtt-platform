@@ -42,15 +42,15 @@ func TestRunMissingGolden(t *testing.T) {
 // TestRunGoldenMismatch proves the golden comparison is exact, not vacuous:
 // a goldens/compiled-batch.json that deliberately disagrees with what
 // Compile actually produces (actor_added's resources.focus.max: 99 instead
-// of 20) must fail Run, naming the first differing envelope index (index 2,
-// the ActorAdded envelope — AdventureLoaded and SceneCreated both match).
+// of 20) must fail Run, naming the first differing envelope index (index 4,
+// the ActorAdded envelope: the four before it match).
 func TestRunGoldenMismatch(t *testing.T) {
 	err := conformance.Run(fixture("golden-mismatch"), fixtureRulesetsRoot())
 	if err == nil {
 		t.Fatal("Run(golden-mismatch): want error, got nil")
 	}
-	if !strings.Contains(err.Error(), "envelope[2]") {
-		t.Errorf("Run(golden-mismatch) error = %q, want it to name the first differing index (envelope[2])", err.Error())
+	if !strings.Contains(err.Error(), "envelope[4]") {
+		t.Errorf("Run(golden-mismatch) error = %q, want it to name the first differing index (envelope[4])", err.Error())
 	}
 }
 

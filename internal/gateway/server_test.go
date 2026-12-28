@@ -71,6 +71,8 @@ func mustAppend(t *testing.T, c *campaign.Campaign, id string, payload any) int6
 	switch p := payload.(type) {
 	case *vttv1.Envelope_SessionStarted:
 		env.Payload = p
+	case *vttv1.Envelope_TeamAdded:
+		env.Payload = p
 	case *vttv1.Envelope_SceneCreated:
 		env.Payload = p
 	case *vttv1.Envelope_ActorAdded:
@@ -105,7 +107,17 @@ func mintRole(r identity.Role) identity.Role {
 // event to be controlled at all — creation no longer confers control — and
 // nineteen literals all had to move together or the suite read the wrong frame
 // positionally. A name so the next such change is one edit.
-const gwSeedHead int64 = 5
+const gwSeedHead int64 = 6
+
+// seedTeam is the one team newGWFixture's campaign holds, and a1's.
+const seedTeam = "heroes"
+
+// holdSeedTeam seeds the event that makes c hold seedTeam.
+func holdSeedTeam(t *testing.T, c *campaign.Campaign) {
+	t.Helper()
+	mustAppend(t, c, "seed-team", &vttv1.Envelope_TeamAdded{
+		TeamAdded: &vttv1.TeamAdded{TeamId: seedTeam, Name: "The Heroes"}})
+}
 
 func newGWFixture(t *testing.T) *gwFixture {
 	t.Helper()
@@ -114,6 +126,17 @@ func newGWFixture(t *testing.T) *gwFixture {
 
 // newGWFixtureServing is newGWFixture serving rs, or none when nil.
 func newGWFixtureServing(t *testing.T, rs *rules.Ruleset) *gwFixture {
+	t.Helper()
+	return newGWFixtureSeeding(t, rs, seedTeam)
+}
+
+// newTeamlessGWFixture is newGWFixture holding no team, a1 on none.
+func newTeamlessGWFixture(t *testing.T) *gwFixture {
+	t.Helper()
+	return newGWFixtureSeeding(t, nil, "")
+}
+
+func newGWFixtureSeeding(t *testing.T, rs *rules.Ruleset, team string) *gwFixture {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "campaign.db")
 
@@ -150,6 +173,10 @@ func newGWFixtureServing(t *testing.T, rs *rules.Ruleset) *gwFixture {
 		t.Fatal(err)
 	}
 
+	if team != "" {
+		mustAppend(t, c, "seed-0", &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: team, Name: "The Heroes"}})
+	}
 	mustAppend(t, c, "seed-1", &vttv1.Envelope_SessionStarted{SessionStarted: &vttv1.SessionStarted{Name: "s1"}})
 	mustAppend(t, c, "seed-2", &vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
 		SceneId: "scn1", Name: "Cave", GridWidth: 10, GridHeight: 10,
@@ -160,7 +187,7 @@ func newGWFixtureServing(t *testing.T, rs *rules.Ruleset) *gwFixture {
 	// controller on the ActorAdded is refused by the fold itself now, so this
 	// is not a style choice — it is the only shape a log can hold.
 	mustAppend(t, c, "seed-3", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
-		Actor: &vttv1.Actor{ActorId: "a1", Name: "Hero"},
+		Actor: &vttv1.Actor{ActorId: "a1", Name: "Hero", TeamId: team},
 	}})
 	mustAppend(t, c, "seed-3b", &vttv1.Envelope_ActorControlGranted{
 		ActorControlGranted: &vttv1.ActorControlGranted{
@@ -443,7 +470,7 @@ func TestConnectAfterZeroReceivesFullHistoryThenLive(t *testing.T) {
 	f := newGWFixture(t)
 	conn := f.dial(f.dmToken, 0)
 
-	wantIDs := []string{"seed-1", "seed-2", "seed-3", "seed-3b", "seed-4"}
+	wantIDs := []string{"seed-0", "seed-1", "seed-2", "seed-3", "seed-3b", "seed-4"}
 	for i, want := range wantIDs {
 		env := readEvent(t, conn)
 		if env.EventId != want || env.Sequence != int64(i+1) {
@@ -491,7 +518,7 @@ func TestTwoClientsBothReceiveAcceptedCommandAsEvent(t *testing.T) {
 		RequestId: "r-1",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "a2", Name: "Ursus",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 
@@ -613,7 +640,7 @@ func (f *gwFixture) dmSeedOtherToken() int64 {
 		RequestId: "seed-a2",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "a2", Name: "Villain",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam},
 		}},
 	})
 	r1 := readResult(f.t, dmConn)
@@ -697,7 +724,7 @@ func (f *gwFixture) seedCellarWithSceneryKind(t *testing.T, kind string) int64 {
 		RequestId: "seed-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Fighter",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	r2 := readResult(t, dmConn)
@@ -1075,7 +1102,7 @@ func TestAnActorWhoseNameExceedsTheBoundAppendsNothing(t *testing.T) {
 	addActor := func(req, name string) {
 		sendCommand(t, dmConn, &vttv1.ClientCommand{RequestId: req, Command: &vttv1.ClientCommand_AddActor{
 			AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: "a-" + req, Name: name,
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}}}})
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}}}})
 	}
 
 	addActor("long", strings.Repeat("n", 257))
@@ -1141,7 +1168,7 @@ func TestAnActorWhoseIDExceedsTheBoundAppendsNothing(t *testing.T) {
 	addActor := func(req, id string) {
 		sendCommand(t, dmConn, &vttv1.ClientCommand{RequestId: req, Command: &vttv1.ClientCommand_AddActor{
 			AddActor: &vttv1.AddActor{Actor: &vttv1.Actor{ActorId: id, Name: "Bat",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY}}}})
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam}}}})
 	}
 
 	addActor("long", strings.Repeat("a", 129))
@@ -1244,6 +1271,7 @@ func TestAnActorWhoseModuleIDOrKeyExceedsTheBoundAppendsNothing(t *testing.T) {
 	head := f.head(t)
 	add := func(req string, actor *vttv1.Actor) {
 		actor.ActorId, actor.Kind = "a-"+req, vttv1.ActorKind_ACTOR_KIND_NON_PARTY
+		actor.TeamId = seedTeam
 		sendCommand(t, dmConn, &vttv1.ClientCommand{RequestId: req, Command: &vttv1.ClientCommand_AddActor{
 			AddActor: &vttv1.AddActor{Actor: actor}}})
 	}

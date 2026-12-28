@@ -13,7 +13,7 @@ import {
 import type { Ability, CatalogueEntry, ConditionDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
 import { cellFromPoint, tokensOnScene, type Geometry, type TokenDisc } from "./grid";
-import { namer, type Namer } from "./naming";
+import { STANCE_WORDS, namer, type Namer } from "./naming";
 import { fitCamera, worldFromScreen, type Camera } from "./camera";
 import { planFog, planGrid, planScene } from "./scene-plan";
 import { paint, shadeFog, strokeGrid, type ImageMap } from "./canvas";
@@ -190,6 +190,14 @@ export function describe(e: Envelope, names: Namer): string {
       return `adventure ${p.value.adventureId} loaded`;
     case "rulesetNamed":
       return `rules: ${p.value.name}, version ${p.value.version}`;
+    case "teamAdded":
+      return `team ${p.value.name} added`;
+    case "stanceChanged":
+      return `${names.team(p.value.teamA)} and ${names.team(p.value.teamB)} are now ${STANCE_WORDS[p.value.stance]}`;
+    case "actorTeamChanged":
+      return p.value.teamId === ""
+        ? `${names.actor(p.value.actorId)} left the team`
+        : `${names.actor(p.value.actorId)} is now on ${names.team(p.value.teamId)}`;
     case undefined:
       return "something happened";
   }

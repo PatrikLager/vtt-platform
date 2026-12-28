@@ -7,12 +7,14 @@
       "controller_ids": [
         "p-Anna"
       ],
-      "kind": 1
+      "kind": 1,
+      "team_id": "cast"
     },
     "act-ursus": {
       "actor_id": "act-ursus",
       "name": "Ursus",
-      "kind": 2
+      "kind": 2,
+      "team_id": "cast"
     }
   },
   "Conditions": {},
@@ -534,9 +536,15 @@
       "ID": "sess-1",
       "Name": "Exit Scenario",
       "StartSeq": 1,
-      "EndSeq": 10
+      "EndSeq": 11
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-lera": {
       "ID": "tok-lera",
@@ -553,5 +561,5 @@
       "Y": 5
     }
   },
-  "headSequence": 10
+  "headSequence": 11
 }

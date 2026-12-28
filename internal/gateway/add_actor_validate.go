@@ -34,6 +34,11 @@ func validateAddActor(cmd *vttv1.AddActor) error {
 			"refused rather than guessed",
 			vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, vttv1.ActorKind_ACTOR_KIND_NON_PARTY)
 	}
+	if a.GetTeamId() == "" {
+		return fmt.Errorf("gateway: add_actor: team — creating an actor must say which team it is " +
+			"on, by the id of a team the campaign holds; an actor on no team cannot be told from " +
+			"one whose team was forgotten, so it is refused rather than guessed")
+	}
 	return nil
 }
 

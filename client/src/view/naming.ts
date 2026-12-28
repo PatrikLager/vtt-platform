@@ -1,9 +1,18 @@
-import { ActorKind, type Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, Stance, type Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { SheetChange } from "../session";
 import type { State } from "../state";
 
 /** UNNAMED is what a window calls a token or an actor it has no name for. */
 export const UNNAMED = "a creature";
+
+export const STANCE_WORDS: Record<Stance, string> = {
+  [Stance.UNSPECIFIED]: "unstated",
+  [Stance.ENEMY]: "enemies",
+  [Stance.NEUTRAL]: "neutral",
+  [Stance.ALLIED]: "allied",
+};
+
+export const UNNAMED_TEAM = "a team";
 
 /** Namer names by a window's chain, never a token or actor by its id (VTT-475). */
 export interface Namer {
@@ -19,6 +28,7 @@ export interface Namer {
   conditionTitle(id: string): string;
   entry(id: string): string;
   place(key: string): string;
+  team(id: string): string;
   /** held answers only an envelope of the log this namer walked (by identity). */
   held(e: Envelope): Held | undefined;
 }
@@ -116,6 +126,7 @@ export function namer(
     },
     entry: (id) => nameIn(catalogue, id),
     place: (key) => places?.find((p) => p.key === key)?.name || key,
+    team: (id) => st.Teams?.[id]?.Name ?? UNNAMED_TEAM,
     held: (e) => before.get(e),
   };
 }

@@ -800,3 +800,28 @@ func TestGetEventsSinceLimitClampedToMaximum(t *testing.T) {
 		t.Fatal("oversized limit: want more=true (5 events remain beyond the clamped-200 page)")
 	}
 }
+
+// VTT-1295
+func TestGetStateDescriptionSaysHowATeamsStancesAreWritten(t *testing.T) {
+	fs := newFakeServer(t, func(conn *websocket.Conn, cmd *vttv1.ClientCommand) {})
+	cs, cleanup := startSession(t, fs.wsURL())
+	defer cleanup()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+	var desc string
+	for _, tl := range res.Tools {
+		if tl.Name == "get_state" {
+			desc = tl.Description
+		}
+	}
+	for _, want := range []string{`"Teams"`, `"Stances"`, "1 for STANCE_ENEMY",
+		"2 for STANCE_NEUTRAL", "3 for STANCE_ALLIED"} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("get_state's description does not hold %q", want)
+		}
+	}
+}

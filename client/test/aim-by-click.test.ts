@@ -48,7 +48,7 @@ const ROLES = [PLAYER, DM, AGENT];
 function actor(id: string, name: string, kind: ActorKind, controller = ""): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: {}, resources: {},
-    controllerId: controller, controllerIds: controller === "" ? [] : [controller], kind,
+    controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId: "", kind,
     references: kind === ActorKind.PARTY_MEMBER ? HELD : {},
   };
 }

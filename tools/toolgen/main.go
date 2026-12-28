@@ -86,24 +86,15 @@ var manifest = []toolSpec{
 		name:        "add_actor",
 		description: "Add an actor to the campaign.",
 		descriptor:  (&vttv1.AddActor{}).ProtoReflect().Descriptor(),
-		// The fabrication trap (final review Fix 2): none of Actor's
-		// fields are proto3 `optional`, so the derived required list
-		// forces every one of them — an LLM caller then has no way to
-		// tell "must supply" from "the field just happens to be
-		// non-optional on the wire", and fabricates a plausible-looking
-		// moduleId/controllerId/etc. rather than sending nothing.
-		//
-		// actorId and kind are the two that are genuinely required, and kind
-		// is required for the OPPOSITE reason to the rest of this list. The
-		// others are optional because a caller cannot know them; kind is
-		// mandatory because a caller inventing a creature always does — it has
-		// two values, and the server refuses the command without one (gateway
-		// validateAddActor). Leaving it out of this list would teach an LLM to
-		// omit the one field that gets its command bounced.
+		// Override the required list: none of Actor's fields is proto3
+		// `optional`, and a caller made to supply all of them fabricates the
+		// ones it cannot know. Keep actorId, kind and teamId required: the
+		// server refuses the command without each (validateAddActor).
 		overrides: map[protoreflect.FullName]fieldOverride{
 			"vtt.v1.Actor": {
-				requiredOverride: []string{"actorId", "kind"},
+				requiredOverride: []string{"actorId", "kind", "teamId"},
 				fieldDocs: map[string]string{
+					"teamId":        "REQUIRED. The id of the team this actor is on, one the campaign holds (get_state's Teams; add_team adds one). There is no default: an actor naming no team, or one the campaign does not hold, refuses the whole command. Only set_actor_team changes it afterwards.",
 					"actorId":       "The new actor's id. Never reuse the id of an actor this campaign has had, even one since removed: a character log is named by its actor's id, so an actor added under a used id continues the earlier actor's log, if it had one, once it is a party member. At most 128 bytes of UTF-8; a longer id refuses the whole command.",
 					"name":          "Optional display label for the actor. At most 256 bytes of UTF-8; a longer name refuses the whole command.",
 					"controllerId":  "DO NOT SET. This command creates an actor; it does not hand it to anyone, and a request that sets this field is REFUSED whatever else it contains. Control is conferred by grant_actor_control, which also says whether the actor is a party member or a monster. Add the actor first, then grant it — two calls, always.",
@@ -240,6 +231,60 @@ var manifest = []toolSpec{
 					"referenceId": "The id of the reference on the sheet that changes.",
 					"place":       "REQUIRED; the key of the place that holds the reference afterwards, the one it is in now included (get_ruleset's places). With no ruleset served it is not read.",
 					"state":       "Optional; the reference's state in that place, one of the states it names (get_ruleset's places). Leave it out where the place names none: a state left out is none.",
+				},
+			},
+		},
+	},
+	{
+		message:     "vtt.v1.AddTeam",
+		name:        "add_team",
+		description: "Add a team to the campaign. Every actor is on one team, and each two teams stand to each other as enemies, as neutral or as allied; nothing is assumed, so this names the new team's stance toward every team the campaign already holds, and the first team of a campaign names none. A team is never removed or renamed. Refused, appending nothing: an id the campaign holds, an empty id or name, an id over 128 bytes or a name over 256, a stance toward a team the campaign does not hold, one team named twice, a stance left out, and a team the campaign holds left without a stance. No player or spectator is told that a team was added or how two teams stand. DM/agent only.",
+		descriptor:  (&vttv1.AddTeam{}).ProtoReflect().Descriptor(),
+		overrides: map[protoreflect.FullName]fieldOverride{
+			"vtt.v1.AddTeam": {
+				requiredOverride: []string{"teamId", "name"},
+				fieldDocs: map[string]string{
+					"teamId":  "The new team's id, at most 128 bytes.",
+					"name":    "The team's name, at most 256 bytes.",
+					"stances": "One entry for every team the campaign holds (get_state's Teams), and none for any other: the team's id and the stance toward it. Leave it out for the campaign's first team.",
+				},
+			},
+			"vtt.v1.TeamStance": {
+				requiredOverride: []string{"teamId", "stance"},
+				fieldDocs: map[string]string{
+					"teamId": "The id of a team the campaign holds.",
+					"stance": "REQUIRED. How the two teams stand to each other; the same read from either.",
+				},
+			},
+		},
+	},
+	{
+		message:     "vtt.v1.SetStance",
+		name:        "set_stance",
+		description: "Set how two teams stand to each other: enemies, neutral or allied. One stance holds for the pair, whichever team is named first. Refused, appending nothing: a team the campaign does not hold, one team named twice, a stance left out, and the stance the two already have. No player or spectator is sent a stance. DM/agent only.",
+		descriptor:  (&vttv1.SetStance{}).ProtoReflect().Descriptor(),
+		overrides: map[protoreflect.FullName]fieldOverride{
+			"vtt.v1.SetStance": {
+				requiredOverride: []string{"teamA", "teamB", "stance"},
+				fieldDocs: map[string]string{
+					"teamA":  "The id of one team of the pair.",
+					"teamB":  "The id of the other team of the pair.",
+					"stance": "REQUIRED. The stance the two teams have afterwards.",
+				},
+			},
+		},
+	},
+	{
+		message:     "vtt.v1.SetActorTeam",
+		name:        "set_actor_team",
+		description: "Move an actor to another team the campaign holds, when the story changes whose side it is on. Only the actor's team changes. Refused, appending nothing: an actor the campaign does not hold, a team the campaign does not hold, and the team the actor is already on. A player is told of the change only as an actor joining or leaving their own character's team, and only when their character sees that actor; when the actor is their own character they are told its new team, and of each actor in sight whether it is on that team. DM/agent only.",
+		descriptor:  (&vttv1.SetActorTeam{}).ProtoReflect().Descriptor(),
+		overrides: map[protoreflect.FullName]fieldOverride{
+			"vtt.v1.SetActorTeam": {
+				requiredOverride: []string{"actorId", "teamId"},
+				fieldDocs: map[string]string{
+					"actorId": "The id of the actor that changes team.",
+					"teamId":  "The id of the team the actor is on afterwards (get_state's Teams).",
 				},
 			},
 		},

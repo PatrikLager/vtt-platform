@@ -7,7 +7,8 @@
       "controller_ids": [
         "p-Anna"
       ],
-      "kind": 1
+      "kind": 1,
+      "team_id": "cast"
     }
   },
   "Conditions": {},
@@ -15,7 +16,7 @@
     "kobold-den": {
       "Title": "Kobold Den (cleared)",
       "Text": "The tunnel is empty now; the kobolds fled west.",
-      "UpdatedSeq": 12,
+      "UpdatedSeq": 13,
       "Visibility": 1
     }
   },
@@ -536,9 +537,15 @@
       "ID": "sess-1",
       "Name": "Story Table",
       "StartSeq": 1,
-      "EndSeq": 16
+      "EndSeq": 17
     }
   ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {}
+    }
+  },
   "Tokens": {
     "tok-hero": {
       "ID": "tok-hero",
@@ -548,5 +555,5 @@
       "Y": 1
     }
   },
-  "headSequence": 16
+  "headSequence": 17
 }

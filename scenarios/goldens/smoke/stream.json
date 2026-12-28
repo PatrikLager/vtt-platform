@@ -130,17 +130,29 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
-    "actorAdded": {
-      "actor": {
-        "actorId": "act-smoke",
-        "name": "Smoke Actor",
-        "kind": "ACTOR_KIND_NON_PARTY"
-      }
+    "teamAdded": {
+      "teamId": "cast",
+      "name": "The Cast"
     }
   },
   {
     "eventId": "evt-4",
     "sequence": "4",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-smoke",
+        "name": "Smoke Actor",
+        "kind": "ACTOR_KIND_NON_PARTY",
+        "teamId": "cast"
+      }
+    }
+  },
+  {
+    "eventId": "evt-5",
+    "sequence": "5",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -152,8 +164,8 @@
     }
   },
   {
-    "eventId": "evt-5",
-    "sequence": "5",
+    "eventId": "evt-6",
+    "sequence": "6",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -168,8 +180,8 @@
     }
   },
   {
-    "eventId": "evt-6",
-    "sequence": "6",
+    "eventId": "evt-7",
+    "sequence": "7",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",

@@ -128,6 +128,7 @@ func qaSFServe(t *testing.T, rs *rules.Ruleset, extra ...*vttv1.Envelope) *qaSFS
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		t.Fatalf("identity.Open: %v", err)
@@ -221,6 +222,7 @@ func qaSFActor(id string, abilities []string, resources map[string]*vttv1.Resour
 		ActorId:    id,
 		Name:       id,
 		Kind:       vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+		TeamId:     seedTeam,
 		Attributes: map[string]int32{"brawn": 2},
 		Resources:  resources,
 		References: abilityRefs("moves", abilities...),

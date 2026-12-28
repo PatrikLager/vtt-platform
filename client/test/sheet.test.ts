@@ -10,6 +10,7 @@ const actor = (over: Partial<Actor> = {}): Actor => ({
   attributes: { wit: 4, grit: 2 },
   resources: { vigor: { current: 3, max: 10 }, sparks: { current: 1, max: 2 } },
   references: abilityRefs("jab", "flare", "rally"),
+  teamId: "",
   ...over,
 });
 

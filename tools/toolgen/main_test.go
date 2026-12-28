@@ -190,7 +190,7 @@ func TestAddActorRequiredOverrideReplacesDerivedList(t *testing.T) {
 		t.Fatalf("add_actor: properties.actor missing or not an object: %#v", schema["properties"])
 	}
 	got := actorSchema["required"]
-	want := []any{"actorId", "kind"}
+	want := []any{"actorId", "kind", "teamId"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("add_actor actor.required = %v, want %v", got, want)
 	}

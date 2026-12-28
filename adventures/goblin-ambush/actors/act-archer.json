@@ -2,6 +2,7 @@
   "actor_id": "act-archer",
   "name": "Goblin Archer",
   "kind": "non_party",
+  "team": "goblins",
   "attributes": {
     "str": 0,
     "dex": 4,

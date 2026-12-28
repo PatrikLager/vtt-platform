@@ -79,7 +79,7 @@ func (f *gwFixture) seedAmbush(t *testing.T) {
 		RequestId: "seed-ambush-fighter",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-fighter", Name: "Asme",
-				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER},
+				Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, TeamId: seedTeam},
 		}},
 	})
 	if r := readResult(t, dmConn); !r.Ok {
@@ -111,7 +111,7 @@ func (f *gwFixture) seedAmbush(t *testing.T) {
 		RequestId: "seed-ambush-goblin",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-goblin-archer", Name: "Goblin Archer",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam},
 		}},
 	})
 	if r := readResult(t, dmConn); !r.Ok {
@@ -337,7 +337,7 @@ func (f *gwFixture) seedArmak(t *testing.T) {
 		RequestId: "seed-ambush-scout",
 		Command: &vttv1.ClientCommand_AddActor{AddActor: &vttv1.AddActor{
 			Actor: &vttv1.Actor{ActorId: "act-scout", Name: "Armak",
-				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY},
+				Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam},
 		}},
 	})
 	if r := readResult(t, dmConn); !r.Ok {

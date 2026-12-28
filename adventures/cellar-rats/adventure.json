@@ -3,5 +3,12 @@
   "name": "Cellar Rats",
   "format_version": "1",
   "ruleset": "tavern-brawl",
-  "opening_narration": "The cellar door bangs shut behind you as Hollis and Mara square off between the ale casks, neither one willing to back down first."
+  "opening_narration": "The cellar door bangs shut behind you as Hollis and Mara square off between the ale casks, neither one willing to back down first.",
+  "teams": [
+    {"id": "hollis-corner", "name": "Hollis's Corner"},
+    {"id": "mara-corner", "name": "Mara's Corner"}
+  ],
+  "stances": [
+    {"between": ["hollis-corner", "mara-corner"], "stance": "enemy"}
+  ]
 }

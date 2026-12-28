@@ -154,6 +154,27 @@ message ChangeReference {
   string state = 4;
 }
 
+// AddTeam adds a team, naming its stance toward every team the campaign
+// holds (SPEC-030).
+message AddTeam {
+  string team_id = 1;
+  string name = 2;
+  repeated TeamStance stances = 3;
+}
+
+// SetStance sets the stance of two teams (SPEC-030).
+message SetStance {
+  string team_a = 1;
+  string team_b = 2;
+  Stance stance = 3;
+}
+
+// SetActorTeam moves an actor to a team the campaign holds (SPEC-030).
+message SetActorTeam {
+  string actor_id = 1;
+  string team_id = 2;
+}
+
 message AddNarration {
   string text = 1;
   string as = 2;
@@ -244,6 +265,9 @@ message ClientCommand {
     AddReference add_reference = 39;
     RemoveReference remove_reference = 40;
     ChangeReference change_reference = 41;
+    AddTeam add_team = 42;
+    SetStance set_stance = 43;
+    SetActorTeam set_actor_team = 44;
   }
 }
 

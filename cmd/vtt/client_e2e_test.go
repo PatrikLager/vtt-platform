@@ -339,19 +339,19 @@ var liveModeSceneMap = func() string {
 		"grid_width":10,"grid_height":10,"tiles":{%s}}`, liveModeSceneID, tiles.String())
 }()
 
-// liveModeScenario is a four-command dm scenario (start session, load the
-// scene, add an actor, place that actor's token at (3, 4)) — deliberately
-// the same shape events tail and state dump assert against below, so all
-// three commands in this task run against ONE shared live instance and ONE
-// shared bit of history (plan Task 3's binding: "tail/dump: against the
-// same live instance").
+// liveModeScenario is a five-command dm scenario (start session, load the
+// scene, add a team, add an actor on it, place that actor's token at
+// (3, 4)) — deliberately the same shape events tail and state dump assert
+// against below, so all three commands run against ONE shared live instance
+// and ONE shared bit of history.
 const liveModeScenario = `{
 	"name": "live-mode",
 	"participants": [{"name": "dm", "role": "dm"}],
 	"steps": [
 		{"by": "dm", "command": {"startSession": {"name": "s1"}}, "expect": {"ok": true}},
 		{"by": "dm", "command": {"loadMap": {"mapId": "scene-1"}}, "expect": {"ok": true}},
-		{"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-1", "name": "Actor One", "kind": "ACTOR_KIND_NON_PARTY"}}}, "expect": {"ok": true}},
+		{"by": "dm", "command": {"addTeam": {"teamId": "cast", "name": "The Cast"}}, "expect": {"ok": true}},
+		{"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-1", "name": "Actor One", "kind": "ACTOR_KIND_NON_PARTY", "teamId": "cast"}}}, "expect": {"ok": true}},
 		{"by": "dm", "command": {"placeToken": {"tokenId": "tok-1", "sceneId": "scene-1", "actorId": "act-1", "position": {"x": 3, "y": 4}}}, "expect": {"ok": true}}
 	],
 	"probes": [
@@ -411,14 +411,14 @@ func testStateDumpForASeatWatchingNobody(t *testing.T, fx liveFixture) {
 }
 
 // testEventsTailAgainstFixture dials `vtt events tail` against fx's live
-// server (already carrying the four liveModeScenario events from the
-// parent test), reads exactly 4 protojson lines, cancels the command's
+// server (already carrying the five liveModeScenario events from the
+// parent test), reads exactly 5 protojson lines, cancels the command's
 // context, and asserts the command returns with no error (a canceled tail
 // is a clean stop, not a failure) and every line decodes as a
 // *vttv1.Envelope.
 func testEventsTailAgainstFixture(t *testing.T, fx liveFixture) {
 	t.Helper()
-	const wantLines = 4
+	const wantLines = 5
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -475,8 +475,8 @@ type dumpStateShape struct {
 // testStateDumpAgainstFixture runs `vtt state dump` against fx's live
 // server and asserts the printed JSON places tok-1 at (3, 4) — the
 // position liveModeScenario's PlaceToken step set — and that headSequence
-// equals 4, the known last sequence of the parent test's four-command
-// history (startSession, loadMap, addActor, placeToken).
+// equals 5, the known last sequence of the parent test's five-command
+// history (startSession, loadMap, addTeam, addActor, placeToken).
 func testStateDumpAgainstFixture(t *testing.T, fx liveFixture) {
 	t.Helper()
 	out, err := runCLI(t, "state", "dump", "--server", fx.wsURL, "--token", fx.dmToken)
@@ -498,8 +498,8 @@ func testStateDumpAgainstFixture(t *testing.T, fx liveFixture) {
 	if tok.SceneID != "scene-1" || tok.ActorID != "act-1" {
 		t.Fatalf("state dump: tok-1 = %+v, want SceneID=scene-1 ActorID=act-1", tok)
 	}
-	if st.HeadSequence != 4 {
-		t.Fatalf("state dump: headSequence = %d, want 4 (the last of the four seeded commands)", st.HeadSequence)
+	if st.HeadSequence != 5 {
+		t.Fatalf("state dump: headSequence = %d, want 5 (the last of the five seeded commands)", st.HeadSequence)
 	}
 }
 

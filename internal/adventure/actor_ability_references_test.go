@@ -53,7 +53,8 @@ func braceGuardHolding(t *testing.T, attributes string, tango bool, refs, rest s
 	}
 	dir = copyFixtureDirExcluding(t, "testdata/valid")
 	path = filepath.Join(dir, "actors", "brace-guard.json")
-	body := `{"actor_id": "brace-guard", "name": "Brace Guard", "kind": "non_party", "attributes": ` + attributes +
+	body := `{"actor_id": "brace-guard", "name": "Brace Guard", "kind": "non_party",
+		"team": "pack", "attributes": ` + attributes +
 		`, "resources": ` + resources + `, "references": ` + refs + rest + `}`
 	if !json.Valid([]byte(body)) {
 		t.Fatalf("test input is not JSON: %s", body)

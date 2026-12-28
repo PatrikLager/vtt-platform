@@ -310,6 +310,7 @@ test("buildFeed keeps each kind the Story draws and leaves out the rest, an entr
     "actorControlGranted", "actorControlRevoked",
     "tokenPlaced", "tokenMoved", "tokenHidden", "tokenRemoved", "tokenDescribed", "sceneCreated", "sceneSeen",
     "noteUpserted", "noteDeleted", "adventureLoaded",
+    "teamAdded", "stanceChanged", "actorTeamChanged",
   ]);
   const doors = new Set(["doorOpened", "doorClosed"]);
   const kinds = EnvelopeSchema.oneofs.find((o) => o.name === "payload")!.fields;

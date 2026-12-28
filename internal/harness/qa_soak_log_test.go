@@ -348,6 +348,12 @@ func (g *qaSLSGateway) decide(c *qaSLSConn, cmd *vttv1.ClientCommand) ([]*vttv1.
 			return nil, errors.New("add_actor: kind is required")
 		}
 		return one(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: x.AddActor.GetActor()}}}), nil
+	case *vttv1.ClientCommand_AddTeam:
+		if player {
+			return nil, denied
+		}
+		return one(&vttv1.Envelope{Payload: &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: x.AddTeam.GetTeamId(), Name: x.AddTeam.GetName()}}}), nil
 	case *vttv1.ClientCommand_GrantActorControl:
 		if player {
 			return nil, denied

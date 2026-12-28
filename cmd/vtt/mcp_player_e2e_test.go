@@ -96,8 +96,11 @@ func TestMCPSeatedAsAPlayerFollowsItsSetViewpoint(t *testing.T) {
 	player, closePlayer := startMCPSession(t, fx.wsURL, playerToken)
 	defer closePlayer()
 
+	team := map[string]any{"teamId": "cast", "name": "The Cast"}
+	mustCallToolOK(t, dm, "add_team", team)
 	for _, id := range []string{"act-ash", "act-bram"} {
-		mustCallToolOK(t, dm, "add_actor", map[string]any{"actor": map[string]any{"actorId": id, "name": id, "kind": "ACTOR_KIND_PARTY_MEMBER"}})
+		mustCallToolOK(t, dm, "add_actor", map[string]any{"actor": map[string]any{
+			"actorId": id, "name": id, "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast"}})
 		mustCallToolOK(t, dm, "grant_actor_control", map[string]any{"actorId": id, "participantId": playerID, "kind": "ACTOR_KIND_PARTY_MEMBER"})
 		if id == "act-ash" {
 			mustCallToolOK(t, dm, "add_narration", map[string]any{"text": "Only act-ash's log was open to hear this."})

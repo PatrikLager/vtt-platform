@@ -39,26 +39,31 @@ var qaarRulesetFiles = map[string]string{
 }
 
 const qaarHolder = `{"actor_id": "holder", "name": "Holder",
-  "kind": "party_member", "attributes": {"tango": 1},
+  "kind": "party_member", "team": "band", "attributes": {"tango": 1},
   "references": {
     "r2": {"entry_id": "echo", "place": "mike", "state": "oscar"},
     "r1": {"entry_id": "echo", "place": "mike", "state": "lima"},
     "r3": {"entry_id": "delta", "place": "kilo"}}}`
 
 const qaarBare = `{"actor_id": "bare", "name": "Bare",
-  "kind": "non_party", "attributes": {"tango": 2}}`
+  "kind": "non_party", "team": "pack", "attributes": {"tango": 2}}`
 
 // Derived by hand from qaarHolder and qaarBare: never regenerate it
 // from DumpCompiledBatch.
 const qaarHandGolden = `[
   {"type": "adventure_loaded",
    "adventure_loaded": {"adventure_id": "qa-ar", "name": "QA AR"}},
+  {"type": "team_added",
+   "team_added": {"team_id": "band", "name": "The Band"}},
+  {"type": "team_added",
+   "team_added": {"team_id": "pack", "name": "The Pack",
+    "stances": [{"team_id": "band", "stance": "STANCE_ENEMY"}]}},
   {"type": "actor_added", "actor_added": {
     "actor_id": "bare", "name": "Bare", "kind": "ACTOR_KIND_NON_PARTY",
-    "attributes": {"tango": 2}}},
+    "team_id": "pack", "attributes": {"tango": 2}}},
   {"type": "actor_added", "actor_added": {
     "actor_id": "holder", "name": "Holder", "kind": "ACTOR_KIND_PARTY_MEMBER",
-    "attributes": {"tango": 1},
+    "team_id": "band", "attributes": {"tango": 1},
     "references": {
       "r1": {"entry_id": "echo", "place": "mike", "state": "lima"},
       "r2": {"entry_id": "echo", "place": "mike", "state": "oscar"},
@@ -88,7 +93,9 @@ func qaarTree(t *testing.T, golden string) (string, string) {
 	qaarWrite(t, adv, map[string]string{
 		"adventure.json": `{"id": "qa-ar", "name": "QA AR",
   "format_version": "1", "ruleset": "qa-ar-rules",
-  "opening_narration": "It begins."}`,
+  "opening_narration": "It begins.",
+  "teams": [{"id": "band", "name": "The Band"}, {"id": "pack", "name": "The Pack"}],
+  "stances": [{"between": ["band", "pack"], "stance": "enemy"}]}`,
 		"guide.md":                    "# QA AR\n\nA guide.\n",
 		"actors/a-bare.json":          qaarBare,
 		"actors/b-holder.json":        qaarHolder,

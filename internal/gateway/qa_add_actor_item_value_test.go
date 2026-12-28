@@ -85,6 +85,7 @@ func qaivOpen(t *testing.T, rs *rules.Ruleset) *qaivTable {
 	if err != nil {
 		t.Fatalf("open campaign: %v", err)
 	}
+	holdSeedTeam(t, c)
 	t.Cleanup(func() { _ = c.Close() })
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
@@ -172,7 +173,8 @@ func (tb *qaivTable) add(t *testing.T, a *vttv1.Actor) *vttv1.CommandResult {
 func qaivActor(id string, attrs map[string]int32) *vttv1.Actor {
 	return &vttv1.Actor{
 		ActorId: id, Name: "A " + id, Attributes: attrs,
-		Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+		Kind:   vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+		TeamId: seedTeam,
 	}
 }
 

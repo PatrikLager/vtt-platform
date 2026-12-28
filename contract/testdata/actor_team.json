@@ -1,0 +1,6 @@
+{
+  "actorId": "act-ada",
+  "name": "Ada",
+  "kind": "ACTOR_KIND_PARTY_MEMBER",
+  "teamId": "band"
+}

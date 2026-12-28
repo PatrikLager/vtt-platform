@@ -57,6 +57,7 @@ func qaIDAdvWrite(t *testing.T, ids qaIDAdvIDs) string {
 	dir := filepath.Join(t.TempDir(), "qa-adventure")
 	qaIDAdvWriteJSON(t, filepath.Join(dir, "adventure.json"), map[string]any{
 		"id": ids.adv, "name": "QA", "format_version": "1", "ruleset": "qa-rules", "opening_narration": "qa",
+		"teams": []map[string]string{{"id": "pack", "name": "The Pack"}},
 	})
 	qaIDAdvWriteJSON(t, filepath.Join(dir, "scenes", ids.scene+".json"), map[string]any{
 		"id": ids.scene, "name": "QA", "grid_width": 3, "grid_height": 3,
@@ -64,7 +65,8 @@ func qaIDAdvWrite(t *testing.T, ids qaIDAdvIDs) string {
 	})
 	for _, id := range []string{"qa-hero", ids.actor} {
 		qaIDAdvWriteJSON(t, filepath.Join(dir, "actors", id+".json"), map[string]any{
-			"actor_id": id, "name": "QA", "kind": "non_party", "attributes": map[string]int{"vim": 1},
+			"actor_id": id, "name": "QA", "kind": "non_party", "team": "pack",
+			"attributes": map[string]int{"vim": 1},
 		})
 	}
 	if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("qa\n"), 0o600); err != nil {

@@ -802,6 +802,10 @@ func (s *qaLSSoak) plan(role, pid string, cmd *vttv1.ClientCommand) ([]*vttv1.En
 		return one(&vttv1.Envelope{Payload: &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
 			Actor: proto.Clone(c.AddActor.GetActor()).(*vttv1.Actor),
 		}}})
+	case *vttv1.ClientCommand_AddTeam:
+		return one(&vttv1.Envelope{Payload: &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+			TeamId: c.AddTeam.GetTeamId(), Name: c.AddTeam.GetName(),
+		}}})
 	case *vttv1.ClientCommand_GrantActorControl:
 		g := c.GrantActorControl
 		if g.GetKind() == vttv1.ActorKind_ACTOR_KIND_UNSPECIFIED {

@@ -15,6 +15,7 @@ func addActorCmd(a *vttv1.Actor) *vttv1.ClientCommand {
 
 func spendSheet(id string, abilities []string, resources map[string]*vttv1.Resource) *vttv1.Actor {
 	return &vttv1.Actor{ActorId: id, Name: id, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+		TeamId:     seedTeam,
 		Attributes: map[string]int32{"brawn": 1}, References: abilityRefs("moves", abilities...), Resources: resources}
 }
 

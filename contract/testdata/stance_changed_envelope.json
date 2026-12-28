@@ -1,0 +1,13 @@
+{
+  "eventId": "evt-stance-changed-1",
+  "sequence": "71",
+  "occurredAt": "2026-12-28T10:00:00Z",
+  "sessionId": "sess-1",
+  "actorRole": "dm",
+  "participantId": "p-dm",
+  "stanceChanged": {
+    "teamA": "band",
+    "teamB": "pack",
+    "stance": "STANCE_ALLIED"
+  }
+}

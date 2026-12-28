@@ -52,7 +52,7 @@ function qaPNActor(
 ): State["Actors"][string] {
   return {
     actorId: id, name, moduleId: "mod", attributes: { ac: 17 }, resources,
-    controllerId: controllers[0] ?? "", controllerIds: controllers, kind, 
+    controllerId: controllers[0] ?? "", controllerIds: controllers, teamId: "", kind, 
     references: abilityRefs("ab-zap", "ab-focus", "ab-hp", "ab-poke"),
   };
 }

@@ -7,12 +7,12 @@
 import type { State } from "../state";
 import type { Participant } from "../session";
 import type { Ability, AdventureMeta, CatalogueEntry, ConditionDef, JoinLink, MapMeta, PlaceDef, Property, Roster } from "../metadata";
-import { ActorKind, NoteVisibility } from "../../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, NoteVisibility, Stance } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
 import {
   startSession, endSession, placeToken, describeToken, removeToken, loadAdventure, loadMap,
   upsertNote, deleteNote, removeCondition, parseActorJSON, addActor, removeActor,
-  addReference, changeReference, removeReference,
+  addReference, changeReference, removeReference, addTeam, setStance, setActorTeam,
   grantActorControl, revokeActorControl, addNarration, speakOutOfCharacter, addWhisper,
   setJoinDoor,
   rotateJoinLink,
@@ -20,7 +20,7 @@ import {
   removeParticipant,
 } from "../commands";
 import { holdsAbilities, readLine } from "../player";
-import { namer } from "./naming";
+import { STANCE_WORDS, namer } from "./naming";
 
 /** whisperTargets resolves /w's name to party member ids, or says why it cannot (VTT-593, VTT-594). */
 export function whisperTargets(name: string, st: State, people: ReadonlyMap<string, { name: string }>): string[] | string {
@@ -225,6 +225,15 @@ function button(label: string, onClick: () => void, action?: string): HTMLButton
   return b;
 }
 
+const STANCES = [Stance.ENEMY, Stance.NEUTRAL, Stance.ALLIED] as const;
+const stanceWireName = (s: Stance) => `STANCE_${Stance[s]}`;
+const STANCE_CHOICES = STANCES.map((s) => [stanceWireName(s), STANCE_WORDS[s]] as const);
+
+/** The stance a stance <select> carries, or undefined while nothing is chosen. */
+function stanceFromWireName(name: string): Stance | undefined {
+  return STANCES.find((s) => stanceWireName(s) === name);
+}
+
 function group(title: string, ...nodes: HTMLElement[]): HTMLElement {
   const g = el("div", "dmgroup");
   g.appendChild(el("h3", undefined, title));
@@ -367,10 +376,15 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
   const actorId = input("actor id", "actor-id");
   const actorName = input("name", "actor-name");
   const actorKind = choiceSelect("actor-kind", "actor-kind", KIND_CHOICES);
+  // Start the team blank and send it as chosen: the server refuses an actor
+  // on none (SPEC-030).
+  const teamChoices: [string, string][] = [["", "team…"],
+    ...Object.entries(d.st.Teams ?? {}).map(([id, t]): [string, string] => [id, t.Name])];
+  const actorTeam = choiceSelect("add-actor-team", "actor-team", teamChoices);
   wrap.appendChild(
     group(
       "Add actor",
-      actorId, actorName, actorKind,
+      actorId, actorName, actorKind, actorTeam,
       button("Add", sending(d, "add-actor", () => {
         if (actorId.value.trim() === "") return void d.notify("an actor needs an id");
         const kind = actorKindFromWireName(actorKind.value);
@@ -378,8 +392,8 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
           return void d.notify("Say what it is: a party member, or a monster the party has to find.");
         }
         return {
-          command: addActor(actorId.value.trim(), actorName.value.trim(), kind),
-          clears: ["actor-id", "actor-name", "actor-kind"],
+          command: addActor(actorId.value.trim(), actorName.value.trim(), kind, actorTeam.value),
+          clears: ["actor-id", "actor-name", "actor-kind", "actor-team"],
         };
       }), "add-actor"),
       // Ask inside the press `sending` runs, after the empty check: a press that
@@ -671,6 +685,55 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
     }
   }
   if (condRow.length > 0) wrap.appendChild(group("Remove condition", ...condRow));
+
+  // --- teams (SPEC-030) --- VTT-1295
+  const teams = Object.entries(d.st.Teams ?? {});
+  const teamNodes: HTMLElement[] = teams.map(([, t]) => el("span", "team", t.Name));
+  teams.forEach(([a, ta], i) => {
+    for (const [b, tb] of teams.slice(i + 1)) {
+      const row = el("span", "stance-row");
+      row.dataset["pair"] = `${a}:${b}`;
+      const held = ta.Stances[b] ?? Stance.UNSPECIFIED;
+      const choice = choiceSelect("set-stance-choice", `stance:${a}:${b}`, STANCE_CHOICES,
+        stanceWireName(held));
+      // State the held stance in the label: the select shows an unsent choice.
+      const label = `${ta.Name} and ${tb.Name}: ${STANCE_WORDS[held]}`;
+      row.append(el("span", "stance-pair", label), choice,
+        button("Set", sending(d, `set-stance:${a}:${b}`, () => {
+          const stance = stanceFromWireName(choice.value);
+          if (stance === undefined) return;
+          return { command: setStance(a, b, stance), clears: [`stance:${a}:${b}`] };
+        }), "set-stance"));
+      teamNodes.push(row);
+    }
+  });
+  // VTT-1296
+  for (const a of Object.values(d.st.Actors).sort((x, y) => (x.actorId < y.actorId ? -1 : 1))) {
+    const row = el("span", "actor-team-row");
+    row.dataset["actor"] = a.actorId;
+    const on = a.teamId === "" ? "no team" : names.team(a.teamId);
+    const choice = choiceSelect("set-actor-team-choice", `actor-team:${a.actorId}`, teamChoices);
+    row.append(el("span", "actor-team", `${names.actor(a.actorId)} is on ${on}`), choice,
+      button("Set team", sending(d, `set-actor-team:${a.actorId}`, () =>
+        ({ command: setActorTeam(a.actorId, choice.value), clears: [`actor-team:${a.actorId}`] })), "set-actor-team"));
+    teamNodes.push(row);
+  }
+  const teamId = input("team id", "add-team-id");
+  const teamName = input("team name", "add-team-name");
+  const towards = teams.map(([id, t]) =>
+    [id, choiceSelect("add-team-toward", `add-team-toward:${id}`, [["", `toward ${t.Name}…`], ...STANCE_CHOICES])] as const);
+  wrap.appendChild(group("Teams", ...teamNodes, teamId, teamName, ...towards.map(([, sel]) => sel),
+    button("Add team", sending(d, "add-team", () => {
+      // Send a stance left unchosen as no stance: the server says which is missing.
+      const stances = towards.flatMap(([id, sel]) => {
+        const stance = stanceFromWireName(sel.value);
+        return stance === undefined ? [] : [{ teamId: id, stance }];
+      });
+      return {
+        command: addTeam(teamId.value, teamName.value, stances),
+        clears: ["add-team-id", "add-team-name", ...towards.map(([id]) => `add-team-toward:${id}`)],
+      };
+    }), "add-team")));
 
   // --- who controls what -------------------------------------------------
   //

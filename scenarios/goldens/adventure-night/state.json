@@ -40,7 +40,8 @@
           "entry_id": "shortbow",
           "place": "wielded"
         }
-      }
+      },
+      "team_id": "goblins"
     },
     "act-cutter": {
       "actor_id": "act-cutter",
@@ -74,7 +75,8 @@
           "entry_id": "scimitar",
           "place": "wielded"
         }
-      }
+      },
+      "team_id": "goblins"
     },
     "act-fighter": {
       "actor_id": "act-fighter",
@@ -136,7 +138,8 @@
           "entry_id": "staggering-blow",
           "place": "powers"
         }
-      }
+      },
+      "team_id": "travellers"
     }
   },
   "Conditions": {},
@@ -144,7 +147,7 @@
     "ravine-trail-warning": {
       "Title": "Trail Warning",
       "Text": "Crude markings are scratched into the rock near the ravine's mouth — a jagged little glyph, repeated three times. A warning, or a boast.",
-      "UpdatedSeq": 9,
+      "UpdatedSeq": 11,
       "Visibility": 1
     }
   },
@@ -5284,6 +5287,20 @@
     }
   },
   "Sessions": null,
+  "Teams": {
+    "goblins": {
+      "Name": "The Goblins",
+      "Stances": {
+        "travellers": 1
+      }
+    },
+    "travellers": {
+      "Name": "The Travellers",
+      "Stances": {
+        "goblins": 1
+      }
+    }
+  },
   "Tokens": {
     "tok-archer": {
       "ID": "tok-archer",
@@ -5312,5 +5329,5 @@
       "Y": 0
     }
   },
-  "headSequence": 14
+  "headSequence": 16
 }

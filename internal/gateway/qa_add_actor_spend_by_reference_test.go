@@ -73,11 +73,13 @@ var qasbGatewayRuleset = map[string]string{
 
 var qasbGatewayAdventure = map[string]string{
 	"adventure.json": `{"id": "qasb-adv", "name": "QASB Adventure", "format_version": "1",
-  "ruleset": "qasb", "opening_narration": "Begin."}`,
+  "ruleset": "qasb", "opening_narration": "Begin.",
+  "teams": [{"id": "heroes", "name": "The Heroes"}]}`,
 	"guide.md": "# QASB Adventure\n",
 	"scenes/plaza.json": `{"id": "plaza", "name": "Plaza", "grid_width": 3, "grid_height": 3,
   "tiles": {}, "placements": [{"token_id": "tok-uu", "actor_id": "uu-user", "x": 0, "y": 0}]}`,
 	"actors/uu-user.json": `{"actor_id": "uu-user", "name": "UU", "kind": "party_member",
+  "team": "heroes",
   "resources": {"quebec": {"current": 2, "max": 3}},
   "references": {"g1": {"entry_id": "golf", "place": "november"}}}`,
 }
@@ -120,6 +122,7 @@ func qasbOpen(t *testing.T, rs *rules.Ruleset, advs map[string]*adventure.Advent
 	if err != nil {
 		t.Fatalf("campaign.Open: %v", err)
 	}
+	holdSeedTeam(t, c)
 	ids, err := identity.Open(campaign.LogPath(dir))
 	if err != nil {
 		t.Fatalf("identity.Open: %v", err)
@@ -245,7 +248,7 @@ func (q *qasbTable) accepted(a *vttv1.Actor) {
 func qasbActor(id string) *vttv1.Actor {
 	return &vttv1.Actor{ActorId: id, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
 		References: map[string]*vttv1.Reference{}, Resources: map[string]*vttv1.Resource{},
-		Attributes: map[string]int32{}}
+		Attributes: map[string]int32{}, TeamId: seedTeam}
 }
 
 func qasbRef(entry, place string) *vttv1.Reference {

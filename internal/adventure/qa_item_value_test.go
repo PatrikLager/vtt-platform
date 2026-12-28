@@ -78,7 +78,8 @@ func qaivAdventure(t *testing.T, rs *rules.Ruleset, actors map[string]string) st
 	dir := filepath.Join(t.TempDir(), "adv")
 	qaivWrite(t, filepath.Join(dir, "adventure.json"), `{"id": "qaiv-adv",
 "name": "QA", "format_version": "1", "ruleset": "`+rs.ID+`",
-"opening_narration": "It begins."}`)
+"opening_narration": "It begins.",
+"teams": [{"id": "band", "name": "The Band"}]}`)
 	qaivWrite(t, filepath.Join(dir, "guide.md"), "# QA\n\nA guide.\n")
 	for name, body := range actors {
 		qaivWrite(t, filepath.Join(dir, "actors", name), body)
@@ -88,7 +89,7 @@ func qaivAdventure(t *testing.T, rs *rules.Ruleset, actors map[string]string) st
 
 func qaivActor(id, attrs string) string {
 	return `{"actor_id": "` + id + `", "name": "A ` + id +
-		`", "kind": "party_member", "attributes": {` + attrs + `}}`
+		`", "kind": "party_member", "team": "band", "attributes": {` + attrs + `}}`
 }
 
 func qaivRefusal(t *testing.T, dir string, rs *rules.Ruleset) string {

@@ -430,17 +430,29 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
-    "actorAdded": {
-      "actor": {
-        "actorId": "act-hero",
-        "name": "Lera",
-        "kind": "ACTOR_KIND_PARTY_MEMBER"
-      }
+    "teamAdded": {
+      "teamId": "cast",
+      "name": "The Cast"
     }
   },
   {
     "eventId": "evt-4",
     "sequence": "4",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-hero",
+        "name": "Lera",
+        "kind": "ACTOR_KIND_PARTY_MEMBER",
+        "teamId": "cast"
+      }
+    }
+  },
+  {
+    "eventId": "evt-5",
+    "sequence": "5",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -451,8 +463,8 @@
     }
   },
   {
-    "eventId": "evt-5",
-    "sequence": "5",
+    "eventId": "evt-6",
+    "sequence": "6",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -464,8 +476,8 @@
     }
   },
   {
-    "eventId": "evt-6",
-    "sequence": "6",
+    "eventId": "evt-7",
+    "sequence": "7",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -480,25 +492,15 @@
     }
   },
   {
-    "eventId": "evt-7",
-    "sequence": "7",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "narrationAdded": {
-      "text": "Lera steps toward the bar, anchored to her own move.",
-      "anchorFromSeq": "6",
-      "anchorToSeq": "6"
-    }
-  },
-  {
     "eventId": "evt-8",
     "sequence": "8",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
     "narrationAdded": {
-      "text": "A hush falls over the tavern as the story begins."
+      "text": "Lera steps toward the bar, anchored to her own move.",
+      "anchorFromSeq": "7",
+      "anchorToSeq": "7"
     }
   },
   {
@@ -508,13 +510,23 @@
     "actorRole": "dm",
     "participantId": "p-dm",
     "narrationAdded": {
-      "text": "You'll not pass, adventurer!",
-      "as": "Goblin Cutter"
+      "text": "A hush falls over the tavern as the story begins."
     }
   },
   {
     "eventId": "evt-10",
     "sequence": "10",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "narrationAdded": {
+      "text": "You'll not pass, adventurer!",
+      "as": "Goblin Cutter"
+    }
+  },
+  {
+    "eventId": "evt-11",
+    "sequence": "11",
     "sessionId": "sess-1",
     "actorRole": "player",
     "participantId": "p-Anna",
@@ -524,8 +536,8 @@
     }
   },
   {
-    "eventId": "evt-11",
-    "sequence": "11",
+    "eventId": "evt-12",
+    "sequence": "12",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -537,8 +549,8 @@
     }
   },
   {
-    "eventId": "evt-12",
-    "sequence": "12",
+    "eventId": "evt-13",
+    "sequence": "13",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
@@ -546,19 +558,6 @@
       "key": "kobold-den",
       "title": "Kobold Den (cleared)",
       "text": "The tunnel is empty now; the kobolds fled west.",
-      "visibility": "NOTE_VISIBILITY_PUBLIC"
-    }
-  },
-  {
-    "eventId": "evt-13",
-    "sequence": "13",
-    "sessionId": "sess-1",
-    "actorRole": "dm",
-    "participantId": "p-dm",
-    "noteUpserted": {
-      "key": "old-rumor",
-      "title": "Old Rumor",
-      "text": "They say the innkeeper buried gold under the cellar.",
       "visibility": "NOTE_VISIBILITY_PUBLIC"
     }
   },
@@ -572,7 +571,7 @@
       "key": "old-rumor",
       "title": "Old Rumor",
       "text": "They say the innkeeper buried gold under the cellar.",
-      "visibility": "NOTE_VISIBILITY_SECRET"
+      "visibility": "NOTE_VISIBILITY_PUBLIC"
     }
   },
   {
@@ -581,13 +580,26 @@
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",
-    "noteDeleted": {
-      "key": "old-rumor"
+    "noteUpserted": {
+      "key": "old-rumor",
+      "title": "Old Rumor",
+      "text": "They say the innkeeper buried gold under the cellar.",
+      "visibility": "NOTE_VISIBILITY_SECRET"
     }
   },
   {
     "eventId": "evt-16",
     "sequence": "16",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "noteDeleted": {
+      "key": "old-rumor"
+    }
+  },
+  {
+    "eventId": "evt-17",
+    "sequence": "17",
     "sessionId": "sess-1",
     "actorRole": "dm",
     "participantId": "p-dm",

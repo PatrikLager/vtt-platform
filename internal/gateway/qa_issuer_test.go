@@ -36,6 +36,7 @@ func qaIssActor(id string, kind vttv1.ActorKind) *vttv1.Actor {
 		ActorId:    id,
 		Name:       id,
 		Kind:       kind,
+		TeamId:     seedTeam,
 		Attributes: map[string]int32{"brawn": 3, "grit": 1, "footing": 0},
 		Resources: map[string]*vttv1.Resource{
 			"drink":   {Current: 0, Max: 5},
@@ -320,6 +321,8 @@ func qaIssPlayTable(t *testing.T) *qaIssPlay {
 	pl.dm, pl.ag = tb.dial(identity.RoleDM), tb.dial(identity.RoleAgent)
 	pl.p1, pl.sp = tb.dial(identity.RolePlayer), tb.dial(identity.RoleSpectator)
 
+	tb.appendAsDM("qa-iss-team", &vttv1.Envelope{Payload: &vttv1.Envelope_TeamAdded{
+		TeamAdded: &vttv1.TeamAdded{TeamId: seedTeam, Name: "The Heroes"}}})
 	tb.appendAsDM("qa-iss-hall", &vttv1.Envelope{Payload: &vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
 		SceneId: "hall", Name: "Hall", GridWidth: 10, GridHeight: 10,
 	}}})
