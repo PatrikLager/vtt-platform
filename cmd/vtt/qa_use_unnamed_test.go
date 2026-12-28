@@ -37,6 +37,7 @@ func qaUseMCPActor(id string, kind vttv1.ActorKind, abilities ...string) *vttv1.
 		ActorId:    id,
 		Name:       id,
 		Kind:       kind,
+		TeamId:     "regulars",
 		Attributes: map[string]int32{"brawn": 3, "grit": 1, "footing": 10},
 		Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 100}},
 		References: map[string]*vttv1.Reference{},
@@ -79,6 +80,8 @@ func qaUseMCPSeed(t *testing.T, dir string) (dmTok, agentTok string) {
 			t.Fatalf("seed %d: %v", seq, err)
 		}
 	}
+	appendEv(&vttv1.Envelope{Payload: &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{
+		TeamId: "regulars", Name: "The Regulars"}}})
 	appendEv(&vttv1.Envelope{Payload: &vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
 		SceneId: "tavern", Name: "tavern", GridWidth: 8, GridHeight: 8,
 	}}})

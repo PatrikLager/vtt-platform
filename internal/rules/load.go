@@ -65,7 +65,7 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		return nil, err
 	}
 
-	compositions, err := loadCompositions(filepath.Join(dir, "abilities"))
+	compositions, err := loadCompositions(filepath.Join(dir, "abilities"), manifest.aimByTeam)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +80,7 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		Name:          manifest.Name,
 		FormatVersion: manifest.FormatVersion,
 		Version:       manifest.Version,
+		AimByTeam:     manifest.aimByTeam,
 		Properties:    manifest.properties,
 		DerivedOrder:  manifest.derivedOrder,
 		Forms:         manifest.forms,
@@ -140,6 +141,7 @@ type manifestJSON struct {
 	FreeUsageName *string     `json:"free_usage_name"`
 	Forms         []formJSON  `json:"forms"`
 	Places        []placeJSON `json:"places"`
+	AimByTeam     bool        `json:"aim_by_team"`
 }
 
 type formJSON struct {
@@ -216,6 +218,7 @@ type loadedManifest struct {
 	forms         []Form
 	places        []Place
 	derivedOrder  []string
+	aimByTeam     bool
 }
 
 // checkFormatVersion refuses any format_version but "3" (VTT-616). It reads
@@ -303,7 +306,7 @@ func loadManifest(path string) (*loadedManifest, error) {
 	return &loadedManifest{
 		ID: raw.ID, Name: raw.Name, FormatVersion: raw.FormatVersion, Version: raw.Version, properties: props,
 		path: path, sheet: raw.Sheet, freeUsageName: freeUsageName, forms: forms, places: places,
-		derivedOrder: derivedOrder,
+		derivedOrder: derivedOrder, aimByTeam: raw.AimByTeam,
 	}, nil
 }
 
@@ -1789,6 +1792,7 @@ type compositionAbility struct {
 	Description string
 	Usage       Usage
 	Item        *AbilityItem
+	AimAt       []Relation
 	Compose     []composeEntry
 
 	sourcePath string
@@ -1807,10 +1811,12 @@ type compositionJSON struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	// A pointer, so that "" is told apart from no description (VTT-848).
-	Description *string            `json:"description"`
-	Usage       Usage              `json:"usage"`
-	Item        *abilityItemJSON   `json:"item"`
-	Compose     []composeEntryJSON `json:"compose"`
+	Description *string          `json:"description"`
+	Usage       Usage            `json:"usage"`
+	Item        *abilityItemJSON `json:"item"`
+	// A pointer, so that "aim_at": [] is told apart from none (VTT-1299).
+	AimAt   *[]string          `json:"aim_at"`
+	Compose []composeEntryJSON `json:"compose"`
 }
 
 type abilityItemJSON struct {
@@ -1831,7 +1837,7 @@ type composeEntryJSON struct {
 	Bind json.RawMessage `json:"bind"`
 }
 
-func loadCompositions(dir string) (map[string]*compositionAbility, error) {
+func loadCompositions(dir string, aimByTeam bool) (map[string]*compositionAbility, error) {
 	out := map[string]*compositionAbility{}
 	paths, err := jsonFilesIn(dir)
 	if err != nil {
@@ -1866,6 +1872,10 @@ func loadCompositions(dir string) (map[string]*compositionAbility, error) {
 		if !raw.Usage.AtWill && raw.Usage.Limited == nil {
 			return nil, fieldErr(path, "usage", `must be set (either "at_will" or {"limited": {...}})`)
 		}
+		aimAt, err := loadAimAt(path, raw.AimAt, aimByTeam)
+		if err != nil {
+			return nil, err
+		}
 		if len(raw.Compose) == 0 {
 			return nil, fieldErr(path, "compose", "must not be empty")
 		}
@@ -1887,7 +1897,39 @@ func loadCompositions(dir string) (map[string]*compositionAbility, error) {
 
 		out[raw.ID] = &compositionAbility{
 			ID: raw.ID, Name: raw.Name, Description: description, Usage: raw.Usage, Item: (*AbilityItem)(raw.Item),
-			Compose: compose, sourcePath: path,
+			AimAt: aimAt, Compose: compose, sourcePath: path,
+		}
+	}
+	return out, nil
+}
+
+// loadAimAt checks an ability's aim_at against what the manifest says of
+// aim_by_team, and answers it in relationOrder (VTT-1297, VTT-1298, VTT-1299).
+func loadAimAt(path string, written *[]string, aimByTeam bool) ([]Relation, error) {
+	if !aimByTeam {
+		if written != nil {
+			return nil, fieldErr(path, "aim_at", `must not be set: the ruleset's manifest does not say "aim_by_team": true`)
+		}
+		return nil, nil
+	}
+	if written == nil || len(*written) == 0 {
+		return nil, fieldErr(path, "aim_at", "must name at least one of "+relationWords+`: the ruleset's manifest says "aim_by_team": true`)
+	}
+	named := map[Relation]bool{}
+	for _, w := range *written {
+		r := Relation(w)
+		if !slices.Contains(relationOrder, r) {
+			return nil, fieldErr(path, "aim_at", fmt.Sprintf("unknown relation %q: must be one of %s", w, relationWords))
+		}
+		if named[r] {
+			return nil, fieldErr(path, "aim_at", fmt.Sprintf("names %q twice", w))
+		}
+		named[r] = true
+	}
+	var out []Relation
+	for _, r := range relationOrder {
+		if named[r] {
+			out = append(out, r)
 		}
 	}
 	return out, nil

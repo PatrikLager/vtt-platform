@@ -19,6 +19,11 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"acting actor's sheet that it goes through, whose entry is the item. An ability whose targeting " +
 	"range is its item's answers `rangeFrom`, the key of the item's value that is its range, in " +
 	"place of `range`; any other answers its `range` and no `rangeFrom`. " +
+	"It answers, as `aimByTeam`, whether the ruleset sorts aim by team. When it does, each ability " +
+	"answers `aimAt`, the relations it may be aimed at: `own_team` for the acting actor itself and " +
+	"an actor on its team, and `allied`, `neutral` or `enemy` for an actor on another team, as the " +
+	"two teams stand. use_ability says how a use is judged against it, which differs for a player. " +
+	"When it does not, no ability answers `aimAt` and no use is judged by team. " +
 	"A number property's value, but for one a catalogue form " +
 	"lists (below), is under an actor's `attributes`, a resource property's under its " +
 	"`resources`, and the abilities an actor may use " +

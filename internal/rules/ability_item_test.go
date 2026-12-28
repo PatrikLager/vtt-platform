@@ -38,6 +38,7 @@ func intParam(name string) itemDoc { return itemDoc{"name": name, "kind": "int"}
 func itemBase(t *testing.T) *itemFixture {
 	t.Helper()
 	m := readJSONFile(t, filepath.Join("..", "..", "rulesets", "tavern-brawl", "ruleset.json"))
+	delete(m, "aim_by_team")
 	m["properties"] = append(asList(m["properties"]),
 		itemDoc{"key": "quebec", "type": "number", "name": "Quebec", "description": "A number a form lists."},
 		itemDoc{"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number a form lists."},
@@ -107,6 +108,7 @@ func (f *itemFixture) write(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	copyDir(t, filepath.Join("..", "..", "rulesets", "tavern-brawl"), dir)
+	stripAimAt(t, dir)
 	writeJSONFile(t, filepath.Join(dir, "ruleset.json"), f.manifest)
 	writeCatalogue(t, dir, nil)
 	for id, e := range f.entries {
@@ -468,7 +470,7 @@ func TestAReachBoundToTheItemIsKeptAsTheKeyItReads(t *testing.T) {
 		"golf":   {Range: 1, MaxTargets: 1},
 		"hotel":  {Range: 1, MaxTargets: 1},
 	} {
-		if got := rs.Compiled[id].Targeting; got != want {
+		if got := rs.Compiled[id].Targeting; !reflect.DeepEqual(got, want) {
 			t.Errorf("Compiled[%q].Targeting = %+v, want %+v", id, got, want)
 		}
 	}
@@ -550,7 +552,7 @@ func TestAnyOtherIntBindingIsReadAsBefore(t *testing.T) {
 	}
 	f := itemBase(t)
 	f.bind("golf", 0, "reach", 3)
-	if got := f.mustLoad(t).Compiled["golf"].Targeting; got != (rules.Targeting{Range: 3, MaxTargets: 1}) {
+	if got := f.mustLoad(t).Compiled["golf"].Targeting; !reflect.DeepEqual(got, rules.Targeting{Range: 3, MaxTargets: 1}) {
 		t.Errorf("golf's targeting = %+v, want range 3", got)
 	}
 }

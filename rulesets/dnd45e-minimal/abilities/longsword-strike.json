@@ -4,6 +4,7 @@
   "description": "Swing a melee weapon you wield, such as a longsword, at a creature within its reach, rolling Strength against its Armor Class; a hit deals the weapon's damage plus your Strength.",
   "usage": "at_will",
   "item": { "place": "wielded", "form": "melee_weapon" },
+  "aim_at": ["neutral", "enemy"],
   "compose": [
     { "atom": "melee-delivery", "bind": { "reach": "@item.reach" } },
     { "atom": "weapon-attack-roll", "bind": { "attack_stat": "str", "prof": "@item.proficiency", "defense": "ac" } },

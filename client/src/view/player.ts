@@ -1,16 +1,13 @@
 // Keep every rule this panel applies — what its sheet holds, what you can
 // afford, what is in reach — in player.ts as a tested pure function; none is
 // a security boundary, since the server checks each.
-// Offer every token in range, your own included: the ruleset format has no
-// target kind, and the server refuses an illegal use.
 
 import type { Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage } from "../metadata";
 import type { Actor, State, Token } from "../state";
 import {
-  affordable, armedAim, armedOffer, controlledActors, offersFor, readLine, sheetFor, tokenForActor,
+  affordable, armedAim, armedOffer, controlledActors, offersFor, onOwnTeam, readLine, sheetFor, tokenForActor,
   type Aim, type Offer, type ShownSection,
 } from "../player";
-import { ActorKind } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import { moveToken, useAbility, setViewpoint, speakAs, speakOutOfCharacter, addWhisper } from "../commands";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
 import { doorKey } from "../fold";
@@ -21,7 +18,7 @@ import { namer, type Namer } from "./naming";
 export interface PlayerUIState {
   selectedActorId: string;
   selectedAbilityId: string;
-  /** The armed ability's reference, stale while none is armed (VTT-1233). */
+  /** The armed ability's reference, stale while none is armed (VTT-1312). */
   selectedReferenceId?: string;
   /** Whether a DM's or an agent's board click works a door instead of moving a token (SPEC-022). */
   doorsArmed: boolean;
@@ -166,7 +163,7 @@ export function renderPlayerPanel(
   wrap.appendChild(sheet);
 
   // --- targets, when an ability is armed ---
-  const aim = armedAim(st, actorId, abilities, layout?.places, layout?.catalogue, ui);
+  const aim = armedAim(st, actorId, abilities, layout?.places, layout?.catalogue, ui, me.role === "player");
   if (aim && tokenId !== "") {
     if (aim.reach !== undefined) {
       wrap.appendChild(el("h3", undefined, `Targets (range ${aim.reach})`));
@@ -180,8 +177,7 @@ export function renderPlayerPanel(
         b.addEventListener("click", () => sendAimed(st, me, ui, { aim, target }, confirm, send, rerender));
         list.appendChild(b);
       }
-      // Add no empty-state: the acting token is always listed, as no reach is
-      // negative (compileTargeting, VTT-1094).
+      // Add no empty-state: a list with no button is drawn as it is (SPEC-031).
       wrap.appendChild(list);
     }
   } else if (tokenId !== "") {
@@ -354,7 +350,7 @@ function windowAim(
   st: State, me: Me, ui: PlayerUIState, watchable: readonly string[] | undefined, abilities: readonly Ability[], layout: PanelLayout,
 ): Aim | undefined {
   const switcher = watchable && { actors: watchable.map((actorId) => ({ actorId })) };
-  return armedAim(st, drawnActor(st, me, ui, switcher), abilities, layout.places, layout.catalogue, ui);
+  return armedAim(st, drawnActor(st, me, ui, switcher), abilities, layout.places, layout.catalogue, ui, me.role === "player");
 }
 
 /** aimableTokens answers the ids of the tokens the board marks as within the armed reach (VTT-1226). */
@@ -421,9 +417,9 @@ export function aimedAt(
 }
 
 /**
- * sendAimed sends a use and disarms, a player first asked about a party member
- * other than the acting one (VTT-1224, VTT-1225, VTT-1233). Send every aimed use
- * through it, and hand a player's window a confirm.
+ * sendAimed sends a use and disarms, a player first asked about another actor of
+ * the own team when the ability may be aimed at an enemy (VTT-1310, VTT-1311,
+ * VTT-1312). Send every aimed use through it, and hand a player's window a confirm.
  */
 export function sendAimed(
   st: State,
@@ -435,8 +431,8 @@ export function sendAimed(
   rerender: () => void,
 ): void {
   const { aim, target } = aimed;
-  const ally = target.ActorID !== aim.actorId && st.Actors[target.ActorID]?.kind === ActorKind.PARTY_MEMBER;
-  if (me.role === "player" && ally) {
+  const teammate = target.ActorID !== aim.actorId && onOwnTeam(st, aim.actorId, target.ActorID);
+  if (me.role === "player" && teammate && aim.offer.ability.aimAt?.includes("enemy")) {
     const name = namer(st, [], false, undefined).token(target.ID);
     if (confirm === undefined || !confirm(`Use ${abilityName(aim.offer)} on ${name}?`)) return;
   }

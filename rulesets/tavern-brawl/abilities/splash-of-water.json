@@ -3,6 +3,7 @@
   "name": "Splash of Water",
   "description": "Splash water on a patron within reach to clear Dazed by Ale, however much Drink is still on them.",
   "usage": "at_will",
+  "aim_at": ["own_team", "allied", "neutral", "enemy"],
   "compose": [
     { "atom": "brawl-reach", "bind": { "reach": 1 } },
     { "atom": "towel-off", "bind": {} }

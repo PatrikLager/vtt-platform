@@ -313,7 +313,7 @@ test("qaPBR: a button reads the ability's name, else its id, and through a refer
 const THROUGH: [string, string][] = [["juliet", "r-beta"], ["juliet", "r-mid"], ["hotel", ""], ["golf", "r-alpha"],
   ["golf", "r-zed"]];
 
-// VTT-1233
+// VTT-1312
 test("qaPBR: a target press sends one use_ability through its button's reference, as the actor, and disarms", async () => {
   const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
@@ -334,7 +334,7 @@ test("qaPBR: a target press sends one use_ability through its button's reference
   }
 });
 
-// VTT-1233
+// VTT-1312
 test("qaPBR: an itemless ability armed after an item one sends no reference", async () => {
   const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
@@ -351,7 +351,7 @@ test("qaPBR: an itemless ability armed after an item one sends no reference", as
   }
 });
 
-// VTT-1233
+// VTT-1312
 test("qaPBR: with none selected a DM's and an agent's use goes as the first chip's actor, else as the selected", async () => {
   const st = world(adaHolding(["golf"]));
   const cy = actor("act-cy", "Cy", ALL, { "n-hotel": ref("hotel", "november") });
@@ -394,7 +394,7 @@ const REACH: string[][] = [
   ["act-ada", "act-b1", "act-b2"],
 ];
 
-// VTT-1125
+// VTT-1313
 test("qaPBR: targets reach as far as the ability's range, or the armed reference's entry's value", async () => {
   const st = world(adaHolding(["hotel", "juliet", "golf"]));
   for (const me of WINDOWS) {
@@ -409,7 +409,7 @@ test("qaPBR: targets reach as far as the ability's range, or the armed reference
   }
 });
 
-// VTT-1125
+// VTT-1313
 test("qaPBR: no target is offered while the acting actor has no token", async () => {
   const st = world(adaHolding(["hotel", "juliet", "golf"]), { adaToken: false });
   for (const me of WINDOWS) {

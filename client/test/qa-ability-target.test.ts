@@ -12,11 +12,17 @@ import { NOVEMBER, abilityRefs } from "./support/held";
 const SCENE = "cellar";
 const OTHER_SCENE = "taproom";
 
-const FISTS: Ability = { id: "fists", name: "Fists", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+const EVERYONE: Ability["aimAt"] = ["own_team", "allied", "neutral", "enemy"];
+const FISTS: Ability = {
+  id: "fists", name: "Fists", range: 1, maxTargets: 1, usage: { kind: "atWill" }, aimAt: EVERYONE,
+};
 const SPLASH: Ability = {
   id: "splash-of-water", name: "Splash of Water", range: 1, maxTargets: 1, usage: { kind: "atWill" },
+  aimAt: EVERYONE,
 };
-const SOBER: Ability = { id: "sober-up", name: "Sober Up", range: 0, maxTargets: 1, usage: { kind: "atWill" } };
+const SOBER: Ability = {
+  id: "sober-up", name: "Sober Up", range: 0, maxTargets: 1, usage: { kind: "atWill" }, aimAt: ["own_team", "allied"],
+};
 
 const PLAYER: Me = { participantId: "p-mara", name: "Patrik", role: "player" };
 const DM: Me = { participantId: "p-dm", name: "Dee", role: "dm" };
@@ -31,7 +37,8 @@ function actor(id: string, name: string, controllers: string[], kind: ActorKind)
     resources: { drink: { current: 1, max: 4 }, stamina: { current: 2, max: 2 } },
     controllerId: controllers[0] ?? "",
     controllerIds: [...controllers],
-    teamId: "", kind, references: abilityRefs("fists", "splash-of-water", "sober-up"),
+    teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
+    references: abilityRefs("fists", "splash-of-water", "sober-up"),
   };
 }
 
@@ -57,7 +64,7 @@ interface Drawn {
   sent: ClientCommand[];
 }
 
-// VTT-1224
+// VTT-1310
 let asked: string[] = [];
 
 function draw(st: State, me: Me, abilities: Ability[], ui: PlayerUIState): Drawn {
@@ -134,7 +141,7 @@ test("qaAT: one target — the button aims at the actor its token shows, never a
   expect(asked).toEqual(["Use Fists on Hollis Brack?"]);
 });
 
-// VTT-1233 VTT-1224
+// VTT-1312 VTT-1310
 test("qaAT: the command names the caster as actorId and the armed ability as abilityId", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-mara", "act-mara", 5, 5), token("tok-hollis", "act-hollis", 5, 6)]);
   const ua = clickOnly(st, PLAYER, [FISTS, SPLASH], armed("act-mara", "splash-of-water"), "Hollis Brack");
@@ -184,7 +191,7 @@ test("qaAT: a target button is labelled by the window's naming, the token's name
   }
 });
 
-// VTT-436, VTT-1233
+// VTT-436, VTT-1312
 test("qaAT: a token showing another actor the player controls is aimed at that actor", () => {
   const dog = actor("act-dog", "Biscuit", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
   const st = world([MARA(), dog], [token("tok-mara", "act-mara", 5, 5), token("tok-biscuit", "act-dog", 6, 4)]);
@@ -252,7 +259,7 @@ test("qaAT: two tokens of one actor give two buttons, each aimed at that actor",
   for (const shot of s) expect(shot.ua.targetIds).toEqual(["rat-1"]);
 });
 
-// VTT-1233
+// VTT-1312
 test("qaAT: the click disarms the ability", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-mara", "act-mara", 5, 5), token("tok-hollis", "act-hollis", 6, 5)]);
   const ui = armed("act-mara", "fists");
@@ -265,7 +272,7 @@ test("qaAT: the click disarms the ability", () => {
   expect(shots(st, PLAYER, [FISTS], after, "Hollis Brack").length).toBe(0);
 });
 
-// VTT-1125
+// VTT-1313
 test("qaAT: targets are tokens within Chebyshev range on the acting token's scene", () => {
   const actors = [MARA(), HOLLIS(), RAT(), actor("rat-2", "Bilge Rat", [], ActorKind.NON_PARTY)];
   const tokens = [
@@ -281,13 +288,13 @@ test("qaAT: targets are tokens within Chebyshev range on the acting token's scen
   expect(shots(st, PLAYER, [FISTS], ui, "Bilge Rat").length).toBe(0);
 });
 
-// VTT-1125
+// VTT-1313
 test("qaAT: a caster with no token on the board is offered no target", () => {
   const st = world([MARA(), HOLLIS()], [token("tok-hollis", "act-hollis", 6, 5)]);
   expect(shots(st, PLAYER, [FISTS], armed("act-mara", "fists"), "Hollis Brack").length).toBe(0);
 });
 
-// VTT-1233
+// VTT-1312
 test("qaAT: with no actor selected the first controlled actor by id casts, from its own token", () => {
   const bram = actor("act-bram", "Bram Holt", [PLAYER.participantId], ActorKind.PARTY_MEMBER);
   const st = world(

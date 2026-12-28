@@ -84,7 +84,7 @@ func itemRouteRuleset(t *testing.T) *rules.Ruleset {
 		"juliet": {MaxTargets: 1, RangeFrom: "romeo"},
 	}
 	for id, targeting := range want {
-		if got := rs.Compiled[id].Targeting; got != targeting {
+		if got := rs.Compiled[id].Targeting; !reflect.DeepEqual(got, targeting) {
 			t.Fatalf("fixture: %s targets %+v, want %+v", id, got, targeting)
 		}
 	}

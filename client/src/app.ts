@@ -371,7 +371,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       paint();
     });
 
-  // VTT-1224
+  // VTT-1310
   const ask = (m: string) => window.confirm(m);
   const notify = (m: string) => {
     toast = m;

@@ -1068,7 +1068,7 @@ func qaplRequired(n qaplObj) []string {
 func TestQAPLTheSchemaDescribesPlaces(t *testing.T) {
 	s := qaplSchema(t, "ruleset.schema.json")
 	top := qaplAt(t, s, "properties")
-	if got := qaplKeys(top); !qaplSameStrings(got, "format_version", "forms", "free_usage_name", "id",
+	if got := qaplKeys(top); !qaplSameStrings(got, "aim_by_team", "format_version", "forms", "free_usage_name", "id",
 		"name", "places", "properties", "sheet", "version") {
 		t.Errorf("top-level fields %q", got)
 	}

@@ -14,6 +14,13 @@
       "minLength": 1,
       "description": "Optional. The ruleset's own words for what the ability does, for a player and for the agent. Nothing checks what it says. When present, it must not be empty."
     },
+    "aim_at": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["own_team", "allied", "neutral", "enemy"] },
+      "description": "Whom the ability may be aimed at, by how the target's team stands to the team of the actor using it: the actor's own team, the actor itself among it, or a team allied, neutral or enemy to it. Required of every ability, with at least one word and no word twice, in a ruleset whose manifest says \"aim_by_team\": true, and refused in one whose manifest does not; this schema describes one file and cannot hold that tie, which internal/rules/load.go's loadAimAt enforces."
+    },
     "usage": {
       "description": "Either the bare string \"at_will\", or an object spending a declared resource.",
       "oneOf": [

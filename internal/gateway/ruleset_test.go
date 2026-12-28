@@ -133,7 +133,7 @@ func newRulesetFixtureServing(t *testing.T, rs *rules.Ruleset) *rulesetFixture {
 	// that names a controller, so this is the only shape available.
 	mustAppend(t, c, "rf-seed-3", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
 		Actor: &vttv1.Actor{
-			ActorId: "brawler", Name: "Brawler",
+			ActorId: "brawler", Name: "Brawler", TeamId: seedTeam,
 			Attributes: map[string]int32{"brawn": 3, "grit": 1},
 			References: abilityRefs("moves", "fists"),
 		},
@@ -145,7 +145,7 @@ func newRulesetFixtureServing(t *testing.T, rs *rules.Ruleset) *rulesetFixture {
 		}})
 	mustAppend(t, c, "rf-seed-5", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{
 		Actor: &vttv1.Actor{
-			ActorId: "patron", Name: "Patron",
+			ActorId: "patron", Name: "Patron", TeamId: seedTeam,
 			Attributes: map[string]int32{"footing": 0},
 			Resources:  map[string]*vttv1.Resource{"drink": {Current: 0, Max: 5}},
 		},

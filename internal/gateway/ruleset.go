@@ -22,6 +22,9 @@ func (s *Server) handleUseAbility(requestID string, cmd *vttv1.UseAbility, st *e
 			return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
 		}
 	}
+	if err := s.ruleset.AimFault(st, cmd, p.Role == identity.RolePlayer); err != nil {
+		return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
+	}
 
 	envs, err := rules.Resolve(s.ruleset, st, cmd, s.roller)
 	if err != nil {

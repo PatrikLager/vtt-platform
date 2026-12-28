@@ -384,7 +384,7 @@ func TestQASheetSchemaDescribesTheSheet(t *testing.T) {
 		return m
 	}
 	props := obj(root["properties"], "top properties")
-	fields := []string{"id", "name", "format_version", "version", "properties", "sheet", "free_usage_name", "forms", "places"}
+	fields := []string{"id", "name", "format_version", "version", "properties", "sheet", "free_usage_name", "forms", "places", "aim_by_team"}
 	for _, k := range fields {
 		if _, ok := props[k]; !ok {
 			t.Errorf("schema top level lacks %q", k)

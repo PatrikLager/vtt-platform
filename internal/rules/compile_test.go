@@ -246,7 +246,7 @@ func diffCompiledPower(t *testing.T, got, want *rules.CompiledPower) string {
 	if !reflect.DeepEqual(got.Usage, want.Usage) {
 		b.WriteString("Usage mismatch\n")
 	}
-	if got.Targeting != want.Targeting {
+	if !reflect.DeepEqual(got.Targeting, want.Targeting) {
 		b.WriteString("Targeting mismatch\n")
 	}
 	if (got.Resolution == nil) != (want.Resolution == nil) {

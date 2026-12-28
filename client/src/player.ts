@@ -7,7 +7,7 @@
 
 import type { Actor, ActorCondition, State, Token } from "./state";
 import type {
-  Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage, SheetUsage,
+  Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, Relation, SheetPage, SheetUsage,
 } from "./metadata";
 import type { Point } from "./commands";
 
@@ -61,7 +61,7 @@ export function offersFor(
   });
 }
 
-/** armedOffer answers the offer a selection arms, if any (VTT-1233, VTT-1162). */
+/** armedOffer answers the offer a selection arms, if any (VTT-1312, VTT-1162). */
 export function armedOffer(
   offers: readonly Offer[],
   selection: { selectedAbilityId: string; selectedReferenceId?: string | undefined },
@@ -75,7 +75,7 @@ export function holdsAbilities(places: readonly PlaceDef[] | undefined, key: str
   return places?.some((p) => p.key === key && p.abilities) === true;
 }
 
-/** reachOf answers how far o aims, or undefined with no reach (VTT-1125). */
+/** reachOf answers how far o aims, or undefined with no reach (VTT-1313). */
 export function reachOf(o: Offer): number | undefined {
   const key = o.ability.rangeFrom;
   if (key === undefined) return o.ability.range;
@@ -287,12 +287,25 @@ export function tokenForActor(st: State, actorId: string): string {
   return t?.ID ?? "";
 }
 
-/** Aim is the pair armed for an actor, its reach and the tokens it reaches (VTT-1125, VTT-1221). */
+/** Aim is the pair armed for an actor, its reach and the tokens it reaches (VTT-1313, VTT-1221). */
 export interface Aim {
   actorId: string;
   offer: Offer;
   reach: number | undefined;
   tokens: Token[];
+}
+
+/** onOwnTeam: the acting actor, or one the window holds on its team (VTT-1309). */
+export function onOwnTeam(st: State, actingId: string, targetActorId: string): boolean {
+  if (actingId === targetActorId) return true;
+  const team = st.Actors[actingId]?.teamId;
+  return !!team && st.Actors[targetActorId]?.teamId === team;
+}
+
+/** mayAim mirrors the server's check of a player's use (VTT-1309). */
+export function mayAim(aimAt: readonly Relation[] | undefined, own: boolean): boolean {
+  if (aimAt === undefined) return true;
+  return own ? aimAt.includes("own_team") : aimAt.some((r) => r !== "own_team");
 }
 
 /** armedAim answers the offer selection arms for actorId and the tokens it reaches, if it arms one (VTT-1221). */
@@ -303,12 +316,16 @@ export function armedAim(
   places: readonly PlaceDef[] | undefined,
   catalogue: readonly CatalogueEntry[] | undefined,
   selection: { selectedAbilityId: string; selectedReferenceId?: string | undefined },
+  ownTeamAlone: boolean,
 ): Aim | undefined {
   const actor = st.Actors[actorId];
   const offer = actor && armedOffer(offersFor(abilities, actor, places, catalogue), selection);
   if (!offer) return undefined;
   const reach = reachOf(offer);
-  const tokens = reach === undefined ? [] : targetableTokens(st, tokenForActor(st, actorId), reach);
+  const inReach = reach === undefined ? [] : targetableTokens(st, tokenForActor(st, actorId), reach);
+  const tokens = ownTeamAlone
+    ? inReach.filter((t) => mayAim(offer.ability.aimAt, onOwnTeam(st, actorId, t.ActorID)))
+    : inReach;
   return { actorId, offer, reach, tokens };
 }
 

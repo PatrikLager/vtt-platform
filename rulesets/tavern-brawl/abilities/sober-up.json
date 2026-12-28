@@ -3,6 +3,7 @@
   "name": "Sober Up",
   "description": "Sober yourself up: all your Drink drains away, which clears Dazed by Ale.",
   "usage": "at_will",
+  "aim_at": ["own_team", "allied"],
   "compose": [
     { "atom": "brawl-reach", "bind": { "reach": 0 } },
     { "atom": "sober-swig", "bind": {} }

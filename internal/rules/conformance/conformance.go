@@ -820,9 +820,10 @@ type limitedDump struct {
 }
 
 type targetingDump struct {
-	Range      int    `json:"range"`
-	MaxTargets int    `json:"max_targets"`
-	RangeFrom  string `json:"range_from,omitempty"`
+	Range      int              `json:"range"`
+	MaxTargets int              `json:"max_targets"`
+	RangeFrom  string           `json:"range_from,omitempty"`
+	AimAt      []rules.Relation `json:"aim_at,omitempty"`
 }
 
 type itemDump struct {
@@ -858,7 +859,7 @@ func toCompiledPowerDump(cp *rules.CompiledPower) compiledPowerDump {
 		ID:             cp.ID,
 		Name:           cp.Name,
 		Usage:          usageDump{AtWill: cp.Usage.AtWill},
-		Targeting:      targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets, RangeFrom: cp.Targeting.RangeFrom},
+		Targeting:      targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets, RangeFrom: cp.Targeting.RangeFrom, AimAt: cp.Targeting.AimAt},
 		BranchOutcomes: [2][]outcomeDump{toOutcomeDumps(cp.BranchOutcomes[0]), toOutcomeDumps(cp.BranchOutcomes[1])},
 		Effects:        toOutcomeDumps(cp.Effects),
 	}

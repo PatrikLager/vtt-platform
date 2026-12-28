@@ -6,7 +6,11 @@
   },
   "targeting": {
     "range": 0,
-    "max_targets": 1
+    "max_targets": 1,
+    "aim_at": [
+      "own_team",
+      "allied"
+    ]
   },
   "branch_outcomes": [
     null,

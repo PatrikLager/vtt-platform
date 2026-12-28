@@ -12,6 +12,8 @@
     {"by": "dm", "command": {"loadMap": {"mapId": "scn-goblin-fight"}}, "expect": {"ok": true}},
 
     {"by": "dm", "command": {"addTeam": {"teamId": "cast", "name": "The Cast"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addTeam": {"teamId": "goblins", "name": "The Goblins",
+      "stances": [{"teamId": "cast", "stance": "STANCE_ENEMY"}]}}, "expect": {"ok": true}},
     {"by": "dm", "command": {"addActor": {"actor": {
       "actorId": "act-fighter", "name": "Human Fighter", "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast",
       "attributes": {"str": 4, "dex": 2, "con": 3, "base_ac": 17, "fort": 15, "ref": 13, "will": 12},
@@ -28,7 +30,7 @@
     }}}, "expect": {"ok": true}},
 
     {"by": "dm", "command": {"addActor": {"actor": {
-      "actorId": "act-cutter", "name": "Goblin Cutter", "kind": "ACTOR_KIND_NON_PARTY", "teamId": "cast",
+      "actorId": "act-cutter", "name": "Goblin Cutter", "kind": "ACTOR_KIND_NON_PARTY", "teamId": "goblins",
       "attributes": {"str": 1, "dex": 3, "con": 1, "base_ac": 15, "fort": 12, "ref": 14, "will": 11},
       "resources": {"hp": {"current": 8, "max": 8}},
       "references": {
@@ -38,7 +40,7 @@
     }}}, "expect": {"ok": true}},
 
     {"by": "dm", "command": {"addActor": {"actor": {
-      "actorId": "act-archer", "name": "Goblin Archer", "kind": "ACTOR_KIND_NON_PARTY", "teamId": "cast",
+      "actorId": "act-archer", "name": "Goblin Archer", "kind": "ACTOR_KIND_NON_PARTY", "teamId": "goblins",
       "attributes": {"str": 0, "dex": 4, "con": 1, "base_ac": 14, "fort": 11, "ref": 15, "will": 11},
       "resources": {"hp": {"current": 6, "max": 6}},
       "references": {

@@ -21,6 +21,9 @@ type Ruleset struct {
 	// Version is the version the ruleset declares, as written (VTT-970).
 	Version string
 
+	// AimByTeam is whether the ruleset sorts aim by team (SPEC-031).
+	AimByTeam bool
+
 	// Properties is every property the ruleset declares, in its order;
 	// Load refuses a key declared twice (VTT-612).
 	Properties []Property
@@ -388,6 +391,8 @@ type Targeting struct {
 	// RangeFrom is the key of the item's value that is the reach, in place of
 	// Range, or none (VTT-1093).
 	RangeFrom string
+	// AimAt is in relationOrder, and none without the rule (VTT-1297).
+	AimAt []Relation
 }
 
 // AbilityItem is the place an ability draws its item from and the form that

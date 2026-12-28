@@ -107,7 +107,9 @@ const sessionStarted: Frame = { sessionStarted: { name: "Night" } };
 const scene = (tiles?: Record<string, Frame>): Frame => ({
   sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 8, gridHeight: 8, ...(tiles ? { tiles } : {}) },
 });
-const actor = (actorId: string, name: string): Frame => ({ actorAdded: { actor: { actorId, name, references: abilityRefs("poke") } } });
+const actor = (actorId: string, name: string): Frame => ({
+  actorAdded: { actor: { actorId, name, teamId: "crew", references: abilityRefs("poke") } },
+});
 const grant = (actorId: string, participantId: string, kind: string): Frame => ({
   actorControlGranted: { actorId, participantId, kind },
 });
@@ -165,7 +167,10 @@ function deliverLog(sock: FakeSocket, payloads: Frame[]) {
   payloads.forEach((p, i) => sock.deliver(envelope(i + 1, p)));
 }
 
-const POKE = { id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+const POKE = {
+  id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" },
+  aimAt: ["own_team", "allied", "neutral", "enemy"],
+};
 
 interface Opening {
   role: "player" | "spectator" | "dm" | "agent";
@@ -444,7 +449,7 @@ const pressPoke = (r: HTMLElement) => {
 };
 
 test("player: with an ability armed and doors not, a click on a listed party member's token in range aims at them once the player says yes, and switches nothing", async () => {
-  // VTT-1221 VTT-1224
+  // VTT-1221 VTT-1310
   const { r, s, sock } = await openPlayer({ log: mainLog({ bram: [2, 2] }), abilities: [POKE] });
   pressPoke(r);
   await settle();

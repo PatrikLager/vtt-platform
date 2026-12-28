@@ -14,7 +14,10 @@ export interface Ability {
   maxTargets: number;
   usage: { kind: "atWill" | "resource"; resource?: string; cost?: number };
   item?: { place: string; form: string };
+  aimAt?: Relation[];
 }
+
+export type Relation = "own_team" | "allied" | "neutral" | "enemy";
 
 export interface ConditionDef {
   id: string;

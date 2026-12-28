@@ -170,6 +170,7 @@ func qaaiBuild(t *testing.T, s qaaiSpec) string {
 	t.Helper()
 	dir := t.TempDir()
 	qaaiCopy(t, filepath.Join("..", "..", "rulesets", "tavern-brawl"), dir)
+	stripAimAt(t, dir)
 	raw, err := os.ReadFile(filepath.Join(dir, "ruleset.json"))
 	if err != nil {
 		t.Fatal(err)

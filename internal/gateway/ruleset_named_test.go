@@ -102,12 +102,14 @@ func newRNCampaign(t *testing.T) *rnCampaign {
 	if rc.playerToken, rc.playerID, err = ids.CreateInvite("Player", identity.RoleSpectator); err != nil {
 		t.Fatal(err)
 	}
+	mustAppend(t, c, "rn-0", &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{TeamId: seedTeam, Name: "The Heroes"}})
 	mustAppend(t, c, "rn-1", &vttv1.Envelope_SessionStarted{SessionStarted: &vttv1.SessionStarted{Name: "s"}})
 	mustAppend(t, c, "rn-2", &vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
 		SceneId: "room", Name: "Room", GridWidth: 5, GridHeight: 5,
 	}})
 	mustAppend(t, c, "rn-3", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 		ActorId: "brawler", Name: "Brawler", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+		TeamId:     seedTeam,
 		Attributes: map[string]int32{"brawn": 3, "grit": 1},
 		References: abilityRefs("moves", "fists"),
 	}}})
@@ -115,7 +117,7 @@ func newRNCampaign(t *testing.T) *rnCampaign {
 		ActorId: "brawler", ParticipantId: rc.playerID, Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
 	}})
 	mustAppend(t, c, "rn-5", &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
-		ActorId: "patron", Name: "Patron", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+		ActorId: "patron", Name: "Patron", Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: seedTeam,
 		Attributes: map[string]int32{"footing": 0}, Resources: map[string]*vttv1.Resource{"drink": {Max: 20}},
 	}}})
 	mustAppend(t, c, "rn-6", &vttv1.Envelope_TokenPlaced{TokenPlaced: &vttv1.TokenPlaced{

@@ -159,6 +159,7 @@ func compilePower(rs *Ruleset, atoms map[string]*AtomDef, ca *compositionAbility
 		}
 	}
 
+	targeting.AimAt = ca.AimAt
 	return &CompiledPower{
 		ID: ca.ID, Name: ca.Name, Description: ca.Description,
 		Usage: ca.Usage, Targeting: targeting, Item: scope.abilityItem(),

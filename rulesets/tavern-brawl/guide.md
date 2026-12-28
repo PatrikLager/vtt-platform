@@ -83,6 +83,29 @@ its own words.
   independent of their `drink` level (a friend snapping you out of it, not
   the ale itself running out).
 
+### Whom an ability may be aimed at
+
+This ruleset sorts aim by team (`aim_by_team` in `ruleset.json`), so every
+ability states `aim_at`: the relations it may be aimed at, by how the
+target's team stands to the team of the one using it. `own_team` is the
+user itself and anyone on its team; `allied`, `neutral` and `enemy` are
+anyone on another team, as the two teams stand. `get_ruleset` answers the
+list as each ability's `aimAt`.
+
+- **Fists**, **Chair Swing** and **Splash of Water** may be aimed at all
+  four: a brawl is among friends as much as strangers.
+- **Sober Up** may be aimed at `own_team` and `allied`.
+
+A DM's or an agent's use at any other target is refused, and the refusal
+says how the two stand. So is one at another creature while either is on no
+team: put it on one with `set_actor_team` first.
+
+A player's use is judged only by whether its target is on the acting
+creature's own team, since a player is told of no other team, and its
+refusal names no creature and no team. A use outside the own team goes
+through whenever the ability may be aimed anywhere outside it, and whether
+that patron was fair game is yours to rule at the table.
+
 ## A worked example
 
 A patron with `brawn: 3` swings a chair (`chair-swing`) at a target with

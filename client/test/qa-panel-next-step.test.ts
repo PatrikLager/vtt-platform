@@ -277,7 +277,7 @@ for (const role of ROLES) {
       expect(hints(root).length).toBeLessThanOrEqual(1);
     });
 
-    test("VTT-1234, VTT-1125: a pair armed with no reach draws neither sentence nor target buttons", () => {
+    test("VTT-1234, VTT-1313: a pair armed with no reach draws neither sentence nor target buttons", () => {
       const root = panel(role, { ui: CLUB });
       expect(labelled(root, "Swing — club")).toHaveLength(1);
       expect(says(root, AIM)).toBe(false);

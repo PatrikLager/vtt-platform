@@ -42,7 +42,7 @@ test("useAbility matches the committed fixture, targets included", () => {
   );
 });
 
-// VTT-1233
+// VTT-1312
 test("useAbility through a reference matches the committed fixture", () => {
   const cmd = useAbility("act-ada", "golf", ["act-bo"], "ref-echo");
   sameShape(

@@ -39,7 +39,7 @@ test("a DM's window names a condition a hit applies on its dot, its Story, its E
     { startSession: { name: "Conditions" } },
     { loadAdventure: { adventureId: "goblin-ambush" } },
     { addActor: { actor: {
-      actorId: "act-striker", name: "Striker", kind: npc, teamId: "goblins", attributes: attributes(10),
+      actorId: "act-striker", name: "Striker", kind: npc, teamId: "travellers", attributes: attributes(10),
       resources: { hp: { current: 20, max: 20 } },
       references: {
         "staggering-blow": { entryId: "staggering-blow", place: "powers" },

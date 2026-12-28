@@ -967,7 +967,7 @@ func newSightTable(t *testing.T) *sightTable {
 	}
 	creature := func(id string) *vttv1.Envelope_ActorAdded {
 		return &vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
-			ActorId: id, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY,
+			ActorId: id, Kind: vttv1.ActorKind_ACTOR_KIND_NON_PARTY, TeamId: "lurkers",
 			Attributes: map[string]int32{"base_ac": 100},
 		}}}
 	}
@@ -977,12 +977,16 @@ func newSightTable(t *testing.T) *sightTable {
 		}}
 	}
 	for i, payload := range []any{
+		&vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{TeamId: seedTeam, Name: "The Heroes"}},
+		&vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{TeamId: "lurkers", Name: "The Lurkers",
+			Stances: []*vttv1.TeamStance{{TeamId: seedTeam, Stance: vttv1.Stance_STANCE_ENEMY}}}},
 		&vttv1.Envelope_SessionStarted{SessionStarted: &vttv1.SessionStarted{Name: "sight"}},
 		&vttv1.Envelope_SceneCreated{SceneCreated: &vttv1.SceneCreated{
 			SceneId: "hall", Name: "Hall", GridWidth: 10, GridHeight: 3, Tiles: tiles,
 		}},
 		&vttv1.Envelope_ActorAdded{ActorAdded: &vttv1.ActorAdded{Actor: &vttv1.Actor{
 			ActorId: "archer", Name: "Archer", Kind: vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER,
+			TeamId:     seedTeam,
 			Attributes: map[string]int32{"dex": 2},
 			References: refs,
 		}}},

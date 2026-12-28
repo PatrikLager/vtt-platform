@@ -153,7 +153,7 @@
   },
   "RulesetID": "dnd45e-minimal",
   "RulesetName": "D\u0026D 4.5e (Minimal)",
-  "RulesetVersion": "3",
+  "RulesetVersion": "4",
   "Scenes": {
     "ravine": {
       "ID": "ravine",

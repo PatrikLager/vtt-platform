@@ -26,7 +26,8 @@ import {
 type Role = "player" | "dm" | "agent";
 type Cell = { x: number; y: number };
 
-const ZAP: Ability = { id: "zap", name: "Zap", range: 3, maxTargets: 1, usage: { kind: "atWill" } };
+const EVERYONE: Ability["aimAt"] = ["own_team", "allied", "neutral", "enemy"];
+const ZAP: Ability = { id: "zap", name: "Zap", range: 3, maxTargets: 1, usage: { kind: "atWill" }, aimAt: EVERYONE };
 const SLASH: Ability = {
   id: "slash",
   name: "Slash",
@@ -34,9 +35,10 @@ const SLASH: Ability = {
   maxTargets: 1,
   usage: { kind: "atWill" },
   item: { place: "hand", form: "weapon" },
+  aimAt: EVERYONE,
 };
-const BRACE: Ability = { id: "brace", name: "Brace", range: 0, maxTargets: 1, usage: { kind: "atWill" } };
-const BOLT: Ability = { id: "bolt", name: "", range: 3, maxTargets: 1, usage: { kind: "atWill" } };
+const BRACE: Ability = { id: "brace", name: "Brace", range: 0, maxTargets: 1, usage: { kind: "atWill" }, aimAt: EVERYONE };
+const BOLT: Ability = { id: "bolt", name: "", range: 3, maxTargets: 1, usage: { kind: "atWill" }, aimAt: EVERYONE };
 const ABILITIES: Ability[] = [ZAP, SLASH, BRACE, BOLT];
 
 const LAYOUT: PanelLayout = {
@@ -101,7 +103,7 @@ function world(o: Options): State {
       resources: {},
       controllerId: controllers[0] ?? "",
       controllerIds: controllers,
-      teamId: "", kind,
+      teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
       references: {
         r1: { entryId: "sword", place: "hand", state: "" },
         r2: { entryId: "glaive", place: "hand", state: "" },
@@ -270,7 +272,7 @@ describe("VTT-1221: an armed click on a square with one buttoned token does what
   for (const role of ROLES) {
     for (const pair of [ZAP_PAIR, GLAIVE_PAIR]) {
       for (const target of TARGETS) {
-        test(`VTT-1221 VTT-1233: ${role}, ${pair.label}, on ${target.what}`, async () => {
+        test(`VTT-1221 VTT-1312: ${role}, ${pair.label}, on ${target.what}`, async () => {
           const pressed = open({ role });
           arm(pressed, pair.label);
           press(pressed, "t-hero", pair.reach, target.token);
@@ -309,7 +311,7 @@ describe("VTT-1221: an armed click on a square with one buttoned token does what
     expect(w.sent.map(body)).toEqual([body(useAbility("hero", "zap", ["gobDark"], ""))]);
   });
 
-  test("VTT-1221 VTT-1233: a click aims as the first chip's actor when none is selected", async () => {
+  test("VTT-1221 VTT-1312: a click aims as the first chip's actor when none is selected", async () => {
     const pressed = open({ role: "player", actAs: "", watchable: ["hero", "ally"] });
     arm(pressed, "Zap");
     press(pressed, "t-hero", 3, "t-gobB");
@@ -321,7 +323,7 @@ describe("VTT-1221: an armed click on a square with one buttoned token does what
     expect(w.sent.map(body)).toEqual(pressed.sent.map(body));
   });
 
-  test("VTT-1221 VTT-1125: the armed reference's reach decides, a glaive reaching where a sword does not", async () => {
+  test("VTT-1221 VTT-1313: the armed reference's reach decides, a glaive reaching where a sword does not", async () => {
     const glaive = open({ role: "player" });
     arm(glaive, GLAIVE_PAIR.label);
     click(glaive, GOB_A);
@@ -444,13 +446,13 @@ describe("nothing armed", () => {
   });
 });
 
-describe("VTT-1224: a player is asked before aiming at another party member", () => {
+describe("VTT-1310: a player is asked before aiming at another actor of the own team", () => {
   const WAYS = [
     { way: "button", aim: (w: Win): void => press(w, "t-hero", 3, "t-ally") },
     { way: "click", aim: (w: Win): void => click(w, ALLY) },
   ];
   for (const { way, aim } of WAYS) {
-    test(`VTT-1224: by ${way}, yes asks once, then sends and disarms`, async () => {
+    test(`VTT-1310: by ${way}, yes asks once, then sends and disarms`, async () => {
       const w = open({ role: "player", answer: true });
       arm(w, "Zap");
       aim(w);
@@ -464,7 +466,7 @@ describe("VTT-1224: a player is asked before aiming at another party member", ()
       expect(targetButtons(w).length).toBe(0);
     });
 
-    test(`VTT-1224: by ${way}, no sends nothing and stays armed, and a second attempt asks again`, async () => {
+    test(`VTT-1310: by ${way}, no sends nothing and stays armed, and a second attempt asks again`, async () => {
       const w = open({ role: "player", answer: false });
       arm(w, "Zap");
       aim(w);
@@ -487,7 +489,7 @@ describe("VTT-1224: a player is asked before aiming at another party member", ()
       expect(w.sent.map(body)).toEqual([body(useAbility("hero", "zap", ["ally"], ""))]);
     });
 
-    test(`VTT-1224: by ${way}, the question names an item's ability without the item`, async () => {
+    test(`VTT-1310: by ${way}, the question names an item's ability without the item`, async () => {
       const w = open({ role: "player" });
       arm(w, GLAIVE_PAIR.label);
       if (way === "button") press(w, "t-hero", 2, "t-ally");
@@ -497,7 +499,7 @@ describe("VTT-1224: a player is asked before aiming at another party member", ()
       expect(w.sent.map(body)).toEqual([body(useAbility("hero", "slash", ["ally"], "r2"))]);
     });
 
-    test(`VTT-1224: by ${way}, the question names an ability with no display name by its id`, async () => {
+    test(`VTT-1310: by ${way}, the question names an ability with no display name by its id`, async () => {
       const w = open({ role: "player" });
       w.ui.selectedAbilityId = "bolt";
       w.ui.selectedReferenceId = "";
@@ -506,7 +508,7 @@ describe("VTT-1224: a player is asked before aiming at another party member", ()
       expect(w.asked).toEqual(["Use bolt on Ally?"]);
     });
 
-    test(`VTT-1224: by ${way}, the question names the target as the window names its token`, async () => {
+    test(`VTT-1310: by ${way}, the question names the target as the window names its token`, async () => {
       const w = open({ role: "player" });
       const ally = w.st.Tokens["t-ally"];
       if (!ally) throw new Error("fixture");
@@ -518,7 +520,7 @@ describe("VTT-1224: a player is asked before aiming at another party member", ()
       expect(w.asked).toEqual([`Use Zap on ${name}?`]);
     });
 
-    test(`VTT-1224: by ${way}, a player acting as one of their two party members is asked about the other`, async () => {
+    test(`VTT-1310: by ${way}, a player acting as one of their two party members is asked about the other`, async () => {
       const w = open({ role: "player", twinIsMine: true, answer: false });
       arm(w, "Zap");
       if (way === "button") press(w, "t-hero", 3, "t-twin");
@@ -537,7 +539,7 @@ describe("VTT-1224: a player is asked before aiming at another party member", ()
   }
 });
 
-describe("VTT-1225: every other use is sent with no question", () => {
+describe("VTT-1311: every other use is sent with no question", () => {
   const SILENT: { title: string; o: Options; token: string; cell: Cell; actor: string; as: string }[] = [
     { title: "a player at the acting actor", o: { role: "player" }, token: "t-hero", cell: HERO, actor: "hero", as: "hero" },
     { title: "a player at a non-party actor", o: { role: "player" }, token: "t-gobB", cell: GOB_B, actor: "gobB", as: "hero" },
@@ -548,7 +550,7 @@ describe("VTT-1225: every other use is sent with no question", () => {
   ];
   for (const s of SILENT) {
     for (const way of ["button", "click"]) {
-      test(`VTT-1225: ${s.title}, by ${way}`, async () => {
+      test(`VTT-1311: ${s.title}, by ${way}`, async () => {
         const w = open({ ...s.o, answer: false });
         arm(w, "Zap");
         if (way === "button") press(w, `t-${s.as}`, 3, s.token);
@@ -562,9 +564,9 @@ describe("VTT-1225: every other use is sent with no question", () => {
   }
 });
 
-describe("VTT-1125: an ability whose reach is zero", () => {
+describe("VTT-1313: an ability whose reach is zero", () => {
   for (const role of ROLES) {
-    test(`VTT-1125 VTT-1221: ${role}, it aims at the acting actor's own square`, async () => {
+    test(`VTT-1313 VTT-1221: ${role}, it aims at the acting actor's own square`, async () => {
       const w = open({ role });
       arm(w, "Brace");
       expect(targetButtons(w).length).toBe(1);
@@ -575,7 +577,7 @@ describe("VTT-1125: an ability whose reach is zero", () => {
       expect(w.ui.selectedAbilityId).toBe("");
     });
 
-    test(`VTT-1125 VTT-1222: ${role}, a click on the next square's token sends nothing`, async () => {
+    test(`VTT-1313 VTT-1222: ${role}, a click on the next square's token sends nothing`, async () => {
       const w = open({ role });
       arm(w, "Brace");
       click(w, ALLY);

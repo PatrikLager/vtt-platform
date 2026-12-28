@@ -176,6 +176,10 @@
         }
       }
     },
+    "aim_by_team": {
+      "type": "boolean",
+      "description": "Optional. Whether the ruleset sorts aim by team. True: every ability states aim_at, the relations it may be aimed at, and a use at a target outside them is refused. False, or left out: no ability states aim_at and no use is judged by team. See ability.schema.json's aim_at."
+    },
     "places": {
       "type": "array",
       "description": "Optional. The places on a character's sheet that hold references to catalogue entries or to abilities, in the order the ruleset declares them, each with the forms of the entries it holds, or holding abilities and naming no form. A ruleset may declare none. A key is declared by one place. A place holds any number of references.",

@@ -12,15 +12,21 @@ import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { UNNAMED } from "../src/view/naming";
 import { ok } from "./support/answers";
 
-const HOTEL: Ability = { id: "hotel", name: "Hotel", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+const EVERYONE: Ability["aimAt"] = ["own_team", "allied", "neutral", "enemy"];
+const HOTEL: Ability = {
+  id: "hotel", name: "Hotel", range: 1, maxTargets: 1, usage: { kind: "atWill" }, aimAt: EVERYONE,
+};
 const GOLF: Ability = {
   id: "golf", name: "Golf", range: 1, maxTargets: 1, usage: { kind: "atWill" }, item: { place: "mike", form: "zulu" },
+  aimAt: EVERYONE,
 };
 const JULIET: Ability = {
   id: "juliet", name: "Juliet", rangeFrom: "romeo", maxTargets: 1, usage: { kind: "atWill" },
-  item: { place: "mike", form: "zulu" },
+  item: { place: "mike", form: "zulu" }, aimAt: EVERYONE,
 };
-const NAMELESS: Ability = { id: "lima", name: "", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+const NAMELESS: Ability = {
+  id: "lima", name: "", range: 1, maxTargets: 1, usage: { kind: "atWill" }, aimAt: EVERYONE,
+};
 const LIST = [HOTEL, GOLF, JULIET, NAMELESS];
 
 const CATALOGUE: CatalogueEntry[] = [
@@ -48,7 +54,7 @@ const ROLES = [PLAYER, DM, AGENT];
 function actor(id: string, name: string, kind: ActorKind, controller = ""): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: {}, resources: {},
-    controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId: "", kind,
+    controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
     references: kind === ActorKind.PARTY_MEMBER ? HELD : {},
   };
 }
@@ -128,7 +134,7 @@ function pressed(st: State, me: Me, u: PlayerUIState, tokenId: string, answer: b
   const el = renderPlayerPanel(st, me, LIST, u, async (c) => { sent.push(c); return ok(); }, () => { repaints++; }, switcher,
     undefined, undefined, LAYOUT, undefined, answer === "nobody" ? undefined : asked.confirm);
   document.body.appendChild(el);
-  const aim = armedAim(st, u.selectedActorId, LIST, PLACES, CATALOGUE, u)!;
+  const aim = armedAim(st, u.selectedActorId, LIST, PLACES, CATALOGUE, u, false)!;
   const at = aim.tokens.findIndex((t) => t.ID === tokenId);
   Array.from(el.querySelectorAll<HTMLButtonElement>('[data-action="use-ability"]'))[at]!.click();
   return { sent: sent.map(wire), questions: asked.questions, repaints };
@@ -147,28 +153,28 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-// VTT-1125 VTT-1221
+// VTT-1313 VTT-1221
 test("armedAim answers the armed offer, its reach and the tokens the panel draws a target button for, and nothing unarmed", () => {
   const st = board();
-  const aim = armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("hotel"))!;
+  const aim = armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("hotel"), false)!;
   expect([aim.actorId, aim.offer.ability.id, aim.offer.referenceId, aim.reach]).toEqual(["a-1", "hotel", "", 1]);
   expect(aim.tokens.map((t) => t.ID)).toEqual(["t-1", "t-2", "t-m1", "t-m2", "t-m3"]);
   expect(targets(st, PLAYER, ui("hotel"))).toEqual(["Ayla", "Bram", UNNAMED, UNNAMED, UNNAMED]);
-  expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("golf", "w-mid"))!.offer.referenceId).toBe("w-mid");
+  expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("golf", "w-mid"), false)!.offer.referenceId).toBe("w-mid");
 
-  expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui())).toBeUndefined();
-  expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("golf"))).toBeUndefined();
-  expect(armedAim(st, "m-1", LIST, PLACES, CATALOGUE, ui("hotel"))).toBeUndefined();
-  expect(armedAim(st, "nobody", LIST, PLACES, CATALOGUE, ui("hotel"))).toBeUndefined();
+  expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui(), false)).toBeUndefined();
+  expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("golf"), false)).toBeUndefined();
+  expect(armedAim(st, "m-1", LIST, PLACES, CATALOGUE, ui("hotel"), false)).toBeUndefined();
+  expect(armedAim(st, "nobody", LIST, PLACES, CATALOGUE, ui("hotel"), false)).toBeUndefined();
 
-  const reachless = armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("juliet", "w-mid"))!;
+  const reachless = armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("juliet", "w-mid"), false)!;
   expect([reachless.offer.ability.id, reachless.reach, reachless.tokens]).toEqual(["juliet", undefined, []]);
   delete st.Tokens["t-1"];
-  const tokenless = armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("hotel"))!;
+  const tokenless = armedAim(st, "a-1", LIST, PLACES, CATALOGUE, ui("hotel"), false)!;
   expect([tokenless.reach, tokenless.tokens]).toEqual([1, []]);
 });
 
-// VTT-1221 VTT-1233
+// VTT-1221 VTT-1312
 test("an armed click on a seen square holding one reachable token sends what that token's button sends, and disarms", () => {
   for (const me of ROLES) {
     const st = board(me);
@@ -199,7 +205,7 @@ test("an armed click on the acting actor's own square aims at the acting actor",
   }
 });
 
-// VTT-1221 VTT-1224
+// VTT-1221 VTT-1310
 test("a player's armed click on a watchable party member's square within reach aims at them and switches nothing", () => {
   const st = board();
   const u = ui("hotel");
@@ -249,7 +255,7 @@ test("an armed click aims only at a token of the scene the board draws", () => {
     const st = board(me);
     st.Scenes["s-2"] = { ID: "s-2", Name: "Yard", GridWidth: 8, GridHeight: 4 };
     const u = ui("hotel");
-    expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, u)!.tokens.map((t) => t.ID)).toContain("t-m1");
+    expect(armedAim(st, "a-1", LIST, PLACES, CATALOGUE, u, false)!.tokens.map((t) => t.ID)).toContain("t-m1");
     expect([me.role, click(st, me, u, GOBLIN)]).toEqual([me.role, { sent: [], questions: [], repaints: 0 }]);
     expect(u).toEqual(ui("hotel"));
   }
@@ -280,8 +286,8 @@ test("with no offered pair armed a player's click on a watchable party member's 
   expect(click(st, PLAYER, ui(), BRAM).sent).toEqual([{ setViewpoint: { actorId: "a-2" } }]);
 });
 
-// VTT-1224
-test("a player is asked before a use at another party member, by the button and by the click alike", () => {
+// VTT-1310
+test("a player is asked before a use at another actor of the own team, by the button and by the click alike", () => {
   const st = board();
   for (const aim of [
     (u: PlayerUIState, answer: boolean) => click(st, PLAYER, u, BRAM, answer),
@@ -296,7 +302,7 @@ test("a player is asked before a use at another party member, by the button and 
   }
 });
 
-// VTT-1224
+// VTT-1310
 test("the question is answered before anything is sent", () => {
   const st = board();
   const u = ui("hotel");
@@ -307,7 +313,7 @@ test("the question is answered before anything is sent", () => {
   expect(order).toEqual(["asked Use Hotel on Bram? armed hotel", "sent useAbility", "repainted"]);
 });
 
-// VTT-1224
+// VTT-1310
 test("the question names the ability without its item, by its id when it has no name, and the target as the window names it", () => {
   const st = board();
   expect(click(st, PLAYER, ui("golf", "w-mid"), BRAM).questions).toEqual(["Use Golf on Bram?"]);
@@ -317,8 +323,8 @@ test("the question names the ability without its item, by its id when it has no 
   expect(click(st, PLAYER, ui("hotel"), BRAM).questions).toEqual(["Use Hotel on The Stone?"]);
 });
 
-// VTT-1224
-test("a player's press at another party member with nobody to answer sends nothing", () => {
+// VTT-1310
+test("a player's press at another actor of the own team with nobody to answer sends nothing", () => {
   const u = ui("hotel");
   expect(pressed(board(), PLAYER, u, "t-2", "nobody")).toEqual({ sent: [], questions: [], repaints: 0 });
   expect(u.selectedAbilityId).toBe("hotel");
@@ -330,8 +336,8 @@ test("a player's press at another party member with nobody to answer sends nothi
   expect([sent, u.selectedAbilityId]).toEqual([[], "hotel"]);
 });
 
-// VTT-1225
-test("no question is asked for the acting actor, for an actor that is no party member, or in a DM's or an agent's window", () => {
+// VTT-1311
+test("no question is asked for the acting actor, for an actor outside the own team, or in a DM's or an agent's window", () => {
   for (const me of ROLES) {
     const st = board(me);
     for (const [tokenId, cell, target] of [
@@ -350,7 +356,7 @@ test("no question is asked for the acting actor, for an actor that is no party m
   }
 });
 
-// VTT-1225
+// VTT-1311
 test("a player acting as another party member is asked about the first, and not about the one acting", () => {
   const st = board();
   const u = ui("hotel", undefined, "a-2");
@@ -368,7 +374,7 @@ test("a player's armed click acts as the first watchable party member when none 
   expect(aimed?.target.ID).toBe("t-m1");
 });
 
-// VTT-1225
+// VTT-1311
 test("a use aimed at a token whose actor the window does not hold is sent with no question", () => {
   const st = board();
   delete st.Actors["m-1"];

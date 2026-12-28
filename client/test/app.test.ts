@@ -3480,9 +3480,9 @@ async function twoMemberTable(viewpoint: string, set: [string, string][], abilit
   opensOn(sock, viewpoint, set);
   sock.deliver(envelope(1, { sessionStarted: { name: "Night" } }));
   sock.deliver(envelope(2, { sceneCreated: { sceneId: "s1", name: "Hall", gridWidth: 4, gridHeight: 4 } }));
-  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", references } } }));
+  sock.deliver(envelope(3, { actorAdded: { actor: { actorId: "a1", name: "Lera", teamId: "crew", references } } }));
   sock.deliver(envelope(4, { actorControlGranted: { actorId: "a1", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
-  sock.deliver(envelope(5, { actorAdded: { actor: { actorId: "a2", name: "Bram", references } } }));
+  sock.deliver(envelope(5, { actorAdded: { actor: { actorId: "a2", name: "Bram", teamId: "crew", references } } }));
   sock.deliver(envelope(6, { actorControlGranted: { actorId: "a2", participantId: "p", kind: "ACTOR_KIND_PARTY_MEMBER" } }));
   sock.deliver(envelope(7, { tokenPlaced: { tokenId: "t1", sceneId: "s1", actorId: "a1", position: { x: 1, y: 1 } } }));
   sock.deliver(envelope(8, { tokenPlaced: { tokenId: "t2", sceneId: "s1", actorId: "a2", position: { x: 1, y: 0 } } }));
@@ -3619,7 +3619,10 @@ async function answering(answer: boolean, body: (asked: string[]) => Promise<voi
   }
 }
 
-const POKE = { id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" } };
+const POKE = {
+  id: "poke", name: "Poke", range: 1, maxTargets: 1, usage: { kind: "atWill" },
+  aimAt: ["own_team", "allied", "neutral", "enemy"],
+};
 const pressPoke = (r: HTMLElement) => Array.from(r.querySelectorAll(".player .sheet button"))
   .find((b) => b.textContent === "Poke")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 const targetButton = (r: HTMLElement, name: string) =>
@@ -3627,7 +3630,7 @@ const targetButton = (r: HTMLElement, name: string) =>
 const sentCommands = (sock: FakeSocket) =>
   sock.sent.map((raw) => { const { requestId: _, ...rest } = JSON.parse(raw); return rest; });
 
-// VTT-1221 VTT-1224 VTT-1233
+// VTT-1221 VTT-1310 VTT-1312
 test("a player's armed click on a party member's token, and a press of their button, ask, then send the use and disarm", async () => {
   const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
   const use = { useAbility: { actorId: "a1", abilityId: "poke", targetIds: ["a2"] } };
@@ -3651,7 +3654,7 @@ test("a player's armed click on a party member's token, and a press of their but
   s?.close();
 });
 
-// VTT-1224
+// VTT-1310
 test("answered no, a player's armed click on a party member's token and a press of their button send nothing and stay armed", async () => {
   const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
   await answering(false, async (asked) => {
@@ -3668,7 +3671,7 @@ test("answered no, a player's armed click on a party member's token and a press 
   s?.close();
 });
 
-// VTT-1221 VTT-1225
+// VTT-1221 VTT-1311
 test("a player's armed click on the watched character's own token aims at them, with no question", async () => {
   const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]], [POKE]);
   await answering(false, async (asked) => {
@@ -3705,7 +3708,7 @@ test("a player's armed click on a party member's token out of reach sends nothin
   s?.close();
 });
 
-// VTT-1221 VTT-1225 VTT-888
+// VTT-1221 VTT-1311 VTT-888
 test("a DM's armed click on a party member's token sends the use with no question, and nothing with doors armed", async () => {
   const { r, s, sock } = await dmTable({
     "/api/ruleset": { id: "r", name: "R", conditions: [], resources: [], places: [NOVEMBER], abilities: [POKE] },

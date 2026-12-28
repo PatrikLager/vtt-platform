@@ -623,15 +623,15 @@ func TestQASIEveryResolvingAbilityNamesItsItemDrawnFromOnePlaceOfEveryDrawnForm(
 	if len(abilities) != 1 || abilities[0].Copies || len(abilities[0].Forms) != 0 {
 		t.Errorf("places holding abilities %+v; D14 has one, each ability once", abilities)
 	}
-	if rs.Version != "3" {
-		t.Errorf("version %q, D12 makes it 3", rs.Version)
+	if rs.Version != "4" {
+		t.Errorf("version %q, want 4", rs.Version)
 	}
 	other, err := rules.Load(qasiNoForms)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(other.Places) != 1 || !other.Places[0].Abilities || other.Version != "1" {
-		t.Errorf("%s: places %+v, version %q; D14 gives one place of abilities and keeps the version",
+	if len(other.Places) != 1 || !other.Places[0].Abilities || other.Version != "2" {
+		t.Errorf("%s: places %+v, version %q; D14 gives one place of abilities, and the version is 2",
 			other.ID, other.Places, other.Version)
 	}
 }

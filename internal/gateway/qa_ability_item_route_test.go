@@ -125,6 +125,16 @@ func qaIRRulesetDir(t *testing.T) string {
 		if err != nil {
 			return err
 		}
+		if filepath.Dir(rel) == "abilities" {
+			var ability map[string]any
+			if err := json.Unmarshal(b, &ability); err != nil {
+				return err
+			}
+			delete(ability, "aim_at")
+			if b, err = json.Marshal(ability); err != nil {
+				return err
+			}
+		}
 		return os.WriteFile(filepath.Join(dst, rel), b, 0o644)
 	})
 	if err != nil {
@@ -146,6 +156,7 @@ func qaIRRulesetDir(t *testing.T) string {
 	manifest["properties"] = append(props, add["properties"].([]any)...)
 	manifest["forms"] = add["forms"]
 	manifest["places"] = add["places"]
+	delete(manifest, "aim_by_team")
 	out, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		t.Fatal(err)

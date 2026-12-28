@@ -10,7 +10,11 @@
   "targeting": {
     "range": 0,
     "max_targets": 2,
-    "range_from": "range"
+    "range_from": "range",
+    "aim_at": [
+      "neutral",
+      "enemy"
+    ]
   },
   "item": {
     "place": "wielded",

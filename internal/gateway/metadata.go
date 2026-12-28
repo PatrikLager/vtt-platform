@@ -99,14 +99,15 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 
 // Keep Range a pointer: a range of 0 is answered, an item's range is not (VTT-1100).
 type abilityJSON struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description,omitempty"`
-	Range       *int      `json:"range,omitempty"`
-	RangeFrom   string    `json:"rangeFrom,omitempty"`
-	MaxTargets  int       `json:"maxTargets"`
-	Usage       usageJSON `json:"usage"`
-	Item        *itemJSON `json:"item,omitempty"`
+	ID          string           `json:"id"`
+	Name        string           `json:"name"`
+	Description string           `json:"description,omitempty"`
+	Range       *int             `json:"range,omitempty"`
+	RangeFrom   string           `json:"rangeFrom,omitempty"`
+	MaxTargets  int              `json:"maxTargets"`
+	Usage       usageJSON        `json:"usage"`
+	Item        *itemJSON        `json:"item,omitempty"`
+	AimAt       []rules.Relation `json:"aimAt,omitempty"`
 }
 
 // VTT-1098
@@ -139,6 +140,7 @@ type rulesetJSON struct {
 	Catalogue     []entryJSON     `json:"catalogue"`
 	Places        []placeJSON     `json:"places"`
 	FreeUsageName string          `json:"freeUsageName,omitempty"`
+	AimByTeam     bool            `json:"aimByTeam"`
 }
 
 // VTT-1052 VTT-1099
@@ -219,6 +221,7 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 	if s.ruleset != nil {
 		rs := s.ruleset
 		out.ID, out.Name, out.FreeUsageName = rs.ID, rs.Name, rs.FreeUsageName
+		out.AimByTeam = rs.AimByTeam
 
 		reads := s.abilitiesReadBy(who)
 		for _, p := range rs.Compiled {
@@ -231,6 +234,7 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 				Description: p.Description,
 				RangeFrom:   p.Targeting.RangeFrom,
 				MaxTargets:  p.Targeting.MaxTargets,
+				AimAt:       p.Targeting.AimAt,
 			}
 			if p.Targeting.RangeFrom == "" {
 				rng := p.Targeting.Range

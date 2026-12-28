@@ -248,11 +248,36 @@ damage dice of the weapon the attack is made with.
   is the attack's own effect, independent of whatever the
   `bloodied`/`dying` thresholds do to that same hit's damage.
 - **Rally** — `melee-delivery(1)` + `recovery(1d6 + @target.con)`: a
-  non-attack power (range 1, self or an adjacent ally); no attack roll, no
+  non-attack power (range 1, self or an adjacent creature); no attack roll, no
   hit/miss. Unconditionally heals `1d6` plus the recipient's own `con`
   modifier. Not a healing-surge system — just morale recovery that can
   push a bloodied or dying creature back over those thresholds, removing
   the condition automatically.
+
+### Whom an ability may be aimed at
+
+This ruleset sorts aim by team (`aim_by_team` in `ruleset.json`), so every
+ability states `aim_at`: the relations it may be aimed at, by how the
+target's team stands to the team of the one using it. `own_team` is the
+user itself and anyone on its team; `allied`, `neutral` and `enemy` are
+anyone on another team, as the two teams stand. `get_ruleset` answers the
+list as each ability's `aimAt`.
+
+- Every attack above may be aimed at `enemy` and `neutral`.
+- **Rally** may be aimed at `own_team` and `allied`.
+
+A DM's or an agent's use at any other target is refused, and the refusal
+says how the two stand. So is one at another creature while either is on no
+team: put it on one with `set_actor_team` first. To have a charmed fighter
+strike a friend, put the fighter on a team made for it (`add_team`) that is
+enemy to its friends' team. Moving it onto a team other creatures are on
+shows its player which creatures in sight are on that team.
+
+A player's use is judged only by whether its target is on the acting
+creature's own team, since a player is told of no other team, and its
+refusal names no creature and no team. An attack at anyone outside the own
+team goes through, and whether that creature was fair game is yours to rule
+at the table.
 
 ## A worked example
 
