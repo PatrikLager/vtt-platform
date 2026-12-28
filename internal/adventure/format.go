@@ -17,6 +17,8 @@
 package adventure
 
 import (
+	"slices"
+
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/mapdef"
 )
@@ -90,10 +92,9 @@ func (adv *Adventure) Stance(a, b string) vttv1.Stance {
 }
 
 func pairOf(a, b string) [2]string {
-	if b < a {
-		a, b = b, a
-	}
-	return [2]string{a, b}
+	pair := [2]string{a, b}
+	slices.Sort(pair[:])
+	return pair
 }
 
 // AdventureScene is one scenes/*.json file: a scene plus its terrain and

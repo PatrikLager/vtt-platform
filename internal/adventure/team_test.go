@@ -369,3 +369,17 @@ func TestCompileRefusesATeamTheCampaignHoldsUnderAnotherName(t *testing.T) {
 		t.Errorf("Compile answered %q, want %q", err, want)
 	}
 }
+
+// VTT-1277
+func TestAnActorOfAnAdventureListingNoTeamIsRefusedSayingSo(t *testing.T) {
+	dir := teamsFixture(t, `"teams": [], "stances": []`)
+	_, err := adventure.Load(dir, loadFixtureRuleset(t))
+	if err == nil {
+		t.Fatal("the adventure loaded, want a refusal")
+	}
+	for _, w := range []string{`field "team"`, "is not one of the adventure's teams (the adventure lists no team)"} {
+		if !strings.Contains(err.Error(), w) {
+			t.Errorf("the refusal is %q, want it to hold %q", err, w)
+		}
+	}
+}
