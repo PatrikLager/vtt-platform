@@ -350,6 +350,27 @@ of a reference to an ability, and into a character log's opening and
 resume; when it is written, what the fold holds after it and who is sent
 it are SPEC-026's, and the bounds on its fields SPEC-018's.
 
+### Teams and stances
+
+`Stance` is an enum of `STANCE_UNSPECIFIED` (0), `STANCE_ENEMY` (1),
+`STANCE_NEUTRAL` (2) and `STANCE_ALLIED` (3). `TeamStance` carries `team_id`
+(field 1) and `stance` (field 2). `TeamAdded`, arm 44 of `Envelope.payload`,
+carries `team_id` (field 1), `name` (field 2) and `stances` (field 3), a
+repeated `TeamStance`; `StanceChanged`, arm 45, carries `team_a` (field 1),
+`team_b` (field 2) and `stance` (field 3); `ActorTeamChanged`, arm 46,
+carries `actor_id` (field 1) and `team_id` (field 2). `Actor` carries
+`team_id` (field 12). `AddTeam`, `SetStance` and `SetActorTeam`, arms 42, 43
+and 44 of `ClientCommand.command`, carry the fields of the event each
+becomes. None of these fields is proto3 `optional`, so an actor on no team
+and an `ActorTeamChanged` to no team omit `team_id`. What the fold holds of
+them and what is refused are SPEC-030's, who may issue the commands
+SPEC-013's, and what a character log is sent SPEC-016's. The round trips
+are held by `TestTeamAddedEnvelopeRoundTrip`,
+`TestStanceChangedEnvelopeRoundTrip`,
+`TestActorTeamChangedEnvelopeRoundTrip`, `TestAddTeamCommandRoundTrip`,
+`TestSetStanceCommandRoundTrip`, `TestSetActorTeamCommandRoundTrip` and
+`TestActorWithATeamRoundTrip` in `contract/roundtrip_test.go`.
+
 ### Whom a line speaks as
 
 `AddNarration` carries `actor_id` (field 5), the party member a player's line

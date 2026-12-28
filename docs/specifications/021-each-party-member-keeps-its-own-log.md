@@ -16,7 +16,7 @@ over `internal/store/store.go`'s `character_events` table, `Entry`,
 `ReadCharacterLogs`, `Store.chars` and `Close`,
 `internal/store/subscribe.go`'s `subscriber` (`enqueue`, `pump`),
 `SubscribeCharacter`, `NotifyCharacter`, `startSubscriber` and `enqueueAll`,
-and over `perceive`'s `New`, `Resume`, `Event` and `Perch` (SPEC-016).
+and over `perceive`'s `New`, `Resume`, `Event` and `Opening` (SPEC-016).
 `internal/engine/apply.go`'s `Apply` writes and keeps an actor's kind in its
 `ActorControlGranted` and `ActorControlRevoked` arms, and the descriptions of
 `add_actor`, `grant_actor_control` and `revoke_actor_control` in
@@ -84,8 +84,9 @@ the present as the world stood before that event: the open session's
 `SessionStarted`, with that session's id and name; then, when that world
 names a ruleset, a `RulesetNamed` of the id, version and name it last names
 (SPEC-026), the opening's first entry when no session is open; then each
-party member, as
-`Perch` through no eyes introduces it (SPEC-016, VTT-658); then a
+party member, as `perceive.Opening` introduces it through no eyes, on the
+team the log's actor is on after the event when that is the member's own and
+on no team otherwise (SPEC-016, VTT-658, VTT-1288, VTT-1289); then a
 `NoteUpserted` for each public note, by key. Nothing appended earlier is
 forwarded into it. Its decision starts from nothing seen
 (`perceive.New(eyes, nil)`), so the event's frames bring whole each party
@@ -294,4 +295,5 @@ VTT-315, VTT-316, VTT-319, VTT-320, VTT-321, VTT-322, VTT-323,
 VTT-324, VTT-325, VTT-326, VTT-327, VTT-328, VTT-329, VTT-330, VTT-331,
 VTT-332, VTT-333, VTT-334, VTT-335, VTT-336, VTT-337, VTT-353, VTT-354,
 VTT-355, VTT-356, VTT-357, VTT-371, VTT-372, VTT-373, VTT-390, VTT-391,
-VTT-392, VTT-909, VTT-931, VTT-980, VTT-981, VTT-982, VTT-1036.
+VTT-392, VTT-909, VTT-931, VTT-980, VTT-981, VTT-982, VTT-1036, VTT-1288,
+VTT-1289.

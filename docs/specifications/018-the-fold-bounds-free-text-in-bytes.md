@@ -100,11 +100,13 @@ same bound.
 | `ActorAdded`'s `Actor.name` | 256 (`maxNameBytes`) | yes |
 | `AdventureLoaded.name` | 256 (`maxNameBytes`) | yes |
 | `RulesetNamed.name` | 256 (`maxNameBytes`) | no |
+| `TeamAdded.name` | 256 (`maxNameBytes`) | no |
 | `SceneCreated.scene_id` | 128 (`maxIDBytes`) | no |
 | `ActorAdded`'s `Actor.actor_id` | 128 (`maxIDBytes`) | no |
 | `TokenPlaced.token_id` | 128 (`maxIDBytes`) | no |
 | `AdventureLoaded.adventure_id` | 128 (`maxIDBytes`) | no |
 | `RulesetNamed.ruleset_id` | 128 (`maxIDBytes`) | no |
+| `TeamAdded.team_id` | 128 (`maxIDBytes`) | no |
 | `RulesetNamed.version` | 128 (`maxIDBytes`) | no |
 | `ConditionApplied.condition_id` | 128 (`maxIDBytes`) | no |
 | `AbilityUsed.ability_id` | 128 (`maxIDBytes`) | no |
@@ -188,7 +190,8 @@ into another field of `AbilityUsed` or a reason, and the spectator's one cell,
 
 | Field | What holds it |
 |---|---|
-| `TokenMoved.token_id`, `TokenPlaced.scene_id`, `TokenPlaced.actor_id`, `TokenRemoved.token_id`, `ActorRemoved.actor_id`, `DoorOpened.scene_id`, `DoorClosed.scene_id`, `DoorOpened.actor_id` when not empty, `DoorClosed.actor_id` when not empty, `ResourceChanged.actor_id`, `ResourceChanged.resource`, `ResourceAdded.actor_id`, `ResourceRemoved.actor_id`, `ResourceRemoved.resource`, `ConditionApplied.actor_id`, `ConditionRemoved.actor_id`, `ConditionRemoved.condition_id`, `NoteDeleted.key`, `ActorControlGranted.actor_id`, `ActorControlRevoked.actor_id`, `TokenDescribed.token_id`, `WhisperAdded.to_actor_ids`, `WhisperAdded.from_actor_id`, `ReferenceAdded.actor_id`, `ReferenceRemoved.actor_id`, `ReferenceChanged.actor_id` | `engine.Apply` refuses a value that names nothing it has folded, so each equals an id or a name the table bounds |
+| `TokenMoved.token_id`, `TokenPlaced.scene_id`, `TokenPlaced.actor_id`, `TokenRemoved.token_id`, `ActorRemoved.actor_id`, `DoorOpened.scene_id`, `DoorClosed.scene_id`, `DoorOpened.actor_id` when not empty, `DoorClosed.actor_id` when not empty, `ResourceChanged.actor_id`, `ResourceChanged.resource`, `ResourceAdded.actor_id`, `ResourceRemoved.actor_id`, `ResourceRemoved.resource`, `ConditionApplied.actor_id`, `ConditionRemoved.actor_id`, `ConditionRemoved.condition_id`, `NoteDeleted.key`, `ActorControlGranted.actor_id`, `ActorControlRevoked.actor_id`, `TokenDescribed.token_id`, `WhisperAdded.to_actor_ids`, `WhisperAdded.from_actor_id`, `ReferenceAdded.actor_id`, `ReferenceRemoved.actor_id`, `ReferenceChanged.actor_id`, `TeamAdded`'s `TeamStance.team_id`, `StanceChanged.team_a`, `StanceChanged.team_b`, `ActorTeamChanged.actor_id` | `engine.Apply` refuses a value that names nothing it has folded, so each equals an id or a name the table bounds |
+| `Actor.team_id`, `ActorTeamChanged.team_id` | `engine.Apply` refuses no value of either (SPEC-030); `teamRefusal` refuses an `add_actor` and a `set_actor_team` naming a team the campaign does not hold, and `Compile` writes a team its adventure's manifest lists, so on the world's log each is empty or equals a team id the table bounds |
 | `Actor.controller_id`, `Actor.controller_ids` | `engine.Apply` refuses an `ActorAdded` that declares either, and fills them from `ActorControlGranted.participant_id` |
 | `AbilityUsed.actor_id`, `AbilityUsed.target_ids`, `AbilityUsed.Outcome.target_id` | `Resolve` refuses a value that names no folded actor |
 | `AbilityUsed.Outcome.result` | `Resolve` writes a branch label, which `internal/rules/load.go` bounds at `maxIDBytes` |
@@ -289,8 +292,8 @@ constant but each side's tests.
 `maxNoteKeyBytes`, `maxNoteTitleBytes` and `maxTextBytes`, which
 `TestSizeCapsMirrorEngine` pins to the literals 128, 256 and 8192, and of
 `maxNameBytes`, which `TestTheNameBoundMirrorsEngine` pins to 256, and of
-`maxIDBytes`, for an adventure's id, its scenes' and actors' ids and its
-placements' token ids, which `TestTheIDBoundMirrorsEngine` pins to 128;
+`maxIDBytes`, for an adventure's id, its scenes', actors' and teams' ids and
+its placements' token ids, which `TestTheIDBoundMirrorsEngine` pins to 128;
 `internal/mapdef/load.go` holds its own `maxNameBytes` and `maxIDBytes`, the
 second for a map's id and its placements' token ids, held by
 `TestInvalidMapsAreRefusedWithAUsefulReason`,
@@ -313,6 +316,11 @@ with it and its own
 `ruleset.schema.json`'s descriptions state the three, the id's required by
 `TestQAPFSchemasStateTheBoundsLoadEnforces`, the version's by
 `TestTheRulesetSchemaDescribesARequiredVersion` and the name's by no test;
+`internal/gateway/team.go` holds its own `maxTeamIDBytes` and
+`maxTeamNameBytes`, by which `addTeamFault` refuses an `add_team` in plain
+words before the fold would, held by
+`TestAnAddTeamThatWouldLeaveAPairWithoutAStanceIsRefusedInPlainWords`, and
+the `add_team` tool describes its id and name with the same numbers;
 nothing compares any copy
 with the engine's constants. A map, an adventure or a ruleset over one of them
 is refused at load rather than at the fold, by an error naming the file and

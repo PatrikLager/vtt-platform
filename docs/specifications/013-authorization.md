@@ -127,6 +127,9 @@ may issue it:
 | `open_door` | yes | yes | `mayWorkDoor` | no |
 | `close_door` | yes | yes | `mayWorkDoor` | no |
 | `set_viewpoint` | no | no | `unrestricted` | yes |
+| `add_team` | yes | yes | no | no |
+| `set_stance` | yes | yes | no | no |
+| `set_actor_team` | yes | yes | no | no |
 
 A player cell names the `playerRules` entry that decides it; every other
 "yes" is the whole of the role's answer from the table. The DM and the agent
@@ -305,6 +308,9 @@ runs, in this order, and stops at the first refusal:
    `validateUpsertNote` for an `upsert_note`; and nothing for any other
    command;
 5. for a `grant_actor_control`, the grantee step below (`granteeRefusal`);
+   then `teamRefusal`, which answers an `add_team`, a `set_stance`, a
+   `set_actor_team` and an `add_actor` whose teams the campaign refuses
+   (SPEC-030), and nothing for any other command;
 6. the dispatch of `use_ability`; of `add_reference`, `change_reference`
    and `remove_reference`, through `handleSheetChange`; and of
    `load_adventure`, `load_map`, `remove_actor`, `remove_participant`,
@@ -449,8 +455,10 @@ included, with a message naming `grant_actor_control`; then leaves an
 `add_actor` with no actor or no `actor_id` to the fold, whose refusal says
 the id is missing; then refuses a `kind` of `ACTOR_KIND_UNSPECIFIED` and
 accepts every other value, so an `add_actor` may declare a party member that
-nobody controls yet. A command wrong in both the controller and the kind is
-told about the controller. `validateAddActorWith` runs `validateAddActor`
+nobody controls yet; then refuses an actor that names no team (SPEC-030). A
+command wrong in both the controller and the kind is told about the
+controller, and one wrong in both the kind and the team about the kind.
+`validateAddActorWith` runs `validateAddActor`
 and then `validateAddActorSheet`, which reads an actor with an id: with a
 ruleset served, it refuses the sheet's first key that does not fit, naming
 the actor, the map and the key (VTT-677), in the order and the words
@@ -685,4 +693,4 @@ VTT-899, VTT-900, VTT-906, VTT-913, VTT-915, VTT-924, VTT-925, VTT-926,
 VTT-927, VTT-928, VTT-1049, VTT-1090, VTT-1103, VTT-1110, VTT-1111,
 VTT-1112, VTT-1113, VTT-1114, VTT-1127, VTT-1128, VTT-1129, VTT-1130,
 VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1147, VTT-1148, VTT-1150,
-VTT-1163.
+VTT-1163, VTT-1273, VTT-1274, VTT-1275.

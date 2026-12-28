@@ -1028,7 +1028,8 @@ out or written `null` is no maximum (VTT-679).
 alla formulär" and "Töm ändå", 2026-10-29). The console's controls that
 clear a field, Start session, Add actor, Remove actor, Add from JSON, Place
 token, Remove token, a row's Describe, Save note, a row's Grant, a
-Catalogue row's Add and a reference's Change, and the Say's Send and Enter
+Catalogue row's Add, a reference's Change, a pair of teams' Set, an actor's
+Set team and Add team, and the Say's Send and Enter
 in its `say-text`, each send through `sending` in `client/src/view/dm.ts`,
 and so do Delete note, a Remove condition button and a reference's Remove,
 which clear nothing. A
@@ -1045,8 +1046,9 @@ answer, what was typed for the command stays in its field and in `draft` or
   or not they fed it, and asks for a repaint through `DMDeps.rerender`, which
   `app.ts` sets to `paint`. It empties no box on the page itself: the repaint
   draws each of those fields anew, as with nothing typed: empty, the blank
-  option, for a Describe box the token's present text, or for a reference's
-  Change its present place and state (VTT-533). Remove actor is fed by
+  option, for a Describe box the token's present text, for a reference's
+  Change its present place and state, or for a pair of teams' choice the
+  stance the campaign holds (VTT-533). Remove actor is fed by
   `actor-id` alone and Remove token by `token-id` alone, so the rest of
   their forms stays as typed, and an accepted command clears no field of
   another of the console's forms (VTT-1074);
@@ -1071,8 +1073,10 @@ across paints, one per control: keyed by the control's action, by the action
 and the row's token or actor id for a Describe or a Grant, by the action, the
 actor's id and the condition's id for a Remove condition button, by the
 action and the actor's id for a Catalogue row's Add, by the action, the
-actor's id and the reference's id for a reference's Change or Remove, and by
-`actor-json` for Add from JSON; the Say's Send and Enter share one, keyed
+actor's id and the reference's id for a reference's Change or Remove, by the
+action and the two teams' ids for a pair's Set, by the action and the
+actor's id for Set team, and by `actor-json` for Add from JSON; the Say's Send
+and Enter share one, keyed
 `add-narration`. So a command one of them sent holds back no other, another
 row's Describe or Grant, Remove actor beside Add actor and Delete note beside
 Save note included, though Add and Remove actor share `actor-id`, and Save and
@@ -1540,6 +1544,37 @@ a ruleset applies a condition (`git grep -n useAbility client/src/view` finds
 it in `player.ts` alone, whose panel a DM's window also draws). As for Remove
 actor, a press its lock holds back shows, asks and sends nothing.
 
+**The console's teams.** `renderDMConsole` draws a "Teams" group in every
+DM's and agent's console (VTT-1295, VTT-1296; SPEC-030). It holds each team's
+name; for each pair of teams, once, a row labelled with the two names and
+the stance the campaign holds, a choice of the three stances starting at
+the held one, and "Set", which sends `setStance` with the pair and the
+stance chosen; for each actor, by id, a row saying the team it is on, "no
+team" for an actor on none and "a team" for one on a team the window does
+not hold, a choice of the held teams starting blank, and "Set team", which
+sends `setActorTeam` with the actor and the team chosen, a blank choice as
+no team; and boxes for a team's id and name, one choice per held team of the
+stance toward it, starting blank, and "Add team", which sends `addTeam` with
+the id, the name and each stance chosen, a blank choice left out. "Add
+actor" holds a choice of the held teams, starting blank, and sends the one
+chosen as the actor's `teamId`, a blank choice as none. The console refuses
+no team and no stance itself: what the server refuses, it shows (SPEC-030).
+These rows are where the console lists actors with their teams (VTT-1296);
+the control list under "Who controls what" names no team. Held by
+`client/test/dm-teams.test.ts`.
+
+**A team in the other views.** `describe` words a `teamAdded` as "team"
+followed by its name and "added"; a `stanceChanged` as the two teams' names,
+"and" between them, followed by "are now" and "enemies", "neutral" or
+"allied"; and an `actorTeamChanged` as the actor's naming followed by "is
+now on" and the team's name, or by "left the team" when it names none, a
+team the window does not hold being "a team". The Story holds none of the
+three (`feed.ts`). A player's and a spectator's window, whose log holds no
+team and no stance (SPEC-016), draws a log that carries teams as it draws
+the same log with every team removed: the Story, the board and the panel
+(VTT-1294, `client/test/player-teams.test.ts`). The Events panel is drawn
+for a DM and an agent alone.
+
 **The console's roster.** `renderDMConsole` draws "Who may do what" whenever
 the roster was read: one row per participant `/api/participants` answered,
 with their name and the role it answered (SPEC-009). A player's row offers
@@ -1834,4 +1869,4 @@ VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
 VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
 VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223, VTT-1224,
 VTT-1225, VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
-VTT-1233, VTT-1234, VTT-1249.
+VTT-1233, VTT-1234, VTT-1249, VTT-1294, VTT-1295, VTT-1296.

@@ -3,7 +3,8 @@
 ## Status
 
 Accepted. Implemented by `internal/perceive/projection.go` (`Eyes`,
-`Projection`, `New`, `Resume`, `Event`, `Perch`, `CanSee`, `SeesActor`,
+`Projection`, `New`, `Resume`, `Event`, `Perch`, `Opening`, `CanSee`,
+`SeesActor`, `logTeam`, `teamShown`, `teamFrame`,
 `recall`, `sameIncarnation`, `kindMovesList`, `shownAs`, `unseenAs`,
 `shownWith`, `trueKeys`, `sightView`, `look`, `eyes`, `transitions`,
 `sceneSeenFor`, `objectInSight`, `verdict`, `passIf`, `classify`,
@@ -30,16 +31,19 @@ pinned by `internal/perceive/board_test.go`, `roster_test.go`,
 `door_opener_test.go`, `qa_door_opener_test.go`,
 `ruleset_named_internal_test.go`, `qa_ruleset_named_test.go`,
 `reference_event_internal_test.go`, `qa_reference_events_test.go`,
-`reference_correction_test.go` and `qa_reference_corrections_test.go`,
+`reference_correction_test.go`, `qa_reference_corrections_test.go`,
+`team_internal_test.go`, `team_log_internal_test.go`, `qa_team_test.go` and
+`qa_actor_team_test.go`,
 through the harness in `viewer_test.go`, by
 `internal/campaign/character_log_oracle_test.go`, `every_log_told_test.go`,
 `whisper_test.go`, `qa_whisper_test.go`, `qa_append_watch_test.go`,
 `qa_character_log_test.go`, `qa_creature_shown_test.go`,
-`qa_companion_sheet_test.go`, `resource_reopen_test.go` and
-`qa_reference_reopen_test.go`, and by
+`qa_companion_sheet_test.go`, `resource_reopen_test.go`,
+`qa_reference_reopen_test.go` and `team_log_test.go`, and by
 `internal/gateway/server_visibility_test.go`, `qa_move_reason_test.go`,
-`qa_issuer_test.go`, `token_text_test.go`, `qa_creature_shown_test.go` and
-`companion_sheet_test.go`. `cutUse` is held by
+`qa_issuer_test.go`, `token_text_test.go`, `qa_creature_shown_test.go`,
+`companion_sheet_test.go`, `team_seat_test.go` and `qa_actor_team_test.go`.
+`cutUse` is held by
 `internal/perceive/ability_cut_internal_test.go` and `qa_use_cut_test.go`,
 and through a seat by `internal/gateway/ability_record_test.go`.
 
@@ -142,6 +146,37 @@ the log comes to hold it at its name, attributes, resources and module data,
 by an introduction or by a correction (VTT-793), and at its references
 (VTT-1164).
 
+**An actor's team.** The team in a form above is never sent: `teamShown`
+alone gives the one a frame carries. The log's team is the team the world holds
+for the actor the eyes'
+shoulder names (`logTeam`), and, in a projection `Opening` built, the team
+`Opening` was handed. `teamShown` gives an actor's team when it equals the
+log's team and no team otherwise, for a party member and a creature alike, in
+sight or not (VTT-1288, VTT-1289). `introduce` writes it over the `team_id`
+of the copy it sends, and `statusFrames` is handed it beside the form. A team
+reaches a frame by no other way: `teamFrame`, which builds an
+`ActorTeamChanged` of an actor's id and a team, is called by `transitions`
+and `statusFrames` alone, each with `teamShown`'s answer (`grep -n
+'teamFrame(\|TeamId' internal/perceive/projection.go`). A log is so sent no
+other team's id, and of an actor on another team than its own exactly what it
+is sent of an actor on none.
+
+**A change of team.** `transitions`, for an actor the fold holds that the
+look `sees` and `sighted` held, sends a `teamFrame` when the belief's team
+differs from `teamShown`'s answer: at the event that moves an actor in sight
+onto or off the log's team, and, at the event that moves the log's own actor,
+for that actor and for each other actor in sight whose membership of the
+log's team so changes, each in the walk by actor id (VTT-1290, VTT-1292). An
+actor out of sight is sent nothing; when it is next seen, `statusFrames`
+sends the `teamFrame` first among the correction's frames, when the belief
+still differs (VTT-1291), and where the correction instead withdraws and
+introduces the actor, or the actor is reshaped, the `ActorAdded` carries
+`teamShown`'s answer; so a change undone before the actor is seen again
+sends nothing, and a change between two teams neither of which is the log's
+sends nothing at any time. `Resume` answers a fold that holds an actor in
+sight at another team than `teamShown` gives as it answers any other lag, by
+starting empty.
+
 **What the projection remembers.** The caller hands `Event` and `Perch` the
 viewer's fold at every call, which for a character log is the fold of that
 log's entries (SPEC-021); that fold is the projection's memory. `Event` and
@@ -153,7 +188,8 @@ name and notes (`tokenText`); `notes` its notes' keys; `actors` its actors;
 and `belief`, per actor, `beliefOf`'s `actorBelief`: the current value and the
 max of each resource (`heldResource`), the entry, place and state of each
 reference, by its id (`heldReference`, `heldAs`), its condition ids and its
-controllers in the order the fold holds them, and its kind: what an event
+controllers in the order the fold holds them, its kind and its team: what an
+event
 can change of an actor, since `ActorAdded` alone writes its name, module id,
 attributes and module data. `recall` marks `gone` each
 actor the fold holds
@@ -233,7 +269,9 @@ look `sees` it and of `unseenAs` of it when the look does not, with
 controller, in the actor's order, carrying the actor's kind, then, only when
 the look `sees` it, one `ConditionApplied` per condition `st` holds for it,
 carrying its id and no source; for each actor in `actors` that the look
-`sees` and `sighted` does not, `correct`'s frames, below; a `TokenHidden` for
+`sees` and `sighted` does not, `correct`'s frames, below, and for each that
+the look `sees` and `sighted` does, a `teamFrame` when its team as the log
+may hold it has changed (above); a `TokenHidden` for
 each token on the board that is not in the look; a `TokenPlaced` of scene,
 actor, position, name and
 notes, never the GM name or GM notes, for each token in the look that is not
@@ -260,10 +298,12 @@ sequence and nothing else. A `NoteUpserted` `classify` forwards reaches
 `notes` through the viewer's fold at the next call. A perch changes no note,
 so it sends no note frame.
 
-**The correction on sight.** `correct` hands `statusFrames` the actor's belief
-and `shownAs` of its present state, and sends what it returns, each frame
+**The correction on sight.** `correct` hands `statusFrames` the actor's
+belief, `shownAs` of its present state and `teamShown`'s answer, and sends
+what it returns, each frame
 carrying the event's sequence and nothing else of an envelope, no event id,
-time, role, participant or session, and no reason or source. First
+time, role, participant or session, and no reason or source. First a
+`teamFrame` when the belief's team differs from that answer. Then
 `resourceFrames`, walking the names the belief holds and the names the sheet
 `shownAs` gives holds, in byte order: a `ResourceRemoved` of a name the belief
 holds and the sheet does not, or holds at another max, then a `ResourceAdded`
@@ -344,8 +384,11 @@ token a `TokenHidden` once `st` no longer has it; `TokenHidden` and
 `SceneSeen`, which no command appends to the world (`grep -rn
 'Envelope_TokenHidden{\|Envelope_SceneSeen{'` over the non-test Go under
 `internal/` and `cmd/` prints `projection.go` and, for a resume's
-`TokenHidden`, `internal/campaign/fanout.go`); and `AdventureLoaded`, a no-op
-for `engine.Apply` whose batch's events are each projected on their own. It
+`TokenHidden`, `internal/campaign/fanout.go`); `AdventureLoaded`, a no-op
+for `engine.Apply` whose batch's events are each projected on their own; and
+`TeamAdded`, `StanceChanged` and the logged `ActorTeamChanged`, so a log is
+sent no team and no stance, and holds none (VTT-1286, VTT-1287; SPEC-030),
+and learns of a change of team from `transitions` alone. It
 forwards `NoteUpserted` when its visibility is `NOTE_VISIBILITY_PUBLIC` and
 withholds it for every other value, `NOTE_VISIBILITY_UNSPECIFIED` included, so
 a note recorded without a visibility is DM-only. It withholds `NoteDeleted`:
@@ -415,12 +458,15 @@ reshaped, withdrawn and introduced afresh, a token they do not see leaves the
 board as a `TokenHidden`, a scene no eye
 stands in any more is reported dark, and no terrain is withdrawn, since no
 frame withdraws it. What the fold never held is served in full whenever it
-comes into sight. Its one production caller is the fan-out's `opening` (`grep
+comes into sight. Its one production caller is `Opening` (`grep
 -rn '\.Perch(' --include='*.go' internal cmd | grep -v _test.go` prints only
-`fanout.go`), which perches a fresh projection through no eyes onto an empty
-fold at sequence 0 and so introduces exactly the party, each party member as
-`unseenAs` gives it, with its controllers behind it and no condition
-(VTT-658, VTT-981; SPEC-021). So a log that opens for an actor already a
+`projection.go`), which the fan-out's `opening` calls with the world before
+the event and the team the log's actor is on after it. `Opening` perches a
+fresh projection through no eyes onto an empty fold at sequence 0 and so
+introduces exactly the party, each party member as `unseenAs` gives it, on
+that team when it is the member's own and on no team otherwise, with its
+controllers behind it and no condition (VTT-658, VTT-981, VTT-1288;
+SPEC-021). So a log that opens for an actor already a
 party member before its event holds its own character, until that event's
 frames, as it holds a party member its eyes do not see, and those frames,
 through the log's own eyes, bring it whole: by a withdrawal and an
@@ -627,4 +673,5 @@ VTT-478, VTT-481, VTT-486, VTT-488, VTT-582, VTT-583, VTT-584, VTT-658,
 VTT-660, VTT-664, VTT-779, VTT-780, VTT-781, VTT-782, VTT-793, VTT-796,
 VTT-869, VTT-870, VTT-980, VTT-1032, VTT-1033, VTT-1035, VTT-1069,
 VTT-1151, VTT-1152, VTT-1153, VTT-1164, VTT-1246, VTT-1247, VTT-1248,
-VTT-1250, VTT-1251.
+VTT-1250, VTT-1251, VTT-1286, VTT-1287, VTT-1288, VTT-1289, VTT-1290,
+VTT-1291, VTT-1292.
