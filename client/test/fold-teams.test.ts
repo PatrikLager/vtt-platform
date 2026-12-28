@@ -24,7 +24,7 @@ const three: Envelope[] = [
   env(1, { sessionStarted: { name: "S" } }),
   added(2, "band", "The Band"),
   added(3, "watch", "The Watch", { band: "STANCE_ALLIED" }),
-  added(4, "pack", "The Pack", { watch: "STANCE_NEUTRAL", band: "STANCE_ENEMY" }),
+  added(4, "raiders", "The Raiders", { watch: "STANCE_NEUTRAL", band: "STANCE_ENEMY" }),
 ];
 
 // VTT-1252 VTT-1260
@@ -33,32 +33,32 @@ test("a teamAdded is held under its id with its name and each pair's stance, rea
   expect(st).toEqual({
     ...fold(three.slice(0, 1)),
     Teams: {
-      band: { Name: "The Band", Stances: { watch: ALLIED, pack: ENEMY } },
-      watch: { Name: "The Watch", Stances: { band: ALLIED, pack: NEUTRAL } },
-      pack: { Name: "The Pack", Stances: { band: ENEMY, watch: NEUTRAL } },
+      band: { Name: "The Band", Stances: { watch: ALLIED, raiders: ENEMY } },
+      watch: { Name: "The Watch", Stances: { band: ALLIED, raiders: NEUTRAL } },
+      raiders: { Name: "The Raiders", Stances: { band: ENEMY, watch: NEUTRAL } },
     },
   } as never);
 });
 
 // VTT-1261
 test("a stanceChanged replaces its pair's stance whichever team is named first", () => {
-  const st = fold([...three, changed(5, "pack", "band", "STANCE_NEUTRAL")]);
-  expect(st.Teams!["band"]!.Stances).toEqual({ watch: ALLIED, pack: NEUTRAL });
-  expect(st.Teams!["pack"]!.Stances).toEqual({ band: NEUTRAL, watch: NEUTRAL });
-  expect(st.Teams!["watch"]!.Stances).toEqual({ band: ALLIED, pack: NEUTRAL });
+  const st = fold([...three, changed(5, "raiders", "band", "STANCE_NEUTRAL")]);
+  expect(st.Teams!["band"]!.Stances).toEqual({ watch: ALLIED, raiders: NEUTRAL });
+  expect(st.Teams!["raiders"]!.Stances).toEqual({ band: NEUTRAL, watch: NEUTRAL });
+  expect(st.Teams!["watch"]!.Stances).toEqual({ band: ALLIED, raiders: NEUTRAL });
 });
 
 // VTT-1253 VTT-1254 VTT-1255 VTT-1256 VTT-1257 VTT-1258 VTT-1259 VTT-1262
 // VTT-1263 VTT-1264
 test("the fold refuses the teamAdded and the stanceChanged the server's fold refuses", () => {
-  const all = { band: "STANCE_NEUTRAL", watch: "STANCE_NEUTRAL", pack: "STANCE_NEUTRAL" };
+  const all = { band: "STANCE_NEUTRAL", watch: "STANCE_NEUTRAL", raiders: "STANCE_NEUTRAL" };
   const refused: Record<string, Envelope> = {
     "a held id": added(5, "watch", "Another", all),
     "an empty id": added(5, "", "The Crowd", all),
     "an over-long id": added(5, "x".repeat(129), "The Crowd", all),
     "an empty name": added(5, "crowd", "", all),
     "an over-long name": added(5, "crowd", "x".repeat(257), all),
-    "a held team left without a stance": added(5, "crowd", "The Crowd", { band: "STANCE_NEUTRAL", pack: "STANCE_NEUTRAL" }),
+    "a held team left without a stance": added(5, "crowd", "The Crowd", { band: "STANCE_NEUTRAL", raiders: "STANCE_NEUTRAL" }),
     "a stance toward a team not held": added(5, "crowd", "The Crowd", { ...all, ghosts: "STANCE_ENEMY" }),
     "a stance toward itself": added(5, "crowd", "The Crowd", { ...all, crowd: "STANCE_ALLIED" }),
     "an unspecified stance": added(5, "crowd", "The Crowd", { ...all, watch: "STANCE_UNSPECIFIED" }),
@@ -66,8 +66,8 @@ test("the fold refuses the teamAdded and the stanceChanged the server's fold ref
     "a change for a team not held": changed(5, "band", "ghosts", "STANCE_ENEMY"),
     "a change for a first team not held": changed(5, "ghosts", "band", "STANCE_ENEMY"),
     "a change for a team toward itself": changed(5, "band", "band", "STANCE_ALLIED"),
-    "a change to no stance": changed(5, "band", "pack", "STANCE_UNSPECIFIED"),
-    "a change to an unknown stance": changed(5, "band", "pack", 99),
+    "a change to no stance": changed(5, "band", "raiders", "STANCE_UNSPECIFIED"),
+    "a change to an unknown stance": changed(5, "band", "raiders", 99),
   };
   for (const [what, e] of Object.entries(refused)) {
     expect(() => fold([...three, e]), what).toThrow(FoldError);
@@ -75,7 +75,7 @@ test("the fold refuses the teamAdded and the stanceChanged the server's fold ref
   const twice = added(5, "crowd", "The Crowd", all);
   (twice.payload.value as { stances: unknown[] }).stances.push({ teamId: "watch", stance: NEUTRAL });
   expect(() => fold([...three, twice]), "one team named twice").toThrow(FoldError);
-  expect(fold([...three, added(5, "crowd", "The Crowd", all), changed(6, "band", "pack", "STANCE_ENEMY")]).Teams!["crowd"]!.Name)
+  expect(fold([...three, added(5, "crowd", "The Crowd", all), changed(6, "band", "raiders", "STANCE_ENEMY")]).Teams!["crowd"]!.Name)
     .toBe("The Crowd");
 });
 
@@ -85,7 +85,7 @@ test("the dump writes a campaign's teams as the server's dump does, and none whe
   expect(one).toContain(`  "Teams": {\n    "band": {\n      "Name": "The Band",\n      "Stances": {}\n    }\n  },\n`);
   const all = foldToDumpJSON(three);
   expect(all).toContain(
-    `    "pack": {\n      "Name": "The Pack",\n      "Stances": {\n        "band": 1,\n        "watch": 2\n      }\n    },\n`);
+    `    "raiders": {\n      "Name": "The Raiders",\n      "Stances": {\n        "band": 1,\n        "watch": 2\n      }\n    },\n`);
   const keys = Object.keys(JSON.parse(all));
   expect(keys.slice(keys.indexOf("Sessions"), keys.indexOf("Tokens") + 1)).toEqual(["Sessions", "Teams", "Tokens"]);
 });
@@ -101,7 +101,7 @@ test("an actor is folded on the team it names, and an actorTeamChanged replaces 
   const before = fold(cast);
   expect([before.Actors["ash"]!.teamId, before.Actors["bo"]!.teamId, before.Actors["cy"]!.teamId])
     .toEqual(["band", "", "a team not held"]);
-  for (const team of ["pack", "a team not held", undefined]) {
+  for (const team of ["raiders", "a team not held", undefined]) {
     const after = fold([...cast, moved(8, "ash", team)]);
     expect(after.Actors["ash"]!.teamId).toBe(team ?? "");
     expect(after).toEqual({ ...before, Actors: { ...before.Actors, ash: { ...before.Actors["ash"]!, teamId: team ?? "" } } });

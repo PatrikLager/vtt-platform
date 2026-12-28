@@ -258,8 +258,8 @@ function richState(): State {
   st.Conditions["a1"] = [{ ID: "prone", Source: "src", AppliedSeq: 1 }];
   // Two teams, so the Teams group draws a pair to set.
   st.Teams = {
-    band: { Name: "The Band", Stances: { pack: Stance.ENEMY } },
-    pack: { Name: "The Pack", Stances: { band: Stance.ENEMY } },
+    band: { Name: "The Band", Stances: { raiders: Stance.ENEMY } },
+    raiders: { Name: "The Raiders", Stances: { band: Stance.ENEMY } },
   };
   return st;
 }

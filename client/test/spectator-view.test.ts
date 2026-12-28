@@ -201,7 +201,7 @@ function storyWorld(): State {
   };
   st.Tokens["tok-ama"] = { ID: "tok-ama", SceneID: "s", ActorID: "act-ama", X: 0, Y: 0 };
   st.Tokens["tok-gob"] = { ID: "tok-gob", SceneID: "s", ActorID: "act-gob", X: 1, Y: 0, Name: "a hunched goblin" };
-  st.Teams = { pack: { Name: "The Pack", Stances: {} } };
+  st.Teams = { raiders: { Name: "The Raiders", Stances: {} } };
   return st;
 }
 const STORY = namer(storyWorld(), [], false, [{ id: "cleave", name: "Cleave" }]);
@@ -293,16 +293,16 @@ test("describe renders a real label for every event kind, not the fallback", () 
     [env(39, { case: "referenceChanged", value: create(ReferenceChangedSchema, {
       actorId: "act-ama", referenceId: "r-echo", place: "kilo" }) }),
       "Ama's r-echo is now in kilo"],
-    [env(40, { case: "teamAdded", value: create(TeamAddedSchema, { teamId: "pack", name: "The Pack" }) }),
-      "team The Pack added"],
-    [env(41, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "pack", teamB: "herd", stance: Stance.ENEMY }) }),
-      "The Pack and a team are now enemies"],
-    [env(42, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "herd", teamB: "pack", stance: Stance.NEUTRAL }) }),
-      "a team and The Pack are now neutral"],
-    [env(43, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "pack", teamB: "pack", stance: Stance.ALLIED }) }),
-      "The Pack and The Pack are now allied"],
-    [env(44, { case: "actorTeamChanged", value: create(ActorTeamChangedSchema, { actorId: "act-ama", teamId: "pack" }) }),
-      "Ama is now on The Pack"],
+    [env(40, { case: "teamAdded", value: create(TeamAddedSchema, { teamId: "raiders", name: "The Raiders" }) }),
+      "team The Raiders added"],
+    [env(41, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "raiders", teamB: "herd", stance: Stance.ENEMY }) }),
+      "The Raiders and a team are now enemies"],
+    [env(42, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "herd", teamB: "raiders", stance: Stance.NEUTRAL }) }),
+      "a team and The Raiders are now neutral"],
+    [env(43, { case: "stanceChanged", value: create(StanceChangedSchema, { teamA: "raiders", teamB: "raiders", stance: Stance.ALLIED }) }),
+      "The Raiders and The Raiders are now allied"],
+    [env(44, { case: "actorTeamChanged", value: create(ActorTeamChangedSchema, { actorId: "act-ama", teamId: "raiders" }) }),
+      "Ama is now on The Raiders"],
     [env(45, { case: "actorTeamChanged", value: create(ActorTeamChangedSchema, { actorId: "act-gob" }) }),
       "a hunched goblin left the team"],
   ];
