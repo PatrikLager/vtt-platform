@@ -2501,5 +2501,201 @@ class Tasks(unittest.TestCase):
         self.assertNotIn("audit:mutation", text)
 
 
+
+DISK_GOOD = """       KILLED CONDITIONALS_BOUNDARY at a.go:10:5
+
+Mutation testing completed in 1 second
+Killed: 1, Lived: 0, Not covered: 0
+Timed out: 0, Not viable: 0, Skipped: 0
+Test efficacy: 100.00%
+Mutator coverage: 100.00%
+"""
+DISK_H = "c0ffee" + "5" * 34
+DISK_WORDS = re.compile(r"GiB|\bfree\b|floor|disk|space|go clean", re.I)
+DISK_FLOOR, DISK_WHOLE, DISK_WARN = cm.MIN_FREE_BYTES, cm.WHOLE_RUN_MIN_FREE_BYTES, cm.CACHE_WARN_FREE_BYTES
+DISK_EMPTY = {
+    "empty_mapping": {},
+    "package_no_files": {"p": {}},
+    "file_no_lines": {"p": {"a.go": set()}},
+    "lines_only_in_ungated_package": {"q": {"z.go": {3}}},
+}
+
+
+class DiskBase(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, True)
+        os.mkdir(self.d + "/p")
+        with open(self.d + "/p/a.go", "w") as f:
+            f.write("package p\n" + "\n" * 20)
+        self.eq = self.d + "/eq.txt"
+        open(self.eq, "w").close()
+        self.calls = []
+
+    def git(self):
+        env = dict(os.environ, GIT_AUTHOR_NAME="qa", GIT_AUTHOR_EMAIL="qa@example.invalid",
+                   GIT_COMMITTER_NAME="qa", GIT_COMMITTER_EMAIL="qa@example.invalid")
+        for c in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "x", "--no-verify"]):
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null"] + c, cwd=self.d, check=True, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def go(self, scope, free, packages=("./p/",)):
+        def r(pkg):
+            self.calls.append(pkg); return DISK_GOOD
+        o, e = io.StringIO(), io.StringIO()
+        rc = cm.run(self.eq, packages=list(packages), runner=r, out=o, err=e, root=self.d,
+                    free_bytes=free, cache_bytes=0, scope=scope, stamp_path=self.d + "/stamp")
+        return rc, o.getvalue(), e.getvalue()
+
+    def assertNothingMutated(self, rc, out, err):
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.calls, [])
+        self.assertIn("nothing was mutated", out)
+        self.assertIn(DISK_H[:12], out)
+        self.assertIsNone(DISK_WORDS.search(err), err)
+        self.assertEqual(err, "")
+        first = out.splitlines()[0]
+        self.assertIn("nothing was mutated", first)
+        self.assertIn(DISK_H[:12], first)
+        self.assertIsNone(DISK_WORDS.search(out), out)
+
+
+# VTT-1387
+class DiskNothingMutatedTest(DiskBase):
+    def test_every_empty_shape_at_every_disk_level(self):
+        levels = {"zero": 0, "one_byte": 1, "just_under_floor": DISK_FLOOR - 1, "at_floor": DISK_FLOOR,
+                  "between_floor_and_warn": (DISK_FLOOR + DISK_WARN) // 2, "just_under_warn": DISK_WARN - 1,
+                  "under_whole_floor": DISK_WHOLE - 1, "plenty": DISK_WARN * 4, "negative": -1}
+        for sname, mapping in DISK_EMPTY.items():
+            for lname, free in levels.items():
+                with self.subTest(shape=sname, free=lname):
+                    self.calls = []
+                    self.assertNothingMutated(*self.go((DISK_H, mapping), free))
+
+    def test_disk_is_not_read(self):
+        def boom(*a, **k):
+            raise AssertionError("free disk was read")
+        saved = cm._free
+        cm._free = boom
+        try:
+            for sname, mapping in DISK_EMPTY.items():
+                with self.subTest(shape=sname):
+                    self.calls = []
+                    self.assertNothingMutated(*self.go((DISK_H, mapping), None))
+        finally:
+            cm._free = saved
+
+    def test_output_same_whatever_the_disk(self):
+        a = self.go((DISK_H, {}), 0)
+        b = self.go((DISK_H, {}), DISK_WARN * 4)
+        self.assertEqual(a, b)
+
+    def test_preceding_checks_still_apply_wrong_package_name(self):
+        with open(self.d + "/p/a.go", "w") as f:
+            f.write("package other\n")
+        rc, out, err = self.go((DISK_H, {}), 0)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.calls, [])
+        self.assertIsNone(DISK_WORDS.search(err), err)
+
+    def test_preceding_checks_still_apply_malformed_entry(self):
+        with open(self.eq, "w") as f:
+            f.write("this is not an adjudication entry @@@ ???\n")
+        rc, out, err = self.go((DISK_H, {}), 0)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.calls, [])
+        self.assertIsNone(DISK_WORDS.search(err), err)
+
+    def test_preceding_checks_still_apply_symlink(self):
+        os.mkdir(self.d + "/real")
+        with open(self.d + "/real/a.go", "w") as f:
+            f.write("package real\n")
+        shutil.rmtree(self.d + "/p")
+        os.symlink(self.d + "/real", self.d + "/p")
+        rc, out, err = self.go((DISK_H, {}), 0)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.calls, [])
+
+
+class DiskChangedLinesTest(DiskBase):
+    S = (DISK_H, {"p": {"a.go": {10}}})
+
+    def refused(self, free, floor):
+        rc, out, err = self.go(self.S, free)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.calls, [])
+        self.assertIn("%.1f GiB" % (free / 2**30), err)
+        self.assertIn("%d GiB" % (floor // 2**30), err)
+        self.assertNotIn("nothing was mutated", out)
+
+    def test_refused_at_zero(self): self.refused(0, DISK_FLOOR)
+    def test_refused_just_under_floor(self): self.refused(DISK_FLOOR - 1, DISK_FLOOR)
+
+    def test_runs_at_floor_with_warning(self):
+        rc, out, err = self.go(self.S, DISK_FLOOR)
+        self.assertEqual((rc, self.calls), (0, ["./p/"]), err)
+        self.assertRegex(err, DISK_WORDS)
+
+    def test_warned_between_floor_and_mark(self):
+        rc, out, err = self.go(self.S, (DISK_FLOOR + DISK_WARN) // 2)
+        self.assertEqual((rc, self.calls), (0, ["./p/"]), err)
+        self.assertRegex(err, DISK_WORDS)
+        self.assertIn("warning", err.lower())
+
+    def test_not_under_the_whole_runs_floor(self):
+        self.assertLess(DISK_FLOOR, DISK_WHOLE)
+        rc, out, err = self.go(self.S, DISK_WHOLE - 1)
+        self.assertEqual((rc, self.calls), (0, ["./p/"]), err)
+
+    def test_silent_above_mark(self):
+        rc, out, err = self.go(self.S, DISK_WARN * 4)
+        self.assertEqual((rc, self.calls, err), (0, ["./p/"], ""))
+
+    def test_disk_is_read_when_a_line_is_held(self):
+        seen = []
+        saved = cm._free
+        cm._free = lambda *a, **k: (seen.append(a), 0)[1]
+        try:
+            rc, out, err = self.go(self.S, None)
+        finally:
+            cm._free = saved
+        self.assertTrue(seen)
+        self.assertEqual((rc, self.calls), (1, []))
+
+    def test_mixed_scope_one_empty_one_changed_is_refused(self):
+        os.mkdir(self.d + "/q")
+        with open(self.d + "/q/b.go", "w") as f:
+            f.write("package q\n")
+        rc, out, err = self.go((DISK_H, {"q": {}, "p": {"a.go": {10}}}), 0, ("./p/", "./q/"))
+        self.assertEqual((rc, self.calls), (1, []))
+        self.assertRegex(err, DISK_WORDS)
+
+
+class DiskWholeRunTest(DiskBase):
+    def setUp(self):
+        super().setUp(); self.git()
+
+    def refused(self, free):
+        rc, out, err = self.go(None, free)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.calls, [])
+        self.assertIn("%.1f GiB" % (free / 2**30), err)
+        self.assertIn("%d GiB" % (DISK_WHOLE // 2**30), err)
+
+    def test_refused_at_zero(self): self.refused(0)
+    def test_refused_just_under_whole_floor(self): self.refused(DISK_WHOLE - 1)
+    def test_refused_between_the_two_floors(self): self.refused((DISK_FLOOR + DISK_WHOLE) // 2)
+
+    def test_warned_between_whole_floor_and_mark(self):
+        rc, out, err = self.go(None, (DISK_WHOLE + DISK_WARN) // 2)
+        self.assertEqual((rc, self.calls), (0, ["./p/"]), err)
+        self.assertRegex(err, DISK_WORDS)
+        self.assertIn("%d GiB" % (DISK_WHOLE // 2**30), err)
+
+    def test_silent_above_mark(self):
+        rc, out, err = self.go(None, DISK_WARN * 4)
+        self.assertEqual((rc, self.calls, err), (0, ["./p/"], ""))
+
+
 if __name__ == "__main__":
     unittest.main()

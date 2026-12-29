@@ -650,7 +650,8 @@ gate failure.
    numbers. It reads the TIGHTER of $TMPDIR (the per-mutant tree copies) and
    GOCACHE (the retained growth): they are the same volume here and are not
    everywhere, and a RAM-backed /tmp would otherwise refuse forever on a
-   machine with hundreds of free gigabytes.
+   machine with hundreds of free gigabytes. A step with no package to run is
+   not held to the floor and does not read the disk (VTT-1387).
 2. **On the output**: any `failed to apply`/`failed to restore` line makes the
    run not a measurement, and no verdict is read from it.
 3. **On the arithmetic**: the summary must account for every per-mutant line
@@ -838,7 +839,8 @@ of them; neither is a default.
 | An entry on code the branch did not change | matched against nothing | matched |
 | A run gremlins could not apply or restore, or whose summary does not add up | fails | fails |
 | The majority-timeout cap | over the mutants run | over the mutants run |
-| `unresolvable_packages`, `dropped_symlinks`, the disk floor | refuse the run | refuse the run |
+| `unresolvable_packages`, `dropped_symlinks` | refuse the run | refuse the run |
+| The disk floor | refuses a run that has a package to start | refuses the run |
 | A reused verdict | none | none |
 | Its own refusals | a mutant run off the computed lines or skipped on one; an untracked gated Go file; a base that does not resolve | a skipped mutant |
 | A mutation run already in progress in the work tree | refused when it has a package to run | refused |

@@ -1301,25 +1301,9 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
         return judge()
 
 
-def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
-         cache_bytes, scope, stamp_path, state_of):
-    commit, changed = scope or (None, {})
-    began = None
-    if scope is None and stamp_path:
-        began = (state_of or tree_state)(root)
-        if began is None:
-            print("check:mutation: git cannot say which commit is checked out here, so a "
-                  "whole run could not say afterwards what it measured. Nothing was run.",
-                  file=err)
-            return 1
-    chosen = chosen_packages(packages, scope)
-    if scope is not None and not chosen:
-        # BEFORE the floor and the entries: it holds whatever the step then finds
-        # (VTT-1378).
-        print(f"check:mutation: no line of gated, non-test Go was added or changed since "
-              f"{commit[:12]}, the merge base with {BASE_REF}, so nothing was mutated.",
-              file=out)
-
+def _room(free_bytes, cache_bytes, scope, err):
+    """Whether the disk lets a run start, printing the refusal or the
+    warning."""
     # BEFORE anything is spent. Discovering a full disk as a corrupt verdict is
     # the failure this whole file's error handling is about; discovering it as
     # a number, up front, costs nothing.
@@ -1344,7 +1328,7 @@ def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
               f"mutations, scores the result anyway, prints a normal summary and exits as "
               f"a pass — a wrong answer that looks exactly like a right one.",
               file=err)
-        return 1
+        return False
 
     # PAST the floor, so this run is going ahead. The floor is a cliff; this is
     # the ramp, while there is still room to act.
@@ -1360,6 +1344,31 @@ def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
               f"fills, Bash stops working, so the failure does not even present as a "
               f"gate failure.{recover}",
               file=err)
+    return True
+
+
+def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
+         cache_bytes, scope, stamp_path, state_of):
+    commit, changed = scope or (None, {})
+    began = None
+    if scope is None and stamp_path:
+        began = (state_of or tree_state)(root)
+        if began is None:
+            print("check:mutation: git cannot say which commit is checked out here, so a "
+                  "whole run could not say afterwards what it measured. Nothing was run.",
+                  file=err)
+            return 1
+    chosen = chosen_packages(packages, scope)
+    if scope is not None and not chosen:
+        # BEFORE the entries: it holds whatever the step then finds (VTT-1378).
+        print(f"check:mutation: no line of gated, non-test Go was added or changed since "
+              f"{commit[:12]}, the merge base with {BASE_REF}, so nothing was mutated.",
+              file=out)
+
+    # ONLY where a run starts: a step that mutates nothing spends no disk
+    # (VTT-1387).
+    if chosen and not _room(free_bytes, cache_bytes, scope, err):
+        return 1
 
     # BEFORE anything is measured: a package gremlins cannot resolve reports
     # every mutant as killed, so letting the loop below run would print `ok`

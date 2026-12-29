@@ -2120,18 +2120,44 @@ class ScopedStepTest(BranchRepo):
 
     # VTT-1378
     def test_a_step_that_mutates_nothing_and_fails_still_names_its_commit(self):
-        """A refuted entry and the disk floor each fail the step: no run is
-        started, the commit is named and no survivor is reported."""
+        """A refuted entry fails the step: no run is started, the commit is
+        named and no survivor is reported."""
         refuted = equivalents(self, entry("p", "a.go:70:1", CB))
-        for label, args in (("entry", dict(eq=refuted)),
-                            ("floor", dict(free_bytes=3 * 1024**3))):
-            with self.subTest(label):
-                code, out, err, ran = self.step(**args)
-                self.assertEqual((code, ran), (1, []))
-                [line] = [l for l in out.splitlines() if "nothing was mutated" in l]
-                self.assertIn(self.base[:12], line)
-                self.assertNotIn("LIVED", out + err)
-                self.assertNotIn("survivor(s)", out + err)
+        code, out, err, ran = self.step(eq=refuted)
+        self.assertEqual((code, ran), (1, []))
+        [line] = [l for l in out.splitlines() if "nothing was mutated" in l]
+        self.assertIn(self.base[:12], line)
+        self.assertNotIn("LIVED", out + err)
+        self.assertNotIn("survivor(s)", out + err)
+
+    # VTT-1387
+    def test_a_step_that_mutates_nothing_asks_nothing_of_the_disk(self):
+        """No run starts, so no disk is spent: under the floor, under the
+        warning mark and with the free space unreadable, the step passes and
+        says nothing of the disk."""
+        def unreadable(path):
+            raise AssertionError(f"the free space of {path} was read")
+
+        real, cm._free = cm._free, unreadable
+        self.addCleanup(setattr, cm, "_free", real)
+        between = (cm.MIN_FREE_BYTES + cm.CACHE_WARN_FREE_BYTES) // 2
+        for free_bytes in (3 * 1024**3, between, None):
+            with self.subTest(free_bytes):
+                code, out, err, ran = self.step(free_bytes=free_bytes)
+                self.assertEqual((code, ran, err), (0, [], ""))
+                self.assertIn("nothing was mutated", out)
+
+    def test_a_step_that_mutates_a_line_is_held_to_the_disk(self):
+        self.add_line("p/a.go")
+        self.commit("a gated line")
+        between = (cm.MIN_FREE_BYTES + cm.CACHE_WARN_FREE_BYTES) // 2
+        m = {"./p/": gremlins_output()}
+        code, _, err, ran = self.step(m, free_bytes=3 * 1024**3)
+        self.assertEqual((code, ran), (1, []))
+        self.assertIn("needs at least", err)
+        code, _, err, ran = self.step(m, free_bytes=between)
+        self.assertEqual(ran, ["./p/"])
+        self.assertIn("this is a warning, not a floor", err)
 
     # VTT-1377
     def test_a_branch_that_changed_one_package_has_only_that_package_run(self):
