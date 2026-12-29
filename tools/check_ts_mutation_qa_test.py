@@ -676,7 +676,7 @@ class Span(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------
-# VTT-300 / VTT-301 / D3 / D15: counts over one key, and one key per copy.
+# VTT-300 / VTT-1376 / D3 / D15: counts over one key, and one key per copy.
 
 class MatchingCounts(unittest.TestCase):
 
@@ -722,7 +722,7 @@ class MatchingCounts(unittest.TestCase):
         self.assertEqual(r.faults, [])
         self.assertEqual(r.rc, 0, r.text)
 
-    # VTT-301; D15 (the entry on the copy whose mutant was killed claims nothing)
+    # VTT-1376; D15 (the entry on the copy whose mutant was killed claims nothing)
     def test_an_entry_on_a_copy_whose_mutant_was_killed_is_stale(self):
         self._copy_killed()
 
@@ -790,14 +790,14 @@ class MatchingCounts(unittest.TestCase):
         self.assertEqual(stale(r.text), 0, r.text)
         self.assertEqual(r.rc, 1)
 
-    # VTT-301; D3 (an entry on a timed-out mutant is not stale)
+    # VTT-1376; D3 (an entry on a timed-out mutant is not stale)
     def test_an_entry_whose_copy_timed_out_claims_the_timeout(self):
         r = self._copies(("Survived", "Timeout"), [1, 2])
         self.assertEqual(r.faults, [])
         self.assertEqual(stale(r.text), 0, r.text)
         self.assertEqual(r.rc, 0, r.text)
 
-    # VTT-301; D3 (an entry on a timed-out mutant is not stale)
+    # VTT-1376; D3 (an entry on a timed-out mutant is not stale)
     def test_an_entry_whose_only_mutant_timed_out_is_not_stale(self):
         s = Scn().file(A, BASE)
         s.mut(A, "EqualityOperator", "Timeout", "a >= b", 2, 7)
@@ -815,7 +815,7 @@ class MatchingCounts(unittest.TestCase):
         self.assertEqual(survived(r.text), 0, r.text)
         self.assertEqual(r.rc, 0, r.text)
 
-    # VTT-301; D3; D15 (three copies: survivor, timeout, killed — the third entry is stale)
+    # VTT-1376; D3; D15 (three copies: survivor, timeout, killed — the third entry is stale)
     def test_three_entries_one_survivor_one_timeout_leave_one_stale(self):
         r = self._copies(("Survived", "Timeout", "Killed"), [1, 2, 3], copies=3, lines=TRIPLE)
         self.assertEqual(r.faults, [])
@@ -823,7 +823,7 @@ class MatchingCounts(unittest.TestCase):
         self.assertEqual(stale(r.text), 1, r.text)
         self.assertEqual(r.rc, 1)
 
-    # VTT-301
+    # VTT-1376
     def test_an_entry_whose_mutant_was_killed_fails_the_gate(self):
         self._killed()
 
@@ -1395,7 +1395,7 @@ class RealData(unittest.TestCase):
                 wrong.append((e.file, e.code, e.copies, n))
         self.assertEqual(wrong, [])
 
-    # VTT-298, VTT-300, VTT-301; ticket Done 5, "the new keys claim exactly what the old keys claim"
+    # VTT-298, VTT-300, VTT-1376; ticket Done 5, "the new keys claim exactly what the old keys claim"
     def test_the_real_file_claims_exactly_the_real_reports_survivors(self):
         rc, text = self.run_gate(self.report, REPO)
         self.assertEqual(rc, 0, text[-3000:])

@@ -7,10 +7,14 @@ The gate is loaded by import only; gremlins is replaced by a fake runner that
 reports positions in the tree as it stands when the runner is called.
 """
 
+import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -184,7 +188,6 @@ def gate(root, equivalents, plan, during=None, timeouts_first=False):
         root=root,
         free_bytes=500 * 1024 ** 3,
         cache_bytes=0,
-        prepare=lambda: None,
     )
     return Result(code, out.getvalue(), err.getvalue(), calls,
                   before_run[0] if before_run else None)
@@ -781,7 +784,7 @@ class CopiesTest(Base):
         self.assertNotIn("no longer survives", r.text)
         self.assertEqual(fields(r.text), [(("p", "f.go", CB, str(FIRST), "2", "2"), CODE)], r.text)
 
-    # VTT-301; D15; D3: "Any entries still left over are stale."
+    # VTT-1376; D15; D3: "Any entries still left over are stale."
     def test_entries_on_two_copies_and_one_survivor_leave_one_stale(self):
         r = gate(self.root, self.e(1) + "\n" + self.e(2), {"./p/": {"lived": [(CB, self.b)]}})
         self.assertFails(r)
@@ -806,20 +809,20 @@ class CopiesTest(Base):
         self.assertNotIn("no longer survives", r.text)
         self.assertEqual(fields(r.text), [(("p", "f.go", CB, str(SECOND), "2", "3"), CODE)], r.text)
 
-    # D3: "Entries left over claim up to that many timed-out mutants."; D15; VTT-301
+    # D3: "Entries left over claim up to that many timed-out mutants."; D15; VTT-1376
     def test_an_entry_on_the_other_copy_claims_its_timed_out_mutant(self):
         r = gate(self.root, self.e(1) + "\n" + self.e(2),
                  {"./p/": {"lived": [(CB, self.a)], "timed_out": [(CB, self.b)]}})
         self.assertPasses(r)
 
-    # D3: "Any entries still left over are stale."; D15; VTT-301
+    # D3: "Any entries still left over are stale."; D15; VTT-1376
     def test_an_entry_left_over_after_the_timeouts_is_stale(self):
         r = gate(self.root, self.e(1) + "\n" + self.e(2), {"./p/": {"timed_out": [(CB, self.a)]}})
         self.assertFails(r)
         self.assertNotIn("not adjudicated", r.text)
         self.assertEqual(r.text.count("no longer survives"), 1, r.text)
 
-    # D15: an entry on one copy never claims a mutant on another copy; VTT-301
+    # D15: an entry on one copy never claims a mutant on another copy; VTT-1376
     def test_a_timeout_on_the_other_copy_leaves_the_entry_stale(self):
         r = gate(self.root, self.e(1), {"./p/": {"timed_out": [(CB, self.b)]}})
         self.assertFails(r)
@@ -834,7 +837,7 @@ class CopiesTest(Base):
                  timeouts_first=True)
         self.assertPasses(r)
 
-    # VTT-301: an adjudication that claims a timed-out mutant does not fail.
+    # VTT-1376: an adjudication that claims a timed-out mutant does not fail.
     def test_an_entry_whose_only_mutant_timed_out_is_not_stale(self):
         r = gate(self.root, self.e(1), {"./p/": {"timed_out": [(CB, self.a)]}})
         self.assertPasses(r)
@@ -845,7 +848,7 @@ class CopiesTest(Base):
         self.assertPasses(r)
         self.assertNotIn("not adjudicated", r.text)
 
-    # VTT-301; D8: "no longer survives"
+    # VTT-1376; D8: "no longer survives"
     def test_an_entry_with_no_mutant_on_its_code_fails_as_stale(self):
         r = gate(self.root, self.e(1), {"./p/": {}})
         self.assertFails(r)
@@ -1085,6 +1088,1417 @@ class UnreadableTest(Base):
         r = gate(self.root, entry("p", "f.go", CB, FIRST, 1, CODE),
                  {"./p/": {"lived": [(CB, at("f.go", CODE, FIRST)), (CB, "gone.go:6:8")]}})
         self.assertFails(r)
+
+
+# The gate's two runs. Derived from
+# docs/superpowers/specs/2026-12-29-the-go-mutation-gate-judges-what-a-branch-changed-design.md,
+# the requirement rows VTT-1376..VTT-1386, and the table "What each run stops
+# and keeps judging" and decisions D4-D6, D8 and D13-D15 of
+# docs/superpowers/plans/2026-12-29-the-go-mutation-gate-judges-what-a-branch-changed.md.
+
+# line 4: `\tif a > 1 {`      -> `>` at column 7, offset 6
+# line 5: `\t\treturn a + 1`  -> `+` at column 12, offset 10
+SRC = ("package %s\n\nfunc F(a int) int {\n\tif a > 1 {\n\t\treturn a + 1\n"
+       "\t}\n\treturn a\n}\n")
+NEG = ("CONDITIONALS_NEGATION", "%s:4:7")
+BND = ("CONDITIONALS_BOUNDARY", "%s:4:7")
+ARI = ("ARITHMETIC_BASE", "%s:5:12")
+BIG = 10 ** 13
+STATUSES = ["KILLED", "LIVED", "NOT COVERED", "TIMED OUT", "NOT VIABLE",
+            "SKIPPED"]
+
+
+def git(root, *args):
+    return subprocess.run(
+        ["git", "-C", root, "-c", "user.name=qa", "-c", "user.email=qa@qa",
+         "-c", "commit.gpgsign=false", *args],
+        capture_output=True, text=True, check=True).stdout.strip()
+
+
+def gremlins(lines, counts=None, extra=""):
+    """One gremlins v0.6.0 output; `lines` is [(status, mutator, location)]."""
+    c = {s: 0 for s in STATUSES}
+    text = ""
+    for status, mutator, location in lines:
+        c[status] += 1
+        text += "%13s %s at %s\n" % (status, mutator, location)
+    c.update(counts or {})
+    return text + extra + (
+        "\nMutation testing completed in 2 seconds 1 millisecond\n"
+        "Killed: %d, Lived: %d, Not covered: %d\n"
+        "Timed out: %d, Not viable: %d, Skipped: %d\n"
+        "Test efficacy: 50.00%%\nMutator coverage: 100.00%%\n" % (
+            c["KILLED"], c["LIVED"], c["NOT COVERED"], c["TIMED OUT"],
+            c["NOT VIABLE"], c["SKIPPED"]))
+
+
+def m(status, mutant, file_="thing.go"):
+    return (status, mutant[0], mutant[1] % file_)
+
+
+def scoped_entry(pkg, file_, mutator, offset, code, nth=1, copies=1):
+    return ("%s  %s  %s  offset=%d  nth=%d  copies=%d\n    code: %s\n"
+            "    the branch assigns the value the variable already holds\n"
+            % (pkg, file_, mutator, offset, nth, copies, code))
+
+
+class Repo:
+    """A temporary git repository with gated packages and an origin/main."""
+
+    def __init__(self, pkgs=("internal/thing",)):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        git(self.root, "init", "-q", "-b", "work")
+        self.write("go.mod", "module example.com/x\n\ngo 1.22\n")
+        self.write("eq.txt", "# no adjudications\n")
+        self.write(".gitignore", "stamp*.json\n")
+        for p in pkgs:
+            base = os.path.basename(p)
+            self.write("%s/%s.go" % (p, base), SRC % base)
+        self.commit("base")
+        git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.eq = os.path.join(self.root, "eq.txt")
+        self.stamp = os.path.join(self.root, "stamp.json")
+
+    def path(self, rel):
+        return os.path.join(self.root, rel)
+
+    def write(self, rel, text):
+        os.makedirs(os.path.dirname(self.path(rel)), exist_ok=True)
+        with open(self.path(rel), "w") as f:
+            f.write(text)
+
+    def read(self, rel):
+        with open(self.path(rel)) as f:
+            return f.read()
+
+    def edit(self, rel, old, new):
+        text = self.read(rel)
+        assert old in text, (rel, old)
+        self.write(rel, text.replace(old, new))
+
+    def commit(self, msg):
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", msg)
+        return git(self.root, "rev-parse", "HEAD")
+
+    def head(self):
+        return git(self.root, "rev-parse", "HEAD")
+
+    def remove(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+class Case(unittest.TestCase):
+    PKGS = ("internal/thing",)
+
+    def setUp(self):
+        self.repo = Repo(self.PKGS)
+        self.addCleanup(self.repo.remove)
+        self.packages = ["./%s/" % p for p in self.PKGS]
+
+    def scope(self, **kw):
+        return cm.changed_lines(packages=self.packages, root=self.repo.root,
+                                **kw)
+
+    def judge(self, outputs, scope=None, **kw):
+        """Run the gate with a fake runner; outputs is {pkg: text} or text."""
+        out, err, calls = io.StringIO(), io.StringIO(), []
+
+        def runner(pkg):
+            calls.append(pkg)
+            answer = outputs[pkg] if isinstance(outputs, dict) else outputs
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer() if callable(answer) else answer
+
+        args = dict(packages=self.packages, runner=runner, out=out, err=err,
+                    root=self.repo.root, free_bytes=BIG, cache_bytes=0,
+                    scope=scope,
+                    stamp_path=self.repo.stamp)
+        args.update(kw)
+        code = cm.run(self.repo.eq, **args)
+        return code, out.getvalue(), err.getvalue(), calls
+
+    WHOLE_CLEAN = [("KILLED", NEG), ("KILLED", BND), ("KILLED", ARI)]
+
+    def whole_output(self, statuses=None, file_="thing.go"):
+        return gremlins([m(s, mu, file_) for s, mu in
+                         (statuses or self.WHOLE_CLEAN)])
+
+    def change_line_5(self, rel="internal/thing/thing.go"):
+        self.repo.edit(rel, "a + 1", "a + 2")
+
+    def scoped_output(self, status_on_changed="KILLED"):
+        return gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                         m(status_on_changed, ARI)])
+
+
+# --------------------------------------------------------------------------
+# VTT-1377, VTT-1380, VTT-1381, D4, D5: changed_lines over a real repository
+# --------------------------------------------------------------------------
+class ChangedLines(Case):
+    PKGS = ("internal/thing", "internal/thing/kid", "internal/other")
+
+    def test_an_unchanged_tree_answers_the_base_and_no_lines(self):
+        base, lines = self.scope()
+        self.assertEqual(base, self.repo.head())
+        self.assertEqual(lines, {})
+
+    def test_an_uncommitted_change_is_answered_under_its_package(self):
+        self.change_line_5()
+        base, lines = self.scope()
+        self.assertEqual(base, self.repo.head())
+        self.assertEqual({p: {f: set(v) for f, v in fs.items()}
+                          for p, fs in lines.items()},
+                         {"internal/thing": {"thing.go": {5}}})
+
+    def test_a_staged_change_is_counted(self):
+        self.change_line_5()
+        git(self.repo.root, "add", "-A")
+        self.assertEqual(set(self.scope()[1]["internal/thing"]["thing.go"]),
+                         {5})
+
+    def test_a_committed_change_is_counted_against_the_merge_base(self):
+        base = self.repo.head()
+        self.change_line_5()
+        self.repo.commit("branch work")
+        got, lines = self.scope()
+        self.assertEqual(got, base)
+        self.assertEqual(set(lines["internal/thing"]["thing.go"]), {5})
+
+    def test_committed_and_uncommitted_changes_are_both_counted(self):
+        self.change_line_5()
+        self.repo.commit("branch work")
+        self.repo.edit("internal/thing/thing.go", "a > 1", "a > 3")
+        _, lines = self.scope()
+        self.assertEqual(set(lines["internal/thing"]["thing.go"]), {4, 5})
+
+    def test_an_added_line_is_counted_and_moved_lines_are_not(self):
+        self.repo.edit("internal/thing/thing.go", "\tif a > 1 {",
+                       "\ta = a * 2\n\tif a > 1 {")
+        _, lines = self.scope()
+        self.assertEqual(set(lines["internal/thing"]["thing.go"]), {4})
+
+    def test_a_test_file_is_left_out(self):
+        self.repo.write("internal/thing/thing_test.go",
+                        "package thing\n\nfunc g() int { return 1 + 1 }\n")
+        git(self.repo.root, "add", "-A")
+        self.assertEqual(self.scope()[1], {})
+
+    def test_a_changed_tracked_test_file_is_left_out(self):
+        self.repo.write("internal/thing/thing_test.go", "package thing\n")
+        self.repo.commit("a test")
+        git(self.repo.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.write("internal/thing/thing_test.go",
+                        "package thing\n\nfunc g() int { return 1 + 1 }\n")
+        self.assertEqual(self.scope()[1], {})
+
+    def test_go_outside_every_gated_package_is_left_out(self):
+        self.repo.write("cmd/tool/tool.go", SRC % "tool")
+        self.repo.write("internal/thing/notes.txt", "a + 1\n")
+        git(self.repo.root, "add", "-A")
+        self.assertEqual(self.scope()[1], {})
+
+    def test_a_gated_childs_line_belongs_to_the_child_alone(self):
+        self.change_line_5("internal/thing/kid/kid.go")
+        _, lines = self.scope()
+        self.assertEqual(list(lines), ["internal/thing/kid"])
+        self.assertEqual(set(lines["internal/thing/kid"]["kid.go"]), {5})
+
+    def test_an_ungated_subdirectory_is_named_from_its_gated_parent(self):
+        self.repo.write("internal/other/deep/deep.go", SRC % "deep")
+        git(self.repo.root, "add", "-A")
+        _, lines = self.scope()
+        self.assertEqual(list(lines), ["internal/other"])
+        self.assertEqual(list(lines["internal/other"]), ["deep/deep.go"])
+        self.assertEqual(set(lines["internal/other"]["deep/deep.go"]),
+                         set(range(1, 9)))
+
+    def test_the_merge_base_is_used_not_the_tip_of_origin_main(self):
+        fork = self.repo.head()
+        # origin/main moves on after the fork, changing internal/other.
+        git(self.repo.root, "checkout", "-q", "-b", "upstream")
+        self.change_line_5("internal/other/other.go")
+        tip = self.repo.commit("upstream work")
+        git(self.repo.root, "update-ref", "refs/remotes/origin/main", tip)
+        git(self.repo.root, "checkout", "-q", "work")
+        self.change_line_5()
+        base, lines = self.scope()
+        self.assertEqual(base, fork)
+        self.assertEqual(list(lines), ["internal/thing"])
+
+    def test_a_local_main_ahead_of_origin_main_is_not_the_base(self):
+        # D4: "a local `main` ahead of `origin/main` would move the merge
+        # base past commits nobody mutated."
+        origin = self.repo.head()
+        self.change_line_5()
+        self.repo.commit("unpushed")
+        git(self.repo.root, "branch", "main", "HEAD")
+        base, lines = self.scope()
+        self.assertEqual(base, origin)
+        self.assertEqual(set(lines["internal/thing"]["thing.go"]), {5})
+
+    def test_the_default_base_is_origin_main(self):
+        self.assertEqual(cm.BASE_REF, "origin/main")
+
+    # VTT-1381
+    def test_a_base_that_does_not_resolve_is_refused(self):
+        with self.assertRaises(cm.EquivalentsError) as caught:
+            self.scope(base="origin/absent")
+        self.assertIn("git fetch origin main", str(caught.exception))
+
+    def test_a_repository_with_no_origin_main_is_refused(self):
+        git(self.repo.root, "update-ref", "-d", "refs/remotes/origin/main")
+        self.change_line_5()
+        with self.assertRaises(cm.EquivalentsError) as caught:
+            self.scope()
+        self.assertIn("git fetch origin main", str(caught.exception))
+
+    def test_a_directory_git_does_not_know_is_refused(self):
+        bare = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bare, True)
+        os.makedirs(bare + "/internal/thing")
+        with self.assertRaises(cm.EquivalentsError):
+            cm.changed_lines(packages=self.packages, root=bare)
+
+    def test_a_base_sharing_no_history_is_refused(self):
+        git(self.repo.root, "checkout", "-q", "--orphan", "island")
+        self.repo.write("island.txt", "x\n")
+        tip = self.repo.commit("island")
+        git(self.repo.root, "update-ref", "refs/remotes/origin/main", tip)
+        git(self.repo.root, "checkout", "-q", "work")
+        with self.assertRaises(cm.EquivalentsError):
+            self.scope()
+
+    # VTT-1380 / D5 and the agreed departure
+    def test_an_untracked_gated_go_file_is_refused_by_name(self):
+        self.repo.write("internal/thing/fresh.go", SRC % "thing")
+        with self.assertRaises(cm.EquivalentsError) as caught:
+            self.scope()
+        self.assertIn("internal/thing/fresh.go", str(caught.exception))
+        self.assertIn("git add -N", str(caught.exception))
+
+    def test_an_untracked_go_file_in_an_ungated_subdirectory_is_refused(self):
+        self.repo.write("internal/other/deep/fresh.go", SRC % "deep")
+        with self.assertRaises(cm.EquivalentsError) as caught:
+            self.scope()
+        self.assertIn("internal/other/deep/fresh.go", str(caught.exception))
+
+    def test_every_untracked_gated_go_file_is_named(self):
+        self.repo.write("internal/thing/fresh.go", SRC % "thing")
+        self.repo.write("internal/other/newer.go", SRC % "other")
+        with self.assertRaises(cm.EquivalentsError) as caught:
+            self.scope()
+        self.assertIn("internal/thing/fresh.go", str(caught.exception))
+        self.assertIn("internal/other/newer.go", str(caught.exception))
+
+    def test_an_untracked_test_file_is_not_refused(self):
+        self.repo.write("internal/thing/fresh_test.go", "package thing\n")
+        self.assertEqual(self.scope()[1], {})
+
+    def test_an_untracked_go_file_outside_the_gate_is_not_refused(self):
+        self.repo.write("cmd/tool/tool.go", SRC % "tool")
+        self.repo.write("internal/thing/notes.txt", "x\n")
+        self.assertEqual(self.scope()[1], {})
+
+    def test_an_ignored_go_file_in_a_gated_package_is_not_refused(self):
+        # Spec gap: D5 says "untracked"; an ignored file is read here as not
+        # untracked in git's own sense (`git status` does not list it).
+        self.repo.write(".gitignore", "stamp*.json\nscratch.go\n")
+        self.repo.commit("ignore")
+        git(self.repo.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.write("internal/thing/scratch.go", SRC % "thing")
+        self.assertEqual(self.scope()[1], {})
+
+    def test_git_add_n_turns_the_refusal_into_changed_lines(self):
+        self.repo.write("internal/thing/fresh.go", SRC % "thing")
+        git(self.repo.root, "add", "-N", "internal/thing/fresh.go")
+        _, lines = self.scope()
+        self.assertEqual(set(lines["internal/thing"]["fresh.go"]),
+                         set(range(1, 9)))
+
+    def test_a_users_diff_settings_do_not_change_the_answer(self):
+        # D6 names `diff.external` in the developer's configuration.
+        git(self.repo.root, "config", "diff.external", "/usr/bin/true")
+        git(self.repo.root, "config", "diff.noprefix", "true")
+        git(self.repo.root, "config", "diff.context", "7")
+        git(self.repo.root, "config", "diff.mnemonicPrefix", "true")
+        self.change_line_5()
+        _, lines = self.scope()
+        self.assertEqual(set(lines["internal/thing"]["thing.go"]), {5})
+
+    def test_a_path_with_a_space_is_answered(self):
+        self.repo.write("internal/other/a b.go", SRC % "other")
+        git(self.repo.root, "add", "-A")
+        _, lines = self.scope()
+        self.assertIn("a b.go", lines["internal/other"])
+
+    def test_owning_package_is_the_deepest_gated_directory(self):
+        p = self.packages
+        self.assertEqual(cm._norm_pkg(cm.owning_package(
+            "internal/thing/kid/kid.go", p)), "internal/thing/kid")
+        self.assertEqual(cm._norm_pkg(cm.owning_package(
+            "internal/thing/thing.go", p)), "internal/thing")
+        self.assertIsNone(cm.owning_package("cmd/tool/tool.go", p))
+        self.assertIsNone(cm.owning_package("internal/thingy/x.go", p))
+
+
+# --------------------------------------------------------------------------
+# VTT-1377: the invocation
+# --------------------------------------------------------------------------
+class Invocation(unittest.TestCase):
+    def test_a_scoped_run_names_the_base_and_no_path(self):
+        args = cm.gremlins_args("./internal/sight/", base="abc123")
+        self.assertIn("--diff", args)
+        self.assertEqual(args[args.index("--diff") + 1], "abc123")
+        self.assertNotIn("./internal/sight/", args)
+
+    def test_a_whole_run_names_its_package_and_no_diff(self):
+        args = cm.gremlins_args("./internal/sight/")
+        self.assertIn("./internal/sight/", args)
+        self.assertNotIn("--diff", args)
+
+    def test_both_runs_leave_gated_children_out(self):
+        for base in (None, "abc123"):
+            args = cm.gremlins_args("./internal/rules/", base=base)
+            self.assertIn("--exclude-files", args)
+            self.assertEqual(args[args.index("--exclude-files") + 1],
+                             "^conformance/")
+
+    def test_a_scoped_run_starts_in_the_packages_directory(self):
+        root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        argv, where, env = cm.invocation(
+            "./internal/sight/", "/cache", "/bin/gremlins", base="abc123",
+            env={"GIT_EXTERNAL_DIFF": "/usr/bin/true"}, root=root)
+        self.assertEqual(os.path.realpath(where),
+                         os.path.join(root, "internal", "sight"))
+        self.assertEqual(argv[0], "/bin/gremlins")
+        self.assertIn("abc123", argv)
+        self.assertEqual(env["GOCACHE"], "/cache")
+        self.assertNotIn("GIT_EXTERNAL_DIFF", env)
+
+    def test_a_whole_run_starts_at_the_root_with_no_diff(self):
+        root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        argv, where, env = cm.invocation(
+            "./internal/sight/", "/cache", "/bin/gremlins", env={}, root=root)
+        self.assertEqual(os.path.realpath(where), root)
+        self.assertNotIn("--diff", argv)
+        self.assertIn("./internal/sight/", argv)
+
+    def test_the_scoped_git_settings_come_after_the_users(self):
+        env = cm.scoped_git_env({
+            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "diff.relative",
+            "GIT_CONFIG_VALUE_0": "false", "GIT_EXTERNAL_DIFF": "x"})
+        count = int(env["GIT_CONFIG_COUNT"])
+        pairs = [(env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i])
+                 for i in range(count)]
+        self.assertEqual(pairs[0], ("diff.relative", "false"))
+        self.assertEqual(tuple(pairs[1:]), tuple(cm.SCOPED_GIT_SETTINGS))
+        self.assertNotIn("GIT_EXTERNAL_DIFF", env)
+
+
+# --------------------------------------------------------------------------
+# The scoped run
+# --------------------------------------------------------------------------
+class ScopedRun(Case):
+    PKGS = ("internal/thing", "internal/other")
+
+    # VTT-1378, items 1 and 6
+    def test_a_tree_equal_to_its_base_runs_nothing_names_the_base_passes(self):
+        code, out, err, calls = self.judge(AssertionError("no run"),
+                                           scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(calls, [])
+        self.assertIn(self.repo.head()[:12], out)
+        self.assertIn("nothing was mutated", out)
+
+    def test_changed_tests_alone_run_nothing(self):
+        self.repo.write("internal/thing/thing_test.go",
+                        "package thing\n\nfunc g() int { return 1 + 1 }\n")
+        git(self.repo.root, "add", "-A")
+        code, out, _, calls = self.judge(AssertionError("no run"),
+                                         scope=self.scope())
+        self.assertEqual((code, calls), (0, []))
+        self.assertIn("nothing was mutated", out)
+
+    # VTT-1377
+    def test_only_the_package_holding_a_changed_line_is_run(self):
+        self.change_line_5()
+        code, _, err, calls = self.judge(
+            {"./internal/thing/": self.scoped_output()}, scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(calls, ["./internal/thing/"])
+
+    def test_both_packages_run_when_both_changed(self):
+        self.change_line_5()
+        self.change_line_5("internal/other/other.go")
+        other = gremlins([m("SKIPPED", NEG, "other.go"),
+                          m("SKIPPED", BND, "other.go"),
+                          m("KILLED", ARI, "other.go")])
+        code, _, err, calls = self.judge(
+            {"./internal/thing/": self.scoped_output(),
+             "./internal/other/": other}, scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sorted(calls),
+                         ["./internal/other/", "./internal/thing/"])
+
+    # item 3 and the table's "An unadjudicated survivor: fails"
+    def test_an_unadjudicated_survivor_on_a_changed_line_fails(self):
+        self.change_line_5()
+        code, _, err, _ = self.judge(self.scoped_output("LIVED"),
+                                     scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("internal/thing  thing.go  ARITHMETIC_BASE  offset=10"
+                      "  nth=1  copies=1", err)
+        self.assertIn("    code: return a + 2", err)
+        self.assertIn(cm.PLACEHOLDER, err)
+
+    def test_an_adjudicated_survivor_on_a_changed_line_passes(self):
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 2"))
+        code, _, err, _ = self.judge(self.scoped_output("LIVED"),
+                                     scope=self.scope())
+        self.assertEqual(code, 0, err)
+
+    def test_an_entry_for_another_mutator_excuses_nothing(self):
+        self.repo.edit("internal/thing/thing.go", "a > 1", "a > 3")
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_BOUNDARY", 6,
+                                        "if a > 3 {"))
+        output = gremlins([m("LIVED", NEG), m("KILLED", BND),
+                           m("SKIPPED", ARI)])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("CONDITIONALS_NEGATION", err)
+
+    # VTT-1376, item 4, D8
+    def test_an_entry_on_unchanged_code_of_a_run_package_is_not_stale(self):
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_BOUNDARY", 6,
+                                        "if a > 1 {"))
+        code, out, err, _ = self.judge(self.scoped_output(),
+                                       scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("no longer survives", out + err)
+
+    def test_an_entry_on_a_changed_line_whose_mutant_died_is_not_stale(self):
+        # Row VTT-1376: "the Go gate's run over a branch's changed lines
+        # calls no adjudication stale"; D8: "whichever line it is on".
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 2"))
+        code, out, err, _ = self.judge(self.scoped_output("KILLED"),
+                                       scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("no longer survives", out + err)
+
+    def test_an_entry_of_a_package_not_run_is_not_stale(self):
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/other", "other.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1"))
+        code, _, err, calls = self.judge(
+            {"./internal/thing/": self.scoped_output()}, scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(calls, ["./internal/thing/"])
+
+    def test_entries_are_not_stale_when_nothing_changed(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1"))
+        git(self.repo.root, "add", "-A")
+        code, _, err, calls = self.judge(AssertionError("no run"),
+                                         scope=self.scope())
+        self.assertEqual((code, calls), (0, []), err)
+
+    # The table: "The static check of every entry: runs over every entry"
+    def test_the_static_check_refuses_an_entry_of_a_package_not_run(self):
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/other", "other.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        copies=2))
+        code, _, err, calls = self.judge(
+            {"./internal/thing/": self.scoped_output()}, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("copies=2", err)
+
+    def test_the_static_check_fails_a_scoped_run_that_still_measures(self):
+        # The plan's table: "The static check of every entry (VTT-302) runs
+        # over every entry". The fault is reported and the run goes ahead.
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/other", "other.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        copies=2))
+        code, _, err, calls = self.judge(
+            {"./internal/thing/": self.scoped_output()}, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("EXCUSES NOTHING", err)
+        self.assertEqual(calls, ["./internal/thing/"])
+
+    def test_the_static_check_catches_a_second_copy_a_branch_adds(self):
+        # D8: "it is what catches a branch that adds a second copy of an
+        # adjudicated line".
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1"))
+        self.repo.commit("adjudicated")
+        git(self.repo.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.edit("internal/thing/thing.go", "\treturn a\n",
+                       "\tif a < 0 {\n\t\treturn a + 1\n\t}\n\treturn a\n")
+        output = gremlins([
+            m("SKIPPED", NEG), m("SKIPPED", BND), m("SKIPPED", ARI),
+            ("KILLED", "CONDITIONALS_NEGATION", "thing.go:7:7"),
+            ("KILLED", "CONDITIONALS_BOUNDARY", "thing.go:7:7"),
+            ("KILLED", "ARITHMETIC_BASE", "thing.go:8:12")])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("stands 2 time(s)", err)
+        self.assertIn("copies=1", err)
+
+    def test_the_static_check_runs_when_nothing_changed(self):
+        # Spec gap: the table says the static check "runs over every entry";
+        # VTT-1378 says an unchanged tree "passes". Resolved for the table.
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 9"))
+        code, _, err, calls = self.judge(AssertionError("no run"),
+                                         scope=self.scope())
+        self.assertEqual((code, calls), (1, []))
+        self.assertIn("return a + 9", err)
+
+    # VTT-1379, item 5, D6
+    def test_a_mutant_run_on_a_line_not_computed_fails(self):
+        self.change_line_5()
+        output = gremlins([m("KILLED", NEG), m("SKIPPED", BND),
+                           m("KILLED", ARI)])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("VTT-1379", err)
+
+    def test_a_mutant_skipped_on_a_changed_line_fails(self):
+        self.repo.edit("internal/thing/thing.go", "a > 1", "a > 3")
+        self.change_line_5()
+        output = gremlins([m("KILLED", NEG), m("KILLED", BND),
+                           m("SKIPPED", ARI)])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("VTT-1379", err)
+
+    def test_a_scope_that_matched_no_file_is_not_a_clean_run(self):
+        self.change_line_5()
+        output = gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                           m("SKIPPED", ARI)])
+        code, out, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1, out)
+        self.assertIn("VTT-1379", err)
+
+    def test_a_whole_program_run_under_a_scope_fails(self):
+        # item 6: an empty diff inside gremlins mutates everything.
+        self.change_line_5()
+        code, _, err, _ = self.judge(self.whole_output(), scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_a_survivor_off_scope_fails_even_when_adjudicated(self):
+        # "an adjudication on a line the branch did not change ... excuses
+        # nothing".
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_BOUNDARY", 6,
+                                        "if a > 1 {"))
+        output = gremlins([m("SKIPPED", NEG), m("LIVED", BND),
+                           m("KILLED", ARI)])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_changed_lines_holding_nothing_mutable_pass_all_skipped(self):
+        # D6: "one whose changed lines hold nothing gremlins mutates passes
+        # with every mutant skipped."
+        self.repo.edit("internal/thing/thing.go", "\treturn a\n",
+                       "\tprintln(a)\n\treturn a\n")
+        output = gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                           m("SKIPPED", ARI)])
+        code, _, err, calls = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(calls, ["./internal/thing/"])
+
+    def test_a_mutant_whose_position_cannot_be_read_fails(self):
+        self.change_line_5()
+        output = gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                           m("KILLED", ARI),
+                           ("KILLED", "ARITHMETIC_BASE", "thing.go")])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_a_mutant_in_a_file_the_scope_does_not_hold_fails_if_run(self):
+        self.change_line_5()
+        output = gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                           m("KILLED", ARI),
+                           ("KILLED", "ARITHMETIC_BASE", "elsewhere.go:5:12")])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_off_scope_names_what_ran_outside_and_was_skipped_inside(self):
+        mutants = [("KILLED", "A", "thing.go:5:12"),
+                   ("LIVED", "A", "thing.go:7:1"),
+                   ("SKIPPED", "A", "thing.go:4:7"),
+                   ("SKIPPED", "A", "thing.go:9:7"),
+                   ("TIMED OUT", "A", "other.go:5:1")]
+        ran, skipped = cm.off_scope(mutants, {"thing.go": {4, 5}})
+        self.assertEqual(ran, [("LIVED", "A", "thing.go:7:1"),
+                               ("TIMED OUT", "A", "other.go:5:1")])
+        self.assertEqual(skipped, [("SKIPPED", "A", "thing.go:4:7")])
+
+    def test_off_scope_counts_an_unreadable_position_as_both(self):
+        # Docstring: "A position that cannot be read counts as both." Read
+        # as: a mutant that ran there ran outside the scope, and one that
+        # was skipped there was skipped inside it; neither goes unreported.
+        ran_bad = ("KILLED", "A", "thing.go")
+        skipped_bad = ("SKIPPED", "A", "thing.go:x:1")
+        ran, skipped = cm.off_scope([ran_bad, skipped_bad], {"thing.go": {4}})
+        self.assertEqual((ran, skipped), ([ran_bad], [skipped_bad]))
+
+    def test_a_skipped_mutant_whose_position_cannot_be_read_fails(self):
+        self.change_line_5()
+        output = gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                           m("KILLED", ARI),
+                           ("SKIPPED", "ARITHMETIC_BASE", "thing.go")])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_off_scope_answers_nothing_for_a_run_held_to_its_lines(self):
+        mutants = [("KILLED", "A", "thing.go:5:12"),
+                   ("SKIPPED", "A", "thing.go:4:7")]
+        self.assertEqual(cm.off_scope(mutants, {"thing.go": {5}}), ([], []))
+
+    # The table's rows shared by both runs
+    def test_a_survivor_whose_line_cannot_be_read_fails(self):
+        self.change_line_5()
+        output = gremlins([m("SKIPPED", NEG), m("SKIPPED", BND),
+                           ("LIVED", "ARITHMETIC_BASE", "thing.go:5:300")])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_a_run_gremlins_could_not_restore_fails(self):
+        self.change_line_5()
+        output = gremlins(
+            [m("SKIPPED", NEG), m("SKIPPED", BND), m("KILLED", ARI)],
+            extra="ERROR: failed to restore mutation at thing.go:5:12\n"
+                  "\tno space left on device\n")
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertNotEqual(code, 0)
+
+    def test_a_summary_that_does_not_add_up_fails(self):
+        self.change_line_5()
+        output = gremlins(
+            [m("SKIPPED", NEG), m("SKIPPED", BND), m("KILLED", ARI)],
+            counts={"KILLED": 2})
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertNotEqual(code, 0)
+
+    def test_a_run_with_no_summary_fails(self):
+        self.change_line_5()
+        code, _, err, _ = self.judge("", scope=self.scope())
+        self.assertNotEqual(code, 0)
+
+    def test_the_timeout_cap_counts_the_mutants_run_not_the_skipped(self):
+        # Table: "as today, over the mutants run (open point 1)".
+        self.repo.edit("internal/thing/thing.go", "a > 1", "a > 3")
+        output = gremlins([m("TIMED OUT", NEG), m("TIMED OUT", BND),
+                           m("SKIPPED", ARI), m("SKIPPED", ARI),
+                           m("SKIPPED", ARI), m("SKIPPED", ARI)])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertNotEqual(code, 0)
+
+    def test_one_timeout_among_killed_mutants_passes(self):
+        self.repo.edit("internal/thing/thing.go", "a > 1", "a > 3")
+        self.change_line_5()
+        output = gremlins([m("TIMED OUT", NEG), m("KILLED", BND),
+                           m("KILLED", ARI)])
+        code, _, err, _ = self.judge(output, scope=self.scope())
+        self.assertEqual(code, 0, err)
+
+    def test_the_disk_floor_refuses_before_any_run(self):
+        self.change_line_5()
+        code, _, err, calls = self.judge(
+            self.scoped_output(), scope=self.scope(),
+            free_bytes=cm.MIN_FREE_BYTES - 1)
+        self.assertEqual((code, calls), (1, []))
+
+    def test_the_disk_floor_admits_its_own_figure(self):
+        self.change_line_5()
+        code, _, err, calls = self.judge(
+            self.scoped_output(), scope=self.scope(),
+            free_bytes=cm.MIN_FREE_BYTES)
+        self.assertEqual(code, 0, err)
+
+    def test_an_unresolvable_package_is_refused(self):
+        self.repo.edit("internal/other/other.go", "package other",
+                       "package main")
+        self.change_line_5()
+        code, _, err, calls = self.judge(
+            {"./internal/thing/": self.scoped_output(),
+             "./internal/other/": gremlins([])}, scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("internal/other", err)
+
+    def test_a_dropped_symlink_is_refused(self):
+        os.symlink("thing.go", self.repo.path("internal/thing/link.txt"))
+        self.change_line_5()
+        code, _, err, _ = self.judge(self.scoped_output(), scope=self.scope())
+        self.assertEqual(code, 1)
+        self.assertIn("link.txt", err)
+
+    def test_no_verdict_is_reused(self):
+        self.change_line_5()
+        scope = self.scope()
+        first = self.judge(self.scoped_output(), scope=scope)
+        second = self.judge(self.scoped_output(), scope=scope)
+        self.assertEqual(first[3], ["./internal/thing/"])
+        self.assertEqual(second[3], ["./internal/thing/"])
+
+    # VTT-1384, item 8, D15
+    def test_the_step_says_there_has_been_no_whole_run_and_passes(self):
+        code, out, err, _ = self.judge(AssertionError("no run"),
+                                       scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertIn("no whole run has been made in this work tree", out)
+
+    def test_the_step_names_the_commit_the_last_whole_run_measured(self):
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", True, True)
+        self.change_line_5()
+        code, out, err, _ = self.judge(self.scoped_output(),
+                                       scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertIn("0123456789ab", out)
+        self.assertIn("in this work tree", out)
+
+    def test_a_failed_whole_run_does_not_fail_the_step(self):
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", False, False)
+        self.change_line_5()
+        code, out, err, _ = self.judge(self.scoped_output(),
+                                       scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertIn("and failed", out)
+        self.assertIn("uncommitted changes", out)
+
+    def test_an_unreadable_stamp_does_not_fail_the_step(self):
+        with open(self.repo.stamp, "w") as f:
+            f.write("{not json")
+        self.change_line_5()
+        code, out, err, _ = self.judge(self.scoped_output(),
+                                       scope=self.scope())
+        self.assertEqual(code, 0, err)
+        self.assertIn("cannot be read", out + err)
+
+    def test_a_passed_whole_run_does_not_pass_a_failing_step(self):
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", True, True)
+        self.change_line_5()
+        code, out, err, _ = self.judge(self.scoped_output("LIVED"),
+                                       scope=self.scope())
+        self.assertEqual(code, 1)
+
+    def test_a_failing_step_still_names_the_last_whole_run(self):
+        # Spec gap: row VTT-1384 says the run "names the commit ... or says
+        # there has been none" with no exception for a failing verdict.
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", True, True)
+        self.change_line_5()
+        _, out, err, _ = self.judge(self.scoped_output("LIVED"),
+                                    scope=self.scope())
+        self.assertIn("0123456789ab", out + err)
+
+    def test_the_step_writes_no_stamp(self):
+        self.change_line_5()
+        self.judge(self.scoped_output(), scope=self.scope())
+        self.assertFalse(os.path.exists(self.repo.stamp))
+
+    def test_the_step_leaves_an_existing_stamp_as_it_was(self):
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", True, True)
+        with open(self.repo.stamp, "rb") as f:
+            before = f.read()
+        self.change_line_5()
+        self.judge(self.scoped_output("LIVED"), scope=self.scope())
+        with open(self.repo.stamp, "rb") as f:
+            self.assertEqual(f.read(), before)
+
+
+# --------------------------------------------------------------------------
+# The whole run
+# --------------------------------------------------------------------------
+class WholeRun(Case):
+    PKGS = ("internal/thing", "internal/other")
+
+    def outputs(self, thing=None, other=None):
+        return {"./internal/thing/": thing or self.whole_output(),
+                "./internal/other/": other or
+                self.whole_output(file_="other.go")}
+
+    def test_every_package_is_run_and_a_clean_run_passes(self):
+        code, _, err, calls = self.judge(self.outputs())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sorted(calls),
+                         ["./internal/other/", "./internal/thing/"])
+
+    def test_every_package_is_run_whatever_the_branch_changed(self):
+        self.change_line_5()
+        code, _, err, calls = self.judge(self.outputs())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(calls), 2)
+
+    def test_an_unadjudicated_survivor_fails(self):
+        thing = self.whole_output([("LIVED", NEG), ("KILLED", BND),
+                                   ("KILLED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+        self.assertIn("internal/thing  thing.go  CONDITIONALS_NEGATION"
+                      "  offset=6  nth=1  copies=1", err)
+
+    def test_an_adjudicated_survivor_passes(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_NEGATION", 6,
+                                        "if a > 1 {"))
+        thing = self.whole_output([("LIVED", NEG), ("KILLED", BND),
+                                   ("KILLED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 0, err)
+
+    # VTT-1376
+    def test_an_entry_that_claims_no_mutant_fails(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_NEGATION", 6,
+                                        "if a > 1 {"))
+        code, _, err, _ = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIn("no longer survives", err)
+        self.assertIn("CONDITIONALS_NEGATION", err)
+
+    def test_an_entry_that_claims_a_timed_out_mutant_is_not_stale(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_NEGATION", 6,
+                                        "if a > 1 {"))
+        thing = self.whole_output([("TIMED OUT", NEG), ("KILLED", BND),
+                                   ("KILLED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 0, err)
+
+    def test_a_timed_out_mutant_with_no_entry_does_not_fail(self):
+        thing = self.whole_output([("TIMED OUT", NEG), ("KILLED", BND),
+                                   ("KILLED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 0, err)
+
+    def test_a_stale_entry_is_stale_on_a_branch_that_changed_its_line(self):
+        self.change_line_5()
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 2"))
+        code, _, err, _ = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIn("no longer survives", err)
+
+    def test_one_entry_claims_one_survivor(self):
+        # SPEC-020 / VTT-300: two copies of the code, one entry, two
+        # survivors under distinct keys.
+        self.repo.edit("internal/thing/thing.go", "\treturn a\n",
+                       "\tif a < 0 {\n\t\treturn a + 1\n\t}\n\treturn a\n")
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        nth=1, copies=2))
+        thing = gremlins([m("KILLED", NEG), m("KILLED", BND), m("LIVED", ARI),
+                          ("LIVED", "ARITHMETIC_BASE", "thing.go:8:12"),
+                          ("KILLED", "CONDITIONALS_BOUNDARY", "thing.go:7:7"),
+                          ("KILLED", "CONDITIONALS_NEGATION", "thing.go:7:7")])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+        self.assertIn("nth=2  copies=2", err)
+
+    # VTT-1383, D13
+    def test_a_whole_run_in_which_a_mutant_was_skipped_fails(self):
+        thing = self.whole_output([("SKIPPED", NEG), ("KILLED", BND),
+                                   ("KILLED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+        self.assertIn("VTT-1383", err)
+        self.assertIn("skipped", err)
+
+    def test_a_whole_run_skipped_everywhere_fails(self):
+        thing = self.whole_output([("SKIPPED", NEG), ("SKIPPED", BND),
+                                   ("SKIPPED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+
+    def test_a_skip_counted_in_the_summary_alone_fails(self):
+        # Either as a skipped mutant or as a summary that does not add up.
+        thing = gremlins([m("KILLED", NEG), m("KILLED", BND),
+                          m("KILLED", ARI)], counts={"SKIPPED": 1})
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+
+    # The table's shared rows
+    def test_a_survivor_whose_line_cannot_be_read_fails(self):
+        thing = gremlins([m("KILLED", NEG), m("KILLED", BND),
+                          ("LIVED", "ARITHMETIC_BASE", "thing.go:99:12")])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+        self.assertIn("VTT-304", err)
+
+    def test_a_run_gremlins_could_not_apply_fails(self):
+        thing = gremlins(
+            [m("KILLED", NEG), m("KILLED", BND), m("KILLED", ARI)],
+            extra="ERROR: failed to apply mutation at thing.go:5:12\n"
+                  "\tno space left on device\n")
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertNotEqual(code, 0)
+
+    def test_a_summary_that_does_not_add_up_fails(self):
+        thing = gremlins([m("KILLED", NEG), m("KILLED", BND),
+                          m("KILLED", ARI)], counts={"KILLED": 7})
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertNotEqual(code, 0)
+
+    def test_a_majority_of_timeouts_fails(self):
+        thing = self.whole_output([("TIMED OUT", NEG), ("TIMED OUT", BND),
+                                   ("KILLED", ARI)])
+        code, _, err, _ = self.judge(self.outputs(thing))
+        self.assertNotEqual(code, 0)
+
+    def test_the_static_check_refuses_before_any_run(self):
+        self.repo.write("eq.txt", scoped_entry("internal/other", "other.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        nth=2, copies=1))
+        code, _, err, calls = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIn("nth=2", err)
+
+    def test_the_static_check_fails_a_whole_run_that_still_measures(self):
+        self.repo.write("eq.txt", scoped_entry("internal/other", "other.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        nth=2, copies=1))
+        code, _, err, calls = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIn("EXCUSES NOTHING", err)
+        self.assertEqual(len(calls), 2)
+
+    def test_an_entry_the_tree_refutes_excuses_no_survivor(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        copies=3))
+        thing = self.whole_output([("KILLED", NEG), ("KILLED", BND),
+                                   ("LIVED", ARI)])
+        code, out, err, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+
+    def test_an_entry_without_a_reason_is_refused(self):
+        self.repo.write("eq.txt", "internal/thing  thing.go  "
+                        "ARITHMETIC_BASE  offset=10  nth=1  copies=1\n"
+                        "    code: return a + 1\n")
+        code, _, err, calls = self.judge(self.outputs())
+        self.assertNotEqual(code, 0)
+        self.assertEqual(calls, [])
+
+    def test_the_disk_floor_refuses_before_any_run(self):
+        code, _, err, calls = self.judge(self.outputs(), free_bytes=1024)
+        self.assertEqual((code, calls), (1, []))
+        self.assertIn("16 GiB", err)
+
+    def test_an_unresolvable_package_is_refused(self):
+        self.repo.edit("internal/other/other.go", "package other",
+                       "package main")
+        code, _, err, calls = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIn("internal/other", err)
+
+    def test_a_dropped_symlink_is_refused(self):
+        os.symlink("thing.go", self.repo.path("internal/thing/link.txt"))
+        code, _, err, _ = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIn("link.txt", err)
+
+    def test_no_verdict_is_reused(self):
+        first = self.judge(self.outputs())
+        second = self.judge(self.outputs())
+        self.assertEqual(len(first[3]), 2)
+        self.assertEqual(len(second[3]), 2)
+
+    def test_the_whole_run_does_not_print_the_last_whole_runs_line(self):
+        # Spec gap: D15 gives the line to "the scoped step" only.
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", True, True)
+        _, out, err, _ = self.judge(self.outputs())
+        self.assertNotIn("0123456789ab", out + err)
+
+
+# --------------------------------------------------------------------------
+# VTT-1385, D15: the stamp
+# --------------------------------------------------------------------------
+class Stamp(Case):
+    PKGS = ("internal/thing", "internal/other")
+
+    def outputs(self, thing=None, other=None):
+        return {"./internal/thing/": thing or self.whole_output(),
+                "./internal/other/": other or
+                self.whole_output(file_="other.go")}
+
+    def stamp(self):
+        with open(self.repo.stamp) as f:
+            return json.load(f)
+
+    def test_a_whole_run_that_passed_writes_what_it_measured(self):
+        code, _, err, _ = self.judge(self.outputs())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.stamp(), {"commit": self.repo.head(),
+                                        "clean": True, "passed": True})
+        line = cm.last_whole_run(self.repo.stamp)
+        self.assertIn(self.repo.head()[:12], line)
+        self.assertNotIn("failed", line)
+        self.assertNotIn("uncommitted", line)
+
+    def test_a_whole_run_on_a_changed_tree_says_so(self):
+        self.change_line_5()
+        self.judge(self.outputs())
+        self.assertIs(self.stamp()["clean"], False)
+        self.assertIn("on a tree with uncommitted changes",
+                      cm.last_whole_run(self.repo.stamp))
+
+    def test_an_untracked_file_makes_the_tree_not_clean(self):
+        # D15: "whether `git status` was clean then".
+        self.repo.write("notes.txt", "x\n")
+        self.assertEqual(cm.tree_state(self.repo.root),
+                         (self.repo.head(), False))
+
+    def test_tree_state_of_a_clean_tree(self):
+        self.assertEqual(cm.tree_state(self.repo.root),
+                         (self.repo.head(), True))
+
+    def test_tree_state_where_git_cannot_say(self):
+        bare = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bare, True)
+        self.assertIsNone(cm.tree_state(bare))
+
+    def test_a_whole_run_that_measured_everything_and_failed_says_so(self):
+        thing = self.whole_output([("LIVED", NEG), ("KILLED", BND),
+                                   ("KILLED", ARI)])
+        code, _, _, _ = self.judge(self.outputs(thing))
+        self.assertEqual(code, 1)
+        self.assertEqual(self.stamp(), {"commit": self.repo.head(),
+                                        "clean": True, "passed": False})
+        self.assertIn("and failed", cm.last_whole_run(self.repo.stamp))
+
+    def test_a_whole_run_failed_by_a_stale_entry_alone_says_failed(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "CONDITIONALS_NEGATION", 6,
+                                        "if a > 1 {"))
+        self.repo.commit("entry")
+        code, _, _, _ = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIs(self.stamp()["passed"], False)
+
+    def test_the_stamp_holds_the_state_when_the_run_began(self):
+        # D15: "the commit checked out when it began, whether `git status`
+        # was clean then".
+        began = self.repo.head()
+
+        def dirty_then_answer():
+            self.repo.write("notes.txt", "written while the run was going\n")
+            return self.whole_output()
+
+        outputs = self.outputs()
+        outputs["./internal/thing/"] = dirty_then_answer
+        code, _, err, _ = self.judge(outputs)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.stamp(), {"commit": began, "clean": True,
+                                        "passed": True})
+
+    def test_state_of_is_asked_for_the_roots_state(self):
+        seen = []
+
+        def state_of(root):
+            seen.append(root)
+            return ("feedfacefeedfacefeed", False)
+
+        self.judge(self.outputs(), state_of=state_of)
+        self.assertEqual(seen[:1], [self.repo.root])
+        self.assertEqual(self.stamp()["commit"], "feedfacefeedfacefeed")
+        self.assertIs(self.stamp()["clean"], False)
+
+    def refused(self, outputs=None, **kw):
+        code, _, err, _ = self.judge(outputs or self.outputs(), **kw)
+        self.assertNotEqual(code, 0)
+        self.assertFalse(os.path.exists(self.repo.stamp), err)
+
+    def test_a_run_refused_by_the_disk_floor_writes_none(self):
+        self.refused(free_bytes=1024)
+
+    def test_a_run_failed_by_the_static_check_never_stamps_a_pass(self):
+        self.repo.write("eq.txt", scoped_entry("internal/thing", "thing.go",
+                                        "ARITHMETIC_BASE", 10, "return a + 1",
+                                        copies=3))
+        code, _, _, _ = self.judge(self.outputs())
+        self.assertEqual(code, 1)
+        self.assertIs(self.stamp()["passed"], False)
+
+    def test_a_run_refused_for_an_unresolvable_package_writes_none(self):
+        self.repo.edit("internal/other/other.go", "package other",
+                       "package main")
+        self.refused()
+
+    def test_a_run_refused_for_a_symlink_writes_none(self):
+        os.symlink("thing.go", self.repo.path("internal/thing/link.txt"))
+        self.refused()
+
+    def test_a_run_with_a_skipped_mutant_writes_none(self):
+        skipped = gremlins([m("SKIPPED", NEG, "other.go"),
+                            m("KILLED", BND, "other.go"),
+                            m("KILLED", ARI, "other.go")])
+        self.refused(self.outputs(other=skipped))
+
+    def test_a_run_gremlins_did_not_complete_writes_none(self):
+        self.refused(self.outputs(other="panic: something\n"))
+
+    def test_a_run_whose_summary_does_not_add_up_writes_none(self):
+        bad = gremlins([m("KILLED", NEG, "other.go")], counts={"KILLED": 3})
+        self.refused(self.outputs(other=bad))
+
+    def test_a_run_gremlins_could_not_restore_writes_none(self):
+        bad = gremlins([m("KILLED", NEG, "other.go"),
+                        m("KILLED", BND, "other.go"),
+                        m("KILLED", ARI, "other.go")],
+                       extra="ERROR: failed to restore mutation at x\n")
+        self.refused(self.outputs(other=bad))
+
+    def test_a_run_with_a_majority_of_timeouts_writes_none(self):
+        bad = gremlins([m("TIMED OUT", NEG, "other.go"),
+                        m("TIMED OUT", BND, "other.go"),
+                        m("KILLED", ARI, "other.go")])
+        self.refused(self.outputs(other=bad))
+
+    def test_a_refused_run_leaves_the_earlier_stamp_as_it_was(self):
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", True, True)
+        with open(self.repo.stamp, "rb") as f:
+            before = f.read()
+        code, _, _, _ = self.judge(self.outputs(), free_bytes=1024)
+        self.assertEqual(code, 1)
+        with open(self.repo.stamp, "rb") as f:
+            self.assertEqual(f.read(), before)
+
+    def test_a_later_complete_run_replaces_the_stamp(self):
+        cm.write_stamp(self.repo.stamp, "0123456789abcdef0123", False, False)
+        self.judge(self.outputs())
+        self.assertEqual(self.stamp()["commit"], self.repo.head())
+
+    def test_write_stamp_leaves_no_temporary_file(self):
+        where = os.path.join(self.repo.root, "made", "by", "the", "run")
+        path = os.path.join(where, "stamp.json")
+        cm.write_stamp(path, "0123456789abcdef0123", True, False)
+        self.assertEqual(os.listdir(where), ["stamp.json"])
+        with open(path) as f:
+            self.assertEqual(json.load(f), {"commit": "0123456789abcdef0123",
+                                            "clean": True, "passed": False})
+
+    def test_a_stamp_lacking_clean_and_passed_cannot_be_read(self):
+        with open(self.repo.stamp, "w") as f:
+            json.dump({"commit": "0123456789abcdef0123"}, f)
+        self.assertIn("cannot be read", cm.last_whole_run(self.repo.stamp))
+
+    def test_a_stamp_silent_on_clean_or_passed_never_reads_as_a_clean_pass(
+            self):
+        for text in ('{"commit": "0123456789abcdef0123"}',
+                     '{"commit": "0123456789abcdef0123", "clean": true}',
+                     '{"commit": "0123456789abcdef0123", "passed": true}'):
+            with open(self.repo.stamp, "w") as f:
+                f.write(text)
+            line = cm.last_whole_run(self.repo.stamp)
+            self.assertTrue("cannot be read" in line or "failed" in line
+                            or "uncommitted" in line, line)
+
+    def test_a_stamp_with_null_fields_is_read_as_not(self):
+        with open(self.repo.stamp, "w") as f:
+            json.dump({"commit": "0123456789abcdef0123", "clean": None,
+                       "passed": None}, f)
+        line = cm.last_whole_run(self.repo.stamp)
+        self.assertIn("uncommitted changes", line)
+        self.assertIn("failed", line)
+
+    def test_a_stamp_with_non_boolean_fields_is_read_as_not(self):
+        with open(self.repo.stamp, "w") as f:
+            json.dump({"commit": "0123456789abcdef0123", "clean": "yes",
+                       "passed": 1}, f)
+        line = cm.last_whole_run(self.repo.stamp)
+        self.assertIn("uncommitted changes", line)
+        self.assertIn("failed", line)
+
+    def test_a_stamp_with_no_commit_cannot_be_read(self):
+        for text in ("", "garbage", "[1]", '{"clean": true, "passed": true}',
+                     '{"commit": 7, "clean": true, "passed": true}',
+                     '{"commit": "", "clean": true, "passed": true}'):
+            with open(self.repo.stamp, "w") as f:
+                f.write(text)
+            self.assertIn("cannot be read",
+                          cm.last_whole_run(self.repo.stamp), text)
+
+    def test_no_stamp_says_no_whole_run(self):
+        line = cm.last_whole_run(self.repo.stamp)
+        self.assertIn("no whole run has been made in this work tree", line)
+        self.assertIn("check:mutation:full", line)
+
+    def test_the_stamp_lives_under_the_ignored_reports(self):
+        self.assertEqual(cm.STAMP_PATH,
+                         os.path.join("reports", "mutation-whole-run.json"))
+        ignored = subprocess.run(
+            ["git", "-C", REPO, "check-ignore", "-q", cm.STAMP_PATH])
+        self.assertEqual(ignored.returncode, 0)
+
+
+# --------------------------------------------------------------------------
+# VTT-1386, D14: the command line. `run` and `changed_lines` are replaced by
+# recorders so that no mutation run can start.
+# --------------------------------------------------------------------------
+class CommandLine(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo(("internal/sight",))
+        self.addCleanup(self.repo.remove)
+        self.calls = []
+        self.answer = 0
+        real_run, real_cwd = cm.run, os.getcwd()
+
+        def recorder(*args, **kw):
+            self.calls.append((args, kw))
+            return self.answer
+
+        cm.run = recorder
+        os.chdir(self.repo.root)
+
+        def restore():
+            cm.run = real_run
+            os.chdir(real_cwd)
+
+        self.addCleanup(restore)
+
+    def main(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = cm.main(["check-mutation.py", *argv])
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue() + err.getvalue()
+
+    def scope_of(self, call):
+        args, kw = call
+        return kw.get("scope")
+
+    def test_a_command_line_that_names_no_run_is_refused(self):
+        for argv in ([], ["eq.txt"], ["eq.txt", "eq.txt"], ["full", "eq.txt"],
+                     ["changed"], ["whole"], ["Whole", "eq.txt"],
+                     ["eq.txt", "whole"], ["--whole", "eq.txt"],
+                     ["changed", "whole", "eq.txt"],
+                     ["whole", "eq.txt", "extra"]):
+            code, text = self.main(*argv)
+            self.assertNotIn(code, (0, None), argv)
+            self.assertEqual(self.calls, [], argv)
+            self.assertIn("changed <equivalents-file>", text)
+            self.assertIn("whole <equivalents-file>", text)
+
+    def test_whole_starts_the_whole_run(self):
+        code, _ = self.main("whole", "eq.txt")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls), 1)
+        args, kw = self.calls[0]
+        self.assertIsNone(self.scope_of(self.calls[0]))
+        self.assertIn("eq.txt", list(args) + list(kw.values()))
+        self.assertTrue(kw.get("stamp_path"), "the whole run writes a stamp")
+
+    def test_changed_starts_the_run_over_changed_lines(self):
+        self.repo.edit("internal/sight/sight.go", "a + 1", "a + 2")
+        code, _ = self.main("changed", "eq.txt")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls), 1)
+        base, lines = self.scope_of(self.calls[0])
+        self.assertEqual(base, self.repo.head())
+        self.assertEqual(set(lines["internal/sight"]["sight.go"]), {5})
+        self.assertTrue(self.calls[0][1].get("stamp_path"),
+                        "the step reads the stamp")
+
+    def test_the_two_runs_share_one_stamp(self):
+        self.main("whole", "eq.txt")
+        self.main("changed", "eq.txt")
+        self.assertEqual(self.calls[0][1]["stamp_path"],
+                         self.calls[1][1]["stamp_path"])
+
+    def test_the_runs_verdict_is_the_exit_code(self):
+        self.answer = 1
+        self.assertEqual(self.main("whole", "eq.txt")[0], 1)
+        self.assertEqual(self.main("changed", "eq.txt")[0], 1)
+
+    # VTT-1380: "before any mutant runs, by a line naming the file"
+    def test_changed_refuses_an_untracked_gated_go_file_before_any_run(self):
+        self.repo.write("internal/sight/fresh.go", SRC % "sight")
+        code, text = self.main("changed", "eq.txt")
+        self.assertNotIn(code, (0, None))
+        self.assertEqual(self.calls, [])
+        self.assertIn("internal/sight/fresh.go", text)
+
+    def test_whole_does_not_refuse_an_untracked_gated_go_file(self):
+        # Row VTT-1380 binds "the run over changed lines" alone.
+        self.repo.write("internal/sight/fresh.go", SRC % "sight")
+        code, _ = self.main("whole", "eq.txt")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls), 1)
+
+    # VTT-1381
+    def test_changed_refuses_a_base_that_does_not_resolve(self):
+        git(self.repo.root, "update-ref", "-d", "refs/remotes/origin/main")
+        code, text = self.main("changed", "eq.txt")
+        self.assertNotIn(code, (0, None))
+        self.assertEqual(self.calls, [])
+        self.assertIn("git fetch origin main", text)
+
+    def test_whole_needs_no_base(self):
+        git(self.repo.root, "update-ref", "-d", "refs/remotes/origin/main")
+        code, _ = self.main("whole", "eq.txt")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls), 1)
+
+
+# --------------------------------------------------------------------------
+# VTT-1382, item 7: the Taskfile, read through `task --dry` alone
+# --------------------------------------------------------------------------
+class Tasks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        def dry(name):
+            done = subprocess.run(["task", "--dry", name], cwd=REPO,
+                                  capture_output=True, text=True)
+            return done.returncode, done.stdout + done.stderr
+        cls.check = dry("check")
+        cls.full = dry("check:mutation:full")
+
+    def invocations(self, text):
+        return [line.strip() for line in text.splitlines()
+                if "check-mutation.py" in line
+                and not line.strip().startswith("#")]
+
+    def test_task_check_starts_no_whole_run(self):
+        code, text = self.check
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("check:mutation:full", text)
+        for line in self.invocations(text):
+            self.assertNotIn(" whole", line)
+
+    def test_task_check_starts_the_run_over_changed_lines(self):
+        _, text = self.check
+        self.assertEqual(self.invocations(text), [
+            "python3 tools/check-mutation.py changed "
+            "tools/mutation-equivalents.txt"])
+
+    def test_the_whole_run_is_one_named_task(self):
+        code, text = self.full
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.invocations(text), [
+            "python3 tools/check-mutation.py whole "
+            "tools/mutation-equivalents.txt"])
+
+    def test_no_other_task_check_step_reaches_gremlins(self):
+        _, text = self.check
+        self.assertNotIn("gremlins unleash", text)
+        self.assertNotIn("audit:mutation", text)
 
 
 if __name__ == "__main__":

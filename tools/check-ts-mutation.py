@@ -450,7 +450,7 @@ def claims(entries, survivors, timed_out):
     `survivors` and `timed_out` are [(key, mutant)]. Per key, survivors are
     claimed first and one per entry (VTT-300), in the order given; entries left
     over claim timed-out mutants, since a timeout is a detection and not an
-    evaluation; entries left after that are stale (VTT-301). `unadjudicated` is
+    evaluation; entries left after that are stale (VTT-1376). `unadjudicated` is
     [(key, mutant)].
     """
     groups = collections.defaultdict(lambda: ([], [], []))
@@ -601,7 +601,7 @@ def check(report, entries, out=sys.stdout, err=sys.stderr, root=REPO):
         fail = True
 
     # A stale entry is one no surviving or timed-out mutant has the key of
-    # (VTT-301). DO NOT have this line say why, or pick a remedy from the
+    # (VTT-1376). DO NOT have this line say why, or pick a remedy from the
     # survivors printed above it: the gate does not look up what became of
     # the mutant under the key, and a survivor beside the entry may be
     # nobody's, so the line names where the reader looks (VTT-308).

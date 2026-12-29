@@ -264,7 +264,7 @@ class TheEnglishWordIsNotTheNeedle(unittest.TestCase):
         for that package's declarations.
         """
         for spelling in ["package", "packages", "PACKAGES", "PACKAGE_CLAUSE_RE",
-                         "packageManager", "go_package", "package_fingerprint",
+                         "packageManager", "go_package", "package_source",
                          "unresolvable_packages", "Subpackage", "packagePath",
                          "declared_package", "run_package", "packaged",
                          "packager"]:

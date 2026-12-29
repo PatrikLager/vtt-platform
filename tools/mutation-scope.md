@@ -613,6 +613,13 @@ the top.
 
 ## What one run costs in DISK, and why the gate now refuses to start without it
 
+**The gate no longer adds to the machine's build cache.** Each gremlins run
+compiles into a cache of its own that is removed when the run ends ("The two
+runs", below), so the retained growth this section measured is gone. The
+figures stay because `MIN_FREE_BYTES` and `RUN_COST_BYTES` still stand on them:
+what a whole run costs under the new arrangement is not recorded here yet, and
+moving the floor is a decision of its own (CLAUDE.md rule 2).
+
 Measured 2026-08-10 on a freshly emptied cache, one full `task check`:
 
 | | |
@@ -681,6 +688,12 @@ one command in the failure message.
 
 ## Verdicts are now REUSED when a package cannot have changed (2026-08-28)
 
+**No verdict is reused any longer, and the skip cache is deleted.** A run over
+a branch's changed lines has no package verdict to store, and a whole run that
+reused one would not have measured the commit its stamp names. What follows is
+the record of what the cache was; "The two runs", below, is what stands in its
+place.
+
 `check-mutation.py` keeps a machine-local skip cache (`reports/mutation-skip-cache.json`,
 gitignored) and reuses a package's recorded survivors when a fingerprint over its
 dependency closure matches its last PASSING run. Warm, the gate is **2.6s instead
@@ -720,8 +733,7 @@ outside the module (third-party source is represented only by `go.sum`), the
 gremlins BINARY if it is rebuilt without a `go.mod` change, and environment that
 alters test behaviour — a run made under a narrowing `GREMLINS_*` env var or a
 stray `.gremlins.yaml` records the narrowed verdict as a PASS and the cache serves
-it afterwards. `VTT_MUTATION_NO_SKIP=1` forces a full measurement; delete
-`reports/mutation-skip-cache.json` to do the same.
+it afterwards.
 
 Every reuse prints a `..  <pkg>: UNCHANGED since its last passing run` line
 alongside the ordinary `ok` verdict, so a reused run is never a thinner one.
@@ -809,3 +821,97 @@ Only the numbers in the last row are verifiable from this tree: `reports/` is
 gitignored and `mutation.json` holds whichever run wrote it last. The 08-27 and
 08-28 figures live in `.superpowers/sdd/progress.md`.
 
+
+## The two runs
+
+The gate has two runs, and `tools/check-mutation.py`'s command line names one
+of them; neither is a default.
+
+| | `changed` (`task check`, as `check:mutation`) | `whole` (`task check:mutation:full`) |
+|---|---|---|
+| Mutants | on lines of gated, non-test Go added or changed since the merge base with `origin/main` | every mutant of every package in `PACKAGES` |
+| An unadjudicated survivor | fails | fails |
+| A survivor whose line cannot be read | fails | fails |
+| The static check of every entry | runs over every entry | runs over every entry |
+| A stale entry | not looked for | fails |
+| An entry on code the branch did not change | matched against nothing | matched |
+| A run gremlins could not apply or restore, or whose summary does not add up | fails | fails |
+| The majority-timeout cap | over the mutants run | over the mutants run |
+| `unresolvable_packages`, `dropped_symlinks`, the disk floor | refuse the run | refuse the run |
+| A reused verdict | none | none |
+| Its own refusals | a mutant run off the computed lines or skipped on one; an untracked gated Go file; a base that does not resolve | a skipped mutant |
+| A mutation run already in progress in the work tree | refused when it has a package to run | refused |
+
+**What `task check` does not see, and the whole run does:** a mutant on an
+unchanged line that a changed test stopped killing, or that changed code it
+calls keeps alive, and an entry gone stale. A branch that only removes lines
+mutates nothing: the lines left standing around the removal are unchanged
+lines. That is the cost of a gate whose price follows the size of the work and
+not the size of the program. The whole run happens when the owner asks for it
+and at no other time.
+
+**How the changed lines are found.** `changed_lines` asks `added_lines` of
+`tools/check-new-prose.py`, the one reader of `git diff` these tools share, for
+the lines added or changed since the merge base with `origin/main`,
+uncommitted changes included, with no rename detected: a file moved into a
+gated package, or renamed inside one, is every line of it. A file belongs to
+the deepest gated package above it and is named from there; test files are
+left out. Three answers are refused and never
+read as "nothing changed": a base that does not resolve (the step does not
+fetch; `git fetch origin main`), an untracked non-test Go file in a gated
+package (git's diff cannot hold it; `git add -N`), and a diff naming a file
+whose lines could not be told apart. A stale `origin/main` gives an older merge
+base and, as a rule, more mutants. It can also hide one: a line `origin/main`
+has since changed, and the branch changed back to what the older base holds,
+does not show against that base.
+
+**How a scoped run is started.** One gremlins run per package that holds a
+changed line, started in that package's own directory with `--diff origin/main`
+and no path. It is not one run from the module root: from the root, gremlins
+times every test in the module as its baseline, so every deadline is the whole
+suite's, and it walks every Go file, ungated ones included. gremlins runs its
+own `git diff` and cannot be handed arguments for it, so the runner sets them
+through git's environment (`SCOPED_GIT_SETTINGS`): without `diff.relative` the
+diff names files from the module root while the run names them from the
+package, and every mutant is skipped; with context lines gremlins reads one
+range per fragment from its count of added lines, and takes the first of two
+nearby changes and skips the second; with renames detected a file moved in
+from outside the package is a new file to gremlins, which cannot see where it
+came from, and an edited one to the step.
+
+**The run is held to the step's own lines.** gremlins prints every mutant with
+its status, the skipped ones too. A mutant that ran on a line `changed_lines`
+did not answer, or was skipped on one it did, fails the step and no verdict is
+read. That one check is what an empty or unparsed diff inside gremlins (which
+it reads as every line changed), a `diff.external` in the developer's git
+configuration and a tree edited between the two readings all end as. For the
+same reason a package with no changed line is never handed to gremlins at all.
+A changed line that holds nothing gremlins mutates passes with every mutant
+skipped.
+
+**The whole run refuses a skipped mutant.** gremlins binds its flags through
+viper, as "An environment variable could silence the gate" records, so a
+`GREMLINS_UNLEASH_DIFF` in the environment or a `.gremlins.yaml` up the tree
+would scope a whole run in silence.
+
+**Each run has a build cache of its own.** `GOCACHE` is a directory under the
+temporary directory, named for the work tree, filled before gremlins starts by
+compiling the package's tests without running them, and removed when the
+package is done; a leftover from a killed run is removed at the next start. A
+whole run therefore holds one package's worth of binaries at a time, and a
+mutant's deadline does not move with what the machine's cache holds, test
+results included: the gate clears no cache of the machine's. A run holds a
+lock file beside that directory from before its first package to its end, and
+a second run in the same work tree is refused while it does, since it would
+remove the cache the first is compiling into. gremlins itself is resolved once
+under the machine's cache (`go tool -n gremlins`) and that binary is started:
+`go tool gremlins` under an empty cache builds gremlins again.
+
+**The stamp.** A whole run that measured every package writes
+`reports/mutation-whole-run.json`: the commit checked out when it began,
+whether the tree was clean then, and whether the run passed. A run that was
+refused, or that gremlins did not complete, writes none. The file is local to
+the work tree, under the ignored `reports/`, for the reason a committed one
+would be a claim in git about what one work tree measured. `task check` prints
+what the stamp says, or that there is none, or that it cannot be read, and its
+verdict does not depend on it.

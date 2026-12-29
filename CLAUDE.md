@@ -42,12 +42,17 @@ guesses at these runs gates that do not run.
   user-approved skip reason is given); pre-push runs tiers 2-3 and the contract
   gates, drift and breaking; everything else — coverage, race, the prose gates,
   the requirements chain, `check:comments` and the Go mutation gate — runs when
-  somebody types `task check` and at no other time. `task check` also judges
-  the client's stored mutation report while it is current, naming the commit
-  it measured; when it is out of date, it judges nothing, names that commit
-  and the tickets added since, and passes. The client's full mutation run,
-  `task check:ts-mutation:full`, run only when the owner asks for it, produces
-  and judges it (SPEC-023).
+  somebody types `task check` and at no other time. The Go mutation gate there
+  mutates only the lines of gated, non-test Go added or changed since the merge
+  base with `origin/main`, and names the commit the last whole run in the work
+  tree measured. A mutant on a line the branch did not change, and an adjudication
+  gone stale, are seen only by that whole run, `task check:mutation:full`, run
+  only when the owner asks for it (`tools/mutation-scope.md`, "The two runs").
+  `task check` also judges the client's stored mutation report while it is
+  current, naming the commit it measured; when it is out of date, it judges
+  nothing, names that commit and the tickets added since, and passes. The
+  client's full mutation run, `task check:ts-mutation:full`, run only when the
+  owner asks for it, produces and judges it (SPEC-023).
   So the cycle's "run the gate locally" is not a courtesy here: half these
   gates run at no other time, and nothing downstream will notice if it is
   skipped.

@@ -128,8 +128,12 @@ def resolve_base(base):
     return None
 
 
-def added_lines(base):
+def added_lines(base, renames=True):
     """Map path -> set of line numbers this change ADDS or rewrites.
+
+    With `renames` false no rename is detected, so a moved file is every line
+    of it. Only tools/check-mutation.py asks for that (VTT-1377): DO NOT make
+    it the default, which would hold a moved file's old prose to these gates.
 
     Read from a unified diff rather than `git blame`: a line moved unchanged is
     not new prose, and blame would call it new the moment the file around it
@@ -149,12 +153,20 @@ def added_lines(base):
     `+++` line that is neither /dev/null nor b/-prefixed makes this refuse rather
     than skip. Skipping it reads as "nothing was added", which is the one answer
     a gate must never give for a file it could not look at.
+
+    Keep --no-color, --text and --no-textconv: a coloured header and a file an
+    attribute calls binary read here as a file with no added line, and a file
+    shown through a filter can. Keep errors="replace" with --text: a changed
+    file that is no text arrives as its bytes.
     """
     out = subprocess.run(
         ["git", "-c", "core.quotePath=false", "-c", "diff.noprefix=false",
          "-c", "diff.mnemonicPrefix=false", "diff", "--no-ext-diff",
+         "--no-color", "--text", "--no-textconv",
+         *([] if renames else ["--no-renames"]),
          "--unified=0", "--merge-base", base, "--"],
-        capture_output=True, text=True, check=True).stdout
+        capture_output=True, encoding="utf-8", errors="replace",
+        check=True).stdout
     added, path, in_header = {}, None, False
     for line in out.splitlines():
         # `+++ ` IS NOT ENOUGH TO IDENTIFY A FILE HEADER. Under --unified=0 an

@@ -10,10 +10,14 @@ testing (which takes ~111s).
 Run: python3 tools/check_mutation_test.py
 """
 
+import contextlib
 import importlib.util
 import io
+import json
 import os
+import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -22,7 +26,8 @@ _spec = importlib.util.spec_from_file_location(
 cm = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cm)
 
-def gremlins_output(*survivors, killed=9, timed_out=0, timed_out_locs=(), not_covered=0):
+def gremlins_output(*survivors, killed=9, timed_out=0, timed_out_locs=(), not_covered=0,
+                    killed_locs=(), skipped=()):
     """Fake a gremlins run: survivors are (mutator, location) pairs.
 
     THE LINES AND THE SUMMARY AGREE BY CONSTRUCTION, because real gremlins
@@ -36,6 +41,8 @@ def gremlins_output(*survivors, killed=9, timed_out=0, timed_out_locs=(), not_co
     available cross-check on a run that silently lost 88 mutants to a full disk.
     """
     lines = [f"      KILLED CONDITIONALS_NEGATION at k{i}.go:1:1" for i in range(killed)]
+    lines += [f"      KILLED {m} at {loc}" for m, loc in killed_locs]
+    lines += [f"     SKIPPED {m} at {loc}" for m, loc in skipped]
     lines += [f"       LIVED {m} at {loc}" for m, loc in survivors]
     lines += [f"  NOT COVERED CONDITIONALS_NEGATION at n{i}.go:1:1" for i in range(not_covered)]
     # Named locations when given, otherwise as many anonymous ones as the
@@ -44,8 +51,9 @@ def gremlins_output(*survivors, killed=9, timed_out=0, timed_out_locs=(), not_co
     lines += [f"   TIMED OUT {m} at {loc}" for m, loc in locs]
     return "\n".join(lines) + (
         f"\nMutation testing completed in 1 seconds\n"
-        f"Killed: {killed}, Lived: {len(survivors)}, Not covered: {not_covered}\n"
-        f"Timed out: {len(locs)}, Not viable: 0, Skipped: 0\n"
+        f"Killed: {killed + len(killed_locs)}, Lived: {len(survivors)}, "
+        f"Not covered: {not_covered}\n"
+        f"Timed out: {len(locs)}, Not viable: 0, Skipped: {len(skipped)}\n"
         f"Test efficacy: 100.00%\n")
 
 
@@ -168,7 +176,7 @@ class MutationGateTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("zero unadjudicated survivors", out)
 
-    # VTT-301
+    # VTT-1376
     def test_an_adjudication_whose_mutant_timed_out_is_not_called_stale(self):
         # THE SAME DEFECT FOUND IN check-ts-mutation.py on 2026-08-27. A
         # timeout is a detection for the verdict but NOT an evaluation, so it
@@ -211,7 +219,7 @@ class MutationGateTest(unittest.TestCase):
 
     # --- a stale entry must not silently pre-approve a future survivor ---
 
-    # VTT-301
+    # VTT-1376
     def test_stale_entry_fails(self):
         eq = equivalents(self, entry("p", "a.go:10:5", "CONDITIONALS_BOUNDARY", "reason"))
         code, _, err = self.gate(eq, {"./p/": gremlins_output()})
@@ -267,57 +275,6 @@ class MutationGateTest(unittest.TestCase):
         state this guard exists to prevent.
         """
         self.assertGreater(cm.MIN_FREE_BYTES, 8 * 1024**3)
-
-    # --- the deadline every mutant is judged against ---
-    #
-    # gremlins derives it from the wall time of its OWN coverage run, which
-    # omits -count=1 and is therefore eligible for Go's test result cache.
-    # Measured on internal/gateway back to back: 9.286s then (cached) 0.27s —
-    # a 41x collapse that drops the deadline BELOW the suite's own runtime, so
-    # every mutant times out and the gate reports a broken measurement.
-
-    def test_the_test_cache_is_cleared_before_any_package_is_measured(self):
-        """ORDER, not just occurrence. Clearing it after the first package has
-        run leaves that package judged against a collapsed deadline — which is
-        the failure, not a smaller version of it."""
-        events = []
-
-        def prepare():
-            events.append("clear")
-
-        def runner(pkg):
-            events.append(pkg)
-            return gremlins_output()
-
-        eq = equivalents(self, "")
-        out, err = io.StringIO(), io.StringIO()
-        with tempfile.TemporaryDirectory() as root:
-            code = cm.run(eq, ["./p/", "./q/"], runner, out=out, err=err, root=root,
-                          free_bytes=500 * 1024**3, cache_bytes=0, prepare=prepare)
-        self.assertEqual(code, 0, err.getvalue())
-        self.assertEqual(events, ["clear", "./p/", "./q/"],
-                         "the cache must be cleared once, before the first package")
-
-    def test_a_disk_too_full_to_run_does_not_bother_clearing_the_cache(self):
-        """The floor refuses before anything is spent, and throwing away the
-        test cache is a cost — the next ordinary `go test` pays for it. A guard
-        that refuses AND charges you is worse than one that just refuses."""
-        cleared = []
-        eq = equivalents(self, "")
-        out, err = io.StringIO(), io.StringIO()
-        with tempfile.TemporaryDirectory() as root:
-            code = cm.run(eq, ["./p/"], runner_for({}), out=out, err=err, root=root,
-                          free_bytes=3 * 1024**3, cache_bytes=0,
-                          prepare=lambda: cleared.append(1))
-        self.assertEqual(code, 1)
-        self.assertEqual(cleared, [], "a refused run must not clear the cache")
-
-    def test_the_real_clear_names_the_test_cache_not_the_build_cache(self):
-        """The distinction the first diagnosis of this got wrong, and it decides
-        the cost: `go clean -testcache` discards cached RESULTS and nothing has
-        to be recompiled, while `go clean -cache` forces a full rebuild of the
-        module — minutes, on every gate run, for no benefit."""
-        self.assertEqual(cm.clear_test_cache_args(), ["go", "clean", "-testcache"])
 
     # --- 16 GiB free is a CLIFF; these pin the ramp in front of it ---
     #
@@ -933,143 +890,6 @@ class EntryCheckTest(unittest.TestCase):
                          "rewrites")
 
 
-class SkipCacheTest(unittest.TestCase):
-    """A package whose closure cannot have changed need not be re-measured.
-
-    The whole point is that a 32-minute gate gets skipped by people, and a
-    skipped gate is how ddf2d96 landed red. Every test here is about the skip
-    being EARNED and LOUD, never assumed and never silent.
-    """
-
-    def gate(self, eq_path, mapping, cache_path, fingerprints, packages=("./p/",)):
-        """run() with a real cache file and injected fingerprints.
-
-        Returns (code, out, err, ran) where `ran` is the packages that actually
-        reached the runner — the only way to tell a skip from a fast run.
-        """
-        ran = []
-
-        def runner(pkg):
-            ran.append(pkg)
-            return mapping.get(pkg, gremlins_output())
-
-        out, err = io.StringIO(), io.StringIO()
-        with tempfile.TemporaryDirectory() as root:
-            source_tree(root)
-            code = cm.run(eq_path, list(packages), runner,
-                          out=out, err=err, root=root, free_bytes=500 * 1024**3,
-                          cache_bytes=0, fingerprint=lambda pkg: fingerprints.get(pkg),
-                          skip_cache_path=cache_path)
-        return code, out.getvalue(), err.getvalue(), ran
-
-    def cache_file(self):
-        d = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, d, True)
-        return os.path.join(d, "mutation-cache.json")
-
-    def test_an_unchanged_package_is_skipped_and_says_so(self):
-        # THE POINT OF THE WHOLE CHANGE, and the skip must announce itself:
-        # a summary that got thinner without saying why is the failure mode
-        # this repo keeps finding.
-        cache, fps = self.cache_file(), {"./p/": "fp-1"}
-        eq = equivalents(self, "")
-        code, _, _, ran = self.gate(eq, {}, cache, fps)
-        self.assertEqual(code, 0)
-        self.assertEqual(ran, ["./p/"], "first run must measure")
-
-        code, out, _, ran = self.gate(eq, {}, cache, fps)
-        self.assertEqual(code, 0)
-        self.assertEqual(ran, [], "second run must skip an unchanged package")
-        self.assertIn("UNCHANGED since its last passing run", out)
-
-    def test_a_changed_fingerprint_is_re_measured(self):
-        cache, eq = self.cache_file(), equivalents(self, "")
-        self.gate(eq, {}, cache, {"./p/": "fp-1"})
-        _, _, _, ran = self.gate(eq, {}, cache, {"./p/": "fp-2"})
-        self.assertEqual(ran, ["./p/"], "a changed closure must be re-measured")
-
-    def test_no_fingerprint_always_measures(self):
-        # FAIL CLOSED. A closure that cannot be computed — go list failed, a
-        # file was unreadable — is not evidence that nothing changed.
-        cache, eq = self.cache_file(), equivalents(self, "")
-        self.gate(eq, {}, cache, {"./p/": "fp-1"})
-        _, _, _, ran = self.gate(eq, {}, cache, {"./p/": None})
-        self.assertEqual(ran, ["./p/"])
-
-    def test_a_null_fingerprint_IN_THE_CACHE_does_not_match_a_null_one_now(self):
-        # THE GUARD test_no_fingerprint_always_measures DOES NOT REACH. That
-        # test passes with `if not fingerprint: return None` deleted, because
-        # the equality comparison already fails against a real stored hash.
-        # The guard only bites when BOTH sides are null — a cache written when
-        # the closure could not be computed — and null == null would then
-        # authorise a skip on the strength of two unknowns. Found by review,
-        # 2026-08-28, by injecting the deletion and watching nothing go red.
-        cache = {"p": {"fingerprint": None, "survivors": [], "timed_out": []}}
-        self.assertIsNone(cm.reusable_result(cache, "p", None))
-
-    def test_a_run_that_fails_on_a_STALE_ENTRY_caches_nothing(self):
-        # The sibling of test_a_failing_run_records_nothing, and the case that
-        # one leaves open: there, the package itself produced the unadjudicated
-        # survivor, so the per-package guard suppressed its entry anyway. Here
-        # the package is CLEAN and the run fails globally on a stale
-        # adjudication — only `save_skip_cache` sitting after `if failed` stops
-        # the pass being recorded. Hoisting it above the failure return passes
-        # every other test in this file.
-        cache = self.cache_file()
-        eq = equivalents(self, entry("p", "a.go:14:5", "CONDITIONALS_BOUNDARY", "names no live mutant"))
-        code, _, _, ran = self.gate(eq, {}, cache, {"./p/": "fp-1"})
-        self.assertEqual(code, 1, "a stale entry must fail the run")
-        self.assertEqual(ran, ["./p/"])
-        code, _, _, ran = self.gate(eq, {}, cache, {"./p/": "fp-1"})
-        self.assertEqual(ran, ["./p/"],
-                         "nothing may be cached from a run that failed")
-
-    def test_an_unreadable_cache_measures_everything(self):
-        cache, eq = self.cache_file(), equivalents(self, "")
-        self.gate(eq, {}, cache, {"./p/": "fp-1"})
-        with open(cache, "w", encoding="utf-8") as fh:
-            fh.write("{not json")
-        _, _, _, ran = self.gate(eq, {}, cache, {"./p/": "fp-1"})
-        self.assertEqual(ran, ["./p/"], "a corrupt cache must never authorise a skip")
-
-    def test_a_failing_run_records_nothing(self):
-        # Otherwise the next run skips its way straight past the failure.
-        cache = self.cache_file()
-        m = {"./p/": gremlins_output(("CONDITIONALS_BOUNDARY", "a.go:10:5"))}
-        code, _, _, _ = self.gate(equivalents(self, ""), m, cache, {"./p/": "fp-1"})
-        self.assertEqual(code, 1)
-        _, _, _, ran = self.gate(equivalents(self, ""), m, cache, {"./p/": "fp-1"})
-        self.assertEqual(ran, ["./p/"], "a package that failed must be re-measured")
-
-    def test_a_reused_survivor_still_faces_the_adjudication_check(self):
-        # THE SOUNDNESS PROPERTY. Skipping reuses gremlins' verdict, NOT the
-        # gate's: the recorded survivors are matched against the CURRENT
-        # equivalents file every run. Delete the entry that excused one and the
-        # gate must fail on the next run even though nothing was measured.
-        cache = self.cache_file()
-        m = {"./p/": gremlins_output(("CONDITIONALS_BOUNDARY", "a.go:10:5"))}
-        eq_ok = equivalents(self, entry("p", "a.go:10:5", "CONDITIONALS_BOUNDARY", "adjudicated"))
-        code, _, _, ran = self.gate(eq_ok, m, cache, {"./p/": "fp-1"})
-        self.assertEqual(code, 0)
-        self.assertEqual(ran, ["./p/"])
-
-        code, _, err, ran = self.gate(equivalents(self, ""), m, cache, {"./p/": "fp-1"})
-        self.assertEqual(ran, [], "the package was unchanged, so it is not re-measured")
-        self.assertEqual(code, 1, "but its survivor is now unadjudicated and must fail")
-        self.assertIn("a.go:10:5", err)
-
-    def test_a_skipped_package_still_reports_its_survivors(self):
-        # A skip may cost time, never information: the survivor count in the
-        # summary must be the same one a full run would have printed.
-        cache = self.cache_file()
-        m = {"./p/": gremlins_output(("CONDITIONALS_BOUNDARY", "a.go:10:5"))}
-        eq = equivalents(self, entry("p", "a.go:10:5", "CONDITIONALS_BOUNDARY", "adjudicated"))
-        self.gate(eq, m, cache, {"./p/": "fp-1"})
-        code, out, _, ran = self.gate(eq, m, cache, {"./p/": "fp-1"})
-        self.assertEqual((code, ran), (0, []))
-        self.assertIn("1 survivor(s)", out)
-
-
 class MatchingTest(unittest.TestCase):
     """An entry claims a survivor by the code it sits on, never by its line
     (SPEC-020). An edit that only moves the code must not force a re-judgment;
@@ -1188,7 +1008,7 @@ class MatchingTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("zero unadjudicated survivors", out)
 
-    # VTT-301
+    # VTT-1376
     def test_two_entries_for_one_code_and_one_survivor_leave_one_stale(self):
         eq = equivalents(self, entry("p", "a.go:30:7", "CONDITIONALS_BOUNDARY", "first")
                          + entry("p", "a.go:40:7", "CONDITIONALS_BOUNDARY", "second"))
@@ -1589,11 +1409,10 @@ class TimeoutAdviceTest(unittest.TestCase):
     while a standalone container run of the same file killed 172 of them and two
     of the supposedly hung mutants died in about a second. Nothing blocked.
 
-    The second cause is documented in check-mutation.py itself and was also
-    missing from the message: clear_test_cache's docstring measures a 41x
-    deadline collapse from a warm Go test cache, landing the deadline BELOW the
-    suite's own runtime. The third is machine contention. The three call for
-    different actions, and only the first is "fix a test".
+    The other cause is machine contention. The two call for different actions,
+    and only the first is "fix a test". A warm test cache is not one: each run
+    compiles into a build cache of its own (PrivateCacheTest), which holds no
+    test result for gremlins' baseline to be answered from.
     """
 
     def gate(self, mapping, packages=("./p/",)):
@@ -1605,7 +1424,7 @@ class TimeoutAdviceTest(unittest.TestCase):
                           cache_bytes=0)
         return code, out.getvalue(), err.getvalue()
 
-    def test_the_advice_names_all_three_causes(self):
+    def test_the_advice_names_both_causes_and_no_other(self):
         code, out, err = self.gate({"./p/": gremlins_output(killed=9, timed_out=1)})
         self.assertEqual(code, 0, err)
         low = out.lower()
@@ -1613,11 +1432,20 @@ class TimeoutAdviceTest(unittest.TestCase):
         # clause ("nothing blocks at all") and "alone" inside "standalone", so
         # asserting either would pass with the clause it names deleted.
         self.assertIn("a test that blocks", low)
-        self.assertIn("collapsed deadline", low)
         self.assertIn("starved", low)
+        self.assertIn("two different failures", low)
+        for gone in ("collapsed", "test cache", "clear_test_cache", "(3)"):
+            self.assertNotIn(gone, low)
+
+    def test_a_majority_of_timeouts_names_no_warm_cache(self):
+        with self.assertRaises(cm.EquivalentsError) as caught:
+            cm.run_package("./p/", lambda pkg: gremlins_output(killed=1, timed_out=9))
+        text = str(caught.exception)
+        self.assertIn("starved", text)
+        self.assertNotIn("cache", text)
 
     def test_the_advice_refuses_to_licence_a_test_change_from_one_run(self):
-        """The actionable half. Naming three causes and then saying "fix it"
+        """The actionable half. Naming the causes and then saying "fix it"
         would leave the reader exactly where the old advice did."""
         code, out, err = self.gate({"./p/": gremlins_output(killed=9, timed_out=1)})
         self.assertEqual(code, 0, err)
@@ -1741,6 +1569,1084 @@ class StaleLineTest(unittest.TestCase):
             for phrase in ("no longer survives", "remove the entry") + self.SENTENCES:
                 with self.subTest(phrase[:48]):
                     self.assertNotIn(phrase, text)
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+class BranchRepo(unittest.TestCase):
+    """A real repository whose `origin/main` is its first commit. `p` and `q`
+    are gated, `p/kid` is a gated child of `p`, `p/sub` is an ungated
+    subdirectory of it, and `loose` is gated by nothing."""
+
+    PACKAGES = ["./p/", "./p/kid/", "./q/"]
+    FILES = ("p/a.go", "p/a_test.go", "p/sub/c.go", "p/kid/k.go", "q/b.go", "loose/l.go")
+
+    def setUp(self):
+        self.repo = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.repo, True)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "t")
+        for rel in self.FILES:
+            clause = os.path.basename(os.path.dirname(rel))
+            self.write(rel, f"package {clause}\n\nfunc F() {{}}\n")
+        self.base = self.commit("base")
+        git(self.repo, "update-ref", "refs/remotes/origin/main", self.base)
+
+    def write(self, rel, text, mode="w"):
+        path = os.path.join(self.repo, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, mode) as fh:
+            fh.write(text)
+
+    def add_line(self, rel, text="var Added = 1 + 1\n"):
+        self.write(rel, text, mode="a")
+
+    def commit(self, message):
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", message)
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def changed(self):
+        return cm.changed_lines(packages=self.PACKAGES, root=self.repo)
+
+
+class ChangedLinesTest(BranchRepo):
+    """The lines a branch changed, per gated package (VTT-1377, VTT-1380,
+    VTT-1381)."""
+
+    # VTT-1378
+    def test_a_tree_equal_to_its_base_answers_no_package(self):
+        self.assertEqual(self.changed(), (self.base, {}))
+
+    # VTT-1377
+    def test_a_changed_line_is_answered_under_its_package_and_named_from_it(self):
+        """Committed on the branch or not, and in an ungated subdirectory too."""
+        self.add_line("q/b.go")
+        self.commit("on the branch")
+        self.add_line("p/a.go")
+        self.add_line("p/sub/c.go", "var Added = 1 + 1\nvar Other = 2\n")
+        self.assertEqual(self.changed(), (self.base, {"p": {"a.go": {4}, "sub/c.go": {4, 5}},
+                                                     "q": {"b.go": {4}}}))
+
+    # VTT-1377
+    def test_the_base_is_where_the_branch_left_origin_main(self):
+        """`origin/main` has moved on since: what it changed is not the
+        branch's, and the commit answered is the merge base."""
+        git(self.repo, "checkout", "-q", "-b", "work")
+        self.add_line("p/a.go")
+        self.commit("on the branch")
+        git(self.repo, "checkout", "-q", "-b", "theirs", self.base)
+        self.add_line("q/b.go")
+        tip = self.commit("on main")
+        git(self.repo, "update-ref", "refs/remotes/origin/main", tip)
+        git(self.repo, "checkout", "-q", "work")
+        self.assertEqual(self.changed(), (self.base, {"p": {"a.go": {4}}}))
+
+    # VTT-1377
+    def test_a_change_to_a_test_file_alone_answers_nothing(self):
+        self.add_line("p/a_test.go")
+        self.assertEqual(self.changed(), (self.base, {}))
+
+    def test_a_change_to_an_ungated_package_alone_answers_nothing(self):
+        self.add_line("loose/l.go")
+        self.assertEqual(self.changed(), (self.base, {}))
+
+    # VTT-1377
+    def test_a_change_under_a_gated_child_answers_nothing_for_the_parent(self):
+        self.add_line("p/kid/k.go")
+        self.assertEqual(self.changed(), (self.base, {"p/kid": {"k.go": {4}}}))
+
+    # VTT-1380
+    def test_an_untracked_gated_go_file_is_refused_by_name(self):
+        self.write("q/new.go", "package x\n\nvar New = 1 + 1\n")
+        with self.assertRaises(cm.EquivalentsError) as refused:
+            self.changed()
+        self.assertIn("q/new.go", str(refused.exception))
+        self.assertIn("git add -N", str(refused.exception))
+        git(self.repo, "add", "-N", "q/new.go")
+        self.assertEqual(self.changed(), (self.base, {"q": {"new.go": {1, 2, 3}}}))
+
+    # VTT-1380
+    def test_an_untracked_file_no_mutant_can_sit_in_is_not_refused(self):
+        """A test file, a file that is not Go, Go that nothing gates, and Go
+        that git ignores."""
+        self.write("q/new_test.go", "package x\n")
+        self.write("q/notes.txt", "notes\n")
+        self.write("loose/new.go", "package x\n")
+        self.write("q/ignored.go", "package x\n")
+        with open(os.path.join(self.repo, ".git", "info", "exclude"), "a") as f:
+            f.write("ignored.go\n")
+        self.assertEqual(self.changed(), (self.base, {}))
+
+    # VTT-1381
+    def test_a_base_that_does_not_resolve_is_refused(self):
+        self.add_line("p/a.go")
+        git(self.repo, "update-ref", "-d", "refs/remotes/origin/main")
+        with self.assertRaises(cm.EquivalentsError) as refused:
+            self.changed()
+        self.assertIn("origin/main", str(refused.exception))
+        self.assertIn("git fetch origin main", str(refused.exception))
+
+    def test_the_base_is_origin_main_and_not_a_local_main(self):
+        """A local `main` that resolves does not stand in for it."""
+        git(self.repo, "checkout", "-q", "-b", "work")
+        git(self.repo, "branch", "-f", "main", self.base)
+        git(self.repo, "update-ref", "-d", "refs/remotes/origin/main")
+        with self.assertRaises(cm.EquivalentsError):
+            self.changed()
+        self.assertEqual(cm.BASE_REF, "origin/main")
+
+    def test_a_diff_that_could_not_be_read_is_refused(self):
+        """`added_lines` answers None for a file it could not look at."""
+        self.add_line("p/a.go")
+        real, cm.prose.added_lines = cm.prose.added_lines, lambda base, **kw: None
+        try:
+            with self.assertRaises(cm.EquivalentsError):
+                self.changed()
+        finally:
+            cm.prose.added_lines = real
+
+    # VTT-1377
+    def test_a_diff_git_would_colour_still_answers_the_changed_line(self):
+        self.add_line("p/a.go")
+        for setting in ("color.ui", "color.diff"):
+            with self.subTest(setting):
+                git(self.repo, "config", setting, "always")
+                self.assertEqual(self.changed(), (self.base, {"p": {"a.go": {4}}}))
+                git(self.repo, "config", "--unset", setting)
+
+    # VTT-1377
+    def test_go_that_gitattributes_calls_binary_still_answers_the_changed_line(self):
+        self.write(".gitattributes", "*.go -diff\n")
+        self.add_line("p/a.go")
+        self.assertEqual(self.changed(), (self.base, {"p": {"a.go": {4}}}))
+
+    # VTT-1377
+    def test_go_shown_through_a_filter_still_answers_the_changed_line(self):
+        self.write(".gitattributes", "*.go diff=blank\n")
+        git(self.repo, "config", "diff.blank.textconv", "true")
+        self.add_line("p/a.go")
+        self.assertEqual(self.changed(), (self.base, {"p": {"a.go": {4}}}))
+
+    # VTT-1377
+    def test_a_file_moved_into_a_gated_package_answers_every_line_of_it(self):
+        """Unedited, and edited on the way: its code has just become gated,
+        and gremlins, reading from inside the package, sees a new file."""
+        git(self.repo, "mv", "loose/l.go", "q/moved.go")
+        self.assertEqual(self.changed(), (self.base, {"q": {"moved.go": {1, 2, 3}}}))
+        self.add_line("q/moved.go")
+        self.assertEqual(self.changed(), (self.base, {"q": {"moved.go": {1, 2, 3, 4}}}))
+
+    # VTT-1377
+    def test_a_file_renamed_inside_a_package_answers_every_line_of_it(self):
+        git(self.repo, "mv", "p/a.go", "p/z.go")
+        self.commit("renamed")
+        self.assertEqual(self.changed(), (self.base, {"p": {"z.go": {1, 2, 3}}}))
+
+    # VTT-1377
+    def test_a_changed_file_that_is_no_text_leaves_the_lines_readable(self):
+        with open(os.path.join(self.repo, "art.png"), "wb") as fh:
+            fh.write(b"\x89PNG\r\n\x1a\n\xff\xfe\x00")
+        git(self.repo, "add", "art.png")
+        self.add_line("p/a.go")
+        self.assertEqual(self.changed(), (self.base, {"p": {"a.go": {4}}}))
+        here = os.getcwd()
+        os.chdir(self.repo)
+        try:
+            self.assertEqual(cm.prose.added_lines("origin/main"), {"p/a.go": {4}})
+        finally:
+            os.chdir(here)
+
+    def test_the_other_readers_of_the_diff_still_see_a_move_as_a_move(self):
+        """`check:new-prose` and `check:comments` read `added_lines` as it
+        stands by default: a file moved unedited adds no line of theirs."""
+        git(self.repo, "mv", "p/a.go", "p/z.go")
+        here = os.getcwd()
+        os.chdir(self.repo)
+        try:
+            self.assertEqual(cm.prose.added_lines("origin/main"), {})
+        finally:
+            os.chdir(here)
+
+    def test_the_lines_are_read_by_the_one_diff_reader(self):
+        """D3: the step holds no second reader of `git diff`."""
+        asked = []
+        real = cm.prose.added_lines
+
+        def spy(base, **kw):
+            asked.append(base)
+            return real(base, **kw)
+
+        self.add_line("p/a.go")
+        cm.prose.added_lines = spy
+        try:
+            self.changed()
+        finally:
+            cm.prose.added_lines = real
+        self.assertEqual(asked, ["origin/main"])
+
+    def test_the_diff_reader_admits_every_gated_package(self):
+        """A skip added to `in_scope` must not narrow this gate unseen."""
+        for pkg in cm.PACKAGES:
+            with self.subTest(pkg):
+                self.assertTrue(cm.prose.in_scope(pkg.strip("./").rstrip("/") + "/file.go"))
+
+    def test_the_working_directory_is_left_where_it_was(self):
+        here = os.getcwd()
+        self.add_line("p/a.go")
+        self.changed()
+        self.assertEqual(os.getcwd(), here)
+
+
+CB = "CONDITIONALS_BOUNDARY"
+
+
+class ScopedInvocationTest(unittest.TestCase):
+    """How gremlins is started over a branch's changed lines (VTT-1377). The
+    argv, the directory and the environment are asserted; that the pinned
+    gremlins honours them is seen in a real run and in no test here."""
+
+    FAMILY = ["./internal/rules/", "./internal/rules/conformance/"]
+
+    def scoped(self, env=None):
+        return cm.invocation("./internal/rules/", "/cache", "/bin/gremlins", base="origin/main",
+                             env=env or {}, root="/repo", packages=self.FAMILY)
+
+    # VTT-1377
+    def test_the_scoped_argv_names_the_base_and_no_path(self):
+        whole = cm.gremlins_args("./internal/rules/", self.FAMILY)
+        scoped = cm.gremlins_args("./internal/rules/", self.FAMILY, base="origin/main")
+        self.assertEqual(scoped[scoped.index("--diff") + 1], "origin/main")
+        self.assertFalse([a for a in scoped if a.startswith(("./", "internal"))], scoped)
+        del scoped[scoped.index("--diff"):scoped.index("--diff") + 2]
+        self.assertEqual(scoped, [a for a in whole if a != "./internal/rules/"],
+                         "every flag the whole run pins, the gated child's exclusion included")
+        self.assertIn("^conformance/", scoped)
+        self.assertIn("./internal/rules/", whole)
+        self.assertNotIn("--diff", whole)
+
+    # VTT-1377
+    def test_a_scoped_run_starts_in_the_packages_own_directory(self):
+        argv, directory, _ = self.scoped()
+        self.assertEqual(directory, os.path.join("/repo", "internal/rules"))
+        self.assertEqual(argv[0], "/bin/gremlins")
+        self.assertEqual(argv[1:], cm.gremlins_args("./internal/rules/", self.FAMILY,
+                                                    base="origin/main"))
+
+    def test_a_whole_run_starts_at_the_root_and_names_the_package(self):
+        argv, directory, env = cm.invocation("./internal/rules/", "/cache", "/bin/gremlins",
+                                             env={"GIT_EXTERNAL_DIFF": "x"}, root="/repo",
+                                             packages=self.FAMILY)
+        self.assertEqual(directory, "/repo")
+        self.assertEqual(argv, ["/bin/gremlins"] + cm.gremlins_args("./internal/rules/",
+                                                                    self.FAMILY))
+        self.assertEqual(env, {"GIT_EXTERNAL_DIFF": "x", "GOCACHE": "/cache"})
+
+    def settings(self, env):
+        return [(env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"])
+                for i in range(int(env["GIT_CONFIG_COUNT"]))]
+
+    # VTT-1377
+    def test_git_is_told_to_answer_from_the_package_with_no_context(self):
+        _, _, env = self.scoped()
+        self.assertEqual(sorted(self.settings(env)),
+                         [("diff.context", "0"), ("diff.mnemonicPrefix", "false"),
+                          ("diff.noprefix", "false"), ("diff.relative", "true"),
+                          ("diff.renames", "false")])
+
+    # VTT-1377
+    def test_git_is_told_to_detect_no_rename(self):
+        """From inside the package a rename's other half is out of view, so
+        both readings of the diff are made with none detected."""
+        _, _, env = self.scoped()
+        self.assertIn(("diff.renames", "false"), self.settings(env))
+
+    # VTT-1377
+    def test_the_settings_follow_any_the_caller_already_holds(self):
+        """git reads them in order and the last one wins."""
+        held = {"GIT_CONFIG_COUNT": "2",
+                "GIT_CONFIG_KEY_0": "diff.context", "GIT_CONFIG_VALUE_0": "9",
+                "GIT_CONFIG_KEY_1": "user.name", "GIT_CONFIG_VALUE_1": "t",
+                "GIT_EXTERNAL_DIFF": "/usr/bin/true", "HOME": "/home/t"}
+        _, _, env = self.scoped(held)
+        got = self.settings(env)
+        self.assertEqual(got[:2], [("diff.context", "9"), ("user.name", "t")])
+        self.assertEqual(len(got), 2 + len(cm.SCOPED_GIT_SETTINGS))
+        self.assertIn(("diff.context", "0"), got[2:])
+        self.assertIn(("diff.relative", "true"), got[2:])
+        self.assertNotIn("GIT_EXTERNAL_DIFF", env)
+        self.assertEqual(env["HOME"], "/home/t")
+        self.assertEqual(held["GIT_CONFIG_COUNT"], "2", "the caller's own is not written to")
+
+    def test_a_count_git_could_not_read_is_refused(self):
+        with self.assertRaises(cm.EquivalentsError):
+            self.scoped({"GIT_CONFIG_COUNT": "many"})
+
+    def test_run_package_hands_back_every_mutant_with_its_status(self):
+        out = gremlins_output((CB, "a.go:10:5"), killed=0, killed_locs=[(CB, "a.go:11:5")],
+                              skipped=[(CB, "a.go:14:5")],
+                              timed_out_locs=[(CB, "a.go:20:9")])
+        survivors, timed_out, mutants = cm.run_package("./p/", lambda pkg: out)
+        self.assertEqual(survivors, [("a.go:10:5", CB)])
+        self.assertEqual(timed_out, [("a.go:20:9", CB)])
+        self.assertEqual(sorted(mutants), [("KILLED", CB, "a.go:11:5"), ("LIVED", CB, "a.go:10:5"),
+                                           ("SKIPPED", CB, "a.go:14:5"),
+                                           ("TIMED OUT", CB, "a.go:20:9")])
+
+
+class ScopedJudgeTest(unittest.TestCase):
+    """What `task check` judges: the mutants on the lines a branch changed,
+    here handed to run() as the scope changed_lines answers."""
+
+    COMMIT = "c0ffee" + "5" * 34
+
+    def gate(self, eq_path, mapping, changed, packages=("./p/",)):
+        """run() over `changed`, {package: {file: lines}}; (code, out, err, ran)."""
+        ran = []
+
+        def runner(pkg):
+            ran.append(pkg)
+            return mapping[pkg]
+
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as root:
+            source_tree(root)
+            code = cm.run(eq_path, list(packages), runner, out=out, err=err, root=root,
+                          free_bytes=500 * 1024**3, cache_bytes=0,
+                          scope=(self.COMMIT, changed))
+        return code, out.getvalue(), err.getvalue(), ran
+
+    def scoped(self, *survivors, killed=(), skipped=(), **kw):
+        """A scoped run's output: nothing ran but what is named."""
+        return gremlins_output(*survivors, killed=0, killed_locs=killed, skipped=skipped, **kw)
+
+    # VTT-1377
+    def test_only_mutants_on_changed_lines_are_judged(self):
+        """Line 10 of p/a.go changed. gremlins ran its mutant and skipped the
+        rest, and q, where nothing changed, is not run at all."""
+        m = {"./p/": self.scoped(killed=[(CB, "a.go:10:5")],
+                                 skipped=[(CB, "a.go:11:5"), (CB, "a.go:14:5"), (CB, "b.go:10:5")])}
+        code, out, err, ran = self.gate(equivalents(self, ""), m, {"p": {"a.go": {10}}},
+                                        packages=("./p/", "./q/"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(ran, ["./p/"])
+        self.assertIn("ok  p:", out)
+        self.assertNotIn("ok  q:", out)
+        self.assertIn(self.COMMIT[:12], out)
+        self.assertIn("zero unadjudicated survivors", out)
+
+    # VTT-1377
+    def test_an_unadjudicated_survivor_on_a_changed_line_fails(self):
+        m = {"./p/": self.scoped((CB, "a.go:10:5"), skipped=[(CB, "a.go:11:5")])}
+        code, out, err, _ = self.gate(equivalents(self, ""), m, {"p": {"a.go": {10}}})
+        self.assertEqual(code, 1)
+        self.assertIn("p a.go:10:5 CONDITIONALS_BOUNDARY SURVIVED and is not adjudicated", err)
+        block = err.split("with the reason:\n", 1)[1].split("\n")[:2]
+        self.assertEqual(block, ["p  a.go  CONDITIONALS_BOUNDARY  offset=5  nth=1  copies=1",
+                                 "    code: if a<b {"])
+        self.assertNotIn("zero unadjudicated survivors", out)
+        claimed = equivalents(self, "\n".join(block) + "\n    reasoned\n")
+        code, out, err, _ = self.gate(claimed, m, {"p": {"a.go": {10}}})
+        self.assertEqual(code, 0, err)
+        self.assertIn("zero unadjudicated survivors", out)
+
+    # VTT-1376
+    def test_an_entry_on_unchanged_code_is_not_called_stale(self):
+        """One entry sits on a line of the package that was run and one in a
+        package that was not; neither is matched against the run."""
+        eq = equivalents(self, entry("p", "a.go:14:5", CB) + entry("q", "a.go:10:5", CB))
+        m = {"./p/": self.scoped(killed=[(CB, "a.go:10:5")], skipped=[(CB, "a.go:14:5")])}
+        code, out, err, ran = self.gate(eq, m, {"p": {"a.go": {10}}}, packages=("./p/", "./q/"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(ran, ["./p/"])
+        self.assertNotIn("no longer survives", out + err)
+
+    # VTT-1376
+    def test_a_scoped_run_calls_no_entry_stale_on_a_changed_line(self):
+        """The entry's own mutant ran and was killed. A whole run fails on
+        that entry; the run over changed lines says nothing of it."""
+        eq = equivalents(self, entry("p", "a.go:10:5", CB))
+        m = {"./p/": self.scoped(killed=[(CB, "a.go:10:5")])}
+        code, out, err, _ = self.gate(eq, m, {"p": {"a.go": {10}}})
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("no longer survives", out + err)
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as root:
+            source_tree(root)
+            whole = cm.run(eq, ["./p/"], runner_for(m), out=out, err=err, root=root,
+                           free_bytes=500 * 1024**3, cache_bytes=0)
+        self.assertEqual(whole, 1)
+        self.assertIn("no longer survives", err.getvalue())
+
+    # VTT-1379
+    def test_a_scope_that_matched_no_file_is_not_a_clean_run(self):
+        """Line 10 changed and holds a mutant, and gremlins skipped it with
+        every other."""
+        m = {"./p/": self.scoped(skipped=[(CB, "a.go:10:5"), (CB, "a.go:11:5")])}
+        code, out, err, _ = self.gate(equivalents(self, ""), m, {"p": {"a.go": {10}}})
+        self.assertEqual(code, 1)
+        self.assertIn("skipped", err)
+        self.assertIn("a.go", err)
+        self.assertIn("`if a<b {`", err)
+        self.assertNotIn("`if c>d {`", err, "the skipped mutant on an unchanged line is no fault")
+        self.assertNotIn("zero unadjudicated survivors", out)
+
+    # VTT-1379
+    def test_a_mutant_run_outside_the_changed_lines_fails(self):
+        """Killed, or surviving under an entry that claims it: a mutant that
+        ran on line 14 was not run by the scope this step computed."""
+        claimed = equivalents(self, entry("p", "a.go:14:5", CB))
+        for eq, m in ((equivalents(self, ""),
+                       self.scoped(killed=[(CB, "a.go:10:5"), (CB, "a.go:14:5")])),
+                      (claimed, self.scoped((CB, "a.go:14:5"), killed=[(CB, "a.go:10:5")]))):
+            with self.subTest(m):
+                code, out, err, _ = self.gate(eq, {"./p/": m}, {"p": {"a.go": {10}}})
+                self.assertEqual(code, 1)
+                self.assertIn("a.go", err)
+                self.assertIn("`if e<f {`", err)
+                self.assertNotIn("`if a<b {`", err, "the mutant on the changed line is no fault")
+                self.assertNotIn("zero unadjudicated survivors", out)
+
+    def test_a_mutant_in_a_file_the_step_did_not_compute_fails(self):
+        m = {"./p/": self.scoped(killed=[(CB, "a.go:10:5"), (CB, "b.go:10:5")])}
+        code, _, err, _ = self.gate(equivalents(self, ""), m, {"p": {"a.go": {10}}})
+        self.assertEqual(code, 1)
+        self.assertIn("b.go", err)
+
+    def test_a_changed_line_with_nothing_to_mutate_passes(self):
+        """Line 70 is a comment. The package is run, every mutant is skipped,
+        and none of them sits on a changed line."""
+        m = {"./p/": self.scoped(skipped=[(CB, "a.go:10:5"), (CB, "a.go:11:5")])}
+        code, out, err, ran = self.gate(equivalents(self, ""), m, {"p": {"a.go": {70}}})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(ran, ["./p/"])
+        self.assertIn("zero unadjudicated survivors", out)
+
+    # VTT-1378
+    def test_an_empty_diff_mutates_nothing(self):
+        """gremlins reads an empty diff as every line changed, so a package
+        with no changed line is never handed to it."""
+        for changed in ({}, {"p": {}}, {"p": {"a.go": set()}}, {"q": {"a.go": {10}}}):
+            with self.subTest(changed):
+                code, out, err, ran = self.gate(equivalents(self, ""), {}, changed)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(ran, [])
+                self.assertIn("nothing was mutated", out)
+                self.assertIn(self.COMMIT[:12], out)
+                self.assertEqual(err, "")
+
+    def test_a_scoped_run_still_refuses_an_entry_the_tree_refutes(self):
+        """The static check reads the tree and no run, so it holds every entry
+        (VTT-302): with a package to run, and with none."""
+        eq = equivalents(self, entry("p", "a.go:70:1", CB))
+        m = {"./p/": self.scoped(killed=[(CB, "a.go:10:5")])}
+        for changed in ({"p": {"a.go": {10}}}, {}):
+            with self.subTest(changed):
+                code, out, err, _ = self.gate(eq, m, changed)
+                self.assertEqual(code, 1)
+                self.assertIn("COMMENT", err)
+                self.assertNotIn("zero unadjudicated survivors", out)
+
+
+class ScopedStepTest(BranchRepo):
+    """The step from the tree to the verdict: changed_lines, then run()."""
+
+    def step(self, mapping=None, eq=None, free_bytes=500 * 1024**3):
+        ran = []
+
+        def runner(pkg):
+            ran.append(pkg)
+            return (mapping or {})[pkg]
+
+        out, err = io.StringIO(), io.StringIO()
+        code = cm.run(eq or equivalents(self, ""), self.PACKAGES, runner, out=out, err=err,
+                      root=self.repo, free_bytes=free_bytes, cache_bytes=0,
+                      scope=self.changed())
+        return code, out.getvalue(), err.getvalue(), ran
+
+    # VTT-1378
+    def test_a_branch_that_changed_no_gated_go_mutates_nothing(self):
+        """The branch changed a test, a document and Go that nothing gates."""
+        self.add_line("p/a_test.go")
+        self.add_line("loose/l.go")
+        self.write("docs/note.md", "a note\n")
+        self.commit("on the branch")
+        code, out, err, ran = self.step()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(ran, [], "no gremlins run is started")
+        [line] = [l for l in out.splitlines() if "nothing was mutated" in l]
+        self.assertIn(self.base[:12], line)
+        self.assertIn("origin/main", line)
+        self.assertIn("no line of gated, non-test Go was added or changed", line)
+
+    # VTT-1378
+    def test_a_branch_that_only_removed_lines_mutates_nothing(self):
+        self.write("p/a.go", "package p\n\n")
+        self.commit("a line removed")
+        self.assertEqual(self.changed(), (self.base, {}))
+        code, out, err, ran = self.step()
+        self.assertEqual((code, ran), (0, []), err)
+        self.assertIn("nothing was mutated", out)
+
+    # VTT-1378
+    def test_a_step_that_mutates_nothing_and_fails_still_names_its_commit(self):
+        """A refuted entry and the disk floor each fail the step: no run is
+        started, the commit is named and no survivor is reported."""
+        refuted = equivalents(self, entry("p", "a.go:70:1", CB))
+        for label, args in (("entry", dict(eq=refuted)),
+                            ("floor", dict(free_bytes=3 * 1024**3))):
+            with self.subTest(label):
+                code, out, err, ran = self.step(**args)
+                self.assertEqual((code, ran), (1, []))
+                [line] = [l for l in out.splitlines() if "nothing was mutated" in l]
+                self.assertIn(self.base[:12], line)
+                self.assertNotIn("LIVED", out + err)
+                self.assertNotIn("survivor(s)", out + err)
+
+    # VTT-1377
+    def test_a_branch_that_changed_one_package_has_only_that_package_run(self):
+        self.add_line("q/b.go")
+        m = {"./q/": gremlins_output(killed=0, killed_locs=[("ARITHMETIC_BASE", "b.go:4:15")])}
+        code, out, err, ran = self.step(m)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(ran, ["./q/"])
+
+
+class PrivateCacheTest(unittest.TestCase):
+    """Each gremlins run compiles into a build cache of its own, filled before
+    gremlins starts and removed when it ends."""
+
+    def setUp(self):
+        parent = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, parent, True)
+        self.cache = os.path.join(parent, "cache")
+        self.events = []
+
+    def warm(self, pkg, cache):
+        self.events.append(("warm", pkg, cache, sorted(os.listdir(cache))))
+        with open(os.path.join(cache, "compiled"), "w") as fh:
+            fh.write("x")
+
+    def start(self, pkg, cache):
+        self.events.append(("start", pkg, cache, sorted(os.listdir(cache))))
+        return "gremlins' output"
+
+    def test_a_run_gets_a_prewarmed_cache_that_is_gone_afterwards(self):
+        got = cm.run_in_private_cache("./p/", self.start, self.warm, self.cache)
+        self.assertEqual(got, "gremlins' output")
+        self.assertEqual(self.events, [("warm", "./p/", self.cache, []),
+                                       ("start", "./p/", self.cache, ["compiled"])])
+        self.assertFalse(os.path.exists(self.cache))
+
+    def test_the_cache_is_gone_when_the_run_raises(self):
+        def dies(pkg, cache):
+            raise RuntimeError("killed")
+
+        for start, warm in ((dies, self.warm), (self.start, dies)):
+            with self.subTest(start=start.__name__, warm=warm.__name__):
+                with self.assertRaises(RuntimeError):
+                    cm.run_in_private_cache("./p/", start, warm, self.cache)
+                self.assertFalse(os.path.exists(self.cache))
+
+    def test_a_leftover_from_a_killed_run_is_removed_at_the_start(self):
+        os.makedirs(os.path.join(self.cache, "left", "over"))
+        cm.run_in_private_cache("./p/", self.start, self.warm, self.cache)
+        self.assertEqual(self.events[0], ("warm", "./p/", self.cache, []))
+
+    def test_the_prewarm_compiles_the_tests_gremlins_times_and_runs_none(self):
+        self.assertEqual(cm.prewarm_args("./internal/rules/"),
+                         ["go", "test", "-cover", "-run", "^$", "./internal/rules/..."])
+
+    def test_a_prewarm_that_fails_is_no_run(self):
+        calls = []
+
+        def execute(argv, directory, env):
+            calls.append((argv, directory, env.get("GOCACHE")))
+            return 1, "does not compile"
+
+        with self.assertRaises(cm.EquivalentsError) as refused:
+            cm.prewarm("./p/", "/cache", root="/repo", execute=execute)
+        self.assertIn("does not compile", str(refused.exception))
+        self.assertEqual(calls, [(cm.prewarm_args("./p/"), "/repo", "/cache")])
+
+    def test_one_work_tree_has_one_cache_directory_and_two_have_two(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            self.assertEqual(cm.private_cache_dir(a), cm.private_cache_dir(os.path.join(a, ".")))
+            self.assertNotEqual(cm.private_cache_dir(a), cm.private_cache_dir(b))
+            self.assertEqual(os.path.dirname(cm.private_cache_dir(a)), tempfile.gettempdir())
+
+    def run_gremlins(self, base):
+        """start_gremlins with every program replaced; what gremlins was
+        started with, and what it answered."""
+        started = []
+
+        def execute(argv, directory, env):
+            started.append((argv, directory, env, os.path.isdir(env["GOCACHE"])))
+            return 0, "gremlins' output"
+
+        with tempfile.TemporaryDirectory() as root:
+            got = cm.start_gremlins("./p/", base=base, root=root, execute=execute,
+                                    warm=lambda pkg, cache, root: self.warm(pkg, cache),
+                                    binary=lambda root: "/bin/gremlins")
+            [(argv, directory, env, stood)] = started
+            self.assertEqual(env["GOCACHE"], cm.private_cache_dir(root))
+            self.assertTrue(stood, "the cache stands while gremlins runs")
+            self.assertFalse(os.path.exists(env["GOCACHE"]))
+            self.assertEqual(self.events[0][:2], ("warm", "./p/"))
+            return got, argv, os.path.relpath(directory, root), env
+
+    def test_a_whole_run_is_started_in_its_private_cache(self):
+        got, argv, directory, env = self.run_gremlins(None)
+        self.assertEqual(got, "gremlins' output")
+        self.assertEqual(argv, ["/bin/gremlins"] + cm.gremlins_args("./p/"))
+        self.assertEqual(directory, ".")
+        self.assertNotIn("GIT_CONFIG_KEY_0", {k for k in env if k not in os.environ})
+
+    # VTT-1377
+    def test_a_scoped_run_is_started_in_its_private_cache(self):
+        got, argv, directory, env = self.run_gremlins("origin/main")
+        self.assertEqual(got, "gremlins' output")
+        self.assertEqual(argv, ["/bin/gremlins"] + cm.gremlins_args("./p/", base="origin/main"))
+        self.assertEqual(directory, "p")
+        self.assertIn("diff.relative", [v for k, v in env.items() if k.startswith("GIT_CONFIG_KEY_")])
+
+    def test_the_two_runners_differ_by_the_base_alone(self):
+        asked = []
+        real, cm.start_gremlins = cm.start_gremlins, lambda pkg, **kw: asked.append((pkg, kw))
+        try:
+            cm.default_runner("./p/")
+            cm.scoped_runner("./p/")
+        finally:
+            cm.start_gremlins = real
+        self.assertEqual(asked, [("./p/", {}), ("./p/", {"base": "origin/main"})])
+
+
+class WholeRunTest(unittest.TestCase):
+    """What only the whole run refuses, and what the disk lines say."""
+
+    def gate(self, mapping, **kw):
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as root:
+            source_tree(root)
+            kw.setdefault("free_bytes", 500 * 1024**3)
+            code = cm.run(equivalents(self, ""), ["./p/"], runner_for(mapping), out=out, err=err,
+                          root=root, cache_bytes=kw.pop("cache_bytes", 0), **kw)
+        return code, out.getvalue(), err.getvalue()
+
+    # VTT-1383
+    def test_a_whole_run_in_which_a_mutant_was_skipped_fails(self):
+        """A `GREMLINS_UNLEASH_DIFF` in the environment, or a `.gremlins.yaml`
+        up the tree, scopes a run nobody asked to scope."""
+        m = {"./p/": gremlins_output(skipped=[(CB, "a.go:10:5"), (CB, "a.go:11:5")])}
+        code, out, err = self.gate(m)
+        self.assertEqual(code, 1)
+        self.assertIn("skipped 2 mutant(s)", err)
+        self.assertIn("a.go:10:5", err)
+        self.assertIn("GREMLINS_UNLEASH_DIFF", err)
+        self.assertNotIn("zero unadjudicated survivors", out)
+
+    def figures(self, text):
+        return re.findall(r"\d+(?:\.\d+)?", text.replace(tempfile.gettempdir(), ""))
+
+    def test_the_refusal_holds_no_figure_but_the_two_it_computes(self):
+        code, _, err = self.gate({}, free_bytes=3 * 1024**3)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.figures(err), ["3.0", "16"])
+
+    def test_the_warning_holds_no_figure_but_those_it_computes(self):
+        code, _, err = self.gate({}, free_bytes=20 * 1024**3, cache_bytes=37 * 1024**3)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.figures(err), ["20.0", "16", "37.0"])
+
+
+class StampTest(unittest.TestCase):
+    """The whole run's stamp, and the line the run over changed lines prints
+    from it."""
+
+    MEASURED = "abc123" + "7" * 34
+    COMPARED = "c0ffee" + "5" * 34
+    HEAD = "0dd0dd" + "9" * 34
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        source_tree(self.root)
+        self.stamp = os.path.join(self.root, "reports", "mutation-whole-run.json")
+
+    def run_gate(self, mapping=None, text="", clean=True, **kw):
+        out, err = io.StringIO(), io.StringIO()
+        kw.setdefault("free_bytes", 500 * 1024**3)
+        code = cm.run(equivalents(self, text), kw.pop("packages", ["./p/"]),
+                      runner_for(mapping or {}), out=out, err=err, root=self.root,
+                      cache_bytes=0, stamp_path=self.stamp,
+                      state_of=lambda root: (self.HEAD, clean), **kw)
+        return code, out.getvalue(), err.getvalue()
+
+    def scoped(self, changed=None, **kw):
+        return self.run_gate(scope=(self.COMPARED, changed or {}), **kw)
+
+    def stamped(self):
+        with open(self.stamp, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def write_stamp(self, text):
+        os.makedirs(os.path.dirname(self.stamp), exist_ok=True)
+        with open(self.stamp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def test_a_whole_run_stamps_the_commit_it_began_on(self):
+        code, _, err = self.run_gate()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.stamped(), {"commit": self.HEAD, "clean": True, "passed": True})
+        self.assertEqual(os.listdir(os.path.dirname(self.stamp)), ["mutation-whole-run.json"])
+
+    def test_a_whole_run_that_ends_red_stamps_that_it_failed(self):
+        m = {"./p/": gremlins_output((CB, "a.go:10:5"))}
+        code, _, _ = self.run_gate(m, clean=False)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.stamped(), {"commit": self.HEAD, "clean": False, "passed": False})
+
+    # VTT-1385
+    def test_a_whole_run_that_was_refused_or_not_completed_writes_no_stamp(self):
+        skipped = gremlins_output(skipped=[(CB, "a.go:10:5")])
+        refusals = {
+            "too little disk": dict(free_bytes=3 * 1024**3),
+            "an equivalents file that does not parse": dict(text="p  a.go\n"),
+            "gremlins died in the second package": dict(
+                mapping={"./q/": "panic: something broke"}, packages=["./p/", "./q/"]),
+            "gremlins skipped a mutant in the second package": dict(
+                mapping={"./q/": skipped}, packages=["./p/", "./q/"]),
+        }
+        for why, kw in refusals.items():
+            with self.subTest(why):
+                code, _, _ = self.run_gate(**kw)
+                self.assertEqual(code, 1)
+                self.assertFalse(os.path.exists(self.stamp))
+        self.write_stamp('{"commit": "%s", "clean": true, "passed": true}' % self.MEASURED)
+        self.run_gate(free_bytes=3 * 1024**3)
+        self.assertEqual(self.stamped()["commit"], self.MEASURED, "the stamp before it stands")
+
+    def test_a_whole_run_that_cannot_name_its_commit_is_refused_before_it_runs(self):
+        ran = []
+        out, err = io.StringIO(), io.StringIO()
+        code = cm.run(equivalents(self, ""), ["./p/"], lambda pkg: ran.append(pkg), out=out,
+                      err=err, root=self.root, free_bytes=500 * 1024**3, cache_bytes=0,
+                      stamp_path=self.stamp, state_of=lambda root: None)
+        self.assertEqual((code, ran), (1, []))
+        self.assertFalse(os.path.exists(self.stamp))
+
+    def test_the_run_over_changed_lines_writes_no_stamp(self):
+        code, _, err = self.scoped()
+        self.assertEqual(code, 0, err)
+        self.assertFalse(os.path.exists(self.stamp))
+
+    def last_whole_run(self, out):
+        [line] = [l for l in out.splitlines() if "whole run" in l]
+        return line
+
+    # VTT-1384
+    def test_the_step_names_the_commit_the_last_whole_run_measured(self):
+        self.write_stamp('{"commit": "%s", "clean": true, "passed": true}' % self.MEASURED)
+        code, out, err = self.scoped()
+        self.assertEqual(code, 0, err)
+        line = self.last_whole_run(out)
+        self.assertIn(self.MEASURED[:12], line)
+        self.assertNotIn(self.HEAD[:12], out)
+        self.assertNotIn(self.COMPARED[:12], line)
+        self.assertNotIn("uncommitted", line)
+        self.assertNotIn("failed", line)
+
+    # VTT-1384
+    def test_the_step_names_the_stamp_whatever_its_own_verdict(self):
+        self.write_stamp('{"commit": "%s", "clean": true, "passed": true}' % self.MEASURED)
+        m = {"./p/": gremlins_output((CB, "a.go:10:5"), killed=0)}
+        code, out, _ = self.scoped({"p": {"a.go": {10}}}, mapping=m)
+        self.assertEqual(code, 1)
+        self.assertIn(self.MEASURED[:12], self.last_whole_run(out))
+
+    # VTT-1384
+    def test_a_stamp_from_a_changed_tree_or_a_failed_run_says_so_and_passes(self):
+        self.write_stamp('{"commit": "%s", "clean": false, "passed": false}' % self.MEASURED)
+        code, out, err = self.scoped()
+        self.assertEqual(code, 0, err)
+        line = self.last_whole_run(out)
+        self.assertIn(self.MEASURED[:12], line)
+        self.assertIn("on a tree with uncommitted changes", line)
+        self.assertIn("and failed", line)
+
+    # VTT-1384
+    def test_no_stamp_says_no_whole_run_has_been_made_and_passes(self):
+        code, out, err = self.scoped()
+        self.assertEqual(code, 0, err)
+        self.assertIn("no whole run has been made in this work tree", self.last_whole_run(out))
+
+    # VTT-1384
+    def test_a_stamp_that_cannot_be_read_says_so_and_passes(self):
+        for text in ("{not json", "[]", '{"clean": true, "passed": true}',
+                     '{"commit": 7, "clean": true, "passed": true}',
+                     '{"commit": "%s"}' % self.MEASURED):
+            with self.subTest(text):
+                self.write_stamp(text)
+                code, out, err = self.scoped()
+                self.assertEqual(code, 0, err)
+                self.assertIn("cannot be read", self.last_whole_run(out))
+
+    def test_the_stamp_the_whole_run_writes_is_the_one_the_step_reads(self):
+        self.run_gate(clean=False)
+        _, out, _ = self.scoped()
+        line = self.last_whole_run(out)
+        self.assertIn(self.HEAD[:12], line)
+        self.assertIn("on a tree with uncommitted changes", line)
+        self.assertNotIn("failed", line)
+
+    def test_tree_state_reads_the_commit_and_whether_anything_differs(self):
+        self.assertIsNone(cm.tree_state(self.root), "no repository, no answer")
+        git(self.root, "init", "-q")
+        git(self.root, "config", "user.email", "t@example.com")
+        git(self.root, "config", "user.name", "t")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "base")
+        head = git(self.root, "rev-parse", "HEAD")
+        self.assertEqual(cm.tree_state(self.root), (head, True))
+        with open(os.path.join(self.root, "untracked.txt"), "w") as fh:
+            fh.write("x")
+        self.assertEqual(cm.tree_state(self.root), (head, False))
+
+
+class CommandLineTest(unittest.TestCase):
+    """The command line names one of the two runs (VTT-1386)."""
+
+    def main(self, *args, scope=("c0ffee", {})):
+        """main() with run and changed_lines replaced; (code, stderr, calls)."""
+        calls = []
+
+        def changed_lines():
+            if isinstance(scope, Exception):
+                raise scope
+            return scope
+
+        def run(path, **kw):
+            calls.append((path, kw))
+            return 0
+
+        err = io.StringIO()
+        real = cm.run, cm.changed_lines
+        cm.run, cm.changed_lines = run, changed_lines
+        try:
+            with contextlib.redirect_stderr(err):
+                code = cm.main(["check-mutation.py", *args])
+        finally:
+            cm.run, cm.changed_lines = real
+        return code, err.getvalue(), calls
+
+    # VTT-1386
+    def test_a_command_line_that_names_no_run_is_refused(self):
+        for args in (("eq.txt",), (), ("changed",), ("whole",), ("both", "eq.txt"),
+                     ("eq.txt", "changed"), ("changed", "whole", "eq.txt")):
+            with self.subTest(args):
+                code, err, calls = self.main(*args)
+                self.assertEqual(code, 2)
+                self.assertEqual(calls, [])
+                self.assertIn("changed", err)
+                self.assertIn("whole", err)
+
+    # VTT-1386
+    def test_whole_starts_the_whole_run_and_stamps_it(self):
+        code, _, calls = self.main("whole", "eq.txt")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [("eq.txt", {"stamp_path": cm.STAMP_PATH})])
+        self.assertEqual(cm.STAMP_PATH, os.path.join("reports", "mutation-whole-run.json"))
+
+    # VTT-1386
+    def test_changed_starts_the_run_over_the_lines_the_branch_changed(self):
+        code, _, calls = self.main("changed", "eq.txt")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [("eq.txt", {"runner": cm.scoped_runner,
+                                             "scope": ("c0ffee", {}),
+                                             "stamp_path": cm.STAMP_PATH})])
+
+    # VTT-1381
+    def test_changed_lines_that_are_not_known_fail_the_step(self):
+        code, err, calls = self.main("changed", "eq.txt",
+                                     scope=cm.EquivalentsError("origin/main does not resolve"))
+        self.assertEqual(code, 1)
+        self.assertEqual(calls, [])
+        self.assertIn("check:mutation: origin/main does not resolve", err)
+
+    def test_the_stamp_lies_under_a_directory_git_ignores(self):
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        ignored = subprocess.run(["git", "-C", repo, "check-ignore", "-q", cm.STAMP_PATH])
+        self.assertEqual(ignored.returncode, 0)
+
+
+def dry(target):
+    """What `task --dry <target>` prints in the repository; it runs nothing."""
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if shutil.which("task") is None:
+        raise AssertionError("task is not on PATH; the Taskfile cannot be read")
+    done = subprocess.run(["task", "--dry", target], capture_output=True, text=True, cwd=repo)
+    if done.returncode != 0:
+        raise AssertionError(f"task --dry {target} failed:\n{done.stderr}")
+    return done.stdout + done.stderr
+
+
+class TheTaskfile(unittest.TestCase):
+    """How `Taskfile.yml` starts the two runs."""
+
+    CHANGED = "python3 tools/check-mutation.py changed tools/mutation-equivalents.txt"
+    WHOLE = "python3 tools/check-mutation.py whole tools/mutation-equivalents.txt"
+    SELF_TESTS = ("python3 tools/check_mutation_test.py",
+                  "python3 tools/check_mutation_qa_test.py")
+
+    # VTT-1382
+    def test_task_check_starts_no_whole_run(self):
+        out = dry("check")
+        self.assertNotIn("check:mutation:full", out)
+        self.assertNotIn("check-mutation.py whole", out)
+        self.assertNotIn("whole", out)
+        self.assertEqual(out.count("check-mutation.py"), 1, "one start of the gate, and it is:")
+        self.assertIn(self.CHANGED, out)
+
+    # VTT-1377
+    def test_the_step_runs_the_gates_own_tests_and_then_the_changed_lines(self):
+        out = dry("check:mutation")
+        places = [out.index(cmd) for cmd in self.SELF_TESTS + (self.CHANGED,)]
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("check-mutation.py whole", out)
+
+    def test_the_whole_run_is_a_task_of_its_own(self):
+        out = dry("check:mutation:full")
+        places = [out.index(cmd) for cmd in self.SELF_TESTS + (self.WHOLE,)]
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("check-mutation.py changed", out)
+
+
+class RunLockTest(unittest.TestCase):
+    """One mutation run at a time in a work tree: a second would remove the
+    build cache the first is compiling into."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        source_tree(self.root)
+        self.cache = cm.private_cache_dir(self.root)
+        self.addCleanup(shutil.rmtree, self.cache, True)
+
+    def run_gate(self, runner, **kw):
+        out, err = io.StringIO(), io.StringIO()
+        args = dict(out=out, err=err, root=self.root, free_bytes=500 * 1024**3,
+                    cache_bytes=0)
+        args.update(kw)
+        code = cm.run(equivalents(self, ""), ["./p/"], runner, **args)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_second_run_in_the_work_tree_is_refused_and_removes_nothing(self):
+        inner, second_ran = [], []
+
+        def first(pkg):
+            os.makedirs(os.path.join(self.cache, "being-compiled-into"))
+            inner.append(self.run_gate(lambda pkg: second_ran.append(pkg)))
+            self.assertTrue(os.path.isdir(os.path.join(self.cache, "being-compiled-into")))
+            return gremlins_output()
+
+        code, _, err = self.run_gate(first)
+        self.assertEqual(code, 0, err)
+        [(code, out, err)] = inner
+        self.assertEqual(code, 1)
+        self.assertEqual(second_ran, [])
+        self.assertEqual(out, "")
+        self.assertFalse(os.path.exists(cm.lock_path(self.root)),
+                         "the run that held the lock removes its file")
+        [line] = err.splitlines()
+        self.assertIn("a mutation run is already in progress in this work tree", line)
+
+    def test_a_lock_taken_on_a_file_already_removed_is_not_held(self):
+        """The holder removes the file on its way out; a taker that opened it
+        before then must not come away with that dead file's lock."""
+        path = cm.lock_path(self.root)
+        real, opened = open, []
+
+        def opens_then_loses_it(*args):
+            handle = real(*args)
+            if not opened:
+                os.remove(path)
+            opened.append(handle)
+            return handle
+
+        cm.open = opens_then_loses_it
+        try:
+            with cm.run_lock(path) as held:
+                self.assertTrue(held)
+                self.assertEqual(os.fstat(opened[-1].fileno()).st_ino, os.stat(path).st_ino)
+        finally:
+            del cm.open
+        self.assertEqual(len(opened), 2)
+        self.assertFalse(os.path.exists(path))
+
+    def test_the_lock_is_released_when_a_run_ends_and_when_it_raises(self):
+        def dies(pkg):
+            raise RuntimeError("killed")
+
+        self.assertEqual(self.run_gate(runner_for({}))[0], 0)
+        self.assertEqual(self.run_gate(runner_for({}))[0], 0)
+        with self.assertRaises(RuntimeError):
+            self.run_gate(dies)
+        code, _, err = self.run_gate(runner_for({}))
+        self.assertEqual(code, 0, err)
+
+    def test_a_refused_run_is_followed_by_one_that_runs(self):
+        """A run refused for another reason held the lock and let it go."""
+        self.assertEqual(self.run_gate(runner_for({}), free_bytes=3 * 1024**3)[0], 1)
+        self.assertEqual(self.run_gate(runner_for({}))[0], 0)
+
+    # VTT-1378
+    def test_the_step_that_mutates_nothing_passes_while_a_run_is_in_progress(self):
+        inner = []
+
+        def first(pkg):
+            inner.append(self.run_gate(runner_for({}), scope=("c0ffee" + "5" * 34, {})))
+            return gremlins_output()
+
+        self.assertEqual(self.run_gate(first)[0], 0)
+        [(code, out, err)] = inner
+        self.assertEqual(code, 0, err)
+        self.assertIn("nothing was mutated", out)
+
+    def test_the_lock_file_lies_beside_the_cache_never_inside_it(self):
+        seen = []
+
+        def runner(pkg):
+            seen.append(os.path.exists(cm.lock_path(self.root)))
+            return gremlins_output()
+
+        self.run_gate(runner)
+        self.assertEqual(seen, [True])
+        self.assertFalse(os.path.exists(cm.lock_path(self.root)),
+                         "a run leaves no lock file behind it")
+        self.assertEqual(os.path.dirname(cm.lock_path(self.root)), os.path.dirname(self.cache))
+        self.assertFalse(cm.lock_path(self.root).startswith(self.cache + os.sep))
+
+
+class GremlinsBinaryTest(unittest.TestCase):
+    def resolve(self, execute):
+        return cm.gremlins_binary.__wrapped__("/repo", execute=execute)
+
+    def test_the_built_tool_is_read_from_stdout_alone(self):
+        """`go` reports a download on stderr and still names the tool."""
+        with tempfile.NamedTemporaryFile() as built:
+            got = self.resolve(lambda argv, directory, env: (
+                0, built.name + "\n", "go: downloading example.com/x v1.0.0\n"))
+            self.assertEqual(got, built.name)
+
+    def test_a_tool_go_could_not_name_is_refused(self):
+        for answer in ((1, "", "go: no such tool"), (0, "/no/such/gremlins\n", "")):
+            with self.subTest(answer):
+                with self.assertRaises(cm.EquivalentsError):
+                    self.resolve(lambda argv, directory, env: answer)
 
 
 if __name__ == "__main__":

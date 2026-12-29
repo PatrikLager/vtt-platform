@@ -189,8 +189,8 @@ SOURCE_SUFFIXES = {
 }
 
 # Skipped at ANY depth: vendored trees. Dotted directories are skipped by the
-# walk below (the same rule check-mutation.py's fingerprint walk uses), which
-# covers .git, .superpowers, .stryker-tmp, .tscov and the e2e artifact dirs.
+# walk below, which covers .git, .superpowers, .stryker-tmp, .tscov and the e2e
+# artifact dirs.
 SKIP_ANY_DEPTH = {"node_modules"}
 
 # Skipped ONLY at these exact paths, relative to the scan root.

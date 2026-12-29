@@ -226,7 +226,7 @@ class Gate(unittest.TestCase):
             entries(entry("client/src/a.ts", "9:5", "BooleanLiteral", "REP", "no observable difference")))
         self.assertEqual(code, 0, msg)
 
-    # VTT-301
+    # VTT-1376
     def test_an_adjudication_for_a_mutant_that_no_longer_survives_fails(self):
         # Otherwise the entry silently pre-approves whatever mutant later
         # lands on that code.
@@ -236,7 +236,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no longer survives", msg)
 
-    # VTT-301
+    # VTT-1376
     def test_an_adjudication_whose_mutant_timed_out_is_not_called_stale(self):
         # A TIMED OUT mutant was NOT EVALUATED, so it is no evidence that the
         # adjudication above it has expired. The gate counts a timeout as a
@@ -486,7 +486,7 @@ class Matching(unittest.TestCase):
                     entry("client/src/a.ts", "40:6", "StringLiteral", '""', "second")))
         self.assertEqual(code, 0, msg)
 
-    # VTT-301
+    # VTT-1376
     def test_two_entries_for_one_code_and_one_survivor_leave_one_stale(self):
         code, msg = run(
             report(("client/src/a.ts", 30, 6, "StringLiteral", "Survived", '""')),

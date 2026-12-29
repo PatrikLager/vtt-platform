@@ -131,9 +131,8 @@ SOURCE_SUFFIXES = {
     ".json": "json",
 }
 
-# Skipped at ANY depth: vendored trees, and dotted directories (the same rule
-# check-mutation.py's fingerprint walk uses) which covers .git, .superpowers,
-# .stryker-tmp, .tscov and the e2e artifact dirs.
+# Skipped at ANY depth: vendored trees, and dotted directories, which covers
+# .git, .superpowers, .stryker-tmp, .tscov and the e2e artifact dirs.
 SKIP_ANY_DEPTH = {"node_modules"}
 
 # Skipped ONLY at these exact paths, relative to the scan root.

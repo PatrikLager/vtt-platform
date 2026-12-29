@@ -646,12 +646,21 @@ tasks:
 
   check:mutation:
     desc: >
-      Mutation gate (ADR-010): every surviving mutant must be adjudicated
-      equivalent in tools/mutation-equivalents.txt, with a stated reason.
-      Runs as part of `check` -- Patrik's ruling, 2026-07-28: "Time is not an
-      issue, quality is. Do not count seconds to achieve quality." An earlier
-      draft kept this out of check purely on runtime, and that reasoning is
-      void.
+      The Go mutation gate as `task check` runs it (ADR-010): gremlins mutates
+      only the lines of gated, non-test Go added or changed since the merge
+      base with origin/main, uncommitted changes included, and every survivor
+      on them must be adjudicated equivalent in
+      tools/mutation-equivalents.txt, with a stated reason. A branch that
+      added or changed no such line starts no mutation run and the step says
+      so. No adjudication is called stale here, and a mutant
+      on a line the branch left alone is not looked at: both are for
+      `task check:mutation:full`, which is no step of `check`. The step names
+      the commit that run last measured in this work tree. This is the owner's
+      ruling recorded in
+      docs/superpowers/specs/2026-12-29-the-go-mutation-gate-judges-what-a-branch-changed-design.md.
+      For every line a branch did not change it replaces the ruling recorded
+      as ADR-010's decision 5, under which every mutant of every gated package
+      was run inside `check` whatever it cost.
 
       Not gremlins' own --threshold-efficacy: that gates on a ratio, so enough
       newly-killed mutants can mask a new survivor (49k/2L = 96.08% passes,
@@ -684,7 +693,36 @@ tasks:
           exit 1
         fi
         tail -3 "$LOG"
-        python3 tools/check-mutation.py tools/mutation-equivalents.txt
+        python3 tools/check-mutation.py changed tools/mutation-equivalents.txt
+
+  check:mutation:full:
+    desc: >
+      The Go mutation gate's whole run: every mutant of every gated package,
+      each package under a build cache of its own that is removed when the
+      package is done. It fails on an unadjudicated survivor as
+      `check:mutation` does, and it alone fails on an adjudication that claims
+      no mutant. Run when the owner asks for it and at no other time; it is no
+      step of `check`. When it has measured every package it writes
+      reports/mutation-whole-run.json, which `check:mutation` reads to name
+      the commit it measured.
+    cmds:
+      - |
+        set -e
+        LOG="$(mktemp -t mutation-tests.XXXXXX)"
+        trap 'rm -f "$LOG"' EXIT
+        # NO PIPE, as in check:mutation: a pipeline's exit status is its last
+        # command's, so a failing self-test would ship green.
+        if ! python3 tools/check_mutation_test.py > "$LOG" 2>&1; then
+          cat "$LOG" >&2
+          exit 1
+        fi
+        tail -3 "$LOG"
+        if ! python3 tools/check_mutation_qa_test.py > "$LOG" 2>&1; then
+          cat "$LOG" >&2
+          exit 1
+        fi
+        tail -3 "$LOG"
+        python3 tools/check-mutation.py whole tools/mutation-equivalents.txt
 
   check:doc-owner:
     desc: >

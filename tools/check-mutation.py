@@ -23,6 +23,14 @@ rounds of the coverage gate, 8 of 9 defects were in hand-rolled enforcement
 code, and the fix was always to delete it in favour of the toolchain. Keep this
 file small enough that it cannot hide a bug.
 
+Two runs, and the command line names one
+----------------------------------------
+`changed` is the step `task check` runs: it judges the mutants on the lines of
+gated, non-test Go added or changed since the merge base with origin/main, calls
+no adjudication stale, and names the commit the last whole run measured. `whole` judges every
+mutant of every gated package, alone calls an adjudication stale, and runs when
+the owner asks. tools/mutation-scope.md, "The two runs", says what each sees.
+
 IT READS GO SOURCE, as lines of bytes and nothing more. An adjudication names
 the code its mutant sits on, not a line (SPEC-020), so the gate reads the line
 gremlins names for each survivor, from the package as it stood when gremlins
@@ -33,7 +41,11 @@ rewrites. No parser, no AST, no opinion about what the code means.
 """
 
 import collections
+import contextlib
+import fcntl
+import functools
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -41,6 +53,12 @@ import shutil
 import tempfile
 import subprocess
 import sys
+
+# The one reader of `git diff` (changed_lines).
+_prose_spec = importlib.util.spec_from_file_location(
+    "check_new_prose", os.path.join(os.path.dirname(os.path.abspath(__file__)), "check-new-prose.py"))
+prose = importlib.util.module_from_spec(_prose_spec)
+_prose_spec.loader.exec_module(prose)
 
 # Every package whose mutation run is feasible. This list was ONCE the five
 # packages that happened to have been measured while writing the gate — which
@@ -140,9 +158,8 @@ PACKAGES = [
     # the package and is worth knowing before anyone tries to speed it up: FOUR
     # of them are INCREMENT_DECREMENT on the grid-walk loop counters and CANNOT
     # TERMINATE, so each burns a full deadline rather than failing. The deadline
-    # is baseline x TIMEOUT_COEFFICIENT, so it moves with how warm the cache was
-    # AND with the suite's own runtime — which is why the spread is over two
-    # minutes on code that only grew by a third. See tools/mutation-scope.md on
+    # is baseline x TIMEOUT_COEFFICIENT, so it moves with the suite's own
+    # runtime. See tools/mutation-scope.md on
     # why those four, with internal/perceive's one, are the honest cases in this
     # repo for counting a timeout as a detection.
     "./internal/sight/",                   # ~335s, much of it four unkillable timeouts
@@ -151,26 +168,13 @@ PACKAGES = [
 ]
 
 # `LIVED CONDITIONALS_BOUNDARY at apply.go:147:15`
-# The floor below which a mutation run must not START.
-#
-# MEASURED 2026-08-10 on this machine, with a freshly emptied cache: one full
-# `task check` consumed 7.6 GiB of free space and left GOCACHE 4 GiB larger than
-# it found it. gremlins copies the whole tree per mutant into $TMPDIR and every
-# mutant is a distinct binary, so the cache grows without bound across runs —
-# which is how it reached 82 GB and filled a 228 GB volume.
-#
-# 16 GiB is that measured cost with room for one more run, not a round number
-# picked for looking careful. It is deliberately generous: the cost of refusing
-# a run that would have squeaked through is a clear message and a `go clean
-# -cache`, while the cost of admitting one that cannot finish is a CORRUPT
-# VERDICT that looks exactly like a good one — and, when the volume actually
-# fills, a machine on which Bash itself stops working, so the failure does not
-# even present as a gate failure.
+# The floor below which a mutation run must not START. DO NOT lower it to get a
+# run through: out of space, gremlins scores mutants it never applied. Its
+# measurement is in tools/mutation-scope.md, "What one run costs in DISK".
 MIN_FREE_BYTES = 16 * 1024**3
 
-# One full gate run's measured consumption of free space, rounded up from the
-# 7.6 GiB recorded above. Named so the warning below is DERIVED from it rather
-# than being a second independent guess about the same run.
+# What one whole run takes of free space: tools/mutation-scope.md, "What one run
+# costs in DISK". The warning's mark is derived from it.
 RUN_COST_BYTES = 8 * 1024**3
 
 # Where the disk gets a WORD, well before MIN_FREE_BYTES gets a veto.
@@ -188,6 +192,10 @@ RUN_COST_BYTES = 8 * 1024**3
 # warning that fires every time is one people learn to scroll past, which costs
 # the warning that mattered. Free space is the quantity that actually ran out;
 # cache size is a proxy that tracks it only on a small volume.
+#
+# A run adds nothing to GOCACHE: its tree copies and its build cache both sit
+# under the temporary directory (private_cache_dir). GOCACHE's volume is still
+# read (_disk_targets), because narrowing the floor is its own decision.
 #
 # ADVISORY ONLY. It never changes the exit code. Making it refuse would be a new
 # gate, and a gate change is its own reviewed decision (CLAUDE.md rule 2).
@@ -282,7 +290,7 @@ MUTATION_IO_ERROR_RE = re.compile(r"failed to (?:apply|restore) mutation\b")
 # the check that would have caught `GREMLINS_UNLEASH_OUTPUT_STATUSES=k`
 # silencing every survivor: 74 lines against 75 counted.
 MUTANT_LINE_RE = re.compile(
-    r"^\s*(?:KILLED|LIVED|TIMED OUT|NOT COVERED|NOT VIABLE|SKIPPED)\s+\S+\s+at\s+\S+\s*$",
+    r"^\s*(KILLED|LIVED|TIMED OUT|NOT COVERED|NOT VIABLE|SKIPPED)\s+(\S+)\s+at\s+(\S+)\s*$",
     re.M)
 
 SUMMARY_COUNTS_RE = re.compile(
@@ -540,7 +548,7 @@ def copies_in(source, file_, code):
 
 
 def entry_faults(entries, root="."):
-    """[(Entry, fault)] for every entry the tree refutes, before any mutation run.
+    """[(Entry, fault)] for every entry the tree refutes, read from the tree alone.
 
     Refused: a file that cannot be read; code that stands in its file a number
     of times other than `copies` (VTT-302); an `nth` above `copies`; two
@@ -598,7 +606,7 @@ def claims(entries, survivors, timed_out):
     caller names one. Per key, survivors are claimed first and one per entry
     (VTT-300), in the order given; entries left over claim timed-out mutants,
     since a timeout is a detection and not an evaluation; entries left after
-    that are stale (VTT-301). `unadjudicated` is [(key, mutant)].
+    that are stale (VTT-1376). `unadjudicated` is [(key, mutant)].
     """
     groups = collections.defaultdict(lambda: ([], [], []))
     for e in entries:
@@ -616,6 +624,38 @@ def claims(entries, survivors, timed_out):
         claimed += hung[:k]
         stale += named[n + k:]
     return claimed, unadjudicated, stale
+
+
+def off_scope(mutants, changed):
+    """(ran, skipped): the mutants gremlins ran on a line outside `changed`,
+    {file: lines}, and those it skipped on a line inside it (VTT-1379). A
+    position that cannot be read fails whichever way it was treated."""
+    ran, skipped = [], []
+    for mutant in mutants:
+        status, _, location = mutant
+        parts = location.rsplit(":", 2)
+        try:
+            on = int(parts[1]) in changed.get(parts[0], ())
+        except (IndexError, ValueError):
+            on = None
+        if status == "SKIPPED" and on is not False:
+            skipped.append(mutant)
+        elif status != "SKIPPED" and on is not True:
+            ran.append(mutant)
+    return ran, skipped
+
+
+def _place(source, location):
+    """`<file> on <the code of that line>` for a position gremlins names, the
+    code read from `source`."""
+    parts = location.rsplit(":", 2)
+    try:
+        lines, line = source[parts[0]], int(parts[1])
+        if not 1 <= line <= len(lines):
+            raise ValueError
+    except (KeyError, IndexError, ValueError):
+        return f"{parts[0]} on a line that cannot be read"
+    return f"{parts[0]} on `{trimmed(lines[line - 1])[0].decode('utf-8', 'replace')}`"
 
 
 def _by_position(item):
@@ -667,7 +707,8 @@ def parse_timed_out(output):
 
 
 def run_package(pkg, runner):
-    """Run gremlins over pkg; return (survivors, timed_out).
+    """Run gremlins over pkg; return (survivors, timed_out, mutants), `mutants`
+    being every mutant it printed as (status, mutator, location).
 
     Raises if the run did not complete, or if so many mutants timed out that
     the result says nothing about the ones that did not.
@@ -684,9 +725,8 @@ def run_package(pkg, runner):
             f"is NOT a measurement and no verdict may be read from it. A failed APPLY means the "
             f"test ran against CLEAN source; a failed RESTORE means every subsequent mutant in "
             f"the run was measured against already-corrupted source. The usual cause is a full "
-            f"disk — gremlins copies the tree per mutant into $TMPDIR, and `task check:mutation` "
-            f"grows GOCACHE without bound (82 GiB measured). Check free space, `go clean -cache`, "
-            f"and run it again. First error:\n    {_first_io_error(out)}")
+            f"disk: gremlins copies the tree per mutant into $TMPDIR. Check free space and run "
+            f"it again. First error:\n    {_first_io_error(out)}")
 
     # gremlins exits non-zero when mutants survive and no threshold is set, so
     # the exit code is not a failure signal here — the survivor list is.
@@ -718,7 +758,8 @@ def run_package(pkg, runner):
             f"checked and this result cannot be trusted. The output format changed; gremlins is "
             f"pinned at v0.6.0 for exactly this reason, so check the pin.")
     claimed = sum(int(g) for g in sm.groups())
-    printed = len(MUTANT_LINE_RE.findall(out))
+    mutants = MUTANT_LINE_RE.findall(out)
+    printed = len(mutants)
     if printed == 0:
         # Every gated package has hundreds of mutants. Zero is not a clean
         # sweep, it is a run that measured nothing — a mis-scoped
@@ -745,18 +786,16 @@ def run_package(pkg, runner):
             f"gremlins would still report a clean efficacy (it computes killed/(killed+"
             f"lived) and ignores timeouts). A test that BLOCKS on a long deadline is one "
             f"cause and the only one a test change fixes — dropping two mcp deadlines from "
-            f"10s to 3s took that package from 58 timeouts to 1. A deadline collapsed by a "
-            f"warm coverage cache and a starved machine are the other two, and neither has "
-            f"anything to do with the tests. Establish which before touching one.")
-    return parse_survivors(out), parse_timed_out(out)
+            f"10s to 3s took that package from 58 timeouts to 1. A starved machine is the "
+            f"other, and has nothing to do with the tests. Establish which before touching "
+            f"one.")
+    return parse_survivors(out), parse_timed_out(out), mutants
 
 
 # gremlins derives each mutant's timeout from a BASELINE run of the package
-# suite, and that baseline moves with machine state: in a full gate run, where
-# mcp follows seven warm packages, the baseline is fast and the timeout tight;
-# run alone after a code change, compilation inflates it and the timeout is
-# generous. internal/mcp measured 58 timeouts, then 1, then 58 again across
-# three runs of identical code — the measurement, not the code, was moving.
+# suite, times this. The baseline is timed in the run's own build cache, which
+# prewarm has compiled the package's tests into (prewarm_args); it still moves
+# with the machine's load.
 #
 # 30 rather than 10 buys headroom so a slow-but-correct mutant is not mistaken
 # for a hung one. It costs wall clock and nothing else, which per Patrik's
@@ -897,8 +936,89 @@ def dropped_symlinks(root=".", allowed=None):
     return sorted(found)
 
 
-def gremlins_args(pkg, packages=PACKAGES):
-    """The gremlins invocation for one package, excluding its GATED children.
+# Spell it so, never `main`: a local `main` ahead of it moves the merge base past
+# commits nobody mutated.
+BASE_REF = "origin/main"
+
+
+def _git(root, *args):
+    """git's output in `root`, or None when it fails."""
+    try:
+        proc = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    except OSError:
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _mutable(path):
+    """Whether gremlins mutates a file of this name."""
+    return path.endswith(".go") and not path.endswith("_test.go")
+
+
+def owning_package(path, packages=PACKAGES):
+    """The gated package whose run mutates the file at `path`, named from the
+    repository: the deepest gated directory above it, or None."""
+    above = [name for name in map(_norm_pkg, packages) if path.startswith(name + "/")]
+    return max(above, key=len, default=None)
+
+
+def changed_lines(base=BASE_REF, packages=PACKAGES, root="."):
+    """(the merge base's commit, {package: {file named from the package: lines}})
+    for the lines of gated, non-test Go that differ from the merge base with
+    `base`. `root` is the top of the work tree.
+
+    Raises EquivalentsError when the answer is not known: DO NOT turn one of
+    them into an empty scope, which reads as "nothing changed" (VTT-1380,
+    VTT-1381).
+    """
+    if _git(root, "rev-parse", "--verify", "--quiet", base + "^{commit}") is None:
+        raise EquivalentsError(
+            f"{base} does not resolve to a commit here, so there is no saying which lines "
+            f"this branch changed, and nothing is mutated on a guess. Run `git fetch origin "
+            f"main` and run it again.")
+    commit = (_git(root, "merge-base", base, "HEAD") or "").strip()
+    if not commit:
+        raise EquivalentsError(
+            f"{base} and HEAD have no merge base git can name, so there is no saying which "
+            f"lines this branch changed.")
+    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard")
+    if untracked is None:
+        raise EquivalentsError("git could not list the untracked files of this tree.")
+    stray = sorted(path for path in untracked.split("\0")
+                   if _mutable(path) and owning_package(path, packages))
+    if stray:
+        raise EquivalentsError(
+            f"{', '.join(stray)} {'is' if len(stray) == 1 else 'are'} in a gated package and "
+            f"git does not track {'it' if len(stray) == 1 else 'them'}, so gremlins' diff "
+            f"cannot hold {'its' if len(stray) == 1 else 'their'} lines and would skip every "
+            f"mutant on them. Run `git add -N` on each, or commit, and run it again.")
+    # added_lines reads the process's directory.
+    here = os.getcwd()
+    os.chdir(root)
+    try:
+        # No rename detected, here and in SCOPED_GIT_SETTINGS: gremlins reads from
+        # inside the package, where a move's other half is out of view.
+        added = prose.added_lines(base, renames=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise EquivalentsError(f"the diff against {base} could not be read: {exc}") from None
+    finally:
+        os.chdir(here)
+    if added is None:
+        raise EquivalentsError(
+            f"the diff against {base} names a file whose lines could not be told apart (the "
+            f"line above says which), so the changed lines are not known.")
+    scope = {}
+    for path, lines in added.items():
+        name = owning_package(path, packages) if _mutable(path) else None
+        if name is not None:
+            scope.setdefault(name, {})[path[len(name) + 1:]] = set(lines)
+    return commit, scope
+
+
+def gremlins_args(pkg, packages=PACKAGES, base=None):
+    """The arguments gremlins is given for one package, excluding its GATED
+    children. With `base` it is named no path and told to run only the lines
+    that differ from that ref (VTT-1377): START IT IN THE PACKAGE'S DIRECTORY.
 
     `unleash ./internal/rules/` RECURSES into subdirectories and reports those
     mutants relative to the package it was given — `conformance/conformance.go`
@@ -929,8 +1049,8 @@ def gremlins_args(pkg, packages=PACKAGES):
     0). RE-VERIFY THOSE THREE LINES ON A VERSION BUMP; the tests below assert
     the argv, not gremlins' honouring of it.
     """
-    args = ["go", "tool", "gremlins", "unleash", pkg,
-            "--workers", "1", "--timeout-coefficient", TIMEOUT_COEFFICIENT,
+    args = ["unleash"] + ([pkg] if base is None else ["--diff", base])
+    args += ["--workers", "1", "--timeout-coefficient", TIMEOUT_COEFFICIENT,
             # WHICH VERDICTS GET PRINTED, pinned explicitly — l,c,t,k,v,s being
             # lived, not-covered, timed-out, killed, not-viable, skipped
             # (report/logger.go:58-74). 'r' (runnable) is omitted: it only
@@ -957,220 +1077,133 @@ def gremlins_args(pkg, packages=PACKAGES):
     return args
 
 
-def clear_test_cache_args():
-    """The command that makes every mutant's deadline mean the same thing.
+# What git is told while gremlins reads its own `git diff` in a scoped run. Keep
+# every one: without `diff.relative` no file name matches and every mutant is
+# skipped, with context lines gremlins reads a changed region short, and with
+# renames detected a moved file is read differently here and in changed_lines
+# (test_git_is_told_to_answer_from_the_package_with_no_context,
+# test_git_is_told_to_detect_no_rename).
+SCOPED_GIT_SETTINGS = (("diff.relative", "true"), ("diff.context", "0"),
+                       ("diff.noprefix", "false"), ("diff.mnemonicPrefix", "false"),
+                       ("diff.renames", "false"))
 
-    -testcache, NOT -cache, and the difference is the whole cost of this fix:
-    `go clean -testcache` discards cached test RESULTS and leaves every
-    compiled artifact alone, so nothing is rebuilt. `go clean -cache` throws
-    away the build cache and costs minutes of recompilation on every gate run.
-    """
-    return ["go", "clean", "-testcache"]
 
-
-def clear_test_cache():
-    """Discard cached test results, so gremlins' baseline is a real measurement.
-
-    WHY THIS EXISTS, read from gremlins v0.6.0 and then measured. Every mutant's
-    deadline is `cProfile.Elapsed * TIMEOUT_COEFFICIENT` (engine/executor.go:101),
-    and Elapsed is the wall time of gremlins' OWN coverage run — which it invokes
-    as `go test -cover -coverprofile <file> <pkg>` with NO -count=1
-    (coverage/coverage.go:145-157). That is eligible for Go's test result cache.
-
-    Measured on internal/gateway, back to back:
-
-        run 1   9.286s          -> deadline ~336s   suite 9.3s   fine
-        run 2   (cached) 0.27s  -> deadline ~8.1s   suite 9.3s   ALL time out
-
-    A 41x collapse, landing the deadline BELOW the suite's own runtime. That is
-    the 55-of-78 gateway timeouts, and the internal/mcp history recorded at
-    TIMEOUT_COEFFICIENT (58 timeouts, then 1, then 58 over identical code) with
-    no appeal to machine load at all.
-
-    Failure here is NOT fatal. A gate that refuses to run because it could not
-    clear a cache has turned a slow measurement into no measurement; the guard
-    that catches a collapsed deadline is the majority-timeout check, which stays.
-    """
+def scoped_git_env(env):
+    """A copy of `env` carrying SCOPED_GIT_SETTINGS after any setting it already
+    holds, and no external diff program."""
+    env = dict(env)
+    env.pop("GIT_EXTERNAL_DIFF", None)
     try:
-        subprocess.run(clear_test_cache_args(), capture_output=True, check=False)
-    except OSError:
-        pass
+        held = int(env.get("GIT_CONFIG_COUNT") or 0)
+    except ValueError:
+        raise EquivalentsError(
+            f"GIT_CONFIG_COUNT is {env['GIT_CONFIG_COUNT']!r} in the environment, which git "
+            f"cannot read, so gremlins' diff would not be the one this step computed.") from None
+    for i, (key, value) in enumerate(SCOPED_GIT_SETTINGS, held):
+        env[f"GIT_CONFIG_KEY_{i}"] = key
+        env[f"GIT_CONFIG_VALUE_{i}"] = value
+    env["GIT_CONFIG_COUNT"] = str(held + len(SCOPED_GIT_SETTINGS))
+    return env
 
 
-# THE SKIP CACHE, AND EVERY PATH THROUGH IT FAILS TOWARDS RUNNING.
-#
-# A mutation run costs ~32 minutes across twelve packages, which is why the
-# whole TASK gets skipped, and that is how ddf2d96 landed red and survived three
-# commits on top of it (nine by 2026-08-28). Note what that does NOT claim: the
-# check that caught ddf2d96 was suspect_positions, now entry_faults, which runs
-# BEFORE gremlins and costs milliseconds, so the 32 minutes never delayed the
-# finding — they deterred the run that would have produced it. The fix is not
-# to run less carefully; it is to stop paying for packages whose verdict cannot
-# have changed, so that running the gate stops being a decision. Nothing here may ever make the gate
-# QUIETER: a skip prints a line naming what was reused, so a thinner summary is
-# never a silent one.
-#
-# The cache is machine-local and gitignored (Patrik, 2026-08-28). A committed
-# cache would make "this package passed" a claim in git that can be stale,
-# wrong, or conflicted — the exact class of defect this repo spent 2026-08-27
-# on. A fresh clone runs everything once, which is the right default.
+def invocation(pkg, cache, binary, base=None, env=None, root=".", packages=PACKAGES):
+    """(argv, directory, environment) of one gremlins run under the build cache
+    `cache`: over the package whole, or with `base` over the lines that differ
+    from it (VTT-1377)."""
+    env = dict(os.environ if env is None else env, GOCACHE=cache)
+    if base is None:
+        return [binary] + gremlins_args(pkg, packages), root, env
+    return ([binary] + gremlins_args(pkg, packages, base),
+            os.path.join(root, _norm_pkg(pkg)), scoped_git_env(env))
 
 
-def package_fingerprint(pkg, root=".", lister=None, go_version=None):
-    """A hash of everything that can change this package's mutation verdict.
+def _execute_apart(argv, directory, env):
+    """(exit code, stdout, stderr) of one program run to its end."""
+    proc = subprocess.run(argv, cwd=directory, env=env, capture_output=True, text=True)
+    return proc.returncode, proc.stdout, proc.stderr
 
-    None means "cannot tell", which the caller must read as "run it".
 
-    THE CLOSURE IS `-test`, AND THAT IS NOT A DETAIL. gremlins kills a
-    package's mutants by running `go test` on it, which compiles the TEST
-    binary — so the tests' imports decide verdicts just as much as the
-    package's own. Measured 2026-08-28: internal/identity's non-test closure
-    omits contract/gen, internal/store AND internal/testdb, all three of which
-    its tests compile. Fingerprinting the non-test closure would have left a
-    change to internal/testdb unable to re-run internal/identity, and the gate
-    would have gone quietly narrower for exactly the packages whose tests reach
-    furthest. Scoping by directory rather than import path keeps the module
-    filter to one prefix comparison and needs no module path lookup.
+def _execute(argv, directory, env):
+    """(exit code, everything printed) of one program run to its end."""
+    code, out, err = _execute_apart(argv, directory, env)
+    return code, out + err
 
-    THE TOOLCHAIN IS IN THE HASH TOO. A Go upgrade changes generated code and
-    inlining, and TIMEOUT_COEFFICIENT decides which mutants time out rather
-    than live — both move verdicts without touching a source byte.
-    """
-    root = os.path.abspath(root)
+
+@functools.lru_cache(maxsize=None)
+def gremlins_binary(root=".", execute=_execute_apart):
+    """The built gremlins. Resolve it HERE, under the machine's cache, never by
+    `go tool gremlins` under a private one, which builds it again each run.
+    Read the path from stdout alone: `go` reports a download on stderr."""
     try:
-        if lister is None:
-            proc = subprocess.run(
-                ["go", "list", "-deps", "-test", "-f", "{{.Dir}}", pkg],
-                capture_output=True, text=True, cwd=root, timeout=120)
-            if proc.returncode != 0:
-                return None
-            dirs = proc.stdout.split()
-        else:
-            dirs = lister(pkg)
-        if go_version is None:
-            gv = subprocess.run(["go", "version"], capture_output=True, text=True, timeout=60)
-            go_version = gv.stdout.strip() if gv.returncode == 0 else None
-            if not go_version:
-                return None
-
-        digest = hashlib.sha256()
-        digest.update(go_version.encode("utf-8"))
-        # THE INVOCATION, not just the coefficient. gremlins_args derives
-        # --exclude-files for a parent from PACKAGES, so removing a gated CHILD
-        # changes what its parent measures while leaving every source byte
-        # alone. Hashing the argv covers the coefficient, the exclusion set and
-        # the status flags together, and cannot drift from them.
-        digest.update("\x00".join(gremlins_args(pkg)).encode("utf-8"))
-        # go.mod and go.sum, because gremlins itself is pinned there
-        # (go.mod's `tool (` block) and third-party source is correctly outside
-        # the module filter below. Without these a version bump leaves all
-        # twelve fingerprints unchanged, every package skips, and the new
-        # mutator never runs — while gremlins_args' own doc tells you to
-        # RE-VERIFY on a bump, in a run that would never happen.
-        for meta in ("go.mod", "go.sum"):
-            mp = os.path.join(root, meta)
-            if os.path.isfile(mp):
-                with open(mp, "rb") as fh:
-                    digest.update(fh.read())
-        files = []
-        for d in sorted(set(dirs)):
-            ad = os.path.abspath(d)
-            if not (ad == root or ad.startswith(root + os.sep)):
-                continue  # outside the module: stdlib and third-party
-            # EVERY FILE, NOT JUST *.go, AND RECURSIVELY. This read
-            # `listdir` + endswith(".go") until 2026-08-28, and review proved
-            # the hole: seven of the twelve gated packages have testdata,
-            # fixtures or //go:embed assets in their -test closure — around a
-            # thousand files — and none of them moved the fingerprint.
-            # internal/mapdef drives every assertion off testdata/valid/
-            # cellar.json; internal/rules/schema/*.json is EMBEDDED production
-            # input. Weaken a boundary case in a fixture, mutants that were
-            # killed now live, the fingerprint does not move, the package is
-            # skipped, and the gate prints "zero unadjudicated survivors".
-            # That is the gate lying, which is the one thing it may not do.
-            #
-            # THE PRUNE IS NOT DEFENSIVENESS. If a doc.go ever lands at the
-            # module root then root itself joins `dirs`, and an unpruned walk
-            # would hash reports/mutation/mutation.json — 238 MB, every run.
-            for dirpath, dirnames, names in os.walk(ad):
-                dirnames[:] = [n for n in dirnames
-                               if not n.startswith(".") and n not in FINGERPRINT_SKIP_DIRS]
-                for n in names:
-                    files.append(os.path.join(dirpath, n))
-        if not files:
-            return None  # a closure with no source is a lookup that went wrong
-        for f in sorted(files):
-            digest.update(os.path.relpath(f, root).encode("utf-8"))
-            with open(f, "rb") as fh:
-                digest.update(fh.read())
-        return digest.hexdigest()
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
+        code, out, err = execute(["go", "tool", "-n", "gremlins"], root, None)
+    except OSError as exc:
+        code, out, err = 1, "", str(exc)
+    path = out.strip()
+    if code != 0 or not os.path.isfile(path):
+        raise EquivalentsError(
+            f"`go tool -n gremlins` did not name the built gremlins:\n{out}{err}")
+    return path
 
 
-def load_skip_cache(path):
-    """The recorded verdicts, or {} — an unreadable cache runs everything.
+def private_cache_dir(root="."):
+    """The build cache of the gremlins runs made from the work tree at `root`:
+    one name per work tree, so a leftover is found at the next start."""
+    tree = hashlib.sha256(os.path.realpath(root).encode("utf-8")).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), "vtt-mutation-gocache-" + tree)
 
-    EVERY failure mode returns {}: no path, missing file, unparseable JSON, a
-    payload that is not a dict. None of them may raise and none may skip, since
-    a cache that cannot be read is indistinguishable from one that says
-    "nothing is known", and that is exactly the answer that runs the gate.
-    """
-    if not path or not os.path.isfile(path):
-        return {}
+
+def prewarm_args(pkg):
+    """The command that compiles what gremlins' own baseline run compiles, and
+    runs no test. Keep it the pattern gremlins times: a cache missing any of it
+    stretches the baseline and with it every mutant's deadline."""
+    return ["go", "test", "-cover", "-run", "^$", "./" + _norm_pkg(pkg) + "/..."]
+
+
+def prewarm(pkg, cache, root=".", execute=_execute):
+    code, out = execute(prewarm_args(pkg), root, dict(os.environ, GOCACHE=cache))
+    if code != 0:
+        raise EquivalentsError(
+            f"{pkg}: its tests did not compile into the run's own build cache, so gremlins' "
+            f"baseline would time a compile and no deadline would mean what it says:\n{out}")
+
+
+def run_in_private_cache(pkg, start, warm, directory):
+    """What `start(pkg, directory)` answers, `directory` being a build cache
+    made for this one run, filled by `warm(pkg, directory)` and removed after
+    it. Keep the removal in the `finally`: a cache left behind is what filled
+    the volume."""
+    shutil.rmtree(directory, ignore_errors=True)
+    os.makedirs(directory)
     try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+        warm(pkg, directory)
+        return start(pkg, directory)
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
 
 
-def save_skip_cache(path, data):
-    """Best effort. A cache that cannot be written costs time, never accuracy."""
-    if not path:
-        return
-    try:
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        # Write-then-rename. A truncate-in-place torn by two concurrent
-        # `task check` runs is already recoverable — load_skip_cache returns {}
-        # and everything runs — but needlessly so.
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=1, sort_keys=True)
-        os.replace(tmp, path)
-    except OSError:
-        pass
+def start_gremlins(pkg, base=None, root=".", execute=_execute, warm=prewarm,
+                   binary=gremlins_binary):
+    """gremlins' output for one package, run whole, or with `base` over the
+    lines that differ from it."""
+    def start(pkg, cache):
+        return execute(*invocation(pkg, cache, binary(root), base=base, root=root))[1]
 
-
-def reusable_result(cache, name, fingerprint):
-    """(survivors, timed_out) if this package provably cannot have changed.
-
-    None means RUN IT, and that is the answer to every uncertainty: no
-    fingerprint (the closure could not be computed), no entry, a fingerprint
-    that differs, or an entry whose shape is not what was written. A skip has
-    to be earned by an exact match on a recorded PASS; nothing else will do.
-    """
-    if not fingerprint:
-        return None
-    entry = cache.get(name)
-    if not isinstance(entry, dict) or entry.get("fingerprint") != fingerprint:
-        return None
-    try:
-        survivors = [(str(a), str(b)) for a, b in entry["survivors"]]
-        timed_out = [(str(a), str(b)) for a, b in entry["timed_out"]]
-    except (KeyError, TypeError, ValueError):
-        return None
-    return survivors, timed_out
+    return run_in_private_cache(pkg, start, lambda pkg, cache: warm(pkg, cache, root),
+                                private_cache_dir(root))
 
 
 def default_runner(pkg):
-    proc = subprocess.run(gremlins_args(pkg), capture_output=True, text=True)
-    return proc.stdout + proc.stderr
+    return start_gremlins(pkg)
+
+
+def scoped_runner(pkg):
+    return start_gremlins(pkg, base=BASE_REF)
 
 
 def _disk_targets():
-    """The directories a mutation run consumes: the tree copies, and the cache."""
+    """The directories whose volumes hold the floor. A run writes only under the
+    first, tree copies and private_cache_dir alike. KEEP GOCACHE: dropping it
+    narrows the floor, which is its own decision (CLAUDE.md rule 2)."""
     targets = [tempfile.gettempdir()]
     cache = go_cache()
     if cache:
@@ -1186,10 +1219,102 @@ def _free(path):
         return float("inf")
 
 
+def lock_path(root="."):
+    """The file a mutation run in the work tree at `root` holds locked. Keep it
+    BESIDE private_cache_dir, never inside: that directory is removed."""
+    return private_cache_dir(root) + ".lock"
+
+
+@contextlib.contextmanager
+def run_lock(path):
+    """Whether this process now holds the lock file at `path`, alone; it is let
+    go and the file removed on the way out. Remove the file BEFORE closing it,
+    and keep the check that the file locked is still the one at `path`: a lock
+    taken on a file already removed excludes nobody."""
+    held = None
+    while held is None:
+        handle = open(path, "a")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            break
+        try:
+            current = os.fstat(handle.fileno()).st_ino == os.stat(path).st_ino
+        except OSError:
+            current = False
+        if current:
+            held = handle
+        else:
+            handle.close()
+    try:
+        yield held is not None
+    finally:
+        if held is not None:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path)
+            held.close()
+
+
+def chosen_packages(packages, scope):
+    """The packages a run starts gremlins in: all of them, or with a `scope`
+    those holding a changed line."""
+    if scope is None:
+        return list(packages)
+    # Keep the test for a line: gremlins reads a diff with no file in it as
+    # every line changed (test_an_empty_diff_mutates_nothing).
+    return [p for p in packages if any(scope[1].get(_norm_pkg(p), {}).values())]
+
+
 def run(equivalents_path, packages=PACKAGES, runner=default_runner,
         out=sys.stdout, err=sys.stderr, root=".", free_bytes=None,
-        cache_bytes=None, prepare=clear_test_cache,
-        fingerprint=None, skip_cache_path=None):
+        cache_bytes=None, scope=None, stamp_path=None, state_of=None):
+    """Judge one mutation run and answer its exit code. With no `scope` it is
+    the whole run, over every package given. With one, as changed_lines
+    answers it, it is the run over a branch's changed lines: only packages
+    holding a changed line are run, and the run is held to those lines.
+
+    At `stamp_path` the whole run writes what it measured once it has measured
+    every package, and the run over changed lines reads it.
+
+    A run that starts gremlins holds lock_path from before its first package to
+    its end. Take the lock BEFORE anything is removed: a second run would
+    delete the build cache the first compiles into, and gremlins scores the
+    `go test` that then fails as a kill
+    (test_a_second_run_in_the_work_tree_is_refused_and_removes_nothing)."""
+    def judge():
+        return _run(equivalents_path, packages, runner, out, err, root, free_bytes,
+                    cache_bytes, scope, stamp_path, state_of)
+
+    if not chosen_packages(packages, scope):
+        return judge()
+    with run_lock(lock_path(root)) as held:
+        if not held:
+            print("check:mutation: a mutation run is already in progress in this work tree, "
+                  "so this one was not started.", file=err)
+            return 1
+        return judge()
+
+
+def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
+         cache_bytes, scope, stamp_path, state_of):
+    commit, changed = scope or (None, {})
+    began = None
+    if scope is None and stamp_path:
+        began = (state_of or tree_state)(root)
+        if began is None:
+            print("check:mutation: git cannot say which commit is checked out here, so a "
+                  "whole run could not say afterwards what it measured. Nothing was run.",
+                  file=err)
+            return 1
+    chosen = chosen_packages(packages, scope)
+    if scope is not None and not chosen:
+        # BEFORE the floor and the entries: it holds whatever the step then finds
+        # (VTT-1378).
+        print(f"check:mutation: no line of gated, non-test Go was added or changed since "
+              f"{commit[:12]}, the merge base with {BASE_REF}, so nothing was mutated.",
+              file=out)
+
     # BEFORE anything is spent. Discovering a full disk as a corrupt verdict is
     # the failure this whole file's error handling is about; discovering it as
     # a number, up front, costs nothing.
@@ -1199,22 +1324,19 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
     # principle even though it is not in practice.
     if free_bytes is None:
         # BOTH volumes, whichever is tighter. $TMPDIR takes the per-mutant tree
-        # copies; GOCACHE takes the retained growth, and they are not always
-        # the same filesystem — a systemd /tmp is a RAM-backed tmpfs, where
-        # reading only $TMPDIR would refuse forever on a machine with hundreds
-        # of free gigabytes AND `go clean -cache` could not move the number by
-        # a byte. The inverse is worse: /tmp looks roomy while the cache volume
-        # is full, and the pre-flight waves through the run this exists to stop.
+        # copies and the run's own build cache (private_cache_dir). KEEP reading
+        # GOCACHE's volume, which a run does not write to: narrowing the floor
+        # is its own decision (CLAUDE.md rule 2).
         free_bytes = min(_free(d) for d in _disk_targets())
     if free_bytes < MIN_FREE_BYTES:
         print(f"check:mutation: {free_bytes / 1024**3:.1f} GiB free on "
               f"{tempfile.gettempdir()}, and this needs at least "
-              f"{MIN_FREE_BYTES / 1024**3:.0f} GiB. gremlins copies the tree per mutant and "
-              f"every mutant is a distinct binary, so a full gate run costs about 7.6 GiB and "
-              f"leaves GOCACHE ~4 GiB larger — unbounded across runs, measured at 82 GiB. "
-              f"Run `go clean -cache` and try again. REFUSING RATHER THAN RUNNING: out of space, "
-              f"gremlins fails to apply or restore mutations, scores the result anyway, prints a "
-              f"normal summary and exits 0 — a wrong answer that looks exactly like a right one.",
+              f"{MIN_FREE_BYTES / 1024**3:.0f} GiB. gremlins copies the tree per mutant, and "
+              f"the build cache of the package being run stands beside the copies. Free some "
+              f"space (`go clean -cache` empties the machine's build cache) and try again. "
+              f"REFUSING RATHER THAN RUNNING: out of space, gremlins fails to apply or restore "
+              f"mutations, scores the result anyway, prints a normal summary and exits as "
+              f"a pass — a wrong answer that looks exactly like a right one.",
               file=err)
         return 1
 
@@ -1228,18 +1350,10 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
                    f"{cache_bytes / 1024**3:.1f} GiB of that.")
         print(f"check:mutation: {free_bytes / 1024**3:.1f} GiB free, heading for the "
               f"{MIN_FREE_BYTES / 1024**3:.0f} GiB floor that refuses to run at all. "
-              f"Running anyway — this is a warning, not a floor. Every mutant is a "
-              f"distinct binary, so the build cache grows without bound across runs; "
-              f"measured at 82 GiB on a 228 GiB volume, and once the volume actually "
+              f"Running anyway — this is a warning, not a floor. Once the volume actually "
               f"fills, Bash stops working, so the failure does not even present as a "
               f"gate failure.{recover}",
               file=err)
-
-    # AFTER the floor, so a refused run does not also throw away the test cache
-    # somebody else's next `go test` would have used — and BEFORE the first
-    # package, because clearing it later leaves that package judged against a
-    # collapsed deadline, which is the failure rather than a smaller version.
-    prepare()
 
     # BEFORE anything is measured: a package gremlins cannot resolve reports
     # every mutant as killed, so letting the loop below run would print `ok`
@@ -1280,7 +1394,7 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
         return 1
 
     # BEFORE the run, because it costs milliseconds and the reader should have
-    # it in front of them for the half hour the run takes. NOT a `return`: the
+    # it in front of them while the run goes on. NOT a `return`: the
     # run still measures the code correctly, and the same invocation goes on to
     # print each unadjudicated survivor's code ready to compare with the entry.
     faults = entry_faults(entries, root=root)
@@ -1295,26 +1409,44 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
     stale = []
     seen = set()
     unevaluated = 0
-    skip_cache = load_skip_cache(skip_cache_path)
-    fresh_cache = {}
-    for pkg in packages:
+    for pkg in chosen:
         name = _norm_pkg(pkg)
-        fp = None
-        if fingerprint is not None:
-            fp = fingerprint(pkg)
         source = package_source(root, pkg)
-        reused = reusable_result(skip_cache, name, fp)
-        if reused is not None:
-            survivors, timed_out = reused
-            fresh_cache[name] = skip_cache[name]
-            print(f"..  {name}: UNCHANGED since its last passing run, reusing that "
-                  f"verdict ({len(survivors)} survivor(s), {len(timed_out)} timed out). "
-                  f"Nothing in its dependency closure differs.", file=out)
+        try:
+            survivors, timed_out, mutants = run_package(pkg, runner)
+        except EquivalentsError as exc:
+            print(f"check:mutation: {exc}", file=err)
+            return 1
+        if scope is None:
+            skipped = [m for m in mutants if m[0] == "SKIPPED"]
+            if skipped:
+                print(f"check:mutation: {name}: gremlins skipped {len(skipped)} mutant(s) in a "
+                      f"whole run, the first {skipped[0][2]} {skipped[0][1]}, so this run did "
+                      f"not measure the package (VTT-1383). Nothing here asks gremlins to skip: "
+                      f"look for GREMLINS_UNLEASH_DIFF in the environment, or a "
+                      f"`.gremlins.yaml` in this directory or above it.", file=err)
+                return 1
         else:
-            try:
-                survivors, timed_out = run_package(pkg, runner)
-            except EquivalentsError as exc:
-                print(f"check:mutation: {exc}", file=err)
+            ran, skipped = off_scope(mutants, changed[name])
+            for status, mutator, location in ran[:1]:
+                print(f"check:mutation: {name}: gremlins ran {len(ran)} mutant(s) on a line this "
+                      f"step did not compute as changed since {commit[:12]}, the first in "
+                      f"{_place(source, location)} ({location} {mutator}, {status}). That is not "
+                      f"the run this step scoped, so no verdict is read from it (VTT-1379). "
+                      f"Two causes are known, and they need not be the only ones: the tree "
+                      f"was edited between this step's reading of it and gremlins', or "
+                      f"gremlins' own `git diff` came back empty or unparsed, which it reads "
+                      f"as every line changed (look for a `diff.external` in git's "
+                      f"configuration).", file=err)
+            for status, mutator, location in skipped[:1]:
+                print(f"check:mutation: {name}: gremlins skipped {len(skipped)} mutant(s) on a "
+                      f"line this branch changed, the first in {_place(source, location)} "
+                      f"({location} {mutator}). A scope that matched nothing is not a clean run "
+                      f"(VTT-1379). gremlins matches its diff to files named from the directory "
+                      f"it was started in: check SCOPED_GIT_SETTINGS and that directory, and "
+                      f"that the tree was not edited while this ran. Those are the causes "
+                      f"known, and need not be the only ones.", file=err)
+            if ran or skipped:
                 return 1
         survivors = [tuple(s) for s in survivors]
         timed_out = [tuple(t) for t in timed_out]
@@ -1340,12 +1472,6 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
             named = sum(1 for e in mine if entry_key(e) == key)
             unadjudicated.append((name, mutant, key, sharing, named,
                                   copies_in(source, key[1], key[5])))
-        if fp is not None and not unclaimed and not cannot:
-            fresh_cache[name] = {
-                "fingerprint": fp,
-                "survivors": [list(s) for s in survivors],
-                "timed_out": [list(t) for t in timed_out],
-            }
         # A TIMED OUT MUTANT CAN HOLD AN ENTRY. A timeout is a detection for
         # the verdict (Patrik, 2026-07-28) but NOT an evaluation, so it is no
         # evidence that an adjudication expired: an entry on its code is not
@@ -1367,36 +1493,29 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
                   f"counted as killed", file=out)
         unevaluated += len(timed_out)
 
-    # ONCE, not once per mutant, and naming all THREE causes this repo has
+    # ONCE, not once per mutant, and naming both causes this repo has
     # actually measured. The advice used to ride every timeout line and name
     # only the first — which on 2026-08-29 sent a session hunting a hang that
     # did not exist. See check_mutation_test.py's TimeoutAdviceTest.
-    #
-    # The mcp "58 timeouts, then 1, then 58 over identical code" history is
-    # deliberately NOT cited here. TIMEOUT_COEFFICIENT attributes it to
-    # compilation, clear_test_cache to the cached baseline "with no appeal to
-    # machine load at all", and tools/mutation-scope.md calls the cache the
-    # likeliest and this file's attribution wrong. A message is the wrong place
-    # to settle that, and citing it under any one cause is how it got contested.
     if unevaluated:
         print(f"\ncheck:mutation: {unevaluated} mutant(s) above were NOT EVALUATED and are "
-              f"counted as killed. THREE different failures wear that label here and the fix "
-              f"for one is wrong for the others. (1) A TEST THAT BLOCKS under the mutant, "
-              f"hanging the suite instead of failing it — make it fail fast. (2) A COLLAPSED "
-              f"DEADLINE: every mutant's timeout is gremlins' own coverage-run time times "
-              f"TIMEOUT_COEFFICIENT, and that coverage run carries no -count=1, so a warm Go "
-              f"test cache shrinks it — measured 41x, to below the suite's own runtime "
-              f"(clear_test_cache, this file, which is why the gate clears that cache first). "
-              f"(3) A RUN STARVED of the machine, where nothing blocks and no deadline moved: "
+              f"counted as killed. TWO different failures wear that label here and the fix "
+              f"for one is wrong for the other. (1) A TEST THAT BLOCKS under the mutant, "
+              f"hanging the suite instead of failing it — make it fail fast. "
+              f"(2) A RUN STARVED of the machine, where nothing blocks and no deadline moved: "
               f"on 2026-08-29 all 179 mutants in one client file timed out inside a full `task "
               f"check` while a standalone run of that same file killed 172 of them. DO NOT "
-              f"CHANGE A TEST on one run's count. The deadline moves with the baseline, so two "
-              f"runs are comparable only at the same cache state and the same machine load — "
-              f"tools/mutation-scope.md: compare like with like, and state the cache state.",
+              f"CHANGE A TEST on one run's count. Every mutant's deadline is gremlins' own "
+              f"baseline time times TIMEOUT_COEFFICIENT, so two runs are comparable only at "
+              f"the same machine load — tools/mutation-scope.md: compare like with like.",
               file=out)
 
     failed = bool(faults) or bool(unreadable)
     stale += [e for e in entries if e.package not in seen]
+    # Only a run that measured every mutant of its packages can call an entry
+    # stale (VTT-1376).
+    if scope is not None:
+        stale = []
     # An entry the tree refutes is stale as well, and gets the one message
     # above: "remove the entry" beside "do not delete it" would lose the reason.
     faulted = {id(e) for e, _ in faults}
@@ -1423,7 +1542,7 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
         failed = True
 
     # A stale entry is one no surviving or timed-out mutant has the key of
-    # (VTT-301). DO NOT have this line say why, or pick a remedy from the
+    # (VTT-1376). DO NOT have this line say why, or pick a remedy from the
     # survivors printed above it: the gate does not look up what became of
     # the mutant under the key, and a survivor beside the entry may be
     # nobody's, so the line names where the reader looks (VTT-308).
@@ -1453,36 +1572,90 @@ def run(equivalents_path, packages=PACKAGES, runner=default_runner,
               file=err)
         failed = True
 
-    if failed:
-        return 1
-    # WRITTEN ONLY ON A CLEAN RUN, and only for packages that contributed no
-    # unadjudicated survivor. A cache entry is a claim that this package passed;
-    # recording one from a failing run would let the next run skip its way past
-    # the failure, which is the one way this optimisation could become a
-    # correctness bug rather than a speed one.
-    save_skip_cache(skip_cache_path, fresh_cache)
-    print(f"\ncheck:mutation: {len(packages)} packages, zero unadjudicated survivors.", file=out)
-    return 0
+    # HERE and no earlier: every return above this line is a run that was refused
+    # or that did not measure every package (VTT-1385).
+    if began is not None:
+        try:
+            write_stamp(stamp_path, began[0], began[1], not failed)
+        except OSError as exc:
+            print(f"check:mutation: the whole run's stamp could not be written to "
+                  f"{stamp_path}: {exc}", file=err)
+    if not failed and scope is None:
+        print(f"\ncheck:mutation: {len(packages)} packages, zero unadjudicated survivors.",
+              file=out)
+    elif not failed and chosen:
+        print(f"\ncheck:mutation: {len(chosen)} package(s) hold lines changed since "
+              f"{commit[:12]}, the merge base with {BASE_REF}: zero unadjudicated survivors "
+              f"on those lines.", file=out)
+    # The verdict is already made: this line never changes it (VTT-1384).
+    if scope is not None and stamp_path:
+        print(last_whole_run(stamp_path), file=out)
+    return 1 if failed else 0
 
 
-# Where the skip cache lives. Under reports/, which .gitignore already covers,
-# because it is a MACHINE-LOCAL fact and not a repo one: a committed cache would
-# put "this package passed" into git where it can go stale, be wrong, or conflict
-# on a merge. VTT_MUTATION_NO_SKIP=1 forces a full measurement — for when you
-# want the number rather than the verdict, or do not trust the cache.
-FINGERPRINT_SKIP_DIRS = {"node_modules", "reports", "webdist", ".task"}
+# Local to the work tree, under the ignored reports/: a committed stamp would
+# say in git what one work tree measured.
+STAMP_PATH = os.path.join("reports", "mutation-whole-run.json")
 
-SKIP_CACHE_PATH = os.path.join("reports", "mutation-skip-cache.json")
+
+def tree_state(root="."):
+    """(the commit checked out, whether nothing differs from it), or None when
+    git cannot say."""
+    commit = (_git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}") or "").strip()
+    status = _git(root, "status", "--porcelain")
+    if not commit or status is None:
+        return None
+    return commit, not status.strip()
+
+
+def write_stamp(path, commit, clean, passed):
+    """Write the whole run's stamp whole: through a temporary file and a rename."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"commit": commit, "clean": clean, "passed": passed}, fh)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def last_whole_run(path):
+    """The line the run over changed lines prints from the stamp at `path`
+    (VTT-1384). A stamp lacking a field cannot be read; one whose `clean` or
+    `passed` is anything but true is read as saying it was not."""
+    if not os.path.exists(path):
+        return ("check:mutation: no whole run has been made in this work tree. `task "
+                "check:mutation:full` makes one, when the owner asks for it.")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            stamp = json.load(fh)
+        commit, clean, passed = stamp["commit"], stamp["clean"], stamp["passed"]
+        if not isinstance(commit, str) or not commit:
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return f"check:mutation: the stamp of the last whole run, {path}, cannot be read."
+    return (f"check:mutation: the last whole run in this work tree measured {commit[:12]}"
+            + ("" if clean is True else " on a tree with uncommitted changes")
+            + ("" if passed is True else " and failed") + ".")
 
 
 def main(argv):
-    if len(argv) != 2:
-        print("usage: check-mutation.py <equivalents-file>", file=sys.stderr)
+    if len(argv) != 3 or argv[1] not in ("changed", "whole"):
+        print("usage: check-mutation.py changed <equivalents-file>   the lines this branch "
+              "changed\n       check-mutation.py whole <equivalents-file>     every gated "
+              "package, whole", file=sys.stderr)
         return 2
-    if os.environ.get("VTT_MUTATION_NO_SKIP"):
-        return run(argv[1])
-    return run(argv[1], fingerprint=package_fingerprint,
-               skip_cache_path=SKIP_CACHE_PATH)
+    if argv[1] == "whole":
+        return run(argv[2], stamp_path=STAMP_PATH)
+    try:
+        scope = changed_lines()
+    except EquivalentsError as exc:
+        print(f"check:mutation: {exc}", file=sys.stderr)
+        return 1
+    return run(argv[2], runner=scoped_runner, scope=scope, stamp_path=STAMP_PATH)
 
 
 if __name__ == "__main__":
