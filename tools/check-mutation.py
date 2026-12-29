@@ -159,9 +159,9 @@ PACKAGES = [
     # of them are INCREMENT_DECREMENT on the grid-walk loop counters and CANNOT
     # TERMINATE, so each burns a full deadline rather than failing. The deadline
     # is baseline x TIMEOUT_COEFFICIENT, so it moves with the suite's own
-    # runtime. See tools/mutation-scope.md on
-    # why those four, with internal/perceive's one, are the honest cases in this
-    # repo for counting a timeout as a detection.
+    # runtime. See tools/mutation-scope.md on why those four, with
+    # internal/perceive's one, are the honest cases in this repo for counting a
+    # timeout as a detection.
     "./internal/sight/",                   # ~335s, much of it four unkillable timeouts
     "./internal/rules/",                   # ~393s -- the interpreter, 553 mutants
     "./internal/mcp/",                     # ~857s
@@ -173,15 +173,20 @@ PACKAGES = [
 # measurement is in tools/mutation-scope.md, "What one run costs in DISK".
 MIN_FREE_BYTES = 16 * 1024**3
 
-# What one whole run takes of free space: tools/mutation-scope.md, "What one run
-# costs in DISK". The warning's mark is derived from it.
+# The floor of a whole run, which takes more than the floor above leaves. DO
+# NOT lower it either. Its measurement is in
+# docs/reports/2026-12-29-the-go-mutation-gate-judges-what-a-branch-changed.md.
+WHOLE_RUN_MIN_FREE_BYTES = 24 * 1024**3
+
+# The step the warning's mark climbs by: tools/mutation-scope.md, "What one run
+# costs in DISK".
 RUN_COST_BYTES = 8 * 1024**3
 
-# Where the disk gets a WORD, well before MIN_FREE_BYTES gets a veto.
+# Where the disk gets a WORD, well before either floor gets a veto.
 #
 # The floor fails closed, but only at a cliff, and by then the volume may be too
-# full for Bash itself to work. This is the ramp: three more runs' worth of room
-# above the floor, so there is time to act while acting is still easy.
+# full for Bash itself to work. This is the ramp: the mark stands above both
+# floors, so there is time to act while acting is still easy.
 #
 # TRIGGERED ON FREE SPACE, NOT ON CACHE SIZE, which was a review finding rather
 # than the first design. GOCACHE is MACHINE-GLOBAL — every Go project on the box
@@ -1328,10 +1333,11 @@ def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
         # GOCACHE's volume, which a run does not write to: narrowing the floor
         # is its own decision (CLAUDE.md rule 2).
         free_bytes = min(_free(d) for d in _disk_targets())
-    if free_bytes < MIN_FREE_BYTES:
+    floor = WHOLE_RUN_MIN_FREE_BYTES if scope is None else MIN_FREE_BYTES
+    if free_bytes < floor:
         print(f"check:mutation: {free_bytes / 1024**3:.1f} GiB free on "
               f"{tempfile.gettempdir()}, and this needs at least "
-              f"{MIN_FREE_BYTES / 1024**3:.0f} GiB. gremlins copies the tree per mutant, and "
+              f"{floor / 1024**3:.0f} GiB. gremlins copies the tree per mutant, and "
               f"the build cache of the package being run stands beside the copies. Free some "
               f"space (`go clean -cache` empties the machine's build cache) and try again. "
               f"REFUSING RATHER THAN RUNNING: out of space, gremlins fails to apply or restore "
@@ -1349,7 +1355,7 @@ def _run(equivalents_path, packages, runner, out, err, root, free_bytes,
                    f" `go clean -cache` would recover about "
                    f"{cache_bytes / 1024**3:.1f} GiB of that.")
         print(f"check:mutation: {free_bytes / 1024**3:.1f} GiB free, heading for the "
-              f"{MIN_FREE_BYTES / 1024**3:.0f} GiB floor that refuses to run at all. "
+              f"{floor / 1024**3:.0f} GiB floor that refuses to run at all. "
               f"Running anyway — this is a warning, not a floor. Once the volume actually "
               f"fills, Bash stops working, so the failure does not even present as a "
               f"gate failure.{recover}",
@@ -1600,12 +1606,17 @@ STAMP_PATH = os.path.join("reports", "mutation-whole-run.json")
 
 def tree_state(root="."):
     """(the commit checked out, whether nothing differs from it), or None when
-    git cannot say."""
+    git cannot say. An untracked file under a __pycache__ directory is no
+    difference: the self-tests the whole run's task starts with can leave them
+    (test_the_bytecode_python_leaves_behind_is_no_uncommitted_change)."""
     commit = (_git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}") or "").strip()
-    status = _git(root, "status", "--porcelain")
+    status = _git(root, "status", "--porcelain", "--untracked-files=all")
     if not commit or status is None:
         return None
-    return commit, not status.strip()
+    differs = [line for line in status.splitlines() if line.strip()
+               and not (line.startswith("?? ")
+                        and "__pycache__" in line[3:].strip('"').split("/")[:-1])]
+    return commit, not differs
 
 
 def write_stamp(path, commit, clean, passed):

@@ -616,9 +616,10 @@ the top.
 **The gate no longer adds to the machine's build cache.** Each gremlins run
 compiles into a cache of its own that is removed when the run ends ("The two
 runs", below), so the retained growth this section measured is gone. The
-figures stay because `MIN_FREE_BYTES` and `RUN_COST_BYTES` still stand on them:
-what a whole run costs under the new arrangement is not recorded here yet, and
-moving the floor is a decision of its own (CLAUDE.md rule 2).
+figures stay because `MIN_FREE_BYTES` and `RUN_COST_BYTES` still stand on them.
+A whole run has a higher floor of its own, `WHOLE_RUN_MIN_FREE_BYTES`; what it
+was measured to take is in
+`docs/reports/2026-12-29-the-go-mutation-gate-judges-what-a-branch-changed.md`.
 
 Measured 2026-08-10 on a freshly emptied cache, one full `task check`:
 
@@ -644,12 +645,12 @@ gate failure.
 
 `check-mutation.py` now refuses three ways, in order of how early they catch it:
 
-1. **Before the run**: under `MIN_FREE_BYTES` (16 GiB — the measured cost with
-   room for one more run), it refuses and names both numbers. It reads the
-   TIGHTER of $TMPDIR (the per-mutant tree copies) and GOCACHE (the retained
-   growth): they are the same volume here and are not everywhere, and a
-   RAM-backed /tmp would otherwise refuse forever on a machine with hundreds
-   of free gigabytes.
+1. **Before the run**: under its floor (`MIN_FREE_BYTES` for a run over changed
+   lines, `WHOLE_RUN_MIN_FREE_BYTES` for a whole run), it refuses and names both
+   numbers. It reads the TIGHTER of $TMPDIR (the per-mutant tree copies) and
+   GOCACHE (the retained growth): they are the same volume here and are not
+   everywhere, and a RAM-backed /tmp would otherwise refuse forever on a
+   machine with hundreds of free gigabytes.
 2. **On the output**: any `failed to apply`/`failed to restore` line makes the
    run not a measurement, and no verdict is read from it.
 3. **On the arithmetic**: the summary must account for every per-mutant line

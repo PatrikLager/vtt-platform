@@ -2097,7 +2097,7 @@ class WholeRun(Case):
     def test_the_disk_floor_refuses_before_any_run(self):
         code, _, err, calls = self.judge(self.outputs(), free_bytes=1024)
         self.assertEqual((code, calls), (1, []))
-        self.assertIn("16 GiB", err)
+        self.assertIn("24 GiB", err)
 
     def test_an_unresolvable_package_is_refused(self):
         self.repo.edit("internal/other/other.go", "package other",

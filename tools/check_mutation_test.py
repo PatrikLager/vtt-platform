@@ -255,7 +255,7 @@ class MutationGateTest(unittest.TestCase):
         # "3" alone matched the TMPDIR PATH, which on this machine contains a
         # 3. Both numbers, spelled as the message spells them.
         self.assertIn("3.0 GiB free", err.getvalue())
-        self.assertIn("16 GiB", err.getvalue())
+        self.assertIn("24 GiB", err.getvalue())
         self.assertIn("go clean -cache", err.getvalue())
 
     def test_enough_disk_runs_normally(self):
@@ -276,7 +276,7 @@ class MutationGateTest(unittest.TestCase):
         """
         self.assertGreater(cm.MIN_FREE_BYTES, 8 * 1024**3)
 
-    # --- 16 GiB free is a CLIFF; these pin the ramp in front of it ---
+    # --- the floor is a CLIFF; these pin the ramp in front of it ---
     #
     # The floor fails closed, but only once the volume is nearly gone, on a
     # machine that may by then be too full for Bash. The warning speaks while
@@ -300,11 +300,11 @@ class MutationGateTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with tempfile.TemporaryDirectory() as root:
             code = cm.run(eq, ["./p/"], runner, out=out, err=err, root=root,
-                          free_bytes=20 * 1024**3, cache_bytes=0)
+                          free_bytes=30 * 1024**3, cache_bytes=0)
         self.assertEqual(code, 0, err.getvalue())
         self.assertEqual(ran, ["./p/"], "a warning must not stop the measurement")
-        self.assertIn("20.0 GiB free", err.getvalue())
-        self.assertIn("16 GiB floor", err.getvalue())
+        self.assertIn("30.0 GiB free", err.getvalue())
+        self.assertIn("24 GiB floor", err.getvalue())
 
     def test_a_roomy_disk_says_nothing_at_all(self):
         """The control, and the assertion that matters most.
@@ -340,7 +340,7 @@ class MutationGateTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with tempfile.TemporaryDirectory() as root:
             cm.run(eq, ["./p/"], runner_for({}), out=out, err=err, root=root,
-                   free_bytes=20 * 1024**3, cache_bytes=37 * 1024**3)
+                   free_bytes=30 * 1024**3, cache_bytes=37 * 1024**3)
         self.assertIn("37.0 GiB", err.getvalue())
         self.assertIn("go clean -cache", err.getvalue())
 
@@ -355,10 +355,10 @@ class MutationGateTest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as root:
                 cm.run(eq, ["./p/"], runner_for({}), out=out, err=err, root=root,
-                       free_bytes=20 * 1024**3)
+                       free_bytes=30 * 1024**3)
         finally:
             cm.cache_size = real
-        self.assertIn("20.0 GiB free", err.getvalue())
+        self.assertIn("30.0 GiB free", err.getvalue())
         self.assertNotIn("go clean -cache", err.getvalue())
 
     def test_the_production_path_measures_the_cache_itself(self):
@@ -372,7 +372,7 @@ class MutationGateTest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as root:
                 code = cm.run(eq, ["./p/"], runner_for({}), out=out, err=err, root=root,
-                              free_bytes=20 * 1024**3)
+                              free_bytes=30 * 1024**3)
         finally:
             cm.cache_size = real
         self.assertEqual(code, 0, err.getvalue())
@@ -431,6 +431,7 @@ class MutationGateTest(unittest.TestCase):
         drift in either is caught here."""
         self.assertEqual(cm.CACHE_WARN_FREE_BYTES, cm.MIN_FREE_BYTES + 3 * cm.RUN_COST_BYTES)
         self.assertGreater(cm.CACHE_WARN_FREE_BYTES, cm.MIN_FREE_BYTES)
+        self.assertGreater(cm.CACHE_WARN_FREE_BYTES, cm.WHOLE_RUN_MIN_FREE_BYTES)
         self.assertGreaterEqual(cm.RUN_COST_BYTES, 8 * 1024**3,
                                 "one full run consumes a measured 7.6 GiB")
 
@@ -2026,6 +2027,31 @@ class ScopedJudgeTest(unittest.TestCase):
         self.assertEqual(ran, ["./p/"])
         self.assertIn("zero unadjudicated survivors", out)
 
+    def test_a_whole_run_needs_more_room_than_a_run_over_changed_lines(self):
+        """Between the two floors the scoped run measures and the whole run
+        starts nothing; each names its own floor."""
+        self.assertGreater(cm.WHOLE_RUN_MIN_FREE_BYTES, cm.MIN_FREE_BYTES)
+        between = (cm.MIN_FREE_BYTES + cm.WHOLE_RUN_MIN_FREE_BYTES) // 2
+        m = {"./p/": self.scoped(killed=[(CB, "a.go:10:5")])}
+        ran = []
+
+        def runner(pkg):
+            ran.append(pkg)
+            return m[pkg]
+
+        for scope, code, started, floor in (((self.COMMIT, {"p": {"a.go": {10}}}), 0, ["./p/"],
+                                             cm.MIN_FREE_BYTES),
+                                            (None, 1, [], cm.WHOLE_RUN_MIN_FREE_BYTES)):
+            with self.subTest(scope=scope), tempfile.TemporaryDirectory() as root:
+                source_tree(root)
+                del ran[:]
+                err = io.StringIO()
+                got = cm.run(equivalents(self, ""), ["./p/"], runner, out=io.StringIO(),
+                             err=err, root=root, free_bytes=between, cache_bytes=0,
+                             scope=scope)
+                self.assertEqual((got, ran), (code, started), err.getvalue())
+                self.assertIn(f"{floor / 1024**3:.0f} GiB", err.getvalue())
+
     # VTT-1378
     def test_an_empty_diff_mutates_nothing(self):
         """gremlins reads an empty diff as every line changed, so a package
@@ -2255,12 +2281,12 @@ class WholeRunTest(unittest.TestCase):
     def test_the_refusal_holds_no_figure_but_the_two_it_computes(self):
         code, _, err = self.gate({}, free_bytes=3 * 1024**3)
         self.assertEqual(code, 1)
-        self.assertEqual(self.figures(err), ["3.0", "16"])
+        self.assertEqual(self.figures(err), ["3.0", "24"])
 
     def test_the_warning_holds_no_figure_but_those_it_computes(self):
-        code, _, err = self.gate({}, free_bytes=20 * 1024**3, cache_bytes=37 * 1024**3)
+        code, _, err = self.gate({}, free_bytes=30 * 1024**3, cache_bytes=37 * 1024**3)
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.figures(err), ["20.0", "16", "37.0"])
+        self.assertEqual(self.figures(err), ["30.0", "24", "37.0"])
 
 
 class StampTest(unittest.TestCase):
@@ -2415,6 +2441,25 @@ class StampTest(unittest.TestCase):
         with open(os.path.join(self.root, "untracked.txt"), "w") as fh:
             fh.write("x")
         self.assertEqual(cm.tree_state(self.root), (head, False))
+
+    def test_the_bytecode_python_leaves_behind_is_no_uncommitted_change(self):
+        """`task check:mutation:full` runs this file before the whole run, and
+        python can leave tools/__pycache__ untracked beside it."""
+        git(self.root, "init", "-q")
+        git(self.root, "config", "user.email", "t@example.com")
+        git(self.root, "config", "user.name", "t")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "base")
+        head = git(self.root, "rev-parse", "HEAD")
+        for held in ("tools/__pycache__", "tools/deep/__pycache__"):
+            os.makedirs(os.path.join(self.root, held))
+            with open(os.path.join(self.root, held, "m.cpython-312.pyc"), "w") as fh:
+                fh.write("x")
+        self.assertEqual(cm.tree_state(self.root), (head, True))
+        with open(os.path.join(self.root, "__pycache__"), "w") as fh:
+            fh.write("x")
+        self.assertEqual(cm.tree_state(self.root), (head, False),
+                         "a file of that name is in no such directory, so it counts")
 
 
 class CommandLineTest(unittest.TestCase):
