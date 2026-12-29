@@ -277,7 +277,7 @@ func TestQAMSParseRefusesAMalformedMaximum(t *testing.T) {
 	}
 }
 
-// VTT-1209
+// VTT-1403
 func TestQAMSParseReadsASum(t *testing.T) {
 	cases := []struct {
 		src  string
@@ -298,7 +298,7 @@ func TestQAMSParseReadsASum(t *testing.T) {
 	}
 }
 
-// VTT-1209
+// VTT-1403
 func TestQAMSParseRefusesASumOverExpressions(t *testing.T) {
 	qamsParse(t, "sum(mike, quebec)")
 	for _, src := range []string{"sum(1, 2)", "sum(@alfa, quebec)",

@@ -538,6 +538,16 @@ message AbilityUsed {
     // Set only for a derived value, in the order its ruleset declares them.
     repeated Part parts = 5;
   }
+  // One reading a step made of a roll's dice.
+  message Reading {
+    string expression = 1;
+    int32 value = 2;
+    // The target the reading was made for, which may differ from its roll's.
+    string target_id = 3;
+    // Never forward a reading to a player or spectator that would not be
+    // sent each of these (SPEC-016).
+    repeated Operand operands = 4;
+  }
   message Roll {
     string expression = 1;
     repeated int32 results = 2;
@@ -550,6 +560,8 @@ message AbilityUsed {
     // Never forward an operand read from a sheet that is no party member's
     // to a player or spectator (SPEC-016).
     repeated Operand operands = 6;
+    // In the order the readings of this roll were made.
+    repeated Reading readings = 7;
   }
   // One per roll a step of the ability made, in the order the steps ran. A
   // change of a resource made with no die is in none: ResourceChanged.delta

@@ -198,7 +198,7 @@ func TestQAUCAPlayerOrASpectatorIsSentNoCompared(t *testing.T) {
 	}
 }
 
-// VTT-1247 VTT-1248
+// VTT-1402 VTT-1248
 func TestQAUCAPartyMembersUseOnOneThatIsNotKeepsTheUsersValues(t *testing.T) {
 	for viewer, eyes := range qaucViewers {
 		for _, user := range []string{"papa", "quebec"} {
@@ -217,7 +217,7 @@ func TestQAUCAPartyMembersUseOnOneThatIsNotKeepsTheUsersValues(t *testing.T) {
 	}
 }
 
-// VTT-1247 VTT-1248
+// VTT-1402 VTT-1248
 func TestQAUCAUseByOneThatIsNoPartyMemberKeepsOnlyAPartyTargetsValues(
 	t *testing.T,
 ) {
@@ -238,7 +238,7 @@ func TestQAUCAUseByOneThatIsNoPartyMemberKeepsOnlyAPartyTargetsValues(
 	}
 }
 
-// VTT-1247
+// VTT-1402
 func TestQAUCATargetsValueIsKeptOnlyInTheRollMadeForAPartyMember(t *testing.T) {
 	for viewer, eyes := range qaucViewers {
 		got := qaucSent(t, eyes, qaucUse("quebec", "romeo", "papa"))
@@ -253,7 +253,7 @@ func TestQAUCATargetsValueIsKeptOnlyInTheRollMadeForAPartyMember(t *testing.T) {
 	}
 }
 
-// VTT-1246 VTT-1247 VTT-1248
+// VTT-1246 VTT-1402 VTT-1248
 func TestQAUCCuttingAViewersCopyLeavesTheSharedEventWhole(t *testing.T) {
 	for viewer, eyes := range qaucViewers {
 		env := qaucUse("romeo", "sierra", "papa")
@@ -269,7 +269,7 @@ func TestQAUCCuttingAViewersCopyLeavesTheSharedEventWhole(t *testing.T) {
 	}
 }
 
-// VTT-1247 VTT-1248
+// VTT-1402 VTT-1248
 func TestQAUCHoldingAnActorThatIsNoPartyMemberKeepsNothingOfIt(t *testing.T) {
 	for viewer, eyes := range qaucViewers {
 		for _, user := range []string{"uniform", "whiskey"} {

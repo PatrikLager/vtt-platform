@@ -1114,8 +1114,8 @@ func sameSet(a, b map[string]bool) bool {
 }
 
 // cutUse leaves in u what a log may hold of a use, party holding every party
-// member (VTT-1246 to VTT-1248, VTT-1250, VTT-1251). Hand it forwardable's
-// clone, never the event every seat shares.
+// member (VTT-1246, VTT-1248, VTT-1250, VTT-1251, VTT-1398, VTT-1402). Hand
+// it forwardable's clone, never the event every seat shares.
 func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 	u.Compared = nil
 	byParty := party[u.GetActorId()]
@@ -1123,17 +1123,16 @@ func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 		u.ReferenceId, u.EntryId = "", ""
 	}
 	u.Rolls = slices.DeleteFunc(u.Rolls, func(r *vttv1.AbilityUsed_Roll) bool {
+		// Judge a reading by its own target_id, never its roll's (VTT-1398).
+		r.Readings = slices.DeleteFunc(r.Readings, func(reading *vttv1.AbilityUsed_Reading) bool {
+			return slices.ContainsFunc(reading.GetOperands(), func(o *vttv1.AbilityUsed_Operand) bool {
+				return operandWithheld(o, byParty, party[reading.GetTargetId()])
+			})
+		})
 		onParty := party[r.GetTargetId()]
 		read := len(r.Operands)
 		r.Operands = slices.DeleteFunc(r.Operands, func(o *vttv1.AbilityUsed_Operand) bool {
-			// Keep these ifs, never a switch (tools/mutation-scope.md).
-			if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_TARGET {
-				return !onParty
-			}
-			if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_CASTER || o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_ITEM {
-				return !byParty
-			}
-			return true
+			return operandWithheld(o, byParty, onParty)
 		})
 		if len(r.Operands) == read {
 			return false
@@ -1143,6 +1142,17 @@ func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 		r.Sides = nil
 		return len(r.GetResults()) == 0
 	})
+}
+
+// SPEC-016. Keep these ifs, never a switch (tools/mutation-scope.md).
+func operandWithheld(o *vttv1.AbilityUsed_Operand, byParty, onParty bool) bool {
+	if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_TARGET {
+		return !onParty
+	}
+	if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_CASTER || o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_ITEM {
+		return !byParty
+	}
+	return true
 }
 
 // forwardable is a copy of env without its issuer or any cause (SPEC-016).

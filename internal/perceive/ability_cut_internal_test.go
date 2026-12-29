@@ -98,7 +98,7 @@ func TestNoLogIsSentWhatARollWasComparedWith(t *testing.T) {
 	}
 }
 
-// VTT-1247
+// VTT-1402
 func TestALogIsSentAnOperandOnlyOfAPartyMembersSheet(t *testing.T) {
 	type scopes = []vttv1.AbilityUsed_Operand_Scope
 	for _, c := range []struct {
@@ -154,7 +154,7 @@ func TestALogIsSentTheItemOnlyOfAPartyMembersUse(t *testing.T) {
 	}
 }
 
-// VTT-1246 VTT-1247 VTT-1248 VTT-1251
+// VTT-1246 VTT-1402 VTT-1248 VTT-1251
 func TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom(t *testing.T) {
 	for _, pair := range [][2]string{{"hero", "goblin"}, {"goblin", "hero"}} {
 		use := useBy(20, pair[0], pair[1])
@@ -263,6 +263,70 @@ func TestALogIsSentNoDieSizeOfARollAnOperandWasCutFrom(t *testing.T) {
 			if !proto.Equal(got[1], bare) {
 				t.Errorf("%+v is sent %v of a roll that read nothing, want %v", eyes, got[1], bare)
 			}
+		}
+	}
+}
+
+// poolUse is user's use at targets as the world log holds it: one roll made
+// for no target, and the readings of it.
+func poolUse(user string, targets []string, readings ...*vttv1.AbilityUsed_Reading) *vttv1.Envelope {
+	use := useBy(20, user, targets[0])
+	u := use.GetAbilityUsed()
+	u.TargetIds = targets
+	u.Rolls = []*vttv1.AbilityUsed_Roll{{
+		Expression: "4d6", Results: []int32{6, 2, 5, 3}, Sides: []int32{6, 6, 6, 6}, Total: 16,
+		Readings: readings,
+	}}
+	return use
+}
+
+// VTT-1398
+func TestALogSentARollsDiceIsSentWhatWasReadOfThem(t *testing.T) {
+	reading := func(name, target string, operands ...*operand) *vttv1.AbilityUsed_Reading {
+		return &vttv1.AbilityUsed_Reading{Expression: name, Value: 2, TargetId: target, Operands: operands}
+	}
+	every := func(user string) []*vttv1.AbilityUsed_Reading {
+		return []*vttv1.AbilityUsed_Reading{
+			reading("a literal", ""),
+			reading("the user's", "", read(ofCaster, "vim", 5)),
+			reading("the item's", "", read(ofItem, "edge", 3)),
+			reading("a bound number", "", read(ofNobody, "kilo", 4)),
+			reading("the rogue's", "rogue", read(ofTarget, "give", 1)),
+			reading("the goblin's", "goblin", read(ofTarget, "give", 1)),
+			reading("the user's and a bound number", "", read(ofCaster, "vim", 5), read(ofNobody, "kilo", 4)),
+			reading("a literal for the goblin", "goblin"),
+		}
+	}
+	for _, c := range []struct {
+		user string
+		want []string
+	}{
+		{"hero", []string{"a literal", "the user's", "the item's", "the rogue's", "a literal for the goblin"}},
+		{"goblin", []string{"a literal", "the rogue's", "a literal for the goblin"}},
+	} {
+		use := poolUse(c.user, []string{"rogue", "goblin"}, every(c.user)...)
+		before := proto.Clone(use).(*vttv1.Envelope)
+		for _, eyes := range everyLog {
+			got := copyAt(t, eyes, sheetLog(), use)
+			roll, whole := got.GetRolls()[0], before.GetAbilityUsed().GetRolls()[0]
+			var kept []string
+			for _, r := range roll.GetReadings() {
+				kept = append(kept, r.GetExpression())
+				for _, w := range whole.GetReadings() {
+					if w.GetExpression() == r.GetExpression() && !proto.Equal(r, w) {
+						t.Errorf("%+v is sent the reading %v, want it whole: %v", eyes, r, w)
+					}
+				}
+			}
+			if !slices.Equal(kept, c.want) {
+				t.Errorf("%+v is sent the readings %q of %s's use, want %q", eyes, kept, c.user, c.want)
+			}
+			if !slices.Equal(roll.GetResults(), whole.GetResults()) || !slices.Equal(roll.GetSides(), whole.GetSides()) {
+				t.Errorf("%+v is sent the dice %v of sizes %v, want them as rolled", eyes, roll.GetResults(), roll.GetSides())
+			}
+		}
+		if !proto.Equal(use, before) {
+			t.Errorf("cutting a copy of %s's use wrote into the event", c.user)
 		}
 	}
 }

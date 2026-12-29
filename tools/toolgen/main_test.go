@@ -102,6 +102,24 @@ func TestSchemaForProducesArrayItemsForRepeatedMessageField(t *testing.T) {
 	if !ok {
 		t.Fatalf("want a \"rolls\" property, got %#v", props)
 	}
+	operands := map[string]any{"type": "array", "items": map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"scope": map[string]any{"type": "string", "enum": []any{"SCOPE_CASTER", "SCOPE_TARGET", "SCOPE_ITEM"}},
+			"kind":  map[string]any{"type": "string", "enum": []any{"KIND_NUMBER", "KIND_CURRENT", "KIND_MAXIMUM"}},
+			"key":   map[string]any{"type": "string"},
+			"value": map[string]any{"type": "integer"},
+			"parts": map[string]any{"type": "array", "items": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"name":  map[string]any{"type": "string"},
+					"value": map[string]any{"type": "integer"},
+				},
+				"required": []any{"name", "value"},
+			}},
+		},
+		"required": []any{"scope", "kind", "key", "value", "parts"},
+	}}
 	want := map[string]any{
 		"type": "array",
 		"items": map[string]any{
@@ -112,26 +130,19 @@ func TestSchemaForProducesArrayItemsForRepeatedMessageField(t *testing.T) {
 				"total":      map[string]any{"type": "integer"},
 				"sides":      map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
 				"targetId":   map[string]any{"type": "string"},
-				"operands": map[string]any{"type": "array", "items": map[string]any{
+				"operands":   operands,
+				"readings": map[string]any{"type": "array", "items": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"scope": map[string]any{"type": "string", "enum": []any{"SCOPE_CASTER", "SCOPE_TARGET", "SCOPE_ITEM"}},
-						"kind":  map[string]any{"type": "string", "enum": []any{"KIND_NUMBER", "KIND_CURRENT", "KIND_MAXIMUM"}},
-						"key":   map[string]any{"type": "string"},
-						"value": map[string]any{"type": "integer"},
-						"parts": map[string]any{"type": "array", "items": map[string]any{
-							"type": "object",
-							"properties": map[string]any{
-								"name":  map[string]any{"type": "string"},
-								"value": map[string]any{"type": "integer"},
-							},
-							"required": []any{"name", "value"},
-						}},
+						"expression": map[string]any{"type": "string"},
+						"value":      map[string]any{"type": "integer"},
+						"targetId":   map[string]any{"type": "string"},
+						"operands":   operands,
 					},
-					"required": []any{"scope", "kind", "key", "value", "parts"},
+					"required": []any{"expression", "value", "targetId", "operands"},
 				}},
 			},
-			"required": []any{"expression", "results", "total", "sides", "targetId", "operands"},
+			"required": []any{"expression", "results", "total", "sides", "targetId", "operands", "readings"},
 		},
 	}
 	if !reflect.DeepEqual(rolls, want) {

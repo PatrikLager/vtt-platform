@@ -4130,6 +4130,78 @@ func (x *AbilityUsed_Operand) GetParts() []*AbilityUsed_Operand_Part {
 	return nil
 }
 
+// One reading a step made of a roll's dice.
+type AbilityUsed_Reading struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Expression string                 `protobuf:"bytes,1,opt,name=expression,proto3" json:"expression,omitempty"`
+	Value      int32                  `protobuf:"varint,2,opt,name=value,proto3" json:"value,omitempty"`
+	// The target the reading was made for, which may differ from its roll's.
+	TargetId string `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	// Never forward a reading to a player or spectator that would not be
+	// sent each of these (SPEC-016).
+	Operands      []*AbilityUsed_Operand `protobuf:"bytes,4,rep,name=operands,proto3" json:"operands,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbilityUsed_Reading) Reset() {
+	*x = AbilityUsed_Reading{}
+	mi := &file_vtt_v1_events_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbilityUsed_Reading) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbilityUsed_Reading) ProtoMessage() {}
+
+func (x *AbilityUsed_Reading) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbilityUsed_Reading.ProtoReflect.Descriptor instead.
+func (*AbilityUsed_Reading) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 1}
+}
+
+func (x *AbilityUsed_Reading) GetExpression() string {
+	if x != nil {
+		return x.Expression
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Reading) GetValue() int32 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *AbilityUsed_Reading) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Reading) GetOperands() []*AbilityUsed_Operand {
+	if x != nil {
+		return x.Operands
+	}
+	return nil
+}
+
 type AbilityUsed_Roll struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Expression string                 `protobuf:"bytes,1,opt,name=expression,proto3" json:"expression,omitempty"`
@@ -4142,14 +4214,16 @@ type AbilityUsed_Roll struct {
 	TargetId string  `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	// Never forward an operand read from a sheet that is no party member's
 	// to a player or spectator (SPEC-016).
-	Operands      []*AbilityUsed_Operand `protobuf:"bytes,6,rep,name=operands,proto3" json:"operands,omitempty"`
+	Operands []*AbilityUsed_Operand `protobuf:"bytes,6,rep,name=operands,proto3" json:"operands,omitempty"`
+	// In the order the readings of this roll were made.
+	Readings      []*AbilityUsed_Reading `protobuf:"bytes,7,rep,name=readings,proto3" json:"readings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AbilityUsed_Roll) Reset() {
 	*x = AbilityUsed_Roll{}
-	mi := &file_vtt_v1_events_proto_msgTypes[50]
+	mi := &file_vtt_v1_events_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4161,7 +4235,7 @@ func (x *AbilityUsed_Roll) String() string {
 func (*AbilityUsed_Roll) ProtoMessage() {}
 
 func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[50]
+	mi := &file_vtt_v1_events_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4174,7 +4248,7 @@ func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Roll.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Roll) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 1}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 2}
 }
 
 func (x *AbilityUsed_Roll) GetExpression() string {
@@ -4219,6 +4293,13 @@ func (x *AbilityUsed_Roll) GetOperands() []*AbilityUsed_Operand {
 	return nil
 }
 
+func (x *AbilityUsed_Roll) GetReadings() []*AbilityUsed_Reading {
+	if x != nil {
+		return x.Readings
+	}
+	return nil
+}
+
 // One per outcome a step of the ability stated, in the order the steps
 // ran: the target it was stated for, its label and the number it was
 // stated from, and nothing of what that number was compared with.
@@ -4233,7 +4314,7 @@ type AbilityUsed_Outcome struct {
 
 func (x *AbilityUsed_Outcome) Reset() {
 	*x = AbilityUsed_Outcome{}
-	mi := &file_vtt_v1_events_proto_msgTypes[51]
+	mi := &file_vtt_v1_events_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4245,7 +4326,7 @@ func (x *AbilityUsed_Outcome) String() string {
 func (*AbilityUsed_Outcome) ProtoMessage() {}
 
 func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[51]
+	mi := &file_vtt_v1_events_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4258,7 +4339,7 @@ func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Outcome.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Outcome) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 2}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 3}
 }
 
 func (x *AbilityUsed_Outcome) GetTargetId() string {
@@ -4292,7 +4373,7 @@ type AbilityUsed_Operand_Part struct {
 
 func (x *AbilityUsed_Operand_Part) Reset() {
 	*x = AbilityUsed_Operand_Part{}
-	mi := &file_vtt_v1_events_proto_msgTypes[52]
+	mi := &file_vtt_v1_events_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4304,7 +4385,7 @@ func (x *AbilityUsed_Operand_Part) String() string {
 func (*AbilityUsed_Operand_Part) ProtoMessage() {}
 
 func (x *AbilityUsed_Operand_Part) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[52]
+	mi := &file_vtt_v1_events_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4481,7 +4562,8 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\"$\n" +
 	"\x0eSessionStarted\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x0e\n" +
-	"\fSessionEnded\"\xbb\b\n" +
+	"\fSessionEnded\"\x8c\n" +
+	"\n" +
 	"\vAbilityUsed\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
@@ -4513,7 +4595,14 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vKIND_NUMBER\x10\x01\x12\x10\n" +
 	"\fKIND_CURRENT\x10\x02\x12\x10\n" +
-	"\fKIND_MAXIMUM\x10\x03\x1a\xc2\x01\n" +
+	"\fKIND_MAXIMUM\x10\x03\x1a\x95\x01\n" +
+	"\aReading\x12\x1e\n" +
+	"\n" +
+	"expression\x18\x01 \x01(\tR\n" +
+	"expression\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x127\n" +
+	"\boperands\x18\x04 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1a\xfb\x01\n" +
 	"\x04Roll\x12\x1e\n" +
 	"\n" +
 	"expression\x18\x01 \x01(\tR\n" +
@@ -4522,7 +4611,8 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x05total\x18\x03 \x01(\x05R\x05total\x12\x14\n" +
 	"\x05sides\x18\x04 \x03(\x05R\x05sides\x12\x1b\n" +
 	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x127\n" +
-	"\boperands\x18\x06 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1aT\n" +
+	"\boperands\x18\x06 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x127\n" +
+	"\breadings\x18\a \x03(\v2\x1b.vtt.v1.AbilityUsed.ReadingR\breadings\x1aT\n" +
 	"\aOutcome\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\x12\x14\n" +
@@ -4682,7 +4772,7 @@ func file_vtt_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_vtt_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_vtt_v1_events_proto_goTypes = []any{
 	(ActorKind)(0),                   // 0: vtt.v1.ActorKind
 	(Stance)(0),                      // 1: vtt.v1.Stance
@@ -4739,11 +4829,12 @@ var file_vtt_v1_events_proto_goTypes = []any{
 	nil,                              // 52: vtt.v1.SceneCreated.TilesEntry
 	nil,                              // 53: vtt.v1.SceneSeen.TilesEntry
 	(*AbilityUsed_Operand)(nil),      // 54: vtt.v1.AbilityUsed.Operand
-	(*AbilityUsed_Roll)(nil),         // 55: vtt.v1.AbilityUsed.Roll
-	(*AbilityUsed_Outcome)(nil),      // 56: vtt.v1.AbilityUsed.Outcome
-	(*AbilityUsed_Operand_Part)(nil), // 57: vtt.v1.AbilityUsed.Operand.Part
-	(*structpb.Struct)(nil),          // 58: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),    // 59: google.protobuf.Timestamp
+	(*AbilityUsed_Reading)(nil),      // 55: vtt.v1.AbilityUsed.Reading
+	(*AbilityUsed_Roll)(nil),         // 56: vtt.v1.AbilityUsed.Roll
+	(*AbilityUsed_Outcome)(nil),      // 57: vtt.v1.AbilityUsed.Outcome
+	(*AbilityUsed_Operand_Part)(nil), // 58: vtt.v1.AbilityUsed.Operand.Part
+	(*structpb.Struct)(nil),          // 59: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),    // 60: google.protobuf.Timestamp
 }
 var file_vtt_v1_events_proto_depIdxs = []int32{
 	5,  // 0: vtt.v1.TokenMoved.from:type_name -> vtt.v1.GridPosition
@@ -4752,7 +4843,7 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	8,  // 3: vtt.v1.AttackRolled.modifiers:type_name -> vtt.v1.Modifier
 	49, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
 	50, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
-	58, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
+	59, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
 	0,  // 7: vtt.v1.Actor.kind:type_name -> vtt.v1.ActorKind
 	51, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
 	0,  // 9: vtt.v1.ActorControlGranted.kind:type_name -> vtt.v1.ActorKind
@@ -4765,16 +4856,16 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	5,  // 16: vtt.v1.DoorClosed.at:type_name -> vtt.v1.GridPosition
 	11, // 17: vtt.v1.ActorAdded.actor:type_name -> vtt.v1.Actor
 	5,  // 18: vtt.v1.TokenPlaced.position:type_name -> vtt.v1.GridPosition
-	55, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
-	56, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
-	55, // 21: vtt.v1.AbilityUsed.compared:type_name -> vtt.v1.AbilityUsed.Roll
+	56, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
+	57, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
+	56, // 21: vtt.v1.AbilityUsed.compared:type_name -> vtt.v1.AbilityUsed.Roll
 	10, // 22: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
 	12, // 23: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
 	1,  // 24: vtt.v1.TeamStance.stance:type_name -> vtt.v1.Stance
 	40, // 25: vtt.v1.TeamAdded.stances:type_name -> vtt.v1.TeamStance
 	1,  // 26: vtt.v1.StanceChanged.stance:type_name -> vtt.v1.Stance
 	2,  // 27: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
-	59, // 28: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
+	60, // 28: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
 	6,  // 29: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
 	9,  // 30: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
 	17, // 31: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
@@ -4815,13 +4906,15 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	15, // 66: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
 	3,  // 67: vtt.v1.AbilityUsed.Operand.scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
 	4,  // 68: vtt.v1.AbilityUsed.Operand.kind:type_name -> vtt.v1.AbilityUsed.Operand.Kind
-	57, // 69: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
-	54, // 70: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	71, // [71:71] is the sub-list for method output_type
-	71, // [71:71] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	58, // 69: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
+	54, // 70: vtt.v1.AbilityUsed.Reading.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	54, // 71: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	55, // 72: vtt.v1.AbilityUsed.Roll.readings:type_name -> vtt.v1.AbilityUsed.Reading
+	73, // [73:73] is the sub-list for method output_type
+	73, // [73:73] is the sub-list for method input_type
+	73, // [73:73] is the sub-list for extension type_name
+	73, // [73:73] is the sub-list for extension extendee
+	0,  // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_events_proto_init() }
@@ -4871,7 +4964,7 @@ func file_vtt_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_events_proto_rawDesc), len(file_vtt_v1_events_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   53,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

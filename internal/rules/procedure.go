@@ -429,14 +429,15 @@ func callsIn(field string, steps []stepDef) (fields, ids []string) {
 	return fields, ids
 }
 
-// The kinds of a procedure's parameter: expr is spliced in parentheses, the
-// others as the one name they are.
+// The kinds of a procedure's parameter: expr is spliced in parentheses, a
+// roll is handed in, the others are spliced as the one name they are.
 const (
 	paramExpr      = "expr"
 	paramCondition = "condition"
+	paramRoll      = "roll"
 )
 
-var paramKinds = []string{paramExpr, PropertyNumber, PropertyResource, paramCondition}
+var paramKinds = []string{paramExpr, PropertyNumber, PropertyResource, paramCondition, paramRoll}
 
 // procedureDef is one file of procedures/ as written.
 type procedureDef struct {
@@ -516,7 +517,20 @@ func loadProcedure(path string) (*procedureDef, error) {
 	if def.steps, err = someSteps(path, "steps", raw.Steps); err != nil {
 		return nil, err
 	}
-	return def, checkTemplates(path, "steps", def.steps, declared)
+	if err := checkTemplates(path, "steps", def.steps, declared); err != nil {
+		return nil, err
+	}
+	return def, eachText("steps", def.steps, def.noRollSpliced)
+}
+
+// noRollSpliced refuses text holding the placeholder of a roll parameter.
+func (d *procedureDef) noRollSpliced(at, text string) error {
+	for _, name := range slices.Sorted(maps.Keys(d.params)) {
+		if d.params[name] == paramRoll && strings.Contains(text, "{"+name+"}") {
+			return fieldErr(d.path, at, fmt.Sprintf("holds {%s}, which names a roll, and a roll handed in is read as $%s", name, name))
+		}
+	}
+	return nil
 }
 
 // checkCalls refuses, in id order, a call of a procedure defs lacks, then
@@ -686,13 +700,24 @@ const (
 
 // boundName is a name some step bound: what it holds, the labels it can
 // hold, whether only some path to here bound it (somePath), and whether
-// every path did, as different kinds (mixed).
+// every path did, as different kinds (mixed). VTT-1392, VTT-1397.
 type boundName struct {
-	kind     nameKind
-	labels   []string
-	somePath bool
-	mixed    bool
+	kind        nameKind
+	labels      []string
+	somePath    bool
+	mixed       bool
+	dice        bool
+	fromReading bool
 }
+
+// holds is what a step's field may hold beside numbers.
+type holds int
+
+const (
+	holdsNeither holds = iota
+	holdsDice
+	holdsReadings
+)
 
 // compiler compiles one ability's procedure. Give a called procedure
 // bindings and names of its own (VTT-1335).
@@ -821,7 +846,7 @@ func (c *compiler) bind(field, name string, as boundName) error {
 }
 
 // read answers what name holds, and refuses one not bound on every path to
-// here or holding another kind than want (VTT-1325, VTT-1326, VTT-1328).
+// here or holding another kind than want (VTT-1325, VTT-1326).
 func (c *compiler) read(field, name string, want nameKind) (boundName, error) {
 	held, bound := c.names[name]
 	if !bound {
@@ -839,17 +864,25 @@ func (c *compiler) read(field, name string, want nameKind) (boundName, error) {
 	if want != aLabel && held.kind == aLabel {
 		return held, fieldErr(c.path, field, fmt.Sprintf("reads %q as a number, and it holds a label", name))
 	}
-	if want == aRolledNumber && held.kind != aRolledNumber {
-		return held, fieldErr(c.path, field, fmt.Sprintf("reads %q as a rolled number, and no roll step bound it", name))
-	}
 	return held, nil
 }
 
+// readDice refuses a name that holds the dice of no roll (VTT-1392).
+func (c *compiler) readDice(field, name string) error {
+	held, err := c.read(field, name, aNumber)
+	if err != nil {
+		return err
+	}
+	if !held.dice {
+		return fieldErr(c.path, field, fmt.Sprintf("reads the dice of %q, and it holds none: a roll step binds a roll's dice, and a procedure is handed them", name))
+	}
+	return nil
+}
+
 // expr splices the parameters into src and holds the expression to its
-// place: dice in a roll alone (VTT-1322, VTT-1323), the target in a lap over
-// targets alone (VTT-1329), and every ref and name to what is declared and
-// bound.
-func (c *compiler) expr(field, src string, rolls bool) (*Expr, error) {
+// place: dice and readings as may says (VTT-1322, VTT-1323, VTT-1393), the
+// target in a lap alone (VTT-1329), every ref and name declared and bound.
+func (c *compiler) expr(field, src string, may holds) (*Expr, error) {
 	e, err := Parse(substTemplate(src, c.bindings))
 	if err != nil {
 		return nil, fieldErr(c.path, field, err.Error())
@@ -857,11 +890,15 @@ func (c *compiler) expr(field, src string, rolls bool) (*Expr, error) {
 	if err := sumOutsideAPart(c.path, field, e); err != nil {
 		return nil, err
 	}
-	if e.HasDice() && !rolls {
+	if e.HasDice() && may != holdsDice {
 		return nil, fieldErr(c.path, field, "holds dice, and only a roll step rolls")
 	}
-	if rolls && !e.HasDice() {
+	if may == holdsDice && !e.HasDice() {
 		return nil, fieldErr(c.path, field, "holds no die: write let")
+	}
+	readings := e.readings()
+	if len(readings) > 0 && may != holdsReadings {
+		return nil, fieldErr(c.path, field, fmt.Sprintf("holds %s, and a reading stands in a let, a by or a times", readings[0].text))
 	}
 	for _, r := range e.ScopedRefs() {
 		if err := c.ref(field, r); err != nil {
@@ -870,6 +907,11 @@ func (c *compiler) expr(field, src string, rolls bool) (*Expr, error) {
 	}
 	for _, name := range e.Names() {
 		if _, err := c.read(field, name, aNumber); err != nil {
+			return nil, err
+		}
+	}
+	for _, reading := range readings {
+		if err := c.readDice(field, reading.ident); err != nil {
 			return nil, err
 		}
 	}
@@ -894,19 +936,20 @@ func (c *compiler) ref(field string, r ScopedRef) error {
 }
 
 func (c *compiler) roll(at string, def stepDef) (Step, error) {
-	e, err := c.expr(at+".roll", def.text["roll"], true)
+	e, err := c.expr(at+".roll", def.text["roll"], holdsDice)
 	if err != nil {
 		return nil, err
 	}
-	return RollStep{Roll: e, As: def.text["as"]}, c.bind(at+".as", def.text["as"], boundName{kind: aRolledNumber})
+	return RollStep{Roll: e, As: def.text["as"]}, c.bind(at+".as", def.text["as"], boundName{kind: aRolledNumber, dice: true})
 }
 
 func (c *compiler) let(at string, def stepDef) (Step, error) {
-	e, err := c.expr(at+".let", def.text["let"], false)
+	e, err := c.expr(at+".let", def.text["let"], holdsReadings)
 	if err != nil {
 		return nil, err
 	}
-	return LetStep{Let: e, As: def.text["as"]}, c.bind(at+".as", def.text["as"], boundName{kind: aNumber})
+	as := boundName{kind: aNumber, fromReading: len(e.readings()) > 0}
+	return LetStep{Let: e, As: def.text["as"]}, c.bind(at+".as", def.text["as"], as)
 }
 
 // Refuse a bound name in against: a player is sent rolls (VTT-1356).
@@ -915,7 +958,7 @@ func (c *compiler) compare(at string, def stepDef) (Step, error) {
 	if _, err := c.read(at+".compare", text["compare"], aNumber); err != nil {
 		return nil, err
 	}
-	against, err := c.expr(at+".against", text["against"], false)
+	against, err := c.expr(at+".against", text["against"], holdsNeither)
 	if err != nil {
 		return nil, err
 	}
@@ -948,6 +991,7 @@ func appendNew(labels []string, more ...string) []string {
 	return labels
 }
 
+// VTT-1397.
 func (c *compiler) outcome(at string, def stepDef) (Step, error) {
 	if !c.inLap {
 		return nil, fieldErr(c.path, at+".outcome", "stands outside an each over targets")
@@ -955,8 +999,12 @@ func (c *compiler) outcome(at string, def stepDef) (Step, error) {
 	if _, err := c.read(at+".outcome", def.text["outcome"], aLabel); err != nil {
 		return nil, err
 	}
-	if _, err := c.read(at+".from", def.text["from"], aRolledNumber); err != nil {
+	from, err := c.read(at+".from", def.text["from"], aNumber)
+	if err != nil {
 		return nil, err
+	}
+	if from.kind != aRolledNumber && !from.fromReading {
+		return nil, fieldErr(c.path, at+".from", fmt.Sprintf("reads %q, which neither a roll step nor a let holding a reading bound", def.text["from"]))
 	}
 	return OutcomeStep{Outcome: def.text["outcome"], From: def.text["from"]}, nil
 }
@@ -980,7 +1028,7 @@ func (c *compiler) effect(at string, def stepDef) (Step, error) {
 	if err := checkPropertyRef(c.path, at+".resource", step.Resource, PropertyResource, c.types); err != nil {
 		return nil, err
 	}
-	by, err := c.expr(at+".by", def.text["by"], false)
+	by, err := c.expr(at+".by", def.text["by"], holdsReadings)
 	step.By = by
 	return step, err
 }
@@ -1049,6 +1097,8 @@ func joinedName(name string, arms []map[string]boundName) boundName {
 		unbound = unbound || !bound || (held.somePath && !held.mixed)
 		differ = differ || held.mixed || (bound && held.kind != out.kind)
 		out.labels = appendNew(out.labels, held.labels...)
+		out.dice = out.dice && held.dice
+		out.fromReading = out.fromReading && held.fromReading
 	}
 	out.somePath = unbound || differ
 	out.mixed = differ && !unbound
@@ -1066,7 +1116,7 @@ func (c *compiler) each(at string, def stepDef) (Step, error) {
 		c.inLap = true
 	}
 	if def.kind == EachCount {
-		times, err := c.expr(at+".times", def.text["times"], false)
+		times, err := c.expr(at+".times", def.text["times"], holdsReadings)
 		if err != nil {
 			return nil, err
 		}
@@ -1090,15 +1140,15 @@ func (c *compiler) each(at string, def stepDef) (Step, error) {
 }
 
 // call compiles the procedure's steps for this call, with its parameters
-// spliced in and names of their own, and binds its result (VTT-1333,
-// VTT-1334, VTT-1335).
+// spliced in and names of their own, and binds its result, never its dice
+// (VTT-1333, VTT-1334, VTT-1335, VTT-1395).
 func (c *compiler) call(at string, def stepDef) (Step, error) {
 	id := def.text["call"]
 	procedure, declared := c.procedures[id]
 	if !declared {
 		return nil, fieldErr(c.path, at+".call", undeclaredCall(id))
 	}
-	bindings, err := c.bound(at+".with", procedure, def.with)
+	bindings, handed, err := c.bound(at+".with", procedure, def.with)
 	if err != nil {
 		return nil, err
 	}
@@ -1112,13 +1162,16 @@ func (c *compiler) call(at string, def stepDef) (Step, error) {
 	inner := fmt.Sprintf("%s.call(%s)", at, id)
 	outerBindings, outerNames := c.bindings, c.names
 	c.bindings, c.names = bindings, map[string]boundName{}
+	for name := range handed {
+		c.names[name] = boundName{kind: aRolledNumber, dice: true}
+	}
 	steps, err := c.steps(inner+".steps", procedure.steps)
 	own := c.names
 	c.bindings, c.names = outerBindings, outerNames
 	if err != nil {
 		return nil, err
 	}
-	step := CallStep{Call: id, Steps: steps, Result: procedure.result, As: as}
+	step := CallStep{Call: id, With: handed, Steps: steps, Result: procedure.result, As: as}
 	if !binds {
 		return step, nil
 	}
@@ -1126,30 +1179,48 @@ func (c *compiler) call(at string, def stepDef) (Step, error) {
 	if !bound || result.somePath {
 		return nil, fieldErr(c.path, inner+".result", fmt.Sprintf("result %q is not bound on every path of procedure %q", procedure.result, id))
 	}
+	result.dice = false
 	return step, c.bind(at+".as", as, result)
 }
 
-// bound answers what each parameter of procedure splices in for with, and
-// refuses a parameter it does not declare, then one left unbound (VTT-1333).
-func (c *compiler) bound(field string, procedure *procedureDef, with map[string]string) (map[string]string, error) {
+// bound answers what each parameter of procedure splices in for with, or is
+// handed, and refuses one it does not declare or leaves unbound (VTT-1333).
+func (c *compiler) bound(field string, procedure *procedureDef, with map[string]string) (spliced, handed map[string]string, err error) {
 	for _, name := range slices.Sorted(maps.Keys(with)) {
 		if _, declared := procedure.params[name]; !declared {
-			return nil, fieldErr(c.path, field+"."+name, fmt.Sprintf("procedure %q declares no parameter %q", procedure.id, name))
+			return nil, nil, fieldErr(c.path, field+"."+name, fmt.Sprintf("procedure %q declares no parameter %q", procedure.id, name))
 		}
 	}
-	out := make(map[string]string, len(procedure.params))
+	spliced = make(map[string]string, len(procedure.params))
 	for _, name := range slices.Sorted(maps.Keys(procedure.params)) {
 		written, has := with[name]
 		if !has {
-			return nil, fieldErr(c.path, field+"."+name, fmt.Sprintf("must be set: procedure %q declares parameter %q", procedure.id, name))
+			return nil, nil, fieldErr(c.path, field+"."+name, fmt.Sprintf("must be set: procedure %q declares parameter %q", procedure.id, name))
 		}
-		spliced, err := c.parameter(field+"."+name, procedure.params[name], substTemplate(written, c.bindings))
+		written = substTemplate(written, c.bindings)
+		if procedure.params[name] == paramRoll {
+			if written == "" {
+				return nil, nil, fieldErr(c.path, field+"."+name, mustBeText)
+			}
+			if !isValidIdentName(written) {
+				return nil, nil, fieldErr(c.path, field+"."+name, fmt.Sprintf("hands a roll as %q, and a roll is handed by the bare name that holds it", written))
+			}
+			if err := c.readDice(field+"."+name, written); err != nil {
+				return nil, nil, err
+			}
+			if handed == nil {
+				handed = map[string]string{}
+			}
+			handed[name] = written
+			continue
+		}
+		text, err := c.parameter(field+"."+name, procedure.params[name], written)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		out[name] = spliced
+		spliced[name] = text
 	}
-	return out, nil
+	return spliced, handed, nil
 }
 
 // parameter holds written to kind and answers what is spliced in for it.

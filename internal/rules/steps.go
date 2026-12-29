@@ -20,7 +20,7 @@ type record struct {
 // perform runs steps as the use r holds and answers what they recorded, or
 // an error and nothing (VTT-1338).
 func (r *resolveState) perform(steps []Step) (record, error) {
-	r.numbers, r.labels = map[string]int32{}, map[string]string{}
+	r.numbers, r.labels, r.dice = map[string]int32{}, map[string]string{}, map[string]int{}
 	if err := r.runAll(steps); err != nil {
 		return record{}, err
 	}
@@ -44,11 +44,11 @@ func (r *resolveState) refused(step string, err error) error {
 // evalStep evaluates e for the caster and the lap's target, each as the use
 // has left it (VTT-1339). Outside a lap over targets it reads no target.
 func (r *resolveState) evalStep(step string, e *Expr) (int, evaluation, error) {
-	var target reading
+	var target actorSheet
 	if r.target != "" {
-		target = r.readingOf(r.target)
+		target = r.sheetOf(r.target)
 	}
-	v, made, err := r.evalScoped(e, r.readingOf(r.casterID), target)
+	v, made, err := r.evalScoped(e, r.sheetOf(r.casterID), target)
 	if err != nil {
 		return 0, evaluation{}, r.refused(step, err)
 	}
@@ -114,6 +114,7 @@ func (s RollStep) run(r *resolveState) error {
 	if err != nil {
 		return err
 	}
+	r.dice[s.As] = len(r.done.rolls)
 	r.done.rolls = append(r.done.rolls, rolled)
 	r.numbers[s.As] = total
 	return nil
@@ -299,6 +300,7 @@ func (s BranchStep) runArm(r *resolveState, arm Arm) error {
 func (r *resolveState) apart(run func() error) error {
 	kept := *r
 	r.running, r.numbers, r.labels = maps.Clone(kept.running), maps.Clone(kept.numbers), maps.Clone(kept.labels)
+	r.dice = maps.Clone(kept.dice)
 	r.changedOrder = slices.Clone(kept.changedOrder)
 	r.condOverride = make(map[string]map[string]bool, len(kept.condOverride))
 	for actor, held := range kept.condOverride {
@@ -352,13 +354,21 @@ func (s EachStep) overTargets(r *resolveState) error {
 	return nil
 }
 
-// Give the steps names of their own, and the caller back its own (VTT-1335).
+// Give the steps names of their own and With's rolls (VTT-1335, VTT-1395).
 func (s CallStep) run(r *resolveState) error {
-	numbers, labels, within := r.numbers, r.labels, r.inArmOf
-	r.numbers, r.labels, r.inArmOf = map[string]int32{}, map[string]string{}, nil
+	numbers, labels, dice, within := r.numbers, r.labels, r.dice, r.inArmOf
+	r.numbers, r.labels, r.dice, r.inArmOf = map[string]int32{}, map[string]string{}, map[string]int{}, nil
+	for name, from := range s.With {
+		at, held := dice[from]
+		if !held {
+			r.numbers, r.labels, r.dice, r.inArmOf = numbers, labels, dice, within
+			return r.refused(fmt.Sprintf("call %q", s.Call), fmt.Errorf("name %q holds no dice", from))
+		}
+		r.dice[name], r.numbers[name] = at, numbers[from]
+	}
 	err := r.runAll(s.Steps)
 	own, ownLabels := r.numbers, r.labels
-	r.numbers, r.labels, r.inArmOf = numbers, labels, within
+	r.numbers, r.labels, r.dice, r.inArmOf = numbers, labels, dice, within
 	if err != nil || s.Result == "" {
 		return err
 	}

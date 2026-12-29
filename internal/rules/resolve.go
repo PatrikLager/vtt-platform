@@ -3,8 +3,11 @@ package rules
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
+
+	"google.golang.org/protobuf/proto"
 
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/engine"
@@ -185,9 +188,11 @@ type resolveState struct {
 	targetIDs           []string
 	target, arm         string
 
-	// Give a called procedure numbers and labels of its own (VTT-1335).
+	// Give a called procedure numbers, labels and dice of its own (VTT-1335).
+	// dice holds, for a name a roll is under, that roll's place in done.rolls.
 	numbers map[string]int32
 	labels  map[string]string
+	dice    map[string]int
 	done    record
 
 	// rehearsing is whether a branch also runs the arms it does not take.
@@ -225,9 +230,9 @@ func (r *resolveState) applyDelta(actorID, name string, delta int) int {
 	return nv
 }
 
-// reading is one actor's sheet at one point of a use: what an expression
+// actorSheet is one actor's sheet at one point of a use: what an expression
 // reads of it, and its derived values, the absent ones included.
-type reading struct {
+type actorSheet struct {
 	actor   string
 	ctx     EvalContext
 	derived map[string]DerivedValue
@@ -235,7 +240,7 @@ type reading struct {
 
 // absent refuses the derived value under key when r's actor cannot compute
 // it, naming the actor, the key and why it has no value (VTT-1354).
-func (r reading) absent(key string) error {
+func (r actorSheet) absent(key string) error {
 	d := r.derived[key]
 	if !d.Absent() {
 		return nil
@@ -243,13 +248,13 @@ func (r reading) absent(key string) error {
 	return fmt.Errorf("actor %q has no value for derived property %q: %s", r.actor, key, d.Why())
 }
 
-func (r reading) noNumber(key string) error {
+func (r actorSheet) noNumber(key string) error {
 	return fmt.Errorf("actor %q has no value for number property %q: its sheet does not hold it", r.actor, key)
 }
 
 // noMaximum refuses a read of the maximum under key when r's actor has none,
 // telling a resource held with none from one not held.
-func (r reading) noMaximum(key string) error {
+func (r actorSheet) noMaximum(key string) error {
 	if _, has := r.ctx.Maxima[key]; has {
 		return nil
 	}
@@ -259,10 +264,10 @@ func (r reading) noMaximum(key string) error {
 	return fmt.Errorf("actor %q holds no resource %q", r.actor, key)
 }
 
-// readingOf is actorID's reading after the use's changes so far. Call it
+// sheetOf is actorID's sheet after the use's changes so far. Call it
 // again after a resource changes: a derived value moves with one (VTT-1185,
 // VTT-1353).
-func (r *resolveState) readingOf(actorID string) reading {
+func (r *resolveState) sheetOf(actorID string) actorSheet {
 	h := holdingOf(r.st.Actors[actorID])
 	for key := range h.current {
 		h.current[key] = r.currentResource(actorID, key)
@@ -276,15 +281,15 @@ func (r *resolveState) readingOf(actorID string) reading {
 			h.numbers[key] = v.Total
 		}
 	}
-	return reading{actor: actorID, ctx: EvalContext{Attrs: h.numbers, Resources: h.current, Maxima: h.maxima}, derived: derived}
+	return actorSheet{actor: actorID, ctx: EvalContext{Attrs: h.numbers, Resources: h.current, Maxima: h.maxima}, derived: derived}
 }
 
 // absentRead refuses the first derived value or maximum e reads that the
 // actor under its scope does not have, naming that actor (VTT-1173,
-// VTT-1354). Leave a ref with no reading under its scope to the evaluator.
-func absentRead(e *Expr, readings map[Scope]reading) error {
+// VTT-1354). Leave a ref with no sheet under its scope to the evaluator.
+func absentRead(e *Expr, sheets map[Scope]actorSheet) error {
 	for _, ref := range e.ScopedRefs() {
-		of, read := readings[ref.Scope]
+		of, read := sheets[ref.Scope]
 		if !read {
 			continue
 		}
@@ -308,8 +313,8 @@ func absentRead(e *Expr, readings map[Scope]reading) error {
 
 // evalHeld evaluates e, a single-actor expression, against holder, and
 // refuses an absent derived value or a missing maximum it reads.
-func (r *resolveState) evalHeld(e *Expr, holder reading) (int, error) {
-	if err := absentRead(e, map[Scope]reading{ScopeNone: holder}); err != nil {
+func (r *resolveState) evalHeld(e *Expr, holder actorSheet) (int, error) {
+	if err := absentRead(e, map[Scope]actorSheet{ScopeNone: holder}); err != nil {
 		return 0, err
 	}
 	return Eval(e, holder.ctx, r.rng)
@@ -317,25 +322,29 @@ func (r *resolveState) evalHeld(e *Expr, holder reading) (int, error) {
 
 // evalScoped evaluates e against caster and target, answering what it rolled
 // and read, and refuses an absent derived value or a missing maximum it reads.
-func (r *resolveState) evalScoped(e *Expr, caster, target reading) (int, evaluation, error) {
-	readings := map[Scope]reading{ScopeCaster: caster}
+func (r *resolveState) evalScoped(e *Expr, caster, target actorSheet) (int, evaluation, error) {
+	sheets := map[Scope]actorSheet{ScopeCaster: caster}
 	if target.actor != "" {
-		readings[ScopeTarget] = target
+		sheets[ScopeTarget] = target
 	}
-	if err := absentRead(e, readings); err != nil {
+	if err := absentRead(e, sheets); err != nil {
 		return 0, evaluation{}, err
 	}
 	made := &evaluation{}
 	read := scopedResolver(caster.ctx, target.ctx, r.item)
-	noting := func(n *Node) (int, error) {
+	var noting refResolver
+	noting = func(n *Node) (int, error) {
 		if n.kind == nodeName {
 			return r.nameRead(n, made)
+		}
+		if n.kind == nodeReading {
+			return r.diceRead(n, made, noting)
 		}
 		v, err := read(n)
 		if err != nil {
 			return 0, err
 		}
-		return v, made.note(n, v, readings[n.scope])
+		return v, made.note(n, v, sheets[n.scope])
 	}
 	// Never wrap a nil roller: recordingRoller.Roll would panic on it before
 	// evalTree refuses the die.
@@ -356,7 +365,72 @@ func (r *resolveState) nameRead(n *Node, made *evaluation) (int, error) {
 	if !bound {
 		return 0, fmt.Errorf("rules: expr: $%s holds no number", n.ident)
 	}
-	return int(v), made.note(n, int(v), reading{})
+	return int(v), made.note(n, int(v), actorSheet{})
+}
+
+// subjects answers, for each word a reading's condition is on, that of each
+// die among faces.
+var subjects = map[string]func(faces []int32) []int32{
+	subjectFace: func(faces []int32) []int32 { return faces },
+	subjectRank: ranks,
+}
+
+// ranks answers each die's place among faces, the highest at 1, dice that
+// show the same in the order rolled (VTT-1390).
+func ranks(faces []int32) []int32 {
+	out := make([]int32, len(faces))
+	for i, face := range faces {
+		out[i] = 1
+		for j, other := range faces {
+			if other > face || (other == face && j < i) {
+				out[i]++
+			}
+		}
+	}
+	return out
+}
+
+// diceRead is the reading n of the roll its name is under, recorded among
+// that roll's readings with what its condition read, which resolve notes in
+// made (VTT-1389, VTT-1391, VTT-1396). It rolls nothing.
+func (r *resolveState) diceRead(n *Node, made *evaluation, resolve refResolver) (int, error) {
+	at, held := r.dice[n.ident]
+	if !held {
+		return 0, fmt.Errorf("rules: expr: $%s holds no dice", n.ident)
+	}
+	before := len(made.operands)
+	var right int32
+	if n.right != nil {
+		v, err := evalTree(n.right, resolve, nil)
+		if err != nil {
+			return 0, err
+		}
+		if right, err = int32Checked(v, "the condition of "+n.text); err != nil {
+			return 0, err
+		}
+	}
+	faces := r.done.rolls[at].GetResults()
+	kept := faces
+	if n.is != "" {
+		kept = nil
+		for i, of := range subjects[n.subject](faces) {
+			if comparisons[n.is](of, right) {
+				kept = append(kept, faces[i])
+			}
+		}
+	}
+	var value int32
+	if len(kept) > 0 {
+		value = aggregates[n.funcName](kept)
+	}
+	// Never append to the recorded roll in place: a rehearsal shares it.
+	roll := proto.Clone(r.done.rolls[at]).(*vttv1.AbilityUsed_Roll)
+	roll.Readings = append(roll.Readings, &vttv1.AbilityUsed_Reading{
+		Expression: n.text, Value: value, TargetId: r.target,
+		Operands: slices.Clone(made.operands[before:]),
+	})
+	r.done.rolls[at] = roll
+	return int(value), nil
 }
 
 func (r *resolveState) hasCondition(actorID, condID string) bool {
@@ -397,7 +471,7 @@ func (r *resolveState) evalThresholds() ([]*vttv1.Envelope, error) {
 		if !ok {
 			continue // resource names are cross-validated at Load; defensive only
 		}
-		holder := r.readingOf(key.actor)
+		holder := r.sheetOf(key.actor)
 		reason := fmt.Sprintf("threshold:%s", key.resource)
 
 		for j, th := range def.Thresholds {
@@ -451,10 +525,10 @@ var operandScopes = map[Scope]vttv1.AbilityUsed_Operand_Scope{
 	ScopeItem:   vttv1.AbilityUsed_Operand_SCOPE_ITEM,
 }
 
-// note records that n read v of the reading of, the zero reading for an
+// note records that n read v of the sheet of, the zero sheet for an
 // item's value, with the parts of a derived value (VTT-1241), and refuses a
 // value the wire cannot hold.
-func (e *evaluation) note(n *Node, v int, of reading) error {
+func (e *evaluation) note(n *Node, v int, of actorSheet) error {
 	v32, err := int32Checked(v, "operand "+refDisplay(n))
 	if err != nil {
 		return err

@@ -157,7 +157,7 @@ func TestParseReadsAMaximumBareAndScoped(t *testing.T) {
 	}
 }
 
-// VTT-1209
+// VTT-1403
 func TestParseReadsASumOverAPlace(t *testing.T) {
 	type sum = rules.SumRef
 	for _, c := range []struct {
@@ -196,7 +196,7 @@ func TestParseReadsASumOverAPlace(t *testing.T) {
 	if e := mustParse(t, "sum(mike, quebec) + 1d6"); !e.HasDice() {
 		t.Error("HasDice() = false for a die beside a sum, want true")
 	}
-	const bare = "unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum)"
+	const bare = "unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum/count)"
 	for _, c := range []struct {
 		src string
 		pos int

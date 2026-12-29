@@ -643,9 +643,9 @@ func TestABranchWhoseArmsAreNotExactlyItsNamesLabelsIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1328
+// VTT-1397
 func TestAnOutcomeFromANumberThatWasNotRolledIsRefused(t *testing.T) {
-	const unrolled = `reads "kilo" as a rolled number, and no roll step bound it`
+	const unrolled = `reads "kilo", which neither a roll step nor a let holding a reading bound`
 	oscar := func(step string) string {
 		return called("oscar", `{}`, step, `, "result": "kilo"`)
 	}
@@ -1099,7 +1099,7 @@ func TestAProcedureFileIsHeldToItsShape(t *testing.T) {
 			"must be set (use {} for a procedure with no parameters)"),
 		"a kind it does not know": file(called("oscar", `{"more": "int"}`, letKilo, ""),
 			"params.more", `unknown parameter kind "int" (want one of: expr, number, `+
-				`resource, condition)`),
+				`resource, condition, roll)`),
 		"a parameter that is no name": file(called("oscar", `{"mo re": "expr"}`, letKilo, ""),
 			"params.mo re", `parameter name "mo re" must match the expression IDENT `+
 				`charset ^[A-Za-z_][A-Za-z0-9_]*$`),

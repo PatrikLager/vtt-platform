@@ -18,7 +18,7 @@
     },
     "params": {
       "type": "object",
-      "description": "Each parameter's name and its kind; {} for a procedure with none. A step writes a parameter as \"{name}\". An expr is spliced into an expression in parentheses, so a binding never changes how the words around it are read; a number, a resource and a condition are spliced bare where a key or an id stands, and a call must bind each to a property of that type or to a declared condition.",
+      "description": "Each parameter's name and its kind; {} for a procedure with none. A step writes a parameter as \"{name}\". An expr is spliced into an expression in parentheses, so a binding never changes how the words around it are read; a number, a resource and a condition are spliced bare where a key or an id stands, and a call must bind each to a property of that type or to a declared condition. A roll is handed in and never spliced: a call writes, bare, a name of its own that a roll step bound or that it was itself handed, the procedure reads the roll's total as $name and its dice in a reading, and \"{name}\" of a roll is refused.",
       "propertyNames": {
         "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
       },
@@ -28,7 +28,8 @@
           "expr",
           "number",
           "resource",
-          "condition"
+          "condition",
+          "roll"
         ]
       }
     },
@@ -58,7 +59,7 @@
     "expr": {
       "type": "string",
       "minLength": 1,
-      "description": "An expression. Every reference says whose value it reads (@caster.x, #target.y, ^caster.y, @item.x), a bound number is read as $name, and a die stands only in a roll step. In a procedure file it may hold \"{param}\" placeholders."
+      "description": "An expression. Every reference says whose value it reads (@caster.x, #target.y, ^caster.y, @item.x), a bound number is read as $name, and a die stands only in a roll step. A reading answers from the dice a roll step recorded and rolls nothing: sum, count, max or min of the name the roll is under, over every die or over those a condition picks, as count($name where face at_least 5); the condition is one comparison of face, what a die shows, or rank, its place among the dice with the highest at 1 and dice that show the same in the order rolled, spelled with the words of a compare step, and a reading over no die is 0. A roll's dice are every die its expression rolled, one that sets how many dice are rolled or their size included, and a reading reads what each shows, whatever the expression adds to it, takes from it or multiplies it by. A reading stands in a let, a by and a times; one whose condition reads a bound number is in the world's log alone. In a procedure file an expression may hold \"{param}\" placeholders."
     },
     "steps": {
       "type": "array",
@@ -212,7 +213,7 @@
     },
     "outcome": {
       "type": "object",
-      "description": "States the result of the lap's target: a bound label, and a bound number that a roll step rolled. Each one run is recorded, in the order run, so a target may have several.",
+      "description": "States the result of the lap's target: a bound label, and a bound number that a roll step rolled or that a let holding a reading bound. Each one run is recorded, in the order run, so a target may have several.",
       "required": [
         "outcome",
         "from"
@@ -374,6 +375,7 @@
         },
         "with": {
           "type": "object",
+          "description": "What each parameter of the procedure is bound to: text to splice in, or, for a roll parameter, the bare name a roll step of the caller bound or the caller was itself handed.",
           "additionalProperties": {
             "type": "string",
             "minLength": 1

@@ -2,6 +2,7 @@ package rules_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1552,5 +1553,140 @@ func TestFusedDiceErrorsPointAtTheSides(t *testing.T) {
 	if !strings.Contains(err.Error(), "position 4") {
 		t.Errorf("Parse error = %v, want it to point at position 4 — the digits after the 'd', "+
 			"not the operator", err)
+	}
+}
+
+func TestParseAReading(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want []string
+	}{
+		{"sum($golf)", []string{"sum($golf)"}},
+		{"count($golf)", []string{"count($golf)"}},
+		{"max($golf)", []string{"max($golf)"}},
+		{"min($golf)", []string{"min($golf)"}},
+		{"sum($golf where face at_least 5)", []string{"sum($golf where face at_least 5)"}},
+		{"count($golf where face more_than 4)", []string{"count($golf where face more_than 4)"}},
+		{"max($golf where rank at_most 3)", []string{"max($golf where rank at_most 3)"}},
+		{"min($golf where rank less_than 3)", []string{"min($golf where rank less_than 3)"}},
+		{"count($golf where face equal @caster.alfa + 1)",
+			[]string{"count($golf where face equal @caster.alfa + 1)"}},
+		{"2 * count( $golf  where face at_least 5 ) + 1",
+			[]string{"count( $golf  where face at_least 5 )"}},
+		{"sum($golf where rank more_than count($golf) - 3)",
+			[]string{"sum($golf where rank more_than count($golf) - 3)", "count($golf)"}},
+		{"min(3, count($golf where face at_least $hotel))",
+			[]string{"count($golf where face at_least $hotel)"}},
+		{"sum($golf) / count($golf)", []string{"sum($golf)", "count($golf)"}},
+		{"max($golf, 1)", nil},
+		{"max($golf + 1, 2)", nil},
+		{"min(1, $golf)", nil},
+		{"max(($golf), 1)", nil},
+		{"sum(satchel, heft)", nil},
+	} {
+		e, err := rules.Parse(c.src)
+		if err != nil {
+			t.Errorf("Parse(%q) = %v", c.src, err)
+			continue
+		}
+		if got := rules.Readings(e); !slices.Equal(got, c.want) {
+			t.Errorf("Parse(%q) holds the readings %q, want %q", c.src, got, c.want)
+		}
+	}
+}
+
+// VTT-1401
+func TestParseRefusesAMalformedReading(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{"count($golf where size at_least 5)", `a reading's condition is on face or rank, found "size"`},
+		{"sum($golf where 5 at_least face)", `a reading's condition is on face or rank, found "5"`},
+		{"count($golf where face over 5)",
+			`unknown comparison "over": must be one of at_least, more_than, at_most, less_than, equal`},
+		{"count($golf where face >= 5)", `unexpected character`},
+		{"count($golf where face)", `unknown comparison ")"`},
+		{"count(golf)", `count expects a roll's name, written $name, found "golf"`},
+		{"count(1, 2)", `count expects a roll's name, written $name, found "1"`},
+		{"count()", `count expects a roll's name, written $name, found ")"`},
+		{"count($golf, 1)", `expected ')' or 'where', found ","`},
+		{"sum($golf, heft)", `expected ')' or 'where', found ","`},
+		{"sum($golf where face at_least 5", `expected ')', found end of input`},
+		{"count($golf where face at_least)", `expected expression, found ")"`},
+		{"max($golf where face at_least 5, 2)", `expected ')', found ","`},
+		{"max(($golf))", `max expects at least 2 arguments, got 1`},
+		{"max($golf + 1)", `max expects at least 2 arguments, got 1`},
+		{"floor($golf where face at_least 5)", `expected ')' or ',', found "where"`},
+		{"max(1, $golf where face at_least 5)", `expected ')' or ',', found "where"`},
+		{"count($golf.face)", `a bound name is written $golf, with no scope and no key`},
+		{"where", `unexpected identifier "where"`},
+		{"1 + face", `unexpected identifier "face"`},
+	} {
+		_, err := rules.Parse(c.src)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("Parse(%q) = %v, want an error holding %q", c.src, err, c.want)
+		}
+	}
+}
+
+func TestAReadingsConditionIsWalked(t *testing.T) {
+	const src = "sum($golf where rank at_most @caster.alfa + #target.bravo + ^caster.bravo" +
+		" + $hotel + count($india where face equal @item.charlie)) + $golf"
+	e, err := rules.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attrs, resources := e.Refs()
+	if !slices.Equal(attrs, []string{"alfa", "charlie"}) || !slices.Equal(resources, []string{"bravo"}) {
+		t.Errorf("Refs() = %q, %q", attrs, resources)
+	}
+	if got := e.Scopes(); !slices.Equal(got,
+		[]rules.Scope{rules.ScopeCaster, rules.ScopeTarget, rules.ScopeCaster, rules.ScopeItem}) {
+		t.Errorf("Scopes() = %v", got)
+	}
+	if got := e.ScopedRefs(); !slices.Equal(got, []rules.ScopedRef{
+		{Sigil: '@', Scope: rules.ScopeCaster, Name: "alfa"},
+		{Sigil: '#', Scope: rules.ScopeTarget, Name: "bravo"},
+		{Sigil: '^', Scope: rules.ScopeCaster, Name: "bravo"},
+		{Sigil: '@', Scope: rules.ScopeItem, Name: "charlie"},
+	}) {
+		t.Errorf("ScopedRefs() = %v", got)
+	}
+	if got := e.MaxRefs(); !slices.Equal(got, []string{"bravo"}) {
+		t.Errorf("MaxRefs() = %q", got)
+	}
+	if got := e.Names(); !slices.Equal(got, []string{"golf", "hotel", "india"}) {
+		t.Errorf("Names() = %q", got)
+	}
+	if e.HasDice() {
+		t.Errorf("HasDice() of a reading with no die in its condition")
+	}
+	for _, c := range []struct {
+		src  string
+		dice bool
+		sums int
+	}{
+		{"count($golf where face at_least 1d6)", true, 0},
+		{"count($golf where face at_least sum(satchel, heft))", false, 1},
+		{"count($golf)", false, 0},
+	} {
+		e, err := rules.Parse(c.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.HasDice() != c.dice || len(e.Sums()) != c.sums {
+			t.Errorf("%q: HasDice() = %v and %d sums, want %v and %d",
+				c.src, e.HasDice(), len(e.Sums()), c.dice, c.sums)
+		}
+	}
+}
+
+func TestEvalRefusesAReading(t *testing.T) {
+	e, err := rules.Parse("1 + count($golf where face at_least 5)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "rules: expr: count($golf where face at_least 5) is a reading of a roll's dice, " +
+		"which is not evaluated here"
+	if _, err := rules.Eval(e, rules.EvalContext{}, nil); err == nil || err.Error() != want {
+		t.Errorf("Eval = %v, want %q", err, want)
 	}
 }

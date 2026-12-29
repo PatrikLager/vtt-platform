@@ -53,7 +53,7 @@ func TestTheDMAndTheAgentAreSentAUsesWholeRecord(t *testing.T) {
 	}
 }
 
-// VTT-1246 VTT-1247
+// VTT-1246 VTT-1402
 func TestAPlayerIsSentAPartyMembersUseWithoutWhatItWasComparedWith(t *testing.T) {
 	cmd := qaasUse("pc-ash", "shot", "npc-near")
 	r := qaasIssue(t, nil, "pat", "", cmd)
@@ -66,7 +66,7 @@ func TestAPlayerIsSentAPartyMembersUseWithoutWhatItWasComparedWith(t *testing.T)
 	}
 }
 
-// VTT-1246 VTT-1247 VTT-1251
+// VTT-1246 VTT-1402 VTT-1251
 func TestACharactersLogHoldsACreaturesUseWithoutItsValues(t *testing.T) {
 	cmd := qaasUse("npc-pet", "shot", "pc-ash")
 	r := qaasIssue(t, nil, "dm", "", cmd)

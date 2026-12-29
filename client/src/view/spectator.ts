@@ -8,7 +8,8 @@ import type { State } from "../state";
 import type { Participant } from "../session";
 import {
   AbilityUsed_Operand_Kind, AbilityUsed_Operand_Scope, ActorKind, NoteVisibility,
-  type AbilityUsed, type AbilityUsed_Roll, type Envelope,
+  type AbilityUsed, type AbilityUsed_Operand, type AbilityUsed_Reading, type AbilityUsed_Roll,
+  type Envelope,
 } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, CatalogueEntry, ConditionDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
@@ -242,15 +243,24 @@ const SIGILS: Record<number, string> = {
   [AbilityUsed_Operand_Kind.MAXIMUM]: "^",
 };
 
+function operandText(o: AbilityUsed_Operand): string {
+  const parts = o.parts.map((p) => `${p.name} ${p.value}`).join(", ");
+  const read = `${SIGILS[o.kind] ?? "@"}${SCOPES[o.scope] ?? ""}${o.key} ${o.value}`;
+  return parts === "" ? read : `${read} (${parts})`;
+}
+
+function readingText(reading: AbilityUsed_Reading): string {
+  const said = `${reading.expression} = ${reading.value}`;
+  const read = reading.operands.map(operandText).join(", ");
+  return read === "" ? said : `${said} (${read})`;
+}
+
+// Write a roll's readings after its dice and operands (VTT-1400).
 function rollLine(r: AbilityUsed_Roll, names: Namer): string {
-  const made = r.results.map((v, i) => `d${r.sides[i]} ${v}`);
-  for (const o of r.operands) {
-    const parts = o.parts.map((p) => `${p.name} ${p.value}`).join(", ");
-    const read = `${SIGILS[o.kind] ?? "@"}${SCOPES[o.scope] ?? ""}${o.key} ${o.value}`;
-    made.push(parts === "" ? read : `${read} (${parts})`);
-  }
-  const line = `${names.actor(r.targetId)}: ${r.expression} = ${r.total}`;
-  return made.length === 0 ? line : `${line} [${made.join("; ")}]`;
+  const made = [...r.results.map((v, i) => `d${r.sides[i]} ${v}`), ...r.operands.map(operandText)];
+  const dice = made.length === 0 ? "" : ` [${made.join("; ")}]`;
+  const read = r.readings.length === 0 ? "" : ` {${r.readings.map(readingText).join("; ")}}`;
+  return `${names.actor(r.targetId)}: ${r.expression} = ${r.total}${dice}${read}`;
 }
 
 /** useBreakdown is what the Events panel writes after a use's line (VTT-1249). */

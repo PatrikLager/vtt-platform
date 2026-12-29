@@ -70,7 +70,7 @@
       }
     },
     "procedure": {
-      "description": "The steps a use runs, in the order written. A name a step binds with \"as\" is read by a later step as $name in an expression, or bare where a field names a number or a label. A step that reads the target stands inside an each over targets.",
+      "description": "The steps a use runs, in the order written. A name a step binds with \"as\" is read by a later step as $name in an expression, or bare where a field names a number or a label; the dice of a name a roll step bound are read by a reading, as count($name where face at_least 5). A step that reads the target stands inside an each over targets.",
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "procedure.schema.json#/$defs/step" }

@@ -1,0 +1,23 @@
+{
+  "id": "mug-volley",
+  "name": "Mug Volley",
+  "description": "Hurl a fistful of mugs at a patron across the room; every mug that lands spills Drink on them.",
+  "usage": "at_will",
+  "aim_at": ["own_team", "allied", "neutral", "enemy"],
+  "targeting": { "range": 3, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "roll": "4d6", "as": "mugs" },
+      { "call": "mugs-landed", "with": { "thrown": "mugs" }, "as": "landed" },
+      { "bands": [ { "up_to": 0, "label": "wide" }, { "label": "soaked" } ],
+        "of": "landed", "as": "volley" },
+      { "outcome": "volley", "from": "landed" },
+      { "branch": "volley", "arms": {
+        "soaked": [
+          { "effect": "resource_change", "resource": "drink", "by": "$landed", "on": "target" }
+        ],
+        "wide": []
+      } }
+    ] }
+  ]
+}

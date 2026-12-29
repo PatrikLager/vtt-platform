@@ -1,0 +1,26 @@
+{
+  "name": "mug-volley-wide",
+  "ability_id": "mug-volley",
+  "scene": "tavern",
+  "actors": [
+    { "id": "brawler", "x": 0, "y": 0, "attributes": { "brawn": 3, "grit": 1 } },
+    { "id": "patron", "x": 3, "y": 0, "attributes": { "footing": 10 }, "resources": { "drink": { "current": 0, "max": 5 } } }
+  ],
+  "actor_id": "brawler",
+  "target_ids": ["patron"],
+  "rolls": [{ "results": [1, 2, 3, 4] }],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "brawler",
+      "ability_id": "mug-volley",
+      "target_ids": ["patron"],
+      "rolls": [
+        { "expression": "4d6", "results": [1, 2, 3, 4], "total": 10,
+          "readings": [{ "expression": "count($thrown where face at_least 5)", "value": 0 }] }
+      ],
+      "outcome_summary": "Mug Volley on patron: wide, rolled 0",
+      "compared": [{ "target_id": "patron", "total": 0 }]
+    }
+  ]
+}

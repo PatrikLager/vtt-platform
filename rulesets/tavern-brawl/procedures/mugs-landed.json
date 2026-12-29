@@ -1,0 +1,8 @@
+{
+  "id": "mugs-landed",
+  "params": { "thrown": "roll" },
+  "steps": [
+    { "let": "count($thrown where face at_least 5)", "as": "landed" }
+  ],
+  "result": "landed"
+}

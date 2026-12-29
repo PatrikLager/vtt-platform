@@ -155,6 +155,29 @@ steps, its `{placeholders}`, its calls being declared and its calls making no
 cycle, and for nothing else: what its expressions hold, whether they parse
 included, is checked as an ability runs them.
 
+A `roll` also keeps its dice, and a later step reads them with a reading:
+`sum`, `count`, `max` or `min` of the roll's name, over every die or over
+those a condition picks, as `count($mugs where face at_least 5)`. The
+condition is one comparison, spelled with a `compare`'s words (`at_least`,
+`more_than`, `at_most`, `less_than`, `equal`), of `face`, what a die shows, or
+of `rank`, a die's place among the dice of its roll, the highest at 1 and dice
+that show the same in the order rolled. What it is compared with reads
+literals, a sheet's numbers, the item's values, a `$name` and other readings.
+A reading rolls nothing, and one over no die is 0. A roll's dice are every die
+its expression rolled, one that sets how many dice are rolled or their size
+included, and a reading reads what each die shows, whatever the expression
+adds to it, takes from it or multiplies it by; `$name` reads the total. It
+stands in a `let`, which keeps the value of an expression that rolls nothing
+under a name, in an effect's `by` and in an `each`'s `times`, and nowhere
+else. A use records each reading under its roll. A player's log is sent a
+reading that read dice, literals and the sheets that log is sent, and no
+reading that read a `$name`. A procedure is handed a roll through a parameter
+of kind `roll`: the call writes, bare, the name its own `roll` step kept or
+that it was itself handed, and the procedure reads the total as `$<parameter>`
+and the dice in a reading. An `outcome` states its number from a roll's total
+or from a `let` that holds a reading. No ability of this ruleset reads its
+dice.
+
 This ruleset shares two procedures, and both model THIS ruleset's own
 attack-roll-against-a-defense idea in its own words.
 

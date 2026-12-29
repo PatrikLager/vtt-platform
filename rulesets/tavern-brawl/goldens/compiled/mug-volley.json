@@ -1,0 +1,73 @@
+{
+  "id": "mug-volley",
+  "name": "Mug Volley",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 3,
+    "max_targets": 1,
+    "aim_at": [
+      "own_team",
+      "allied",
+      "neutral",
+      "enemy"
+    ]
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "roll": "4d6",
+          "as": "mugs"
+        },
+        {
+          "call": "mugs-landed",
+          "with": {
+            "thrown": "mugs"
+          },
+          "as": "landed",
+          "result": "landed",
+          "steps": [
+            {
+              "let": "count($thrown where face at_least 5)",
+              "as": "landed"
+            }
+          ]
+        },
+        {
+          "bands": [
+            {
+              "up_to": 0,
+              "label": "wide"
+            },
+            {
+              "label": "soaked"
+            }
+          ],
+          "of": "landed",
+          "as": "volley"
+        },
+        {
+          "outcome": "volley",
+          "from": "landed"
+        },
+        {
+          "branch": "volley",
+          "arms": {
+            "wide": [],
+            "soaked": [
+              {
+                "effect": "resource_change",
+                "resource": "drink",
+                "by": "$landed",
+                "on": "target"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

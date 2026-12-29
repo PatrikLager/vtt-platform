@@ -62,6 +62,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -456,9 +457,16 @@ type goldenCompared struct {
 }
 
 type goldenEventRoll struct {
-	Expression string  `json:"expression"`
-	Results    []int32 `json:"results"`
-	Total      int32   `json:"total"`
+	Expression string          `json:"expression"`
+	Results    []int32         `json:"results"`
+	Total      int32           `json:"total"`
+	Readings   []goldenReading `json:"readings"`
+}
+
+// A golden roll that lists no goldenReading wants none (VTT-1399).
+type goldenReading struct {
+	Expression string `json:"expression"`
+	Value      int32  `json:"value"`
 }
 
 func decodeGolden(path string) (*goldenFile, error) {
@@ -575,6 +583,21 @@ func compareCompared(got []*vttv1.AbilityUsed_Roll, want []goldenCompared) error
 	return nil
 }
 
+// compareRoll holds got, the roll at i of a use, to want.
+func compareRoll(i int, got *vttv1.AbilityUsed_Roll, want goldenEventRoll) error {
+	if got.Expression != want.Expression || got.Total != want.Total || !equalInt32s(got.Results, want.Results) {
+		return fmt.Errorf("AbilityUsed.Rolls[%d] = %+v, want %+v", i, got, want)
+	}
+	read := make([]goldenReading, 0, len(got.Readings))
+	for _, reading := range got.Readings {
+		read = append(read, goldenReading{Expression: reading.Expression, Value: reading.Value})
+	}
+	if !slices.Equal(read, want.Readings) {
+		return fmt.Errorf("AbilityUsed.Rolls[%d].Readings = %+v, want %+v", i, read, want.Readings)
+	}
+	return nil
+}
+
 func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 	switch w.Type {
 	case "AbilityUsed":
@@ -593,9 +616,8 @@ func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 			return fmt.Errorf("AbilityUsed.Rolls = %v, want %v", au.Rolls, w.Rolls)
 		}
 		for i, r := range w.Rolls {
-			got := au.Rolls[i]
-			if got.Expression != r.Expression || got.Total != r.Total || !equalInt32s(got.Results, r.Results) {
-				return fmt.Errorf("AbilityUsed.Rolls[%d] = %+v, want %+v", i, got, r)
+			if err := compareRoll(i, au.Rolls[i], r); err != nil {
+				return err
 			}
 		}
 		return compareCompared(au.Compared, w.Compared)
@@ -708,9 +730,11 @@ type stepDump struct {
 	Times     string     `json:"times,omitempty"`
 	Ceiling   int        `json:"ceiling,omitempty"`
 	Call      string     `json:"call,omitempty"`
-	As        string     `json:"as,omitempty"`
-	Result    string     `json:"result,omitempty"`
-	Steps     []stepDump `json:"steps,omitempty"`
+	// With holds a call's roll parameters alone.
+	With   map[string]string `json:"with,omitempty"`
+	As     string            `json:"as,omitempty"`
+	Result string            `json:"result,omitempty"`
+	Steps  []stepDump        `json:"steps,omitempty"`
 }
 
 // bandDump holds no up_to for a step's last band.
@@ -831,7 +855,7 @@ func toStepDump(step rules.Step) stepDump {
 		return stepDump{Each: s.Each, Times: s.Times.String(), Ceiling: s.Ceiling, Steps: toStepDumps(s.Steps)}
 	}
 	if s, ok := step.(rules.CallStep); ok {
-		return stepDump{Call: s.Call, As: s.As, Result: s.Result, Steps: toStepDumps(s.Steps)}
+		return stepDump{Call: s.Call, With: s.With, As: s.As, Result: s.Result, Steps: toStepDumps(s.Steps)}
 	}
 	return stepDump{}
 }

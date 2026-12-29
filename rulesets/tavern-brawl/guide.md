@@ -59,7 +59,31 @@ declared and its calls making no cycle, and for nothing else: what its
 expressions hold, whether they parse included, is checked as an ability runs
 them.
 
-This ruleset shares one procedure, and every name in it models THIS
+A `roll` also keeps its dice, and a later step reads them with a reading:
+`sum`, `count`, `max` or `min` of the roll's name, over every die or over
+those a condition picks, as `count($mugs where face at_least 5)`. The
+condition is one comparison, spelled with a `compare`'s words (`at_least`,
+`more_than`, `at_most`, `less_than`, `equal`), of `face`, what a die shows, or
+of `rank`, a die's place among the dice of its roll, the highest at 1 and dice
+that show the same in the order rolled. What it is compared with reads
+literals, a sheet's numbers, the item's values, a `$name` and other readings.
+A reading rolls nothing, and one over no die is 0. A roll's dice are every die
+its expression rolled, one that sets how many dice are rolled or their size
+included, and a reading reads what each die shows, whatever the expression
+adds to it, takes from it or multiplies it by; `$name` reads the total. It
+stands in a `let`, which keeps the value of an expression that rolls nothing
+under a name, in an effect's `by` and in an `each`'s `times`, and nowhere
+else. A use records each reading under its roll. A player's log is sent a
+reading that read dice, literals and the sheets that log is sent, and no
+reading that read a `$name`. A procedure is handed a roll through a parameter
+of kind `roll`: the call writes, bare, the name its own `roll` step kept or
+that it was itself handed, and the procedure reads the total as `$<parameter>`
+and the dice in a reading. An `outcome` states its number from a roll's total
+or from a `let` that holds a reading. `bands` keeps the label of the first
+band a kept number falls in, each band an `up_to` and a label, the last with
+no `up_to`.
+
+This ruleset shares two procedures, and every name in them models THIS
 ruleset's own drink-brawl idea in its own words.
 
 - **footing-contest** (`attack_stat`: number) — the swing against balance:
@@ -67,6 +91,9 @@ ruleset's own drink-brawl idea in its own words.
   target's `footing`, and records `hit` when it is at least that and `miss`
   otherwise. Its result is that label, which the ability calling it
   branches on.
+- **mugs-landed** (`thrown`: roll) — how many of a fistful of mugs land: it
+  is handed a roll and counts its dice that show 5 or more, as
+  `count($thrown where face at_least 5)`. Its result is that count.
 
 ## Abilities
 
@@ -81,6 +108,11 @@ Every ability reaches 1 square and one target unless it says otherwise.
   good hit dazes on its own, whether or not the `drink` threshold would
   have caught it too (it won't double up: the condition is idempotent, see
   below). A miss rolls no splash.
+- **Mug Volley** — an at-will ability that reaches 3 squares: rolls `4d6`,
+  one die a mug, and calls `mugs-landed` with the roll. No mug landing is
+  `wide` and does nothing; one or more is `soaked`, and splashes one point
+  of `drink` on the target for each mug that landed. Its outcome states how
+  many landed, so its line reads `soaked, rolled 2` for two mugs.
 - **Sober Up** — no roll: an at-will, self-targeting (range 0) ability
   that drains the caster's own `drink` to exactly zero, clearing
   `dazed-by-ale` if the threshold had applied it.
@@ -97,8 +129,8 @@ user itself and anyone on its team; `allied`, `neutral` and `enemy` are
 anyone on another team, as the two teams stand. `get_ruleset` answers the
 list as each ability's `aimAt`.
 
-- **Fists**, **Chair Swing** and **Splash of Water** may be aimed at all
-  four: a brawl is among friends as much as strangers.
+- **Fists**, **Chair Swing**, **Mug Volley** and **Splash of Water** may be
+  aimed at all four: a brawl is among friends as much as strangers.
 - **Sober Up** may be aimed at `own_team` and `allied`.
 
 A DM's or an agent's use at any other target is refused, and the refusal

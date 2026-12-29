@@ -699,7 +699,7 @@ func TestQAPSABranchWhoseArmsAreNotItsNamesLabelsIsRefused(t *testing.T) {
 	})
 }
 
-// TestQAPSAnOutcomeFromANumberNoRollBoundIsRefused pins VTT-1328.
+// TestQAPSAnOutcomeFromANumberNoRollBoundIsRefused pins VTT-1397.
 func TestQAPSAnOutcomeFromANumberNoRollBoundIsRefused(t *testing.T) {
 	from := func(name string) string {
 		return qapsEachTarget(qapsRoll("1d20", "swing") + `,` +

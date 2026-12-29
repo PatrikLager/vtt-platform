@@ -366,9 +366,10 @@ type EachStep struct {
 }
 
 // CallStep runs Steps, the procedure Call compiled for this call, with names
-// of their own, and binds what Result holds among them to As (VTT-1335).
+// of their own and the caller's rolls With names (VTT-1335, VTT-1395).
 type CallStep struct {
 	Call   string
+	With   map[string]string
 	Steps  []Step
 	Result string
 	As     string

@@ -27,7 +27,7 @@ client/src/view/naming.ts  6.6
 client/src/view/pack-assets.ts  62.7
 client/src/view/player.ts  8.8
 client/src/view/scene-plan.ts  52.9
-client/src/view/spectator.ts  35.1
+client/src/view/spectator.ts  34.9
 client/src/view/terrain.ts  23.1
 client/src/wire.ts  29.6
 cmd/vtt/adventures.go  57.9
@@ -467,7 +467,7 @@ internal/mcp/tools.go  28.1
 internal/mcp/tools_internal_test.go  22.5
 internal/mcp/tools_test.go  26.4
 internal/mcp/world_layer_e2e_test.go  20.5
-internal/perceive/ability_cut_internal_test.go  4.1
+internal/perceive/ability_cut_internal_test.go  4.0
 internal/perceive/board_test.go  7.2
 internal/perceive/companion_sheet_test.go  2.8
 internal/perceive/deps_test.go  3.8
@@ -479,6 +479,7 @@ internal/perceive/qa_actor_team_test.go  6.0
 internal/perceive/qa_added_again_test.go  0.0
 internal/perceive/qa_companion_sheet_test.go  0.9
 internal/perceive/qa_creature_shown_test.go  0.0
+internal/perceive/qa_dice_reading_test.go  3.6
 internal/perceive/qa_door_opener_test.go  0.0
 internal/perceive/qa_reference_corrections_test.go  2.3
 internal/perceive/qa_reference_events_test.go  2.2
@@ -517,6 +518,7 @@ internal/rules/conformance/aim_at_test.go  0.0
 internal/rules/conformance/conformance.go  17.1
 internal/rules/conformance/conformance_test.go  35.6
 internal/rules/conformance/derived_value_test.go  0.6
+internal/rules/conformance/dice_reading_test.go  4.0
 internal/rules/conformance/fixture_references_test.go  0.0
 internal/rules/conformance/form_listed_property_test.go  2.4
 internal/rules/conformance/item_ability_test.go  1.1
@@ -537,11 +539,12 @@ internal/rules/derived_in_use_test.go  2.6
 internal/rules/derived_property_test.go  1.6
 internal/rules/derived_ring_test.go  1.5
 internal/rules/derived_value_test.go  2.6
+internal/rules/dice_reading_test.go  1.9
 internal/rules/export_test.go  22.3
-internal/rules/expr.go  14.4
+internal/rules/expr.go  13.9
 internal/rules/expr_fuzz_test.go  22.0
-internal/rules/expr_test.go  27.2
-internal/rules/format.go  34.5
+internal/rules/expr_test.go  25.0
+internal/rules/format.go  34.4
 internal/rules/forms_test.go  0.0
 internal/rules/id_bound_internal_test.go  0.0
 internal/rules/load.go  11.4
@@ -550,7 +553,7 @@ internal/rules/load_test.go  8.4
 internal/rules/maximum_and_sum_test.go  1.4
 internal/rules/places_holding_abilities_test.go  1.7
 internal/rules/places_test.go  0.9
-internal/rules/procedure.go  7.0
+internal/rules/procedure.go  6.9
 internal/rules/procedure_internal_test.go  0.8
 internal/rules/property_test.go  3.6
 internal/rules/qa_ability_description_test.go  1.3
@@ -564,6 +567,7 @@ internal/rules/qa_derived_in_use_test.go  0.6
 internal/rules/qa_derived_property_test.go  1.3
 internal/rules/qa_derived_ring_test.go  2.1
 internal/rules/qa_derived_value_test.go  0.6
+internal/rules/qa_dice_reading_test.go  0.5
 internal/rules/qa_extends_test.go  0.4
 internal/rules/qa_forms_test.go  0.6
 internal/rules/qa_item_value_test.go  0.8
@@ -581,7 +585,7 @@ internal/rules/qa_spend_by_reference_test.go  4.8
 internal/rules/qa_spend_fault_test.go  12.3
 internal/rules/qa_use_record_test.go  2.2
 internal/rules/rehearse_test.go  6.0
-internal/rules/resolve.go  17.9
+internal/rules/resolve.go  17.3
 internal/rules/resolve_dup_target_test.go  37.1
 internal/rules/resolve_int32_test.go  21.0
 internal/rules/resolve_test.go  8.1
@@ -597,7 +601,7 @@ internal/rules/sheet_test.go  1.8
 internal/rules/shipped_no_copied_maximum_test.go  0.0
 internal/rules/spend_fault_test.go  2.9
 internal/rules/spends_test.go  4.2
-internal/rules/steps.go  5.9
+internal/rules/steps.go  5.8
 internal/rules/steps_fixture_test.go  12.2
 internal/rules/steps_internal_test.go  1.0
 internal/rules/use_fault_test.go  2.6

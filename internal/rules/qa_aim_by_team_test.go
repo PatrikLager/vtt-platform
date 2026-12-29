@@ -78,7 +78,7 @@ func qaAimSetList(t *testing.T, dir, id string, list ...string) {
 	})
 }
 
-var qaAimIDs = []string{"fists", "chair-swing", "sober-up", "splash-of-water"}
+var qaAimIDs = []string{"fists", "chair-swing", "sober-up", "splash-of-water", "mug-volley"}
 
 // qaAimUnsorted is the copy with no aim_by_team and no aim_at anywhere.
 func qaAimUnsorted(t *testing.T) string {
@@ -246,7 +246,7 @@ func TestQAAimShippedRulesetsStateTheirLists(t *testing.T) {
 	for dir, lists := range map[string]map[string][]string{
 		"tavern-brawl": {
 			"sober-up": friendly, "fists": all, "chair-swing": all,
-			"splash-of-water": all,
+			"splash-of-water": all, "mug-volley": all,
 		},
 		"dnd45e-minimal": {"rally": friendly},
 	} {
