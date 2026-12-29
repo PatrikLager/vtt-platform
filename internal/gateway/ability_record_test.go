@@ -36,7 +36,7 @@ func shotRecord(t *testing.T, logged *vttv1.AbilityUsed, target string) {
 	}
 }
 
-// VTT-1237 VTT-1239 VTT-1240 VTT-1342
+// VTT-1375 VTT-1239 VTT-1240 VTT-1342
 func TestTheDMAndTheAgentAreSentAUsesWholeRecord(t *testing.T) {
 	for _, who := range []string{"dm", "agent"} {
 		for _, cmd := range []*vttv1.ClientCommand{

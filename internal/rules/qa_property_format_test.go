@@ -538,7 +538,7 @@ func qaPFLoadManifest(t *testing.T, body string) (string, error) {
 	return dir, err
 }
 
-// VTT-616
+// VTT-1374
 func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
 	retiredShape := `{
   "id": "qa-pf",
@@ -567,7 +567,7 @@ func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
 	}
 }
 
-// VTT-616
+// VTT-1374
 func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 	cases := []struct{ token, named, notNamed string }{
 		{`"1"`, `"1"`, ""}, {`1`, `1`, `"1"`}, {`2`, `2`, `"2"`}, {`4`, `4`, `"4"`},
@@ -607,7 +607,7 @@ func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-616
+// VTT-1374
 func TestQAPFFormatVersionIsReadBeforeTheRestOfTheFile(t *testing.T) {
 	m := qaPFBase().manifest()
 	m["format_version"] = "1"

@@ -63,7 +63,7 @@ func wantRolls(t *testing.T, what string, got, want []*recRoll) {
 	}
 }
 
-// VTT-1237 VTT-1239
+// VTT-1375 VTT-1239
 func TestEachRollNamesItsTargetAndEachDiesSize(t *testing.T) {
 	rs := useRuleset{roll: "1d8 + 1d4 + 2d6", vs: "0"}.load(t)
 	st := useState(useActor{id: "c1", victor: -1},

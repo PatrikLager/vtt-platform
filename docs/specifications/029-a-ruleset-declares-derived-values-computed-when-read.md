@@ -227,9 +227,10 @@ holds (VTT-1204); every type it lists loads
 
 **The shipped rulesets.** `rulesets/dnd45e-minimal` declares `ac`, "Armor
 Class", derived, of the parts "Base", `@base_ac`, and "Armor", `sum(worn,
-armor_bonus)`, which abilities of it bind as the `defense` of the atom
-`weapon-attack-roll`; it declares no `number` property that copies a
-resource's maximum (`TestTheShippedRulesetDeclaresNoCopyOfAMaximum`).
+armor_bonus)`, which abilities of it hand to the `defense` parameter of the
+procedure `weapon-attack` (SPEC-032); it declares no `number` property that
+copies a resource's maximum
+(`TestTheShippedRulesetDeclaresNoCopyOfAMaximum`).
 `rulesets/tavern-brawl`
 declares no derived property.
 

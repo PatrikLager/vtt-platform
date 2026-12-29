@@ -10,10 +10,11 @@ Accepted. Implemented by `internal/rules/format.go` (`Ruleset.AimByTeam`,
 `internal/gateway/ruleset.go` (`handleUseAbility`),
 `internal/gateway/metadata.go` (`rulesetJSON.AimByTeam`, `abilityJSON.AimAt`)
 and, in the client, `client/src/metadata.ts` (`Relation`, `Ability.aimAt`).
-`internal/rules/compile.go` carries the list into the compiled targeting,
-and `internal/mcp/ruleset_tool.go` and `tools/toolgen/main.go` hold the
-tools' descriptions. Teams and stances are SPEC-030's; what a
-ruleset file holds is SPEC-024's; who may issue `use_ability`, and the sight
+`compiler.ability` in `internal/rules/procedure.go` carries the list into
+the compiled targeting, and `internal/mcp/ruleset_tool.go` and
+`tools/toolgen/main.go` hold the tools' descriptions. Teams and stances are
+SPEC-030's; what a ruleset file holds is SPEC-024's, and an ability file's
+`targeting` and `procedure` SPEC-032's; who may issue `use_ability`, and the sight
 gate a player's use passes first, are SPEC-013's; what the ruleset route
 answers is SPEC-012's; the windows are SPEC-022's.
 Pinned by `internal/rules/aim_at_test.go`, `internal/rules/aim_test.go`,

@@ -506,10 +506,12 @@ A client author, and whoever changes the code, are bound by these:
   window.
 - A log is still written, of a creature's roll that rolled dice, the
   expression, each die and the total, so a reader can subtract the dice
-  from the total and count them; and of a resolution, its roll's total in
-  `outcomes` and `outcome_summary`, whether or not that roll rolled dice;
-  and of a change a creature's use makes to a party member, its `delta`,
-  which is the total of the roll removed when that roll rolled no dice.
+  from the total and count them; and of an outcome, the number it was
+  stated from in `outcomes` and `outcome_summary`; and of a change a
+  creature's use makes to a party member, its `delta`.
+- What a `compare` step compared a number against is in `compared` and in
+  no entry of `rolls`: its `against` holds no die and reads no bound name
+  (SPEC-032, VTT-1322, VTT-1356).
 - A character log folds in the order it is written, and one event can write
   several of its entries.
 - A viewer learns of a scene, an actor or a token only from the projection's

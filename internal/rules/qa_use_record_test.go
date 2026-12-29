@@ -315,7 +315,7 @@ const (
 	qaurMaximum = vttv1.AbilityUsed_Operand_KIND_MAXIMUM
 )
 
-// VTT-1237 VTT-1340 VTT-1239
+// VTT-1375 VTT-1340 VTT-1239
 func TestQAURAChangeOfTwoDieSizesNamesItsTargetAndEachDiesSize(t *testing.T) {
 	used := qaurUse(t, "papa", "", []string{"zulu", "oscar"}, map[int][]int{
 		8: {7, 5}, 4: {3, 1, 2, 2},

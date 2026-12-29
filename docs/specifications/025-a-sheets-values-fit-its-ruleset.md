@@ -398,10 +398,10 @@ leave a `current` of `0` out of the command they send, so in a command a
   any key the actor's sheet does not hold. `conformance.Run`'s smoke pass,
   whose `buildFixtureState` gives its fixture actors only the number
   properties `SheetKeyFault` accepts alone, fails a ruleset an ability of
-  which reads one from its caster or its target, in its resolution's roll
-  or `vs` or a resource change of either branch or of its effects, naming
-  the first such ability in byte order of ids when no ability before it
-  fails the smoke pass (VTT-1066).
+  which reads one from its caster or its target in any expression of its
+  procedure, those of each arm and of each procedure it calls among them
+  (`CompiledPower.Reads`, SPEC-032), naming the first such ability in byte
+  order of ids when no ability before it fails the smoke pass (VTT-1066).
 - A removal never takes a resource no ability of the ruleset spends, nor,
   save two writers at once (below), one another ability the sheet still
   holds spends: `orphanedBy` reads only the resource the removed ability

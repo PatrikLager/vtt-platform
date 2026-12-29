@@ -1,0 +1,286 @@
+# SPEC-032: An ability runs a procedure of steps
+
+## Status
+
+Accepted. Implemented by `internal/rules/procedure.go` (`loadProcedures`,
+`loadAbilities`, `decodeStep`, `checkLabel`, `duplicateKey`, `checkCalls`,
+`compileProcedures`, `compiler`), `internal/rules/format.go` (`CompiledPower`,
+`Targeting`, `Step` and the nine step types, `Read`),
+`internal/rules/steps.go` (each step's `run` and `reads`, `perform`, `apart`),
+`internal/rules/resolve.go` (`Resolve`, `Rehearse`, `resolve`, `summaryOf`,
+`resolveState`), `internal/rules/load.go` (`Load`, which refuses an `atoms`
+directory and calls `compileProcedures`),
+`internal/rules/schema/procedure.schema.json` and `ability.schema.json`, and
+`internal/rules/conformance/conformance.go` (`smokeUse`, `unheldRead`,
+`DumpCompiledPower`, `runCompiledGoldens`). The format version and a
+ruleset's properties and expressions are SPEC-024's; an ability's item and a
+reach read from it are SPEC-028's; the fields of `AbilityUsed` are SPEC-007's;
+what a player or a spectator is sent of a use is SPEC-016's; whom an ability
+may be aimed at is SPEC-031's; the byte bound on an id is SPEC-018's.
+Pinned by `internal/rules/procedure_internal_test.go`,
+`internal/rules/steps_internal_test.go`, `internal/rules/rehearse_test.go`,
+`internal/rules/atoms_refused_test.go`, `internal/rules/bound_name_test.go`,
+`internal/rules/qa_procedure_steps_test.go`, `internal/rules/schema_test.go`
+and `internal/rules/conformance/item_outcome_walk_test.go`.
+
+## Principles served
+
+9, 13, 19, 23, 24, 25 and 29. What an ability does is written in its
+ruleset and nowhere else (23), as steps from a closed list the engine runs:
+no step loops without a ceiling the file writes, keeps a name beyond its
+path, or calls what the ruleset does not declare (24). Every rule below that
+says "does not load" is found when the ruleset loads and names its file and
+field (25, 13). A use is carried out whole or refused whole (9). Its record
+holds each die, each value read and what a number was compared against
+(29), and what a number was compared against is kept where a player's log is
+not sent it (19).
+
+## How it works
+
+**An ability file.** Beside its `id`, its words, its `usage`, and its `item`
+and `aim_at` where it has them, a file of `abilities/` holds `targeting` and
+`procedure`, both required (`loadAbility`). `targeting` holds `range`, a whole
+number of squares not below zero or `"@item.<key>"` (SPEC-028), and
+`max_targets`, at least 1; it holds no other field. `procedure` is a list of
+at least one step. A ruleset holding an ability with no `targeting`, or with
+no `procedure` or an empty one, does not load (VTT-1321, VTT-1317). An
+ability file is decoded strictly, so one that holds `compose` is refused as
+holding an unknown field (VTT-1319), and `Load` refuses a ruleset whose
+directory holds `atoms`, naming that path, once it has read the manifest
+and before it reads a condition, a procedure or an ability (VTT-1320).
+
+**A procedure file.** A file of `procedures/` holds `id`, `params`, `steps`
+and, when it hands a result back, `result` (`loadProcedure`). `params` is
+required, `{}` for none, and gives each parameter's name its kind: `expr`,
+`number`, `resource` or `condition`. `steps` holds at least one step.
+`result` is the name, bound on every path of the steps, whose number or
+label a call binds for its caller. Two files with one id do not load, and
+an id is held to the id bound (SPEC-018).
+
+**A parameter.** A step of a procedure writes a parameter as `{name}`. A
+placeholder that names no parameter the file declares does not load, and
+neither does one standing between a reference's sigil and its `.`
+(`checkTemplates`). An ability's own steps declare no parameter, so any
+placeholder in them is refused. A parameter's value is spliced in a step's
+expression, in an effect's `resource` and `condition`, and in a value a
+`call` hands on (`substTemplate`).
+
+**A step.** A step is an object holding exactly one of `roll`, `let`,
+`compare`, `bands`, `outcome`, `effect`, `branch`, `each` and `call`
+(`stepWords`), and the fields of that word and no other (`stepFields`,
+`kindFields`). One holding none of the nine, two of them or a field its word
+does not have does not load (VTT-1318, VTT-1363), and neither does one lacking
+a field its word requires (`checkFields`). The other steps the rules contract
+names, `input`, `opposed`, `lookup`, `emit`, `delayed`, `commit` and `area`
+(`laterStepWords`), are not built: a step holding one is refused as a step
+this loader does not run. A ruleset whose ability holds each of the nine loads
+(VTT-1360).
+
+- `roll` holds an expression and `as`. It evaluates the expression, binds
+  the total to the name as a rolled number, and is one entry of the use's
+  `rolls`.
+- `let` holds an expression and `as`. It binds the value to the name and is
+  one entry of the use's `compared`.
+- `compare` holds the name of a bound number, `is`, `against`, `then`,
+  `else` and `as`. `is` is one of `at_least`, `more_than`, `at_most`,
+  `less_than` and `equal`. It evaluates `against`, records it as one entry of
+  `compared`, and binds `then` to the name when the number is so to it and
+  `else` otherwise (VTT-1336). `then` and `else` differ.
+- `bands` holds a list of bands, `of` and `as`. Each band but the last holds
+  `up_to`, a whole number the file writes, above the one before it, and
+  `label`; the last holds `label` alone (VTT-1361). It binds the label of the
+  first band whose `up_to` is at least the number `of` names, and the last
+  band's when none is (VTT-1337). It records nothing.
+- `outcome` holds the name of a label and `from`, the name of a rolled
+  number. It is one entry of the use's `outcomes`: the lap's target, the
+  label and the number. A `from` that names a number no `roll` step bound
+  does not load (VTT-1328).
+- `effect` is `resource_change`, with `resource`, `by` and `on`, or
+  `apply_condition` or `remove_condition`, with `condition` and `on`. `on`
+  is `caster` or `target`. A change evaluates `by` and appends a
+  `ResourceChanged`; a condition already as the step asks appends nothing,
+  and otherwise a `ConditionApplied` or a `ConditionRemoved` is appended. A
+  change of a resource its actor does not hold refuses the use.
+- `branch` holds the name of a label and `arms`, a list of steps, which may
+  be empty, for each label. It runs the arm of the label the name holds and
+  no other.
+- `each` is `target`, with `steps`, or `count`, with `times`, `ceiling` and
+  `steps`. `steps` holds at least one step.
+- `call` holds the id of a procedure, `with` and, for a procedure that
+  states a `result`, `as`.
+
+A word a closed list does not hold, in `is`, `effect` or `on`, does not
+load (VTT-1362), and neither does an `each` that is neither `target` nor
+`count`.
+
+**A bound name.** The grammar's `$name` (SPEC-024) reads, in a step's
+expression, a number an earlier step bound; where a field names a number or
+a label (`compare`, `of`, `from`, `outcome`, `branch`) the name is written
+bare. A name matches `^[A-Za-z_][A-Za-z0-9_]*$`. `compiler.bind` refuses a
+step that binds a name an earlier step on its path bound (VTT-1324), and
+`compiler.read` refuses a read of a name no earlier step on the path bound,
+of a label where a number is read, and of a number where a label is read
+(VTT-1325, VTT-1326). After a `branch`, a name every arm bound as one kind
+is bound, holding every label any arm gave it; a name only some arm bound is
+refused when read, as is one the arms bound as different kinds, in words of
+its own (`joinedName`). A name bound in a lap of an `each` is read in that
+lap only. A `branch` lists exactly the labels its name can hold: an arm for
+any other label, or a label with no arm, does not load (VTT-1327).
+
+**A label.** A label is written as it is: in `then` and `else`, in a band's
+`label` and as a key of `arms`. `checkLabel` refuses one that is empty, over
+the id bound (VTT-1343, SPEC-018), `usage` or `effect`, which a use's
+reasons hold (VTT-1364), or holding a `{placeholder}` (VTT-1371).
+
+**A die.** A die stands in a `roll` step's expression and in no other of a
+step: `compiler.expr` refuses one in a `let`, an `against`, a `by` or a
+`times` (VTT-1322), and refuses a `roll` whose expression holds none
+(VTT-1323). A band holds whole numbers, not an expression. Dice elsewhere in
+a ruleset are SPEC-024's.
+
+**The target.** `@target`, `#target` and `^target` in an expression, `"on":
+"target"` and `outcome` stand inside an `each` over targets and nowhere
+else (VTT-1329), a called procedure's steps counting as standing where the
+call does. An `each` over targets stands in no other `each` over targets. It
+runs its steps once for each target of the use, in the order the use names
+them (VTT-1366).
+
+**A count.** An `each` over a count evaluates `times` when it is reached and
+runs its steps that many times, none for zero (VTT-1367). `ceiling` is a
+whole number of at least 1 that the file writes, not an expression
+(VTT-1330). A count below zero or above the ceiling refuses the use
+(VTT-1338); the refusal states the ceiling and does not state the count,
+which may be read from a target's sheet.
+
+**A call.** `compiler.call` compiles the procedure's steps anew for each
+call an ability runs, with the call's values spliced in and with names of
+their own: the steps read none of the caller's names and the caller none of
+theirs, but the `result`, which the call binds under `as` with the kind it
+has (VTT-1335). `with` binds exactly the parameters the procedure declares
+(VTT-1333). A value for an `expr` parameter is an expression that parses,
+holds no `sum` and reads no `$name`, and is spliced as a parenthesized
+whole, so a recorded expression shows it in parentheses (VTT-1365); a value
+for a `number` parameter is a number property or a derived one, one for a
+`resource` parameter a resource property and one for a `condition` a
+declared condition (SPEC-024). A call holds `as` exactly
+when its procedure states a `result` (VTT-1334), and a `result` not bound on
+every path of the procedure's steps does not load (VTT-1369). A call of a
+procedure the ruleset does not declare does not load (VTT-1331), nor does a
+procedure whose calls reach itself, the refusal naming the ring (VTT-1332,
+`checkCalls`). A refusal inside a called procedure names the calling
+ability's file and the step through the call, as
+`procedure[0].call(<id>).steps[0].let`.
+
+**What is checked when.** The shape of every step, its labels and its
+placeholders are checked of every file when it is decoded, and a
+procedure's calls being declared and making no ring once every procedure
+file is decoded (`checkCalls`). What an expression holds,
+whether it parses included, and the name rules, the target rule, a call's
+`with` and `as` and a property's type are checked as an ability runs the
+step, for each call. So a procedure no ability calls is checked for the
+first list only (VTT-1370).
+
+**A key written twice.** A step that writes one of its fields twice, a
+`branch` whose `arms` write one label twice, a band that writes a field
+twice and a `with` that writes a parameter twice do not load
+(`duplicateKey`, VTT-1372).
+
+**What `against` reads.** A `compare`'s `against` reads what a sheet and
+an item hold and literals: it holds no die, and `compiler.compare` refuses one that
+reads a `$name` (VTT-1356). So what a number was compared against is
+evaluated in that step and recorded in `compared` alone, which SPEC-016
+keeps from every log but the world's.
+
+**The order of a use.** `resolve` refuses a use for its item, its targets, its
+cost and its reach, in the order and the words SPEC-028 states, and only then
+spends the cost and runs a step: a use that cannot pay its cost or reach a
+target runs none (VTT-1359). A step is evaluated against the caster and the
+lap's target as the use has left them: the cost, each earlier step and each
+earlier lap (VTT-1339). A step whose expression cannot be evaluated, and a
+count outside its bounds, refuse the use as `rules: resolve: ability
+"<ability>" <step>: ` and the reason (`refused`), the step in the words
+`Read.Where` holds for one with an expression: `roll "<as>"`, `let "<as>"`,
+`compare "<as>"`, `resource_change on "<resource>"` and `each count`. The
+total of a `roll`, a `let` or an `against`, and a change's `delta` and new
+value, outside the 32-bit range refuse it as `rules: resolve: ability
+"<ability>" <step> <what> value <n> is outside the int32 wire range` and the
+range (`int32Checked`). A change of a resource its actor does not hold refuses
+it in the words SPEC-028 states. A number property a step reads that the
+actor's sheet does not hold refuses the use at that step, as `actor "<actor>"
+has no value for number property "<key>": its sheet does not hold it`
+(`absentRead`); the other absent reads are SPEC-028's. Whatever refuses it, a
+refused use answers an error and no event (VTT-162).
+
+**What a use records.** `Resolve` answers one batch: the `AbilityUsed`, the
+cost's `ResourceChanged` when the ability has one, each effect's event in
+the order the steps ran, and then the events of the thresholds the use
+crossed (SPEC-024). The `AbilityUsed` holds, each in the order the steps
+ran, one entry of `rolls` for each `roll` step (VTT-1340), one of `outcomes`
+for each `outcome` step (VTT-1341), and one of `compared` for each `let`
+and each `compare` (VTT-1342). A change's amount is in its
+`ResourceChanged`'s `delta` and in no roll of its own (VTT-1355). An entry
+made outside an `each` over targets carries an empty `target_id`
+(VTT-1368). A read of a bound name is an operand with no scope and no
+kind, under the name as its key; the other operands, a roll's `sides` and a
+use's `reference_id` and `entry_id` are SPEC-028's.
+`outcome_summary` is written by `summaryOf` from the outcomes, in the form
+SPEC-007 states.
+
+**Reasons.** An effect's event carries `ability:<id>:<label>`, the label of
+the innermost arm of a `branch` the step runs in, an arm around a `call`
+counting for the steps called, or `ability:<id>:effect` for a step in no
+arm (`reason`). The cost's event carries `ability:<id>:usage`.
+
+**A rehearsal.** `rules.Rehearse` runs a use as `Resolve` does and answers
+only its error. At each `branch` it also runs every arm the use does not
+take, each on a copy of what the use has done so far (`apart`), and then
+the arm it takes; inside an arm of a `branch` on a name it runs only that
+arm of a further `branch` on the same name (VTT-1358). Conformance's smoke
+pass uses every ability through `smokeUse`, which calls `Rehearse`, so a
+step on an arm no roll of the smoke pass takes is still run, and the steps
+of a count that comes to zero there are not; which entries it uses
+an ability through is SPEC-028's. `unheldRead` reads every expression of an
+ability with the words of its step from `CompiledPower.Reads`.
+
+**The dump.** `DumpCompiledPower` writes a compiled ability's targeting and
+steps, a call with the steps compiled for it and its `result`, and
+`runCompiledGoldens` holds each file of a ruleset's `goldens/compiled/` to
+it.
+
+**The shipped rulesets.** Both write every ability as a `targeting` and a
+`procedure`, and each holds a `procedures/` directory. Each guide describes
+the steps under "Procedures".
+
+## Consequences
+
+- A ruleset author who wants what was a rolled opposition, one roll compared
+  against another, cannot write it as one `compare`: `against` reads no rolled
+  name. The `opposed` step is where it belongs, and it is not built.
+- A roll a `let` reads is a roll like any other and stands among `rolls`.
+  A ruleset that rolls twice, binds the difference with a `let` and
+  compares that against a literal has both rolls in every log SPEC-016
+  sends a roll to.
+- A die has one place. An amount that rolls is a `roll` step followed by an
+  effect that reads its name.
+- A fault in what a procedure's expression holds, in its names, in where
+  it reads the target or in a property's type shows only once an ability
+  calls it, and it is named in that ability's file. A procedure nothing
+  calls may hold an expression that does not parse.
+- A `ceiling` and the depth of calls have no bound beyond their form, a
+  whole number of at least 1 and no ring: only a DM installs a ruleset.
+- The sender of a refused use is told the refusal's words, so the refusal
+  of a count states the ceiling, which the ruleset writes, and no number
+  evaluated from a sheet.
+- A new step is a new word in `stepWords`, its fields in `stepFields` or
+  `kindFields`, a type with `run` and `reads`, a method of `compiler`, an
+  arm of `toStepDump` and a definition in `procedure.schema.json`.
+
+## Requirements
+
+VTT-1317, VTT-1318, VTT-1319, VTT-1320, VTT-1321, VTT-1322, VTT-1323,
+VTT-1324, VTT-1325, VTT-1326, VTT-1327, VTT-1328, VTT-1329, VTT-1330,
+VTT-1331, VTT-1332, VTT-1333, VTT-1334, VTT-1335, VTT-1336, VTT-1337,
+VTT-1338, VTT-1339, VTT-1340, VTT-1341, VTT-1342, VTT-1355, VTT-1356,
+VTT-1358, VTT-1359, VTT-1360, VTT-1361, VTT-1362, VTT-1363, VTT-1364,
+VTT-1365, VTT-1366, VTT-1367, VTT-1368, VTT-1369, VTT-1370, VTT-1371,
+VTT-1372.

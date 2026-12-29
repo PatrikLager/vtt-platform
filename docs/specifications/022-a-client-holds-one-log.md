@@ -1397,7 +1397,9 @@ when the roll holds a die or an operand, " [" and "]" around them joined by
 "; ", a die as "d<size> <result>" and an operand as its sigil ("#" for a
 current value, "^" for a maximum, else "@"), its scope ("caster.",
 "target." or "item."), its key and its value, with a derived value's parts
-after it as " (<name> <value>, …)"; then each of `compared` the same way
+after it as " (<name> <value>, …)", and an operand with no scope and no
+kind, which a read of a bound name is (SPEC-032), as "@", its key and its
+value; then each of `compared` the same way
 after "vs " (VTT-1249). The Story writes none of it. On the Events
 panel alone, a resource added reads "<actor> now has
 <resource> at <current>" and a resource removed "<actor> no longer has

@@ -156,7 +156,7 @@ func TestLoadMissingDirectory(t *testing.T) {
 
 // TestLoadRejectsFormatVersion1 loads a whole format v1 directory, which is
 // refused on its format_version before anything else is read.
-// VTT-616
+// VTT-1374
 func TestLoadRejectsFormatVersion1(t *testing.T) {
 	_, err := rules.Load(fixture(t, "invalid", "format-version-1"))
 	if err == nil {

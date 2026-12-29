@@ -204,28 +204,33 @@ value it carries, so an empty one clears its text (VTT-479; "Ja, ett eget
 kommando", the owner's ruling of 2026-10-24). An omitted text and an emptied
 one are the same bytes, so `describe_token`'s tool requires all five fields.
 
-`AbilityUsed.outcomes` (field 6) holds one `Outcome` per target of an ability
-with a resolution: the target, the branch it resolved and the resolution
-roll's total, and nothing of what that total was compared with (VTT-473). An
-ability with no resolution carries none. `outcome_summary` is written beside
-it from the same roll: for each target, joined by `; `, `<ability> on
-<target>: <branch>, rolled <total>`, or for an ability with no resolution
-`<ability> on <target>`, the ability by its display name and the target by
-its id. It holds nothing of what a roll was compared with (VTT-1244, by
-the owner's ruling of 2026-12-27).
+`AbilityUsed.outcomes` (field 6) holds one `Outcome` for each `outcome` step
+a use ran, in the order run: the target it was run for, the label the step's
+name holds and the number it was stated from, and nothing of what that number was
+compared with (VTT-1344). A use that runs no such step carries none.
+`outcome_summary` is written beside it from the same outcomes: for each
+target in the use's order, joined by `; `, `<ability> on <target>: <label>,
+rolled <number>` for each outcome stated for it, or `<ability> on <target>`
+for a target with none, the ability by its display name and the target by its
+id. It holds nothing of what a number was compared with (VTT-1357, by the
+owner's ruling of 2026-12-27).
 
 `AbilityUsed` also records how each total was reached. A `Roll` carries
 `sides` (field 4), the size of the die that showed each of its `results`;
-`target_id` (field 5), the target it was made for; and `operands` (field 6).
+`target_id` (field 5), the target it was made for, empty for one made
+outside an `each` over targets (SPEC-032); and `operands` (field 6).
 An `Operand` is one value an expression read: its `scope` (the caster's
-sheet, the target's or the item's), its `kind` (a number, a resource's
-current value or its maximum), its `key`, its `value` and, for a derived
-value alone, its `parts`, each a `name` and a `value`. `compared` (field 7)
-holds a `Roll` for what each target's resolution roll was compared with.
+sheet, the target's or the item's, or none of them for a number an earlier
+step of the use bound), its `kind` (a number, a resource's current value or
+its maximum, or none for such a bound number), its `key`, its `value` and,
+for a derived value alone, its `parts`, each a `name` and a `value`.
+`compared` (field 7) holds a `Roll` for each number a `let` step bound and
+for each number a `compare` step compared against, none of them with a die.
 `reference_id` (field 8) and `entry_id` (field 9) name the reference a use
 drew and the catalogue entry it named, both empty for an ability that draws
-none. What `Resolve` writes in each is SPEC-028's, and what a player or a
-spectator is sent of them is SPEC-016's.
+none. Which step of a use writes what in `rolls`, `outcomes` and `compared`
+is SPEC-032's, what `Resolve` writes of the reference is SPEC-028's, and
+what a player or a spectator is sent of them is SPEC-016's.
 
 ### The abilities a sheet holds
 
@@ -258,7 +263,7 @@ spends it (VTT-1146).
 `target_ids` (field 3) and `reference_id` (field 4): the id of the
 reference on the actor's sheet whose entry is the item the ability draws,
 empty for an ability that draws none. What a use of each refuses, and how
-the resolution reads the reference's entry, are SPEC-028's and SPEC-013's;
+a use reads the reference's entry, are SPEC-028's and SPEC-013's;
 the `AbilityUsed` names the same reference in its own `reference_id`
 (above). `use_ability`'s tool says it uses an
 ability the acting actor's sheet holds by reference, in a place that holds
@@ -688,9 +693,9 @@ Those readers are not reading this record.
 
 ## Requirements
 
-VTT-184, VTT-232, VTT-473, VTT-479, VTT-480, VTT-505, VTT-559, VTT-560,
+VTT-184, VTT-232, VTT-479, VTT-480, VTT-505, VTT-559, VTT-560,
 VTT-561, VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-877, VTT-878,
 VTT-894, VTT-895, VTT-896, VTT-897, VTT-898, VTT-899, VTT-900, VTT-913,
 VTT-926, VTT-1014, VTT-1027, VTT-1091, VTT-1092, VTT-1102, VTT-1106,
 VTT-1108, VTT-1119, VTT-1132, VTT-1133, VTT-1136, VTT-1137, VTT-1138,
-VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1244.
+VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1344, VTT-1357.

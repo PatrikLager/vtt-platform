@@ -20,8 +20,10 @@ for an adventure's notes, opening narration, names and ids by
 `internal/mapdef/load.go`'s `maxNameBytes` and `maxIDBytes`, for a map's and
 an adventure's scene objects' ids by `internal/mapdef`'s `CheckObjectIDs`,
 which both loaders call, and for a ruleset's ability, condition and catalogue
-entry ids, property keys, form keys, place keys, places' states and branch
-labels by `internal/rules/load.go`'s `maxIDBytes`, which the ruleset schemas
+entry ids, property keys, form keys, place keys and places' states by
+`internal/rules/load.go`'s `maxIDBytes`, and for its procedure ids and its
+steps' labels by the same constant in `internal/rules/procedure.go`
+(`loadProcedure`, `checkLabel`), which the ruleset schemas
 in `internal/rules/schema/` state, and for a ruleset's manifest id, version
 and name by its `checkManifestBounds`, with `maxIDBytes` and `maxNameBytes`;
 stated to an agent by `tools/toolgen/main.go`'s `manifest` for `move_token`'s
@@ -194,11 +196,11 @@ into another field of `AbilityUsed` or a reason, and the spectator's one cell,
 | `Actor.team_id`, `ActorTeamChanged.team_id` | `engine.Apply` refuses no value of either (SPEC-030); `teamRefusal` refuses an `add_actor` and a `set_actor_team` naming a team the campaign does not hold, and `Compile` writes a team its adventure's manifest lists, so on the world's log each is empty or equals a team id the table bounds |
 | `Actor.controller_id`, `Actor.controller_ids` | `engine.Apply` refuses an `ActorAdded` that declares either, and fills them from `ActorControlGranted.participant_id` |
 | `AbilityUsed.actor_id`, `AbilityUsed.target_ids`, `AbilityUsed.Outcome.target_id` | `Resolve` refuses a value that names no folded actor |
-| `AbilityUsed.Outcome.result` | `Resolve` writes a branch label, which `internal/rules/load.go` bounds at `maxIDBytes` |
-| `ConditionApplied.source`, `ResourceChanged.reason`, `ConditionRemoved.reason` | `Resolve` writes each as `ability:` followed by an ability id and a branch label, `effect` or `usage`, or as `threshold:` followed by a resource property's key, and `internal/rules/load.go` bounds the id, the label and the key; `ToEvent` writes a `remove_condition`'s reason as `manual` |
-| `AbilityUsed.outcome_summary`, `AbilityUsed.Roll.expression` | `Resolve` writes the first from an ability's display name, each target's id and, for an ability with a resolution, a branch label and the roll's total, and the second from the ruleset's compiled expressions, in `rolls` and in `compared`; no loader bounds a display name or an expression |
-| `AbilityUsed.Roll.target_id` | `Resolve` writes the id of a target it has found among the folded actors |
-| `AbilityUsed.Operand.key`, `AbilityUsed.Operand.Part.name` | `Resolve` writes the first from a key a compiled expression reads and the second from a derived property's part name, both the ruleset's; `internal/rules/load.go` bounds a property's key at `maxIDBytes`, and no loader bounds a part's name |
+| `AbilityUsed.Outcome.result` | `Resolve` writes a label a step of the ruleset binds, which `checkLabel` in `internal/rules/procedure.go` bounds at `maxIDBytes` |
+| `ConditionApplied.source`, `ResourceChanged.reason`, `ConditionRemoved.reason` | `Resolve` writes each as `ability:` followed by an ability id and the label of a branch's arm, `effect` or `usage`, or as `threshold:` followed by a resource property's key; `loadAbility` and `checkLabel` in `internal/rules/procedure.go` bound the id and the label, and `internal/rules/load.go` the key; `ToEvent` writes a `remove_condition`'s reason as `manual` |
+| `AbilityUsed.outcome_summary`, `AbilityUsed.Roll.expression` | `Resolve` writes the first from an ability's display name, each target's id and, for each outcome stated for that target, its label and its number, and the second from the expressions of the ruleset's compiled steps, in `rolls` and in `compared`; no loader bounds a display name or an expression |
+| `AbilityUsed.Roll.target_id` | `Resolve` writes the id of a target it has found among the folded actors, or none |
+| `AbilityUsed.Operand.key`, `AbilityUsed.Operand.Part.name` | `Resolve` writes the first from a key a compiled expression reads, or from a name a step bound, and the second from a derived property's part name, all the ruleset's; `internal/rules/load.go` bounds a property's key at `maxIDBytes`, and no loader bounds a bound name or a part's name |
 | `AbilityUsed.reference_id`, `AbilityUsed.entry_id` | `Resolve` writes the first only when the acting actor's sheet holds a reference of that id, and the second from that reference's entry, which it requires the catalogue to hold; so the first has the bounds of the `Actor.references` keys' row, and `internal/rules/load.go` bounds the second at `maxIDBytes` |
 | `TileRef.kind`, `TileRef.material` | `BuildSceneCreated` writes them from `StandardTile`'s vocabulary |
 | `TileRef.art`, `SceneObject.art` | `BuildSceneCreated` writes an art id only when `internal/artlib` resolves it, and `isArtID` refuses one longer than `maxArtIDLen` |
@@ -210,7 +212,7 @@ into another field of `AbilityUsed` or a reason, and the spectator's one cell,
 | `TokenPlaced.name`, `TokenPlaced.notes`, `TokenPlaced.gm_name`, `TokenPlaced.gm_notes`, and the same four on `TokenDescribed` | the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011) for `place_token` and `describe_token`, commands of the DM and the agent, and nothing for a placement in a map or an adventure file, which no loader bounds; the fold keeps each |
 | `Actor.module_data` | the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011): `add_actor`, a command of the DM and the agent, is its one writer, and the fold keeps it; its shape is a rule module's (SPEC-007) |
 | `Actor.references` keys, `ReferenceAdded.reference_id` | both folds refuse an empty one, and so do `add_actor` and `add_reference`, with a ruleset served or none, and `adventure.Load` (SPEC-028); otherwise the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor` and `add_reference`, commands of the DM and the agent, and nothing for an adventure's actor file, whose loader does not bound one; neither fold bounds its length, and each keeps it |
-| `Reference.entry_id`, `Reference.place`, `Reference.state`, `ReferenceChanged.place`, `ReferenceChanged.state` | with a ruleset served, `add_actor`, `adventure.Load`, `add_reference` and `change_reference` refuse an entry the catalogue does not hold, or in a place that holds abilities an ability the ruleset does not hold, a place the ruleset does not declare and a state its place does not name (SPEC-028), and `internal/rules/load.go` bounds an entry id, an ability id, a place key and a state at `maxIDBytes`; with none, the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor`, `add_reference` and `change_reference`, commands of the DM and the agent, since `vtt serve` loads no adventure without a ruleset; neither fold bounds any of them, and each keeps them |
+| `Reference.entry_id`, `Reference.place`, `Reference.state`, `ReferenceChanged.place`, `ReferenceChanged.state` | with a ruleset served, `add_actor`, `adventure.Load`, `add_reference` and `change_reference` refuse an entry the catalogue does not hold, or in a place that holds abilities an ability the ruleset does not hold, a place the ruleset does not declare and a state its place does not name (SPEC-028), and `internal/rules/load.go` bounds an entry id, a place key and a state, and `internal/rules/procedure.go` an ability id, at `maxIDBytes`; with none, the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor`, `add_reference` and `change_reference`, commands of the DM and the agent, since `vtt serve` loads no adventure without a ruleset; neither fold bounds any of them, and each keeps them |
 | `ReferenceRemoved.reference_id`, `ReferenceChanged.reference_id` | both folds refuse an id the actor's sheet does not hold, so it equals a key of that actor's `Actor.references` and has that row's bounds |
 
 The cells that say nothing or none rest on these searches, each a `git grep`
@@ -244,8 +246,8 @@ property tests.
 A string a map, an adventure or a ruleset file carries and its loader does not
 bound is under the same decision: a ruleset's display names, descriptions, an
 ability's, a form's, a place's and a catalogue entry's among them, the names
-of a derived property's parts, expressions, a part's among them, atom ids,
-param names and graph keys, its manifest's
+of a derived property's parts, expressions, a part's among them, a
+procedure's parameter names and the names its steps bind, its manifest's
 `free_usage_name`, its sheet's page and section names, and its guide; a map's
 or an adventure's `overrides` values and objects' `kind` and `art`; a map's or
 an adventure's placement `name`, `notes`, `gm_name` and `gm_notes`; and a
@@ -301,9 +303,9 @@ second for a map's id and its placements' token ids, held by
 and through `CheckObjectIDs` a map's and an adventure's scene objects' ids,
 held by the `object-id-too-long` rows, `TestAnObjectIDOfExactlyTheBoundLoads`
 and `TestLoadAcceptsValuesExactlyOnEveryLimit`; `internal/rules/load.go` holds
-its own `maxIDBytes`, for a ruleset's ability, condition and catalogue
-entry ids, its property keys, its form keys, its place keys, its places'
-states and its resolutions' branch labels,
+its own `maxIDBytes`, for a ruleset's ability, condition, procedure and
+catalogue entry ids, its property keys, its form keys, its place keys, its
+places' states and its steps' labels (VTT-1343),
 which `TestTheIDBoundMirrorsEngine` pins to 128, and the ruleset schemas state
 it, which `TestTheSchemasStateTheIDBound` requires; a form key, an entry id,
 a place key and a state past it are refused, and one exactly at it loads
@@ -372,6 +374,6 @@ requires them to state it too. The `add_whisper` tool describes its `text` as
 ## Requirements
 
 VTT-264, VTT-265, VTT-266, VTT-274, VTT-275, VTT-276, VTT-277, VTT-278,
-VTT-279, VTT-281, VTT-282, VTT-284, VTT-285, VTT-286, VTT-289, VTT-290,
+VTT-279, VTT-281, VTT-282, VTT-285, VTT-286, VTT-289, VTT-290,
 VTT-291, VTT-292, VTT-293, VTT-294, VTT-296, VTT-297, VTT-585, VTT-586,
-VTT-624, VTT-770, VTT-866, VTT-972, VTT-974, VTT-1022.
+VTT-624, VTT-770, VTT-866, VTT-972, VTT-974, VTT-1022, VTT-1343.

@@ -13,11 +13,11 @@ import (
 	"sort"
 )
 
-// formatVersion is the one format_version Load reads (VTT-616).
+// formatVersion is the one format_version Load reads (VTT-1374).
 const formatVersion = "4"
 
 // formatVersionWant ends every refusal of a format_version, and tells the
-// author what to do (VTT-616).
+// author what to do (VTT-1374).
 const formatVersionWant = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
 
 // maxIDBytes mirrors internal/engine's bound on an id (SPEC-018).
@@ -201,7 +201,7 @@ type loadedManifest struct {
 	aimByTeam     bool
 }
 
-// checkFormatVersion refuses any format_version but formatVersion (VTT-616).
+// checkFormatVersion refuses any format_version but formatVersion (VTT-1374).
 // It reads the field alone, before the shape is decoded, so that a ruleset
 // in a retired format is told what to do rather than which field is unknown.
 func checkFormatVersion(path string, written json.RawMessage) error {
@@ -1231,7 +1231,7 @@ func checkExprRefs(path, field string, e *Expr, types map[string]string) error {
 
 // crossValidateResources checks every resource property's default_max_expr
 // and threshold 'when', and every threshold's apply_condition id, against
-// what rs declares. An ability's references are compile.go's.
+// what rs declares. An ability's references are procedure.go's.
 func crossValidateResources(rs *Ruleset) error {
 	types := propertyTypes(rs)
 	rulesetPath := "ruleset.json"

@@ -5,7 +5,7 @@
 Accepted. Implemented by `contract/vtt/v1/events.proto` (`RulesetNamed`,
 arm 40 of `Envelope.payload`), `internal/rules/format.go`
 (`Ruleset.Version`) and `internal/rules/load.go` (`manifestJSON`,
-`loadManifest`, `checkManifestBounds`, `maxNameBytes`, `loadV2`),
+`loadManifest`, `checkManifestBounds`, `maxNameBytes`, `Load`),
 `internal/engine/apply.go` (`Apply`'s `RulesetNamed` arm) and
 `internal/engine/state.go` (`State`'s `RulesetID`, `RulesetVersion` and
 `RulesetName`, `Snapshot`), `internal/gateway/ruleset.go` (`rulesetNamed`,

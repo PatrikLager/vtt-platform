@@ -14,21 +14,21 @@ Accepted. Implemented by `internal/rules/format.go` (`Property`,
 `loadResourceDef`, `itemRefIn`, `hasScopedRef`, `maxNameBytes`,
 `checkManifestBounds`, `propertyTypes`, `checkPropertyRef`,
 `checkExprRefs`, `crossValidateResources`, `noDerivedRead`, `maxRefIn`,
-`checkPartRefs`, `checkSum`, `sumOutsideAPart`, `loadAtoms`,
-`validParamKinds`, `checkSheet`, `sheetShown`, `checkSection`,
-`ShownUsage.UnmarshalJSON`,
-`loadCompositions`),
-`internal/rules/compile.go`
-(`compilePower`, `bindAtom`, `compileEffects`, `compileTwoActorExpr`,
-`checkAtomContributionKeys`, `buildAndSortDAG`, `contributionPhase`,
-`producePhaseForKey`, `consumePhaseForAtom`, `compileTargeting`),
-`internal/rules/expr.go` (`Parse`, `Eval`, `EvalScoped`, `EvalContext`,
-`Scope`, `parseScopeName`, `funcArity`, `sumName`, `maxExprDepth`,
+`checkPartRefs`, `checkSum`, `sumOutsideAPart`, `nameOutsideAStep`,
+`checkSheet`, `sheetShown`, `checkSection`,
+`ShownUsage.UnmarshalJSON`),
+`internal/rules/procedure.go` (`loadAbility`, `compiler.ability`,
+`compiler.expr`, `compiler.ref`, `compiler.effect`, `compiler.parameter`,
+`compiler.exprParameter`),
+`internal/rules/expr.go` (`Parse`, `Eval`, `scopedResolver`, `EvalContext`,
+`Scope`, `parseScopeName`, `parseName`, `notEvaluated`, `funcArity`,
+`sumName`, `maxExprDepth`,
 `minDiceCount`, `maxDiceCount`, `minDiceSides`, `maxDiceSides`,
 `Expr.Scopes`, `Expr.ScopedRefs`, `Expr.MaxRefs`, `Expr.Sums`, `SumRef`,
-`Expr.HasDice`)
-and the schemas `internal/rules/schema/ruleset.schema.json`,
-`atom.schema.json` and `ability.schema.json`. Pinned by
+`Expr.Names`, `Expr.HasDice`), `internal/rules/resolve.go`
+(`resolveState.evalScoped`, `absentRead`)
+and the schemas `internal/rules/schema/ruleset.schema.json` and
+`ability.schema.json`. Pinned by
 `internal/rules/property_test.go`,
 `internal/rules/qa_property_format_test.go`, `internal/rules/load_test.go`,
 `internal/rules/expr_test.go`, `internal/rules/expr_fuzz_test.go`,
@@ -39,8 +39,11 @@ and the schemas `internal/rules/schema/ruleset.schema.json`,
 `TestADerivedPropertyIsRefusedForEachFaultOfItsParts`,
 `internal/rules/derived_in_use_test.go`'s
 `TestAnAbilityReadingADerivedValueCompiles`,
-`internal/rules/compile_test.go`'s `TestLoadInvalidV2Fixtures` and
-`TestCompileDeterministic`, `internal/rules/ability_item_test.go`'s
+`internal/rules/compile_test.go`'s `TestCompileDeterministic`,
+`internal/rules/bound_name_test.go`,
+`internal/rules/procedure_internal_test.go`'s
+`TestAStepsExpressionIsHeldToWhatTheRulesetDeclares` and
+`TestAParameterIsHeldToItsKind`, `internal/rules/ability_item_test.go`'s
 `TestAPropertyKeyThatIsAScopeWordIsRefused` and
 `TestAConditionWhoseIDIsAScopeWordIsRefused`,
 `internal/rules/qa_ability_item_test.go`,
@@ -64,7 +67,8 @@ Every ruleset under
 `rulesets/` is written in this format. How a character's sheet is read
 against the properties is SPEC-025, a ruleset's forms and its catalogue
 of entries are SPEC-027's, its places and an ability's item SPEC-028's,
-and a derived property's parts and its value SPEC-029's.
+a derived property's parts and its value SPEC-029's, and how an ability's
+procedure is written, checked and run SPEC-032's.
 
 ## Principles served
 
@@ -77,9 +81,9 @@ Principles 13, 23, 24, 25, 27, 28 and 35 of `docs/blueprint.md`:
   nothing of any game system's; how a character's sheet is laid out is the
   ruleset's too, and so is the word for an ability that spends no resource.
 - **24.** A property is a `number`, a `resource` or `derived`, and a ruleset
-  declares no other kind; an expression is read in one closed grammar, and a
-  composition runs in one fixed order of phases, so a ruleset runs nothing
-  the engine does not define.
+  declares no other kind; an expression is read in one closed grammar, and
+  an ability's procedure holds steps of one closed list (SPEC-032), so a
+  ruleset runs nothing the engine does not define.
 - **25.** A key a ruleset reads that no property declares, or reads as
   another type than a position admits, is refused when the ruleset loads,
   with the file, the field and the key named, and so is a declared `sheet`
@@ -119,13 +123,14 @@ as it was loaded, except that `crossValidateResources`' refusals name
 `format_version` alone, when the whole file parses as one JSON object or as
 `null`, through `checkFormatVersion`; a file that is `null` reads as one with
 no `format_version`, and any other file is left to `decodeStrict`.
-`checkFormatVersion` refuses anything but the string `"3"` on that field, a
+`checkFormatVersion` refuses anything but the string `"4"` on that field, a
 `format_version` written as `null` among it: an absent field
 with `is absent: ` and `formatVersionWant`, any other value with
 `unsupported value `, the value as written, `: ` and `formatVersionWant`.
-`formatVersionWant` says that this loader reads format `"3"`, which declares
-every property under `properties` with its key, type, name and description,
-and names `docs/adr/012-the-rules-contract.md` (VTT-616).
+`formatVersionWant` says that this loader reads format `"4"`, which declares
+every property under `properties` and writes every ability as a `targeting`
+and a `procedure` of steps, and names `docs/adr/012-the-rules-contract.md`
+(VTT-1374).
 
 **The ruleset's id, name and version.** `id` and `name` are the ruleset's
 id and display name, and `version` is the ruleset's own version, not the
@@ -155,8 +160,8 @@ the one under a key, or nil.
   would read <key> as a scope`, or that an earlier property declares,
   whatever either's type (VTT-612, VTT-1085). `loadConditions` refuses a
   condition whose id is a scope word, naming the condition's file and `id`
-  (VTT-1086), so a binding of a condition parameter cannot stand in a
-  reference's scope. `checkManifestBounds` bounds a key at `maxIDBytes`
+  (VTT-1086), so a condition's id spliced in for a parameter cannot stand
+  in a reference's scope. `checkManifestBounds` bounds a key at `maxIDBytes`
   (SPEC-018).
 - **`type`** is `number` (`PropertyNumber`), `resource`
   (`PropertyResource`) or `derived` (`PropertyDerived`); `loadProperty`
@@ -172,24 +177,26 @@ the one under a key, or nil.
 property's `Resource`, a `*rules.ResourceDef`; `Resource` is set exactly when
 the type is `resource`. A threshold requires `when`, `apply_condition` and
 `remove_when_false` (VTT-628), and its `apply_condition` names a declared
-condition (VTT-629). Neither `default_max_expr` nor a threshold's `when`
-holds a sum, dice or a scoped reference (VTT-630, VTT-1178), and a
-`default_max_expr` reads no maximum (VTT-1174): `loadResourceDef` refuses,
-after the expression parses, a sum, as `holds sum(<place>, <key>), and only
-a derived property's part holds a sum`, then, in a `default_max_expr`, a
-`^` reference, bare or scoped, as `reads <ref>, and a default maximum reads
-no maximum`, then dice, as `must not contain dice`, then a reference to the
-item, as `reads <ref>, and <field> is a single-actor position, which reads
-no item`, and then any other scoped reference, as `must not contain a
-scoped reference`, each naming the field. A `number` property that holds
-either field is refused, naming the field (VTT-615), and so is a derived
-one (SPEC-029); on a property of any type, `default_max_expr`,
-`thresholds` or `parts` present as `null` reads as absent.
+condition (VTT-1373). Neither `default_max_expr` nor a threshold's `when`
+holds a sum, a bound name, dice or a scoped reference (VTT-1347, VTT-1350),
+and a `default_max_expr` reads no maximum (VTT-1174): `loadResourceDef`
+refuses, after the expression parses, a sum, as `holds sum(<place>, <key>),
+and only a derived property's part holds a sum`, then a bound name, as
+`reads $<name>, and only a step of a procedure reads a bound name`, then,
+in a `default_max_expr`, a `^` reference, bare or scoped, as `reads <ref>,
+and a default maximum reads no maximum`, then dice, in words that open `must
+not contain dice`, then a reference to the item, as `reads <ref>, and
+<field> is a single-actor position, which reads no item`, and then any
+other scoped reference, in words that open `must not contain a scoped
+reference`, each naming the field. A `number` property that holds either
+field is refused, naming the field (VTT-615), and so is a derived one
+(SPEC-029); on a property of any type, `default_max_expr`, `thresholds` or
+`parts` present as `null` reads as absent.
 
 **Where a value lives.** A number property's value is an entry of an actor's
-`attributes`, a resource property's current value and maximum an entry of
-its `resources`, each under the property's key, but for a `number` property
-a form lists, whose value is what a catalogue entry of that form holds under
+`attributes`, a resource property's current value and maximum an entry of its
+`resources`, each under the property's key, but for a `number` property a
+form lists, whose value is what a catalogue entry of that form holds under
 its key in `values` (SPEC-027) and never a sheet's: it is declared in
 `properties` as any other, so an expression may read it, and a sheet holding
 it under `attributes` is refused where it enters (SPEC-025). A derived
@@ -200,56 +207,57 @@ read (SPEC-029), and a sheet holding its key is refused where it enters
 `^key` (VTT-1173): bare in a single-actor position, a resource's
 `default_max_expr`, a threshold's `when` and a derived property's part, and
 scoped as `@caster.key`, `@target.key`, `#caster.key`, `#target.key`,
-`^caster.key` or `^target.key` in a two-actor one, a composed atom's `roll`,
-`vs` and `delta_expr` (VTT-630), where `compileTwoActorExpr` refuses a bare
-reference, as `bare reference <ref> not allowed here: this is a two-actor
-position`. In a two-actor position of an ability that names an item, an
-expression also reads a value of the item as `@item.key`, the value the
-entry of the use's reference holds; what an ability may read of its item,
-and what is refused, is SPEC-028's. Which keys a sheet may hold, and where
-it is read against the ruleset, is SPEC-025.
+`^caster.key` or `^target.key` in a two-actor one, an expression of a step of
+an ability's procedure (SPEC-032), where `compiler.ref` refuses a bare
+reference, in words that open `bare reference <ref> not allowed here: this is
+a two-actor position` (VTT-1347). In a two-actor position of an ability that
+names an item, an expression also reads a value of the item as `@item.key`,
+the value the entry of the use's reference holds; what an ability may read of
+its item, and what is refused, is SPEC-028's. Which keys a sheet may hold,
+and where it is read against the ruleset, is SPEC-025.
 
 **Where a key is checked.** `propertyTypes` maps each declared key to its
 type, and `checkPropertyRef` is asked for a key as a `number` or as a
 `resource`: `@` asks for a number, and `#` and `^` each for a resource. It
-refuses a key no property declares (`references undeclared property
-"<key>"`, VTT-613) and one declared as another type than the one asked for
-(`reads <type> property "<key>" as a <type>`, VTT-614), naming the file and
-the field, and it passes a derived property where a number is asked for
-(VTT-1183), so a derived key is refused where a resource is, as `reads
+refuses a key no property declares (`references undeclared property "<key>"`,
+VTT-1345) and one declared as another type than the one asked for (`reads
+<type> property "<key>" as a <type>`, VTT-1346), naming the file and the
+field, and it passes a derived property where a number is asked for
+(VTT-1351), so a derived key is refused where a resource is, as `reads
 derived property "<key>" as a resource`. It is called at these places, and
 `git grep -nE 'checkPropertyRef\(|checkExprRefs\(' -- internal/rules
 ':!*_test.go'` finds no other: `checkPartRefs`, for each part of a derived
 property (VTT-1199, SPEC-029); `crossValidateResources` through
 `checkExprRefs`, for a resource's `default_max_expr` and a threshold's
-`when`; `compilePower`, for an ability's cost, `usage.limited.resource`,
-which names a resource; `bindAtom`, for a binding to an atom parameter of
-kind `number` or `resource`; and, in an atom an ability composes, after that
-ability's bindings are spliced in, `compileTwoActorExpr` for the `roll`, the
-`vs` and an effect's `delta_expr`, and `compileEffects` for an effect's
-`resource_change.resource`. So `^` naming a key no property declares, a
-number or a derived property is refused in a part, in a threshold's `when`
-and in a composed atom's `roll`, `vs` and `delta_expr` (VTT-1199, VTT-1210).
-Before `checkExprRefs` reads a `default_max_expr`, `crossValidateResources`
-runs `noDerivedRead` over it, which refuses a `@` reference to a derived
-property, as `reads derived property "<key>", and a default maximum reads
-only what a sheet holds` (VTT-1174): of the positions that read a number, it
-is the one that reads no derived value. A fault in a composed atom is named
-against the ability's file, with the path through its composition. An atom
-no ability composes is never compiled, and an `expr` binding no template
-splices in is parsed, refused for a sum, and nothing more, so a key named
+`when`; `compiler.ability`, for an ability's cost, `usage.limited.resource`,
+which names a resource; `compiler.parameter`, for a value a `call` hands a
+parameter of kind `number` or `resource`; and, in each step an ability runs,
+its own or a called procedure's with that call's values spliced in,
+`compiler.ref` for every `caster` and `target` reference of the step's
+expression, and `compiler.effect` for an effect's `resource`. So `^` naming a
+key no property declares, a number or a derived property is refused in a
+part, in a threshold's `when` and in a step's expression as its ability runs
+it (VTT-1199, VTT-1352). Before `checkExprRefs` reads a `default_max_expr`,
+`crossValidateResources` runs `noDerivedRead` over it, which refuses a `@`
+reference to a derived property, as `reads derived property "<key>", and a
+default maximum reads only what a sheet holds` (VTT-1174): of the positions
+that read a number, it is the one that reads no derived value. A fault in a
+step of a called procedure is named against the ability's file, with the path
+through its calls. A procedure no ability calls is never compiled (SPEC-032),
+and a value handed an `expr` parameter that no step of its procedure reads is
+parsed, refused for a sum or a bound name, and nothing more, so a key named
 only there is not checked.
 
 **Where a sum is checked.** Only a derived property's part holds a sum
-(VTT-1178). `sumOutsideAPart` refuses one, as `holds sum(<place>, <key>),
-and only a derived property's part holds a sum`, naming the first the
-expression holds: in a resource's `default_max_expr` and a threshold's
-`when` (above), in an `expr` binding, on the binding's own field
-`compose[<i>].bind.<param>`, and in a composed atom's `roll`, `vs` and
-`delta_expr`. `git grep -n 'sumOutsideAPart(' -- internal/rules
-':!*_test.go'` finds those callers and no other, and `git grep -n -E
-'[^a-zA-Z.]Parse\(' -- internal ':!*_test.go'` finds, beside `Parse` itself,
-every place an expression is parsed: a part's, in `loadParts`, and theirs.
+(VTT-1350). `sumOutsideAPart` refuses one, as `holds sum(<place>, <key>), and
+only a derived property's part holds a sum`, naming the first the expression
+holds: in a resource's `default_max_expr` and a threshold's `when` (above),
+and, as its ability runs it, in a value a `call` hands an `expr` parameter,
+on the value's own field `<step>.with.<param>`, and in a step's expression.
+`git grep -n 'sumOutsideAPart(' -- internal/rules ':!*_test.go'` finds those
+callers and no other, and `git grep -n -E '[^a-zA-Z.]Parse\(' -- internal
+':!*_test.go'` finds, beside `Parse` itself, every place an expression is
+parsed: a part's, in `loadParts`, and theirs.
 In a part,
 `checkPartRefs` hands each sum to `checkSum`, which refuses, under the
 part's `expression` field, a place the ruleset does not declare, as `sums
@@ -260,15 +268,10 @@ and a property that no form the place holds lists, as `sums property
 (VTT-1177). So a sum names a `number` property a form lists (SPEC-027),
 which a part reads in no other way (SPEC-029).
 
-**An atom's parameters.** An atom parameter's kind is `int`, `expr`,
-`number`, `resource` or `condition` (`validParamKinds`, which `loadAtoms`
-checks), and `bindAtom` reads each binding by it. `int` takes a
-non-negative integer, or, for the parameter an atom's targeting `range`
-names in an ability that names an item, `"@item.<key>"` (SPEC-028); `expr`
-takes an expression that parses and holds no sum, whose keys are checked
-where it is spliced in; `number` names a `number` or a derived property
-and `resource` a resource; `condition` names a declared condition
-(VTT-629).
+**A procedure's parameters.** A procedure's parameters, their kinds and what
+a `call` may hand each are SPEC-032's. A value handed a `number` or a
+`resource` parameter is a key checked as above, and one handed a `condition`
+parameter names a declared condition (VTT-1373).
 
 **An expression.** `rules.Parse` reads an expression in this closed
 grammar, and refuses anything else as a `ParseError` naming the position:
@@ -276,9 +279,10 @@ grammar, and refuses anything else as a `ParseError` naming the position:
     expr    := term (('+'|'-') term)*
     term    := factor (('*'|'/') factor)*
     factor  := primary ('d' primary)?
-    primary := INT | DICE | ref | func | sum | '(' expr ')'
+    primary := INT | DICE | ref | name | func | sum | '(' expr ')'
     DICE    := INT 'd' INT
     ref     := ('@'|'#'|'^') (scope '.')? IDENT
+    name    := '$' IDENT
     scope   := 'caster' | 'target' | 'item'
     func    := ('floor'|'max'|'min'|'half') '(' expr (',' expr)* ')'
     sum     := 'sum' '(' IDENT ',' IDENT ')'
@@ -298,6 +302,18 @@ grammar, and refuses anything else as a `ParseError` naming the position:
   and `Expr.MaxRefs` the `^` names, and the loader refuses what a position
   does not allow and a name the ruleset does not declare (above), `^item` in
   every position (SPEC-028).
+- **A bound name.** `$name` is a `$` and an identifier, with no scope and
+  no key. `parseName` refuses a `$` no identifier follows, as `expected
+  identifier after '$'`, and a `.` after the name, as `a bound name is
+  written $<name>, with no scope and no key`. `Expr.Names` answers each
+  name once, in the order first written, and a bound name is no reference:
+  `Expr.Refs`, `Expr.MaxRefs`, `Expr.ScopedRefs` and `Expr.Scopes` answer
+  none of it. `Parse` reads one in any position, and the loader refuses it,
+  as `reads $<name>, and only a step of a procedure reads a bound name`
+  (`nameOutsideAStep`), in a resource's `default_max_expr`, a threshold's
+  `when` and a derived property's part
+  (`TestLoadRefusesABoundNameOutsideAStep`). What a bound name holds, and
+  where a step may read one, is SPEC-032's.
 - **A sum.** `sum(place, key)` is the word `sum` and two bare identifiers,
   a place's key and a property's, neither an expression. After `sum(`,
   `parseSum` reads four tokens and refuses at the first that is not what
@@ -343,54 +359,36 @@ grammar, and refuses anything else as a `ParseError` naming the position:
   `Attrs`, read by `@`, `Resources`, the current values, read by `#`, and
   `Maxima`, read by `^`, which holds no key for a resource held with no
   maximum. `rules.Eval(e, held, roller)` evaluates a single-actor position
-  against one `EvalContext`, and refuses a scoped reference;
-  `rules.EvalScoped` a two-actor one, and refuses a bare reference, reading
-  a `caster` or `target` reference from that actor's `EvalContext` and an
-  `item` reference from the values of the item the ability is used with,
-  refusing `#item` and `^item`. A reference to a value the values handed in
-  do not hold is an error naming it; for `^key` it says `resource "<key>"
+  against one `EvalContext`, and refuses a scoped reference. A step's
+  expression, a two-actor position, is evaluated by
+  `resolveState.evalScoped`, whose `scopedResolver` refuses a bare reference,
+  reads a `caster` or `target` reference from that actor's `EvalContext` and
+  an `item` reference from the values of the item the ability is used with,
+  and refuses `#item` and `^item`. A reference to a value the values handed
+  in do not hold is an error naming it; for `^key` it says `resource "<key>"
   has no maximum` when `Resources` holds the key and `unknown resource
-  "<key>"` when it does not. Neither evaluator computes a derived value:
-  each reads under `@` what `Attrs` holds, and `Resolve`, whose two-actor
-  expressions read through `EvalScoped`'s own `scopedResolver`, puts the
-  totals there (SPEC-028). Neither reads a sum: each refuses one, as `rules:
-  expr: sum(<place>, <key>) is a sum over a place, which is not evaluated
-  here` (`TestEvalRefusesASumInWords`), and a part's sum is read by the
-  reader SPEC-029 states. Dice roll through the
-  `Roller` handed in, and `Parse` rolls none. The loader refuses dice where
-  no roll is recorded, a resource's `default_max_expr`, a threshold's
-  `when` (above) and a derived property's part (SPEC-029), so dice stand in
-  a resolution's `roll` and `vs` and an outcome's `delta_expr`, each of
-  which `AbilityUsed` records with its dice and what it read (SPEC-028).
-  In `rulesets/dnd45e-minimal`, the threshold of `hp` that applies
-  `bloodied` reads `^hp`.
+  "<key>"` when it does not; before `scopedResolver` is asked, `absentRead`
+  refuses, in its own words, a derived value, a number or a maximum a use's
+  actor lacks (SPEC-028). Neither evaluator computes a derived value: each
+  reads under `@` what `Attrs` holds, and `readingOf` puts the totals there
+  for a use (SPEC-028). Neither reads a sum: `notEvaluated` refuses one for
+  both, as `rules: expr: sum(<place>, <key>) is a sum over a place, which is
+  not evaluated here` (`TestEvalRefusesASumInWords`), and a part's sum is
+  read by the reader SPEC-029 states. `Eval` refuses a bound name, as `rules:
+  expr: $<name> is a bound name, which is not evaluated here`
+  (`TestEvalRefusesABoundName`); a step's expression reads what an earlier
+  step bound (SPEC-032). Dice roll through the `Roller` handed in, and
+  `Parse` rolls none. The loader refuses dice where no roll is recorded, a
+  resource's `default_max_expr`, a threshold's `when` (above) and a derived
+  property's part (SPEC-029), and in every expression of a step but a `roll`
+  step's (SPEC-032), so dice stand in a `roll` step alone, which
+  `AbilityUsed` records with its dice and what it read. In
+  `rulesets/dnd45e-minimal`, the threshold of `hp` that applies `bloodied`
+  reads `^hp`.
 
-**A composition's validity.** An ability composes atoms, each of which
-`provides` and `consumes` keys and contributes a targeting, a resolution or
-outcomes, and the loader holds a composition to two rules, the composition
-validity matrix's (a) key validity and (b) edge honor. (a):
-`checkAtomContributionKeys`, which `loadAtoms` runs on each atom, refuses a
-resolution whose key is not among the atom's `provides`, and an outcome of a
-branch whose key is not among its `consumes`, naming the atom's file and
-`contributes[<i>].key`; an `"always"` outcome carries no key, and a
-targeting none. So an outcome that reads a resolution's key holds an edge
-from the atom providing it. (b): `Resolve` runs a use's phases in one order,
-the targeting, read before any other, then the resolution's roll and vs,
-then the outcomes of the branch taken, then the `"always"` outcomes
-(`contributionPhase`, SPEC-028). `buildAndSortDAG` refuses a key provided by
-more than one atom, a consumed key no atom provides, a cycle, and an edge
-whose provider makes its key available only in a later phase than its
-consumer first needs it: a key a resolution provides is available at the
-resolution, and any other key an atom provides at the latest phase of its
-outcomes, or from the start for an atom that contributes no outcome
-(`producePhaseForKey`), and an atom first needs a key at the earliest phase
-of its contributions (`consumePhaseForAtom`). It orders the atoms by their
-edges, ties in compose order. `compileTargeting` requires one targeting
-contribution and `compileResolution` at most one resolution. A targeting's
-`range` is a number fixed when the ruleset loads, or, for a reach taken from
-the item, the key whose value the entry of the use's reference holds, read
-at each use (SPEC-028); its `max_targets` is a number fixed when the ruleset
-loads.
+**An ability's procedure.** How an ability's `targeting` and `procedure` are
+written, checked when the ruleset loads and run at a use is SPEC-032's; a
+reach taken from the item is SPEC-028's.
 
 **The sheet.** `sheet` is how a character's sheet is laid out: a list of
 pages, each with a `name` and its `sections`, each section with a `name`
@@ -433,15 +431,15 @@ A key may stand both as a value and in the usage that spends it, a property
 need not stand at all, a `spends` of a resource no ability spends loads,
 and a ruleset that declares places and no `sheet` loads.
 `ruleset.schema.json` describes `sheet` and every field it holds (VTT-829).
-`sheet` is optional, and `format_version` is `"3"` either way.
+`sheet` is optional, and `format_version` is `"4"` either way.
 `rulesets/dnd45e-minimal` declares a sheet; `rulesets/tavern-brawl` declares
 none. `GET /api/ruleset` and `get_ruleset` serve it (SPEC-012), and
 the browser client's panel draws it (SPEC-022).
 
 **An ability's words.** An `abilities/*.json` may hold `description`, the
-ruleset's own words for what the ability does. `loadCompositions` refuses
+ruleset's own words for what the ability does. `loadAbility` refuses
 one present and empty, as `field "description": must not be empty`
-(VTT-848), and `compilePower` keeps it as `CompiledPower.Description`, none
+(VTT-848), and `compiler.ability` keeps it as `CompiledPower.Description`, none
 for an ability that declares none or declares it `null` (VTT-847).
 `rules.Load` checks nothing of what it says beyond its being non-empty,
 `rules.Resolve` does not read it, and `compiledPowerDump` has no field for
@@ -454,7 +452,7 @@ keeps it as `Ruleset.FreeUsageName`, none when it is absent or `null`
 (VTT-856); `ruleset.schema.json` describes it as an optional string of at
 least one character (VTT-858). Every ability under `rulesets/` declares a
 description with no digit, so its words stay true whatever figures its
-composition binds (VTT-850). A digit is a rune `unicode.IsDigit` reports, a
+procedure holds (VTT-850). A digit is a rune `unicode.IsDigit` reports, a
 decimal digit of any script: `checkShippedDescriptions`, which
 `TestEveryShippedAbilityCarriesADescriptionWithNoDigit` runs over the files
 under `rulesets/*/abilities/`, refuses the ASCII digits, and
@@ -503,7 +501,8 @@ property's parts (SPEC-012), and each guide under `rulesets/` points to
   property counting as a number wherever one is read but in a
   `default_max_expr`, every property key it reads in a derived property's
   part, a resource's `default_max_expr` or a threshold's `when`, a cost, a
-  `number` or `resource` binding, or an atom an ability composes.
+  value a `call` hands a `number` or `resource` parameter, or a step an
+  ability runs.
 - `git grep -n -E '\.Sigil|\.Refs\(\)|MaxRefs\(\)' -- '*.go' ':!*_test.go'`
   finds, beside `MaxRefs`' own definition, every place that tells one sigil
   from another. At load:
@@ -511,23 +510,22 @@ property's parts (SPEC-012), and each guide under `rulesets/` points to
   and for a resource under `#` and under `^`; `checkDerived`, which
   follows a part's `@`; `noDerivedRead`, which refuses a derived property
   under `@` in a default maximum, and `maxRefIn`, which finds a `^` there;
-  `compileTwoActorExpr`, which asks for a resource under every sigil but
-  `@`; and `itemScope.read` and `itemRefIn`, which refuse the item under
-  every sigil but `@`. At a use: `Resolve`'s opening check, which reads
-  `@`, and `absentRead`, which reads `@` as a derived value and `^` as a
-  maximum (SPEC-028). In the conformance run: `unheldRead` and
-  `unevaluableOutcome`, which read `@`.
-- `rules.Resolve`'s refusals of an ability name a key, and say attribute
-  and defense; they are not in the table's words.
-- An ability's description is not read against its composition, so a
-  stat, a defense or a condition it names is a word a change to the
-  composition must carry along, and nothing goes red if it does not.
+  `compiler.ref`, which asks for a resource under every sigil but `@`; and
+  `itemScope.read` and `itemRefIn`, which refuse the item under every
+  sigil but `@`. At a use: `absentRead`, which reads `@` as a derived value
+  or a number and `^` as a maximum (SPEC-028). In the conformance run:
+  `unheldRead`, which reads `@`.
+- `rules.Resolve`'s refusals of a use name a step by its word and a
+  property by its key; they are not in the table's words.
+- An ability's description is not read against its procedure, so a stat, a
+  defense or a condition it names is a word a change to the procedure must
+  carry along, and nothing goes red if it does not.
 
 ## Requirements
 
-VTT-610, VTT-612, VTT-613, VTT-614, VTT-615, VTT-616, VTT-628,
-VTT-629, VTT-630, VTT-824, VTT-826, VTT-827, VTT-828, VTT-829, VTT-847,
-VTT-848, VTT-849, VTT-850, VTT-856, VTT-857, VTT-858, VTT-970, VTT-971,
-VTT-972, VTT-986, VTT-1018, VTT-1019, VTT-1022, VTT-1060, VTT-1078,
-VTT-1079, VTT-1085, VTT-1086, VTT-1173, VTT-1174, VTT-1177, VTT-1178,
-VTT-1183, VTT-1199, VTT-1207, VTT-1209, VTT-1210.
+VTT-610, VTT-612, VTT-615, VTT-1374, VTT-628, VTT-824, VTT-826, VTT-827,
+VTT-828, VTT-829, VTT-847, VTT-848, VTT-849, VTT-850, VTT-856, VTT-857,
+VTT-858, VTT-970, VTT-971, VTT-972, VTT-986, VTT-1018, VTT-1019, VTT-1022,
+VTT-1060, VTT-1078, VTT-1079, VTT-1085, VTT-1086, VTT-1173, VTT-1174,
+VTT-1177, VTT-1199, VTT-1207, VTT-1209, VTT-1345, VTT-1346, VTT-1347,
+VTT-1350, VTT-1351, VTT-1352, VTT-1373.

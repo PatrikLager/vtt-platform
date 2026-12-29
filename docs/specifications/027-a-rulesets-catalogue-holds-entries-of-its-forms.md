@@ -5,7 +5,7 @@
 Accepted. Implemented by `internal/rules/format.go` (`Form`, `Entry`,
 `Ruleset.Forms`, `Ruleset.Catalogue`), `internal/rules/load.go`
 (`manifestJSON.Forms`, `formJSON`, `loadManifest`, `loadForms`,
-`checkManifestBounds`, `loadV2`, `loadConditions`, `entryJSON`,
+`checkManifestBounds`, `Load`, `loadConditions`, `entryJSON`,
 `loadCatalogue`, `entryValues`, `resolveExtends`, `cycleErr`,
 `checkOneNamespace`) and the schemas
 `internal/rules/schema/ruleset.schema.json` and `entry.schema.json`; served
@@ -129,9 +129,9 @@ an entry and a listed property only in their exact case, `a` and `A` are two
 entries, and `crate` and `Crate` two forms.
 
 **The order of the refusals.** `rules.Load` stops at the first. The forms'
-come within the manifest's, before any condition, atom or ability is read:
-a form key's bound in `checkManifestBounds`, the rest in `loadForms` after
-the properties' (SPEC-024). The catalogue is read last in `loadV2`, after
+come within the manifest's, before any condition, procedure or ability is
+read: a form key's bound in `checkManifestBounds`, the rest in `loadForms`
+after the properties' (SPEC-024). The catalogue is read last in `Load`, after
 `checkSheet`, so a ruleset without one meets every other refusal in its
 order; within the catalogue, each file's refusals come in the order of the
 files, then the links' of `extends`, then a cycle's, then the namespace's.

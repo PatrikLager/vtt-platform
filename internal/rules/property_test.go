@@ -267,7 +267,7 @@ const replacedManifest = `{
   ]
 }`
 
-// VTT-616
+// VTT-1374
 func TestARulesetInTheReplacedFormatIsRefusedWithWhatToDo(t *testing.T) {
 	const what = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
 	cases := []struct {
