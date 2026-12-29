@@ -159,7 +159,7 @@ func stepWord(path, field string, fields map[string]json.RawMessage) (string, er
 	if len(held) == 1 {
 		return held[0], nil
 	}
-	if len(held) > 1 {
+	if len(held) >= 2 {
 		return "", fieldErr(path, field, fmt.Sprintf("holds two steps, %q and %q: a step is one", held[0], held[1]))
 	}
 	for _, word := range laterStepWords {

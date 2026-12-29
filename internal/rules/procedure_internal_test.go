@@ -1144,6 +1144,20 @@ func TestAPlaceholderInAScopePositionIsRefused(t *testing.T) {
 	}
 }
 
+func TestAPlaceholderInAnArmsScopePositionIsRefused(t *testing.T) {
+	arms := `{"branch": "lima", "arms": {"no": [], ` +
+		`"yes": [{"let": "@{who}.alfa", "as": "tango"}]}}`
+	dir := writeFixture(t, map[string]string{golfFile: golf(`[` + letKilo + `]`),
+		oscarFile: called("oscar", `{"who": "number"}`,
+			letKilo+`, `+labelLima+`, `+arms, "")})
+	_, _, _, err := compileProcedures(dir, procedureRuleset())
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, oscarFile)) ||
+		!strings.Contains(err.Error(), `field "steps[2].arms.yes[0].let"`) ||
+		!strings.Contains(err.Error(), "occupies a reference's scope position") {
+		t.Errorf("refusal = %v, want one naming the arm's let and the scope position", err)
+	}
+}
+
 // VTT-1345 VTT-1346 VTT-1347 VTT-1373
 func TestAStepsExpressionIsHeldToWhatTheRulesetDeclares(t *testing.T) {
 	const item = `"item": {"place": "mike", "form": "zulu"}, `
