@@ -3,12 +3,14 @@
 ## Status
 
 Accepted. Implemented by `tools/check-mutation.py`, the Go gate over gremlins,
-which `Taskfile.yml`'s `check:mutation` step runs inside `task check`, and
-`tools/check-ts-mutation.py`, the TypeScript gate over Stryker's report, which
-`check:ts-mutation` runs inside `task check` over a current stored report and
-`check:ts-mutation:full`, the full run, runs at its end, once the report is
-stamped (SPEC-023), and by the entries in `tools/mutation-equivalents.txt`
-and `tools/ts-mutation-equivalents.txt`; pinned by
+which `Taskfile.yml`'s `check:mutation` step runs inside `task check` over the
+lines a branch changed and `check:mutation:full` runs over every gated package
+(SPEC-033), and `tools/check-ts-mutation.py`, the TypeScript gate over
+Stryker's report, which `check:ts-mutation` runs inside `task check` over a
+current stored report and `check:ts-mutation:full`, the full run, runs at its
+end, once the report is stamped (SPEC-023), and by the entries in
+`tools/mutation-equivalents.txt` and `tools/ts-mutation-equivalents.txt`;
+pinned by
 `tools/check_mutation_test.py` and `tools/check_ts_mutation_test.py`, and by
 QA's `tools/check_mutation_qa_test.py` and `tools/check_ts_mutation_qa_test.py`,
 derived from the ticket, the requirement rows and the plan's decisions.
@@ -22,11 +24,13 @@ not the product's: a gate excuses only what somebody has judged.
 ## How it works
 
 **An adjudication excuses one surviving mutant.** Each gate fails on a
-surviving mutant that no entry claims, and on an entry that claims no
-surviving or timed-out mutant (VTT-301). An entry is a header line, a `code:`
-line and one reason line. A line whose first character is `#` is a comment. The
-reason is required, and the placeholder the gate prints in its place is
-refused.
+surviving mutant that no entry claims. A run that measured every mutant of
+its scope also fails on an entry that claims no surviving or timed-out
+mutant (VTT-1376); the Go gate's run over a branch's changed lines matches
+no entry whose code stands on an unchanged line, and calls no entry stale
+(SPEC-033). An entry is a header line, a `code:` line and one reason line. A
+line whose first character is `#` is a comment. The reason is required, and
+the placeholder the gate prints in its place is refused.
 
 **An entry names the code its mutant sits on, never its line.** The headers,
 Go's first:
@@ -53,15 +57,16 @@ mutator, code, offset and `nth`, and in TypeScript the same replacement and
 **A survivor's key is read from the source the run measured** (VTT-303). The
 Go gate reads a package's `.go` files, its subdirectories' included and named
 by their path relative to the package, immediately before gremlins runs for
-that package, or before a stored verdict for it is reused. The TypeScript gate
-reads the report's own `source` for each file. A survivor whose line cannot be
+that package. The TypeScript gate reads the report's own `source` for each
+file. A survivor whose line cannot be
 read, whose column falls outside the code on its line, or, in TypeScript,
 whose end is missing, outside the source or not after its start, fails the
 gate (VTT-304).
 
 **Matching counts per key.** Survivors are claimed first, one per entry
 (VTT-300); entries left over claim timed-out mutants; entries left after that
-are stale. A timed-out mutant never becomes unadjudicated.
+are stale, in a run that measured every mutant of its scope. A timed-out
+mutant never becomes unadjudicated.
 
 **A static check of every entry against the tree runs before the gate matches
 any survivor:** in Go before gremlins runs, in TypeScript once Stryker has
@@ -141,4 +146,4 @@ mutation made by hand.
 
 ## Requirements
 
-VTT-298, VTT-299, VTT-300, VTT-301, VTT-302, VTT-303, VTT-304, VTT-308.
+VTT-298, VTT-299, VTT-300, VTT-302, VTT-303, VTT-304, VTT-308, VTT-1376.

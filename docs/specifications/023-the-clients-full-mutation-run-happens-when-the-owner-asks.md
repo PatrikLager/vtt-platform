@@ -124,8 +124,9 @@ they run over that report whatever its state.
 - An edit to any file the hash reads, a comment included, reads the report
   out of date until the next full run, or until the file is restored byte for
   byte.
-- Go mutants are judged at every `task check` (`check:mutation`); the
-  client's only over a current report.
+- Go mutants on the lines a branch changed are judged at every `task check`
+  (`check:mutation`), and the whole Go program when the owner asks
+  (SPEC-033); the client's only over a current report.
 
 ## Requirements
 

@@ -45,9 +45,12 @@ Numbered as the ticket numbers them.
 4. `[x]` An entry on a line the branch did not change does not fail the step
    and is not called stale.
    `test_an_entry_on_unchanged_code_is_not_called_stale`.
-5. `[x]` A scoped run in which gremlins reports no runnable mutant where the
-   changed lines hold code it mutates fails.
-   `test_a_scope_that_matched_no_file_is_not_a_clean_run`.
+5. `[~]` A scoped run in which gremlins skipped a mutant on a changed line
+   fails, which is what a scope that matched no file looks like.
+   `test_a_scope_that_matched_no_file_is_not_a_clean_run`. The ticket's "no
+   runnable mutant" is wider than that: a mutant on a changed line that no
+   test covers is reported not covered, is not run, and fails nothing, in
+   this run as in a whole one.
 6. `[x]` An empty diff mutates nothing. `test_an_empty_diff_mutates_nothing`.
 7. `[x]` The whole run is one named task and no step of `task check`.
    `test_task_check_starts_no_whole_run`. One whole run was made, on
