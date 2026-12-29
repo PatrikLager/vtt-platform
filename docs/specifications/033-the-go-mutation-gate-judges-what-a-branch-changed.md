@@ -51,9 +51,11 @@ reported not covered: it is not run, and it fails nothing here.
 
 **A tree with no changed gated Go starts no mutation run** (VTT-1378). The
 step says in one line that nothing was mutated and names the commit it
-compared against. Every check that precedes a mutant still applies: the disk
-floor, the checks of package names and of symlinks, and the reading and the
-static check of the entries. The step passes if they do.
+compared against. It spends no disk, so the free space is not read and
+neither the floor nor the disk warning applies (VTT-1387). Every other check
+that precedes a mutant still applies: the checks of package names and of
+symlinks, and the reading and the static check of the entries. The step
+passes if they do.
 
 **Two things are refused before any mutant runs.** An untracked Go file in a
 gated package that is no test file and that git does not ignore fails the
@@ -87,9 +89,10 @@ run in the same work tree is refused and removes nothing. A step that mutates
 nothing takes no lock.
 
 **Each run has a disk floor, and the whole run's is higher.** Under
-`MIN_FREE_BYTES` the run over changed lines starts nothing; under
-`WHOLE_RUN_MIN_FREE_BYTES` the whole run starts nothing. The refusal names
-the free space and the floor.
+`MIN_FREE_BYTES` a run over changed lines that holds a changed line starts
+nothing; under `WHOLE_RUN_MIN_FREE_BYTES` the whole run starts nothing. The
+refusal names the free space and the floor. Under `CACHE_WARN_FREE_BYTES` a
+run that starts prints a warning and goes on.
 
 **The whole run leaves a stamp, and `task check` reads it** (VTT-1384). A
 whole run that measured every package writes `reports/mutation-whole-run.json`
@@ -134,4 +137,4 @@ verdict does not depend on which.
 ## Requirements
 
 VTT-1376, VTT-1377, VTT-1378, VTT-1379, VTT-1380, VTT-1381, VTT-1382,
-VTT-1383, VTT-1384, VTT-1385, VTT-1386.
+VTT-1383, VTT-1384, VTT-1385, VTT-1386, VTT-1387.
