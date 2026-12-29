@@ -1069,6 +1069,10 @@ export type AbilityUsed = Message<"vtt.v1.AbilityUsed"> & {
   targetIds: string[];
 
   /**
+   * One per roll a step of the ability made, in the order the steps ran. A
+   * change of a resource made with no die is in none: ResourceChanged.delta
+   * holds it.
+   *
    * @generated from field: repeated vtt.v1.AbilityUsed.Roll rolls = 4;
    */
   rolls: AbilityUsed_Roll[];
@@ -1084,9 +1088,9 @@ export type AbilityUsed = Message<"vtt.v1.AbilityUsed"> & {
   outcomes: AbilityUsed_Outcome[];
 
   /**
-   * One per target of an ability with a resolution: what that target's
-   * resolution roll was compared with. Never forward it to a player or
-   * spectator (SPEC-016).
+   * One per number a let step bound and one per number a compare step
+   * compared against, in the order the steps ran: no entry holds a die.
+   * Never forward it to a player or spectator (SPEC-016).
    *
    * @generated from field: repeated vtt.v1.AbilityUsed.Roll compared = 7;
    */
@@ -1289,9 +1293,9 @@ export const AbilityUsed_RollSchema: GenMessage<AbilityUsed_Roll> = /*@__PURE__*
   messageDesc(file_vtt_v1_events, 24, 1);
 
 /**
- * One per target of an ability with a resolution: the branch it resolved
- * and the resolution roll's total, and nothing of what that total was
- * compared with.
+ * One per outcome a step of the ability stated, in the order the steps
+ * ran: the target it was stated for, its label and the number it was
+ * stated from, and nothing of what that number was compared with.
  *
  * @generated from message vtt.v1.AbilityUsed.Outcome
  */

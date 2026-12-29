@@ -10,32 +10,22 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// Do not add an ability or atom to testdata/valid-v2 for a case here:
-// TestLoadValidV2Fixture pins what it compiles to, so a test that needs
-// another ability builds its CompiledPower by hand.
+// Do not add an ability or a procedure to testdata/proving-grounds for a case here:
+// TestLoadCompilesEachProvingGroundsAbilityIntoItsSteps pins what it compiles
+// to, so a test that needs another ability builds its CompiledPower by hand.
 
 func loadV2Fixture(t *testing.T) *rules.Ruleset {
 	t.Helper()
-	rs, err := rules.Load(fixture(t, "valid-v2"))
+	rs, err := rules.Load(fixture(t, "proving-grounds"))
 	if err != nil {
-		t.Fatalf("Load(valid-v2): unexpected error: %v", err)
+		t.Fatalf("Load(proving-grounds): unexpected error: %v", err)
 	}
 	return rs
 }
 
-// TestResolveV2QuickJabConnect: quick-jab = reach-delivery(reach=1) +
-// clash-roll(clash_stat=vim, edge=2) + clash-damage(power=3). Roll "1d20 +
-// @caster.vim + (2)" (die 15, vim 4 -> total 21) >= Vs "@target.brace" (10,
-// no dice, never recorded) selects "connect": clash-damage's outcome
-// applies delta_expr "0 - (@caster.vigor + (3))" (caster vigor 5 -> -8) to
-// the TARGET's own "focus" resource (10 -> 2, clamped nowhere since 2 >=
-// 0), which crosses the threshold's own "#focus" check (still nonzero) —
-// no, wait: focus was already nonzero before this resolve (10), so the
-// threshold doesn't "cross" here, it just re-affirms an already-satisfied
-// condition; winded is asserted present in the batch regardless (the
-// threshold pass doesn't know or care whether this is the first time it's
-// evaluated true — see resolve.go's evalThresholds doc, it runs on every
-// (actor,resource) pair that changed value this Resolve call).
+// TestResolveV2QuickJabConnect runs quick-jab to its connect arm: the roll
+// of 21 meets brace 10, and the target's focus drops by the caster's vigor
+// and 3, which the threshold on focus then reads.
 func TestResolveV2QuickJabConnect(t *testing.T) {
 	rs := loadV2Fixture(t)
 	st := newTestState()
@@ -53,7 +43,6 @@ func TestResolveV2QuickJabConnect(t *testing.T) {
 			ActorId: "a", AbilityId: "quick-jab", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
 				{Expression: "1d20 + @caster.vim + (2)", Results: []int32{15}, Total: 21, TargetId: "b"},
-				{Expression: "0 - (@caster.vigor + (3))", Total: -8, TargetId: "b"},
 			},
 			OutcomeSummary: "Quick Jab on b: connect, rolled 21",
 			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 10)},
@@ -65,11 +54,8 @@ func TestResolveV2QuickJabConnect(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2QuickJabGraze proves the "graze" (miss-equivalent) branch
-// path: a low roll never reaches BranchOutcomes[0] at all, and quick-jab
-// contributes nothing to "graze" (BranchOutcomes[1] is nil) — so the
-// batch is exactly the AbilityUsed event, no ResourceChanged, no threshold
-// event (focus never changed this Resolve call).
+// TestResolveV2QuickJabGraze runs quick-jab to its graze arm, which holds
+// no step: the use is the AbilityUsed alone.
 func TestResolveV2QuickJabGraze(t *testing.T) {
 	rs := loadV2Fixture(t)
 	st := newTestState()
@@ -94,14 +80,8 @@ func TestResolveV2QuickJabGraze(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2RallyNonAttackEffect: rally = reach-delivery(reach=0) +
-// rally-effect(gain=5) — no resolution atom composed at all (Resolution
-// nil), Usage limited(focus, cost 1), Effects unconditionally applies
-// delta_expr "(5)" to the target's focus. Self-targeting (range 0),
-// proving a v2 non-attack composition runs the EXACT same
-// Resolution==nil path (Effects-only, plain "%s on %s" summary) v1's
-// non-attack abilities (brace/unbrace, fixtureRuleset) already exercise —
-// same code, same shape, different format_version's data.
+// TestResolveV2RallyNonAttackEffect runs rally, which rolls nothing: its cost
+// is spent, then its effect raises the same focus by 5.
 func TestResolveV2RallyNonAttackEffect(t *testing.T) {
 	rs := loadV2Fixture(t)
 	st := newTestState()
@@ -115,7 +95,6 @@ func TestResolveV2RallyNonAttackEffect(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "rally", TargetIds: []string{"a"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "(5)", Total: 5, TargetId: "a"}},
 			OutcomeSummary: "Rally on a",
 		}),
 		envResourceChanged("a", "focus", -1, 2, "ability:rally:usage"),
@@ -125,16 +104,8 @@ func TestResolveV2RallyNonAttackEffect(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2TagTeamOutcomeMergeOrder: tag-team composes clash-roll plus
-// two independent atoms (tag-q, tag-p) that both contribute a
-// resource_change to the SAME "connect" branch — CompiledPower.
-// BranchOutcomes' documented merge order (topo order, tag-q before tag-p,
-// pinned at compile time by TestLoadValidV2Fixture's own "tag-team"
-// subtest) must be preserved through EXECUTION too: this proves Resolve
-// applies BranchOutcomes[0] in exactly that order (+1 THEN +2 — a
-// reversed order would still total the same final new_value on the LAST
-// event but would swap which ResourceChanged.delta/new_value pair comes
-// first, which this exact-sequence assertEnvelopes catches).
+// TestResolveV2TagTeamOutcomeMergeOrder holds the two changes of tag-team's
+// connect arm to the order they are written in: 1, then 2.
 func TestResolveV2TagTeamOutcomeMergeOrder(t *testing.T) {
 	rs := loadV2Fixture(t)
 	st := newTestState()
@@ -153,8 +124,6 @@ func TestResolveV2TagTeamOutcomeMergeOrder(t *testing.T) {
 			ActorId: "a", AbilityId: "tag-team", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
 				{Expression: "1d20 + @caster.vim + (0)", Results: []int32{10}, Total: 15, TargetId: "b"},
-				{Expression: "1", Total: 1, TargetId: "b"},
-				{Expression: "2", Total: 2, TargetId: "b"},
 			},
 			OutcomeSummary: "Tag Team on b: connect, rolled 15",
 			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.brace", 10)},
@@ -167,14 +136,8 @@ func TestResolveV2TagTeamOutcomeMergeOrder(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2WardShiftPassRunsEffectsOnly proves BranchOutcomes AND
-// Effects both run together, and that Effects' remove_condition is
-// idempotent exactly like v1's (TestResolveRemoveConditionIdempotentNoOp)
-// even when reached via a v2 composition's "always" outcome: ward-shift's
-// "pass" branch (BranchOutcomes[0]) is nil — nothing contributed to it —
-// so the only event besides AbilityUsed is Effects' unconditional
-// remove_condition(steadied), which fires because the target actually
-// carries "steadied" here.
+// TestResolveV2WardShiftPassRunsEffectsOnly runs ward-shift to its empty
+// pass arm: the step after the branch still removes steadied.
 func TestResolveV2WardShiftPassRunsEffectsOnly(t *testing.T) {
 	rs := loadV2Fixture(t)
 	st := newTestState()
@@ -202,14 +165,9 @@ func TestResolveV2WardShiftPassRunsEffectsOnly(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2WardShiftFailAppliesAndNoOpRemoves covers ward-shift's
-// "fail" branch: BranchOutcomes[1] applies "winded" then attempts to
-// remove "steadied" (idempotent no-op — the target never had it), and
-// Effects' own unconditional remove_condition(steadied) is a SECOND,
-// independently idempotent no-op right after — proving two DIFFERENT
-// no-op remove_condition outcomes in the SAME resolve, from two DIFFERENT
-// atoms (ward-mark's branch-outcome remove, ward-clear's always-effect
-// remove), both correctly emit nothing.
+// TestResolveV2WardShiftFailAppliesAndNoOpRemoves runs ward-shift to its
+// fail arm: winded is applied, and removing a steadied the target does not
+// hold, in the arm and after the branch, appends nothing.
 func TestResolveV2WardShiftFailAppliesAndNoOpRemoves(t *testing.T) {
 	rs := loadV2Fixture(t)
 	st := newTestState()
@@ -240,12 +198,8 @@ func TestResolveV2WardShiftFailAppliesAndNoOpRemoves(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2WardShiftMultiTarget exercises ward-shift's max_targets=2
-// (wide-delivery's "{max}" placeholder, compiled to a literal 2 —
-// TestLoadValidV2Fixture's own pin) against two targets in one call,
-// proving v2's targeting compiles into a genuinely usable multi-target
-// bound, not just a value that happens to round-trip through
-// diffCompiledPower.
+// TestResolveV2WardShiftMultiTarget uses ward-shift on two targets, one lap
+// each in the use's order.
 // VTT-437
 func TestResolveV2WardShiftMultiTarget(t *testing.T) {
 	rs := loadV2Fixture(t)
@@ -279,7 +233,7 @@ func TestResolveV2WardShiftMultiTarget(t *testing.T) {
 		}
 	}
 	// b (fail) gets ConditionApplied(winded); c (pass) gets nothing from
-	// BranchOutcomes and no "steadied" to remove via Effects.
+	// its arm and holds no "steadied" for the step after the branch to remove.
 	var applied []string
 	for _, e := range envs[1:] {
 		if p, ok := e.Payload.(*vttv1.Envelope_ConditionApplied); ok {
@@ -293,37 +247,16 @@ func TestResolveV2WardShiftMultiTarget(t *testing.T) {
 
 // --- second two-actor outcome-context pin (finding R5) ---
 
-// drainCasterCtxRuleset hand-builds a Ruleset with one CompiledPower whose
-// HIT outcome delta references @caster.<attr> where BOTH actors carry that
-// attr under DISTINCT values — the asymmetric-statblock shape that makes the
-// caster<->target swap in applyOutcomes' EvalContext pair (resolve.go)
-// observable. TestResolveV2QuickJabConnect is the only OTHER pin of that
-// pair; this is the independent second pin R5 asks for (its outcome
-// references @caster, not a self-targeted or ref-free delta), so the swap
-// mutation is caught by >= 2 tests.
+// drainCasterCtxRuleset holds one ability whose hit changes the target's
+// pool by the caster's might, where both actors hold a might of their own.
 func drainCasterCtxRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	drain := &rules.CompiledPower{
 		ID: "drain", Name: "Drain",
 		Usage:     rules.Usage{AtWill: true},
 		Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
-		Resolution: &rules.CompiledResolution{
-			Roll: mustParse(t, "1d20 + @caster.might"), RollSrc: "1d20 + @caster.might",
-			Vs: mustParse(t, "@target.guard"), VsSrc: "@target.guard",
-			Branches: [2]string{"hit", "miss"},
-		},
-		BranchOutcomes: [2][]rules.Outcome{
-			{
-				// delta = 0 - @caster.might: reads the CASTER's might, applied
-				// to the TARGET's pool. caster might=7, target might=1, so the
-				// swap changes the delta from -7 to -1 — caught by the exact
-				// batch below.
-				{Kind: rules.OutcomeResourceChange, ResourceChange: &rules.ResourceChangeOutcome{
-					Resource: "pool", DeltaExpr: mustParse(t, "0 - @caster.might"), DeltaExprSrc: "0 - @caster.might",
-				}},
-			},
-			nil,
-		},
+		Procedure: overTargets(contest(t, "1d20 + @caster.might", "@target.guard",
+			change(t, "pool", "0 - @caster.might"), nil)...),
 	}
 	return &rules.Ruleset{
 		ID: "drain-fixture", Name: "Drain Fixture",
@@ -333,11 +266,8 @@ func drainCasterCtxRuleset(t *testing.T) *rules.Ruleset {
 	}
 }
 
-// TestResolveV2OutcomeCasterContextAsymmetric pins that a v2 outcome
-// delta_expr's @caster ref resolves against the CASTER (not the target),
-// using distinct caster/target values for the SAME attribute name so the
-// two-actor swap mutation is observable here independently of
-// TestResolveV2QuickJabConnect.
+// TestResolveV2OutcomeCasterContextAsymmetric holds an effect's @caster to
+// the caster: might 7 against the target's 1, so a swap changes the delta.
 func TestResolveV2OutcomeCasterContextAsymmetric(t *testing.T) {
 	rs := drainCasterCtxRuleset(t)
 	st := newTestState()
@@ -357,7 +287,6 @@ func TestResolveV2OutcomeCasterContextAsymmetric(t *testing.T) {
 			ActorId: "a", AbilityId: "drain", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
 				{Expression: "1d20 + @caster.might", Results: []int32{10}, Total: 17, TargetId: "b"},
-				{Expression: "0 - @caster.might", Total: -7, TargetId: "b"},
 			},
 			OutcomeSummary: "Drain on b: hit, rolled 17",
 			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 5)},
@@ -368,35 +297,20 @@ func TestResolveV2OutcomeCasterContextAsymmetric(t *testing.T) {
 	assertEnvelopes(t, envs, want)
 }
 
-// --- vs-expression-with-dice (hand-built CompiledPower — see this file's
-// top doc comment for why this is not added to testdata/valid-v2) ---
-
-// vsDiceFixtureRuleset hand-builds a *rules.Ruleset carrying ONE
-// CompiledPower directly (rules.CompiledPower/CompiledResolution — the
-// same "hand-built via exported format.go types, not through Load" idiom
-// resolve_test.go's own fixtureRuleset already uses for v1), whose Vs
-// expression ("@target.brace + 1d4") actually rolls dice — the one shape
-// none of testdata/valid-v2's four abilities exercise (their Vs is always
-// a bare "@target.brace").
+// vsDiceFixtureRuleset holds one ability that rolls the number it compares
+// its attack against: a die stands in a roll step and nowhere else.
 func vsDiceFixtureRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
+	lap := append([]rules.Step{
+		rules.RollStep{Roll: mustParse(t, "@target.brace + 1d4"), As: "defence"}},
+		contest(t, "1d20 + @caster.vim", "$defence", change(t, "focus", "1"), nil)...)
+	// Swap the first two steps: the attack is rolled before the defence.
+	lap[0], lap[1] = lap[1], lap[0]
 	feint := &rules.CompiledPower{
 		ID: "feint", Name: "Feint",
 		Usage:     rules.Usage{AtWill: true},
 		Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
-		Resolution: &rules.CompiledResolution{
-			Roll: mustParse(t, "1d20 + @caster.vim"), RollSrc: "1d20 + @caster.vim",
-			Vs: mustParse(t, "@target.brace + 1d4"), VsSrc: "@target.brace + 1d4",
-			Branches: [2]string{"connect", "graze"},
-		},
-		BranchOutcomes: [2][]rules.Outcome{
-			{
-				{Kind: rules.OutcomeResourceChange, ResourceChange: &rules.ResourceChangeOutcome{
-					Resource: "focus", DeltaExpr: mustParse(t, "1"), DeltaExprSrc: "1",
-				}},
-			},
-			nil,
-		},
+		Procedure: overTargets(lap...),
 	}
 	return &rules.Ruleset{
 		ID: "vsdice-fixture", Name: "Vs-Dice Fixture",
@@ -406,9 +320,8 @@ func vsDiceFixtureRuleset(t *testing.T) *rules.Ruleset {
 	}
 }
 
-// TestResolveV2VsExpressionWithDiceRecordsInOrder pins a vs whose total rolls:
-// its roll is recorded in compared and in no entry of rolls (VTT-1242,
-// VTT-1243), and the branch taken follows the vs roll's result.
+// TestResolveV2VsExpressionWithDiceRecordsInOrder holds two rolls of one lap
+// to the order they were made in, and the compare step to the number bound.
 func TestResolveV2VsExpressionWithDiceRecordsInOrder(t *testing.T) {
 	rs := vsDiceFixtureRuleset(t)
 	st := newTestState()
@@ -428,24 +341,20 @@ func TestResolveV2VsExpressionWithDiceRecordsInOrder(t *testing.T) {
 			ActorId: "a", AbilityId: "feint", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
 				{Expression: "1d20 + @caster.vim", Results: []int32{10}, Total: 12, TargetId: "b"},
-				{Expression: "1", Total: 1, TargetId: "b"},
+				{Expression: "@target.brace + 1d4", Results: []int32{3}, Total: 8, TargetId: "b"},
 			},
-			OutcomeSummary: "Feint on b: connect, rolled 12",
+			OutcomeSummary: "Feint on b: hit, rolled 12",
 			Compared: []*vttv1.AbilityUsed_Roll{
-				{Expression: "@target.brace + 1d4", Results: []int32{3}, Total: 8, TargetId: "b"}},
-			Outcomes: []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "connect", Total: 12}},
+				{Expression: "$defence", Total: 8, TargetId: "b"}},
+			Outcomes: []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "hit", Total: 12}},
 		}),
-		envResourceChanged("b", "focus", 1, 1, "ability:feint:connect"),
+		envResourceChanged("b", "focus", 1, 1, "ability:feint:hit"),
 	}
 	assertEnvelopes(t, envs, want)
 }
 
-// TestResolveV2VsExpressionWithDiceGraze proves the branch genuinely
-// depends on the ROLLED vs total, not merely the static "brace" part of
-// it: an attack roll total that would have beaten the bare defense (6 >=
-// 5) instead loses once the vs roll pushes the defense's total higher (6
-// < 9) — and, since "graze" contributes nothing (BranchOutcomes[1] is
-// nil), no ResourceChanged follows.
+// TestResolveV2VsExpressionWithDiceGraze holds the arm taken to the defence
+// as rolled: 6 beats the bare 5 and loses to the rolled 9.
 func TestResolveV2VsExpressionWithDiceGraze(t *testing.T) {
 	rs := vsDiceFixtureRuleset(t)
 	st := newTestState()
@@ -464,11 +373,12 @@ func TestResolveV2VsExpressionWithDiceGraze(t *testing.T) {
 			ActorId: "a", AbilityId: "feint", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
 				{Expression: "1d20 + @caster.vim", Results: []int32{4}, Total: 6, TargetId: "b"},
+				{Expression: "@target.brace + 1d4", Results: []int32{4}, Total: 9, TargetId: "b"},
 			},
-			OutcomeSummary: "Feint on b: graze, rolled 6",
+			OutcomeSummary: "Feint on b: miss, rolled 6",
 			Compared: []*vttv1.AbilityUsed_Roll{
-				{Expression: "@target.brace + 1d4", Results: []int32{4}, Total: 9, TargetId: "b"}},
-			Outcomes: []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "graze", Total: 6}},
+				{Expression: "$defence", Total: 9, TargetId: "b"}},
+			Outcomes: []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "miss", Total: 6}},
 		}),
 	}
 	assertEnvelopes(t, envs, want)

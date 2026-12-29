@@ -207,16 +207,14 @@ func qaWARuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"ruleset.json": `{"id": "qa-wa", "name": "QA WA", "format_version": "3", "version": "1",
+		"ruleset.json": `{"id": "qa-wa", "name": "QA WA", "format_version": "4", "version": "1",
   "properties": [{"key": "qa_n", "type": "number", "name": "QA N", "description": "A QA number."}],
   "places": [{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true}]}`,
-		"atoms/here.json": `{"id": "here", "params": [], "provides": [], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": 0, "max_targets": 1}]}`,
 		"guide.md": "# QA WA\n",
 	}
 	for _, id := range qaWAAbilities {
 		files["abilities/"+id+".json"] = `{"id": "` + id + `", "name": "` + id + `", "usage": "at_will",
-  "compose": [{"atom": "here", "bind": {}}]}`
+  "targeting": {"range": 0, "max_targets": 1}, "procedure": [{"let": "0", "as": "kilo"}]}`
 	}
 	for name, body := range files {
 		p := filepath.Join(dir, filepath.FromSlash(name))

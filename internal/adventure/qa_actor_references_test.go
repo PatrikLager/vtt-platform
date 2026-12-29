@@ -18,7 +18,7 @@ import (
 const qaarRulesetJSON = `{
   "id": "qa-ar-rules",
   "name": "QA AR Rules",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {"key": "tango", "type": "number", "name": "Tango", "description": "A number."},
@@ -45,12 +45,10 @@ var qaarRulesetFiles = map[string]string{
   "description": "An entry.", "form": "zulu"}`,
 	"catalogue/delta.json": `{"id": "delta", "name": "Delta",
   "description": "An entry.", "form": "yankee"}`,
-	"atoms/whiskey.json": `{"id": "whiskey", "params": [],
-  "provides": ["delivery"], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": 0, "max_targets": 1}]}`,
 	"abilities/victor.json": `{"id": "victor", "name": "Victor",
   "usage": {"limited": {"resource": "sierra", "cost": 1}},
-  "compose": [{"atom": "whiskey", "bind": {}}]}`,
+  "targeting": {"range": 0, "max_targets": 1},
+  "procedure": [{"let": "0", "as": "kilo"}]}`,
 }
 
 func qaarWrite(t *testing.T, root string, files map[string]string) {

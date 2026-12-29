@@ -12,7 +12,9 @@ func shippedRolledAgainst(rs *rules.Ruleset) []rules.Property {
 	for _, p := range rs.Properties {
 		read := false
 		for _, cp := range rs.Compiled {
-			read = read || (cp.Resolution != nil && cp.Resolution.VsSrc == "@target."+p.Key)
+			for _, c := range stepsOf[rules.CompareStep](cp) {
+				read = read || c.Against.String() == "@target."+p.Key
+			}
 		}
 		if read && p.Type == rules.PropertyDerived {
 			out = append(out, p)

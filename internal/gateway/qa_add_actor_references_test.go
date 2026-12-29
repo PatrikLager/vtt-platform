@@ -22,7 +22,7 @@ import (
 )
 
 const qaRF2GwManifest = `{
- "id": "qa-rf2", "name": "QA RF2", "format_version": "3", "version": "1",
+ "id": "qa-rf2", "name": "QA RF2", "format_version": "4", "version": "1",
  "properties": [
   {"key": "pool_a", "type": "resource", "name": "Pool a",
    "description": "The QA pool."},
@@ -57,17 +57,24 @@ func qaRF2GwRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
 	src := filepath.Join("..", "rules", "testdata", "valid")
-	for _, sub := range []string{"abilities", "atoms", "conditions"} {
-		files, err := os.ReadDir(filepath.Join(src, sub))
+	subs, err := os.ReadDir(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range subs {
+		if !d.IsDir() || d.Name() == "catalogue" {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(src, d.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, f := range files {
-			raw, err := os.ReadFile(filepath.Join(src, sub, f.Name()))
+			raw, err := os.ReadFile(filepath.Join(src, d.Name(), f.Name()))
 			if err != nil {
 				t.Fatal(err)
 			}
-			qaRF2GwWrite(t, filepath.Join(dir, sub, f.Name()), raw)
+			qaRF2GwWrite(t, filepath.Join(dir, d.Name(), f.Name()), raw)
 		}
 	}
 	guide, err := os.ReadFile(filepath.Join(src, "guide.md"))

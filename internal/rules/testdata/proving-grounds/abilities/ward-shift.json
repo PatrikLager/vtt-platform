@@ -1,0 +1,18 @@
+{
+  "id": "ward-shift",
+  "name": "Ward Shift",
+  "usage": "at_will",
+  "targeting": { "range": 2, "max_targets": 2 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "guard-check", "with": { "guard_stat": "brace" }, "as": "check" },
+      { "branch": "check", "arms": {
+        "pass": [],
+        "fail": [
+          { "call": "ward-mark", "with": { "mark": "winded" } }
+        ]
+      } },
+      { "effect": "remove_condition", "condition": "steadied", "on": "target" }
+    ] }
+  ]
+}

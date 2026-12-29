@@ -20,28 +20,59 @@
     "place": "wielded",
     "form": "ranged_weapon"
   },
-  "resolution": {
-    "roll": "1d20 + @caster.dex + (@item.proficiency)",
-    "vs": "@target.ac",
-    "branches": [
-      "hit",
-      "miss"
-    ]
-  },
-  "branch_outcomes": [
-    [
-      {
-        "kind": "resource_change",
-        "resource": "hp",
-        "delta_expr": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.dex)"
-      }
-    ],
-    [
-      {
-        "kind": "resource_change",
-        "resource": "hp",
-        "delta_expr": "0 - half(((@item.damage_dice)d(@item.damage_die) + @caster.dex))"
-      }
-    ]
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "weapon-attack",
+          "as": "strike",
+          "result": "struck",
+          "steps": [
+            {
+              "roll": "1d20 + @caster.dex + @item.proficiency",
+              "as": "attack"
+            },
+            {
+              "compare": "attack",
+              "is": "at_least",
+              "against": "@target.ac",
+              "then": "hit",
+              "else": "miss",
+              "as": "struck"
+            },
+            {
+              "outcome": "struck",
+              "from": "attack"
+            }
+          ]
+        },
+        {
+          "roll": "(@item.damage_dice)d(@item.damage_die) + @caster.dex",
+          "as": "damage"
+        },
+        {
+          "branch": "strike",
+          "arms": {
+            "hit": [
+              {
+                "effect": "resource_change",
+                "resource": "hp",
+                "by": "0 - $damage",
+                "on": "target"
+              }
+            ],
+            "miss": [
+              {
+                "effect": "resource_change",
+                "resource": "hp",
+                "by": "0 - half($damage)",
+                "on": "target"
+              }
+            ]
+          }
+        }
+      ]
+    }
   ]
 }

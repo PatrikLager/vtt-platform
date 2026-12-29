@@ -90,11 +90,12 @@ const (
 	nodeFunc
 	nodeMaxRef
 	nodeSum
+	nodeName
 )
 
 // Node is one AST node of a parsed expression. Only the fields relevant to
 // Kind are populated; the rest are zero. Unexported — callers interact with
-// expressions through Expr, Parse, Eval, and EvalScoped only.
+// expressions through Expr, Parse and Eval only.
 type Node struct {
 	kind nodeKind
 
@@ -108,7 +109,8 @@ type Node struct {
 	// how the dice was written or how deeply its operands nest.
 	diceCount, diceSides *Node
 
-	// nodeAttrRef, nodeResourceRef, nodeMaxRef; nodeSum's property key
+	// nodeAttrRef, nodeResourceRef, nodeMaxRef; nodeSum's property key;
+	// nodeName's name
 	ident string
 	scope Scope // ScopeNone for a bare (unscoped) ref — see Scope's doc.
 
@@ -343,12 +345,21 @@ func (e *Expr) Sums() []SumRef {
 	return out
 }
 
-// HasDice reports whether the expression contains any DICE node. The loader
-// uses it to reject dice in the two expression positions that are evaluated
-// WITHOUT recording their rolls onto AbilityUsed.rolls — threshold `when` and
-// resource `default_max_expr` — a v1 restriction that preserves spec §2
-// decision 3's "rolled once, recorded forever" testimony contract (dice
-// elsewhere, in attack rolls and resource_change delta_expr, ARE recorded).
+// Names returns the distinct '$' names anywhere in e, in first-occurrence
+// order. A name is no ref: Refs, MaxRefs, ScopedRefs and Scopes answer none.
+func (e *Expr) Names() []string {
+	var out []string
+	seen := map[string]bool{}
+	e.walk(func(n *Node) {
+		if n.kind == nodeName && !seen[n.ident] {
+			seen[n.ident] = true
+			out = append(out, n.ident)
+		}
+	})
+	return out
+}
+
+// HasDice reports whether e holds a die.
 func (e *Expr) HasDice() bool {
 	if e == nil || e.root == nil {
 		return false
@@ -443,13 +454,6 @@ func Eval(e *Expr, held EvalContext, roller Roller) (int, error) {
 	return evalTree(e.root, resolve, roller)
 }
 
-// EvalScoped evaluates e in a two-actor position, each ref reading the
-// caster's context, the target's, or item, the values of the item an ability
-// is used with, nil for one that draws none (VTT-1089); a bare ref is an error.
-func EvalScoped(e *Expr, caster, target EvalContext, item map[string]int, roller Roller) (int, error) {
-	return evalRefs(e, scopedResolver(caster, target, item), roller)
-}
-
 func evalRefs(e *Expr, resolve refResolver, roller Roller) (int, error) {
 	if e == nil || e.root == nil {
 		return 0, fmt.Errorf("rules: expr: eval on nil expression")
@@ -473,7 +477,7 @@ func scopedResolver(caster, target EvalContext, item map[string]int) refResolver
 		case ScopeTarget:
 			ctx = target
 		default:
-			return 0, fmt.Errorf("rules: expr: bare reference %s not allowed here: EvalScoped is a two-actor position, write @caster.%s or @target.%s", refDisplay(n), n.ident, n.ident)
+			return 0, fmt.Errorf("rules: expr: bare reference %s not allowed here: this is a two-actor position, write @caster.%s or @target.%s", refDisplay(n), n.ident, n.ident)
 		}
 		switch n.kind {
 		case nodeAttrRef:
@@ -500,11 +504,15 @@ func scopedResolver(caster, target EvalContext, item map[string]int) refResolver
 	}
 }
 
-// notEvaluated refuses a sum, which Eval and EvalScoped are handed nothing
-// to read from; only a derived property's part reads one (derive).
+// notEvaluated refuses a sum and a bound name, which Eval is handed nothing
+// to read from; only a derived property's part reads the one (derive) and a
+// step of a procedure the other.
 func notEvaluated(n *Node) error {
 	if n.kind == nodeSum {
 		return fmt.Errorf("rules: expr: %s is a sum over a place, which is not evaluated here", SumRef{Place: n.place, Key: n.ident})
+	}
+	if n.kind == nodeName {
+		return fmt.Errorf("rules: expr: $%s is a bound name, which is not evaluated here", n.ident)
 	}
 	return nil
 }
@@ -537,8 +545,8 @@ func refDisplay(n *Node) string {
 	return sigil + scopeName(n.scope) + "." + n.ident
 }
 
-// refResolver answers the value of one ref, maximum or sum node, or an error.
-// Eval, EvalScoped and a derived property's part each supply one.
+// refResolver answers the value of one ref, maximum, sum or name node, or an
+// error: Eval, a step and a derived property's part each supply one.
 type refResolver func(n *Node) (int, error)
 
 func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
@@ -546,7 +554,7 @@ func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
 	case nodeInt:
 		return n.intValue, nil
 
-	case nodeAttrRef, nodeResourceRef, nodeMaxRef, nodeSum:
+	case nodeAttrRef, nodeResourceRef, nodeMaxRef, nodeSum, nodeName:
 		return resolve(n)
 
 	case nodeDice:
@@ -658,6 +666,7 @@ const (
 	tokAt
 	tokHash
 	tokCaret
+	tokDollar
 	tokDot
 	tokLParen
 	tokRParen
@@ -695,8 +704,8 @@ func isDigit(c byte) bool {
 
 // isValidIdentName reports whether s matches the grammar's IDENT production.
 // It is built on isIdentStart and isIdentCont so that it cannot drift from
-// what Parse accepts after a sigil. load.go refuses a property key or an
-// atom param name that fails it, and bindName a name-kind binding.
+// what Parse accepts after a sigil. The loader refuses a property key, a
+// parameter's name and a bound name that fails it.
 func isValidIdentName(s string) bool {
 	if s == "" || !isIdentStart(s[0]) {
 		return false
@@ -741,6 +750,9 @@ func (l *lexer) next() (token, error) {
 	case c == '^':
 		l.pos++
 		return token{kind: tokCaret, pos: start, text: "^"}, nil
+	case c == '$':
+		l.pos++
+		return token{kind: tokDollar, pos: start, text: "$"}, nil
 	case c == '.':
 		l.pos++
 		return token{kind: tokDot, pos: start, text: "."}, nil
@@ -1056,10 +1068,10 @@ func diceOpSuffix(text string) (digits string, ok bool) {
 	return "", false
 }
 
-// parsePrimary := INT | DICE | ref | func | '(' expr ')'. viaParen is true for
-// the parenthesized branch alone: parseFactor refuses a die as a dice operand
-// unless it was written in parentheses. The grammar has no unary operator
-// (SPEC-024, TestParseRejectsUnaryMinus).
+// parsePrimary := INT | DICE | ref | name | func | '(' expr ')'. viaParen is
+// true for the parenthesized branch alone: parseFactor refuses a die as a dice
+// operand unless it was written in parentheses. The grammar has no unary
+// operator (SPEC-024, TestParseRejectsUnaryMinus).
 func (p *parser) parsePrimary() (*Node, bool, error) {
 	switch p.tok.kind {
 	case tokInt:
@@ -1090,6 +1102,10 @@ func (p *parser) parsePrimary() (*Node, bool, error) {
 
 	case tokCaret:
 		n, err := p.parseRef(tokCaret)
+		return n, false, err
+
+	case tokDollar:
+		n, err := p.parseName()
 		return n, false, err
 
 	case tokIdent:
@@ -1165,6 +1181,25 @@ func (p *parser) parseRef(sigilKind tokenKind) (*Node, error) {
 		return nil, err
 	}
 	return &Node{kind: nodeKindForSigil, ident: name2, scope: scope}, nil
+}
+
+// parseName parses '$' IDENT, a bound name, and refuses a '.' after it.
+func (p *parser) parseName() (*Node, error) {
+	sigilPos := p.tok.pos
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokIdent {
+		return nil, &ParseError{Pos: sigilPos, Msg: "expected identifier after '$'"}
+	}
+	name := p.tok.text
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind == tokDot {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("a bound name is written $%s, with no scope and no key", name)}
+	}
+	return &Node{kind: nodeName, ident: name}, nil
 }
 
 func (p *parser) parseFuncCall() (*Node, error) {

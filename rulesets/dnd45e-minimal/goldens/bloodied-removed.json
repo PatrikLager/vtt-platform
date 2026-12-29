@@ -16,7 +16,7 @@
       "ability_id": "rally",
       "target_ids": ["fighter"],
       "rolls": [
-        { "expression": "(1d6 + @target.con)", "results": [4], "total": 7 }
+        { "expression": "1d6 + @target.con", "results": [4], "total": 7 }
       ],
       "outcome_summary": "Rally on fighter"
     },

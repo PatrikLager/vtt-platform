@@ -4390,7 +4390,7 @@
     "participantId": "p-dm",
     "rulesetNamed": {
       "rulesetId": "dnd45e-minimal",
-      "version": "4",
+      "version": "5",
       "name": "D\u0026D 4.5e (Minimal)"
     }
   },
@@ -4407,7 +4407,7 @@
       ],
       "rolls": [
         {
-          "expression": "(1d6 + @target.con)",
+          "expression": "1d6 + @target.con",
           "results": [
             3
           ],

@@ -22,8 +22,8 @@
       "ability_id": "goblin-scimitar",
       "target_ids": ["fighter"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [14], "total": 19 },
-        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + 2)", "results": [3], "total": -5 }
+        { "expression": "1d20 + @caster.dex + @item.proficiency", "results": [14], "total": 19 },
+        { "expression": "((@item.damage_dice)d(@item.damage_die) + 2)", "results": [3], "total": 5 }
       ],
       "outcome_summary": "Goblin Scimitar on fighter: hit, rolled 19",
       "compared": [{ "target_id": "fighter", "total": 17 }]

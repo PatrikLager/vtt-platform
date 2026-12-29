@@ -79,8 +79,6 @@ func thresholdReading(src, msg string) func(p map[string]any) (string, string) {
 	}
 }
 
-const deltaField = "contributes[0].effects[0].resource_change.delta_expr"
-
 // VTT-1173
 func TestParseReadsAMaximumBareAndScoped(t *testing.T) {
 	type ref = rules.ScopedRef
@@ -271,17 +269,17 @@ func TestAMaximumLoadsInAPartAThresholdAndATwoActorPosition(t *testing.T) {
 	})
 	t.Run("scoped in a roll, a vs and a delta", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["roll"] = "1d20 + @item.{stat} + ^caster.tango"
-		f.atom("item-contest")["vs"] = "^target.tango"
-		f.bind("golf", 2, "amount", "^target.tango - #target.tango")
+		f.step("item-contest", 0)["roll"] = "1d20 + @item.{stat} + ^caster.tango"
+		f.step("item-contest", 1)["against"] = "^target.tango"
+		f.hitBy("^target.tango - #target.tango")
 		golf := f.mustLoad(t).Compiled["golf"]
 		for where, c := range map[string]struct {
 			e    *rules.Expr
 			want rules.ScopedRef
 		}{
-			"the roll":  {golf.Resolution.Roll, rules.ScopedRef{Sigil: '^', Scope: rules.ScopeCaster, Name: "tango"}},
-			"the vs":    {golf.Resolution.Vs, rules.ScopedRef{Sigil: '^', Scope: rules.ScopeTarget, Name: "tango"}},
-			"the delta": {golf.BranchOutcomes[0][0].ResourceChange.DeltaExpr, rules.ScopedRef{Sigil: '^', Scope: rules.ScopeTarget, Name: "tango"}},
+			"the roll":  {firstStep[rules.RollStep](t, golf).Roll, rules.ScopedRef{Sigil: '^', Scope: rules.ScopeCaster, Name: "tango"}},
+			"the vs":    {firstStep[rules.CompareStep](t, golf).Against, rules.ScopedRef{Sigil: '^', Scope: rules.ScopeTarget, Name: "tango"}},
+			"the delta": {firstStep[rules.EffectStep](t, golf).By, rules.ScopedRef{Sigil: '^', Scope: rules.ScopeTarget, Name: "tango"}},
 		} {
 			if got := c.e.ScopedRefs(); !slices.Contains(got, c.want) {
 				t.Errorf("%s reads %+v, want %+v among them", where, got, c.want)
@@ -333,37 +331,40 @@ func TestAMaximumIsRefusedWhereNoneCanBeRead(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) { crossRefusedAt(t, "tango", c.edit) })
 	}
 	// VTT-1200
-	for _, c := range []struct{ name, ability, amount, msg string }{
-		{"the item's maximum", "golf", "^item.quebec", "reads ^item.quebec, and an item holds number values only"},
-		{"the item's maximum beside its number", "golf", "(@item.quebec)d(^item.romeo)",
+	for _, c := range []struct{ name, ability, call, amount, field, msg string }{
+		{"the item's maximum", "golf", "", "^item.quebec", hitBy,
+			"reads ^item.quebec, and an item holds number values only"},
+		{"the item's maximum beside its number", "golf", "drink-soak", "(@item.quebec)d(^item.romeo)", soakRoll,
 			"reads ^item.romeo, and an item holds number values only"},
-		{"the item's maximum, of a key no form lists", "india", "^item.sierra",
+		{"the item's maximum, of a key no form lists", "india", "soak-always", "^item.sierra", alwaysBy,
 			"reads ^item.sierra, and an item holds number values only"},
 	} {
 		t.Run(c.name+" in a delta", func(t *testing.T) {
 			f := itemBase(t)
-			at := map[string]int{"golf": 2, "india": 1}[c.ability]
-			f.bind(c.ability, at, "amount", c.amount)
-			f.wantRefusal(t, "abilities/"+c.ability+".json", fmt.Sprintf("compose[%d].%s", at, deltaField), c.msg)
+			if c.call == "" {
+				f.hitBy(c.amount)
+			} else {
+				f.with(c.ability, c.call)["amount"] = c.amount
+			}
+			f.wantRefusal(t, "abilities/"+c.ability+".json", c.field, c.msg)
 		})
 	}
 	t.Run("the item's maximum in a roll", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["roll"] = "1d20 + ^item.{stat}"
-		f.wantRefusal(t, "abilities/golf.json", "compose[1].resolution.roll",
+		f.step("item-contest", 0)["roll"] = "1d20 + ^item.{stat}"
+		f.wantRefusal(t, "abilities/golf.json", contestStep+"[0].roll",
 			"reads ^item.quebec, and an item holds number values only")
 	})
 	t.Run("the item's maximum in a vs", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["vs"] = "^item.{stat}"
-		f.wantRefusal(t, "abilities/golf.json", "compose[1].resolution.vs",
+		f.step("item-contest", 1)["against"] = "^item.{stat}"
+		f.wantRefusal(t, "abilities/golf.json", contestStep+"[1].against",
 			"reads ^item.quebec, and an item holds number values only")
 	})
 	t.Run("the item's maximum in an ability naming no item", func(t *testing.T) {
 		f := itemBase(t)
-		f.abilities["hotel"]["compose"] = []any{compose("brawl-reach", itemDoc{"reach": 1}),
-			compose("soak-always", itemDoc{"amount": "^item.quebec"})}
-		f.wantRefusal(t, "abilities/hotel.json", "compose[1]."+deltaField, "reads ^item.quebec, and the ability names no item")
+		f.abilities["hotel"]["procedure"] = itemLap(itemCall("soak-always", itemDoc{"amount": "^item.quebec"}, ""))
+		f.wantRefusal(t, "abilities/hotel.json", alwaysBy, "reads ^item.quebec, and the ability names no item")
 	})
 	for _, c := range []struct{ name, amount, msg string }{
 		{"a number read as a maximum", "^caster.sierra", `reads number property "sierra" as a resource`},
@@ -373,13 +374,13 @@ func TestAMaximumIsRefusedWhereNoneCanBeRead(t *testing.T) {
 	} {
 		t.Run(c.name+" in a delta", func(t *testing.T) {
 			f := itemBase(t)
-			f.bind("golf", 2, "amount", c.amount)
-			f.wantRefusal(t, "abilities/golf.json", "compose[2]."+deltaField, c.msg)
+			f.hitBy(c.amount)
+			f.wantRefusal(t, "abilities/golf.json", hitBy, c.msg)
 		})
 	}
 }
 
-// VTT-1177 VTT-1178
+// VTT-1177 VTT-1350
 func TestASumIsRefusedForEachFaultOfItsPlaceAndProperty(t *testing.T) {
 	const (
 		unlisted = "sums property %q over place %q, and no form that place holds lists it"
@@ -425,7 +426,7 @@ func TestASumIsRefusedForEachFaultOfItsPlaceAndProperty(t *testing.T) {
 			t.Errorf("the part sums %+v, want quebec over mike", got)
 		}
 	})
-	// VTT-1178
+	// VTT-1350
 	t.Run("in a default maximum", func(t *testing.T) {
 		sumRefusedAt(t, "tango", defaultMaxReading("2 + sum( mike,quebec )", outside))
 	})
@@ -436,32 +437,30 @@ func TestASumIsRefusedForEachFaultOfItsPlaceAndProperty(t *testing.T) {
 		sumRefusedAt(t, "tango", defaultMaxReading("sum(xray, yankee)",
 			"holds sum(xray, yankee), and only a derived property's part holds a sum"))
 	})
-	t.Run("in an expr binding an atom splices", func(t *testing.T) {
+	t.Run("in an expr binding a procedure splices", func(t *testing.T) {
 		f := itemBase(t)
-		f.bind("golf", 2, "amount", "1 + sum(mike, quebec)")
-		f.wantRefusal(t, "abilities/golf.json", "compose[2].bind.amount", outside)
+		f.with("golf", "drink-soak")["amount"] = "1 + sum(mike, quebec)"
+		f.wantRefusal(t, "abilities/golf.json", "procedure[0].steps[1].arms.hit[0].with.amount", outside)
 	})
-	t.Run("in an expr binding an atom splices nowhere", func(t *testing.T) {
+	t.Run("in an expr binding a procedure splices nowhere", func(t *testing.T) {
 		f := itemBase(t)
-		effect := asMap(asList(f.atom("soak-always")["effects"])[0])
-		asMap(effect["resource_change"])["delta_expr"] = "1"
-		f.bind("india", 1, "amount", "sum(mike, quebec)")
-		f.wantRefusal(t, "abilities/india.json", "compose[1].bind.amount", outside)
+		f.step("soak-always", 0)["by"] = "1"
+		f.with("india", "soak-always")["amount"] = "sum(mike, quebec)"
+		f.wantRefusal(t, "abilities/india.json", "procedure[0].steps[0].with.amount", outside)
 	})
-	t.Run("in an atom's roll", func(t *testing.T) {
+	t.Run("in a procedure's roll", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["roll"] = "1d20 + @item.{stat} + sum(mike, quebec)"
-		f.wantRefusal(t, "abilities/golf.json", "compose[1].resolution.roll", outside)
+		f.step("item-contest", 0)["roll"] = "1d20 + @item.{stat} + sum(mike, quebec)"
+		f.wantRefusal(t, "abilities/golf.json", contestStep+"[0].roll", outside)
 	})
-	t.Run("in an atom's vs", func(t *testing.T) {
+	t.Run("in a procedure's compare", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["vs"] = "sum(mike, quebec)"
-		f.wantRefusal(t, "abilities/golf.json", "compose[1].resolution.vs", outside)
+		f.step("item-contest", 1)["against"] = "sum(mike, quebec)"
+		f.wantRefusal(t, "abilities/golf.json", contestStep+"[1].against", outside)
 	})
-	t.Run("in an atom's delta", func(t *testing.T) {
+	t.Run("in a procedure's effect", func(t *testing.T) {
 		f := itemBase(t)
-		effect := asMap(asList(f.atom("soak-always")["effects"])[0])
-		asMap(effect["resource_change"])["delta_expr"] = "{amount} + sum(mike, quebec)"
-		f.wantRefusal(t, "abilities/india.json", "compose[1]."+deltaField, outside)
+		f.step("soak-always", 0)["by"] = "{amount} + sum(mike, quebec)"
+		f.wantRefusal(t, "abilities/india.json", alwaysBy, outside)
 	})
 }

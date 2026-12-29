@@ -14,7 +14,7 @@ import (
 func itemCopy(t *testing.T, romeo map[string]int) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(fixture("minimal-v2-item"))); err != nil {
+	if err := os.CopyFS(dir, os.DirFS(fixture("minimal-item"))); err != nil {
 		t.Fatal(err)
 	}
 	for entry, v := range romeo {
@@ -40,8 +40,8 @@ func wantRunError(t *testing.T, dir string, wants ...string) {
 
 // VTT-1096 VTT-1097
 func TestRunPassesARulesetWhoseAbilitiesDrawAnItemThroughReferences(t *testing.T) {
-	if err := conformance.Run(fixture("minimal-v2-item")); err != nil {
-		t.Fatalf("Run(minimal-v2-item): %v", err)
+	if err := conformance.Run(fixture("minimal-item")); err != nil {
+		t.Fatalf("Run(minimal-item): %v", err)
 	}
 }
 
@@ -49,7 +49,7 @@ func TestRunPassesARulesetWhoseAbilitiesDrawAnItemThroughReferences(t *testing.T
 func TestRunFailsTheSmokePassThroughTheOneEntryWhoseDieCannotBeRolled(t *testing.T) {
 	wantRunError(t, itemCopy(t, map[string]int{"foxtrot": 0}),
 		`ability "golf" failed to resolve against the generated fixture actor through entry "foxtrot": `+
-			`rules: resolve: ability "golf" resource_change on "pool": rules: expr: dice sides 0 out of bounds`)
+			`rules: resolve: ability "golf" roll "dealt": rules: expr: dice sides 0 out of bounds`)
 }
 
 // VTT-1096
@@ -86,7 +86,7 @@ func TestRunResolvesAGoldensUseThroughTheReferenceItNames(t *testing.T) {
 }
 
 func TestTheDumpOfEachItemFixtureAbilityIsItsCompiledGoldenByteForByte(t *testing.T) {
-	rs, err := rules.Load(fixture("minimal-v2-item"))
+	rs, err := rules.Load(fixture("minimal-item"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestTheDumpOfEachItemFixtureAbilityIsItsCompiledGoldenByteForByte(t *testin
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err := os.ReadFile(fixture("minimal-v2-item", "goldens", "compiled", id+".json"))
+		want, err := os.ReadFile(fixture("minimal-item", "goldens", "compiled", id+".json"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,12 +105,12 @@ func TestTheDumpOfEachItemFixtureAbilityIsItsCompiledGoldenByteForByte(t *testin
 	}
 }
 
-// VTT-1156
+// VTT-1349
 func TestRunFailsTheSmokePassThroughAnEntryWhoseDieSitsOnABranchItsRollMisses(t *testing.T) {
 	dir := itemCopy(t, map[string]int{"foxtrot": 0})
-	editJSON(t, filepath.Join(dir, "atoms", "item-roll.json"), func(m map[string]any) {
-		m["contributes"].([]any)[0].(map[string]any)["vs"] = "@target.def + 5"
+	editJSON(t, filepath.Join(dir, "procedures", "item-roll.json"), func(m map[string]any) {
+		m["steps"].([]any)[1].(map[string]any)["against"] = "@target.def + 5"
 	})
-	wantRunError(t, dir, `ability "golf" fails through entry "foxtrot": `+
-		`the hit outcome cannot be evaluated: rules: expr: dice sides 0 out of bounds`)
+	wantRunError(t, dir, `ability "golf" failed to resolve against the generated fixture actor through entry "foxtrot": `+
+		`rules: resolve: ability "golf" roll "dealt": rules: expr: dice sides 0 out of bounds`)
 }

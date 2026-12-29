@@ -33,7 +33,7 @@ const (
 
 // Keep zulu before victor and whiskey before foxtrot: each reads the later one.
 const qadr8Manifest = `{
-  "id": "qa-derived", "name": "QA Derived", "format_version": "3", "version": "1",
+  "id": "qa-derived", "name": "QA Derived", "format_version": "4", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "A number."},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "A number."},
@@ -70,7 +70,7 @@ const qadr8Manifest = `{
 }`
 
 const qadr8PlainManifest = `{
-  "id": "qa-plain", "name": "QA Plain", "format_version": "3", "version": "1",
+  "id": "qa-plain", "name": "QA Plain", "format_version": "4", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "A number."},
     {"key": "quebec", "type": "resource", "name": "Quebec", "description": "Pool."}
@@ -97,7 +97,7 @@ func qadr8Ruleset(
 	}
 	write("ruleset.json", []byte(manifest))
 	write("guide.md", []byte("# QA\n"))
-	for _, sub := range []string{"abilities", "atoms", "conditions"} {
+	for _, sub := range []string{"abilities", "conditions"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o700); err != nil {
 			t.Fatal(err)
 		}

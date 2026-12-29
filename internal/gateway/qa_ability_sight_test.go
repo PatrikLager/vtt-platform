@@ -27,7 +27,7 @@ var qaasRulesetFiles = map[string]string{
 	"ruleset.json": `{
   "id": "qa-sight",
   "name": "QA Sight",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -48,31 +48,24 @@ var qaasRulesetFiles = map[string]string{
   ]
 }`,
 	"guide.md": "# QA Sight\n",
-	"atoms/aim.json": `{
-  "id": "aim",
-  "params": [{ "name": "distance", "kind": "int" }, { "name": "targets", "kind": "int" }],
-  "provides": ["aimed"], "consumes": [],
-  "contributes": [{ "kind": "targeting", "range": "{distance}", "max_targets": "{targets}" }]
-}`,
-	"atoms/contest.json": `{
-  "id": "contest", "params": [], "provides": ["clash"], "consumes": ["aimed"],
-  "contributes": [{ "kind": "resolution", "key": "clash",
-    "roll": "1d20 + @caster.knack", "vs": "@target.guard",
-    "branches": ["struck", "glanced"] }]
+	"procedures/contest.json": `{
+  "id": "contest", "params": {},
+  "steps": [
+    { "roll": "1d20 + @caster.knack", "as": "kilo" },
+    { "compare": "kilo", "is": "at_least", "against": "@target.guard",
+      "then": "struck", "else": "glanced", "as": "lima" },
+    { "outcome": "lima", "from": "kilo" }
+  ]
 }`,
 	"abilities/shot.json": `{
   "id": "shot", "name": "Shot", "usage": "at_will",
-  "compose": [
-    { "atom": "aim", "bind": { "distance": 15, "targets": 1 } },
-    { "atom": "contest", "bind": {} }
-  ]
+  "targeting": { "range": 15, "max_targets": 1 },
+  "procedure": [{ "each": "target", "steps": [{ "call": "contest", "with": {} }] }]
 }`,
 	"abilities/volley.json": `{
   "id": "volley", "name": "Volley", "usage": "at_will",
-  "compose": [
-    { "atom": "aim", "bind": { "distance": 15, "targets": 2 } },
-    { "atom": "contest", "bind": {} }
-  ]
+  "targeting": { "range": 15, "max_targets": 2 },
+  "procedure": [{ "each": "target", "steps": [{ "call": "contest", "with": {} }] }]
 }`,
 }
 
@@ -458,7 +451,7 @@ func TestQAASAPlayersTargetBehindAWallIsRefusedAsIfItNamedNoActor(t *testing.T) 
 	qaasIsUnknownTarget(t, qaasRefusedAsUnknown(t, "pat", "", cmd, "npc-far"), "npc-far")
 }
 
-// VTT-487 VTT-473 VTT-488 VTT-1244 VTT-1246
+// VTT-487 VTT-1344 VTT-488 VTT-1357 VTT-1246
 func TestQAASAPlayersTargetInSightAndInRangeIsResolved(t *testing.T) {
 	cmd := qaasUse("pc-ash", "shot", "npc-near")
 	r := qaasIssue(t, nil, "pat", "", cmd)
@@ -475,7 +468,7 @@ func TestQAASAPlayersTargetInSightAndInRangeIsResolved(t *testing.T) {
 	o := logged.GetOutcomes()[0]
 	want := fmt.Sprintf("Shot on npc-near: %s, rolled %d", o.GetResult(), o.GetTotal())
 	if got := logged.GetOutcomeSummary(); got != want {
-		t.Errorf("VTT-1244: the log's outcome_summary = %q, want %q", got, want)
+		t.Errorf("VTT-1357: the log's outcome_summary = %q, want %q", got, want)
 	}
 	if got := frame.GetOutcomeSummary(); got != want {
 		t.Errorf("VTT-488: player's outcome_summary = %q, want the log's %q", got, want)
@@ -485,7 +478,7 @@ func TestQAASAPlayersTargetInSightAndInRangeIsResolved(t *testing.T) {
 	}
 }
 
-// VTT-472 VTT-473
+// VTT-472 VTT-1344
 func TestQAASTwoTargetsInSightAreResolvedAndOneUnseenRefusesBoth(t *testing.T) {
 	both := qaasUse("pc-bay", "volley", "npc-zed", "npc-far")
 	r := qaasIssue(t, nil, "pat", "pc-bay", both)

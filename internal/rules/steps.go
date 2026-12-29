@@ -1,0 +1,412 @@
+package rules
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
+)
+
+// record is what a procedure's steps recorded, each list in the order run
+// (VTT-1340, VTT-1341, VTT-1342).
+type record struct {
+	events          []*vttv1.Envelope
+	rolls, compared []*vttv1.AbilityUsed_Roll
+	outcomes        []*vttv1.AbilityUsed_Outcome
+}
+
+// perform runs steps as the use r holds and answers what they recorded, or
+// an error and nothing (VTT-1338).
+func (r *resolveState) perform(steps []Step) (record, error) {
+	r.numbers, r.labels = map[string]int32{}, map[string]string{}
+	if err := r.runAll(steps); err != nil {
+		return record{}, err
+	}
+	return r.done, nil
+}
+
+func (r *resolveState) runAll(steps []Step) error {
+	for _, s := range steps {
+		if err := s.run(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// refused is a step's refusal of the use, opening with the ability and step.
+func (r *resolveState) refused(step string, err error) error {
+	return fmt.Errorf("rules: resolve: ability %q %s: %w", r.abilityID, step, err)
+}
+
+// evalStep evaluates e for the caster and the lap's target, each as the use
+// has left it (VTT-1339). Outside a lap over targets it reads no target.
+func (r *resolveState) evalStep(step string, e *Expr) (int, evaluation, error) {
+	var target reading
+	if r.target != "" {
+		target = r.readingOf(r.target)
+	}
+	v, made, err := r.evalScoped(e, r.readingOf(r.casterID), target)
+	if err != nil {
+		return 0, evaluation{}, r.refused(step, err)
+	}
+	return v, made, nil
+}
+
+// fits refuses v, the noun of step, when the wire cannot hold it.
+func (r *resolveState) fits(step, noun string, v int) (int32, error) {
+	return int32Checked(v, fmt.Sprintf("ability %q %s %s", r.abilityID, step, noun))
+}
+
+func (r *resolveState) number(step, name string) (int32, error) {
+	v, bound := r.numbers[name]
+	if !bound {
+		return 0, r.refused(step, fmt.Errorf("name %q holds no number", name))
+	}
+	return v, nil
+}
+
+func (r *resolveState) label(step, name string) (string, error) {
+	l, bound := r.labels[name]
+	if !bound {
+		return "", r.refused(step, fmt.Errorf("name %q holds no label", name))
+	}
+	return l, nil
+}
+
+// actorOn is the caster, or the lap's target, which only a lap over targets has.
+func (r *resolveState) actorOn(step string, on Scope) (string, error) {
+	if on != ScopeTarget {
+		return r.casterID, nil
+	}
+	if r.target == "" {
+		return "", r.refused(step, errors.New("names the target outside an each over targets"))
+	}
+	return r.target, nil
+}
+
+// reason names the innermost arm around the step running, or no arm.
+func (r *resolveState) reason() string {
+	arm := r.arm
+	if arm == "" {
+		arm = "effect"
+	}
+	return fmt.Sprintf("ability:%s:%s", r.abilityID, arm)
+}
+
+// valued evaluates e as step, and answers it as the roll a use records.
+func (r *resolveState) valued(step string, e *Expr) (int32, *vttv1.AbilityUsed_Roll, error) {
+	v, made, err := r.evalStep(step, e)
+	if err != nil {
+		return 0, nil, err
+	}
+	total, err := r.fits(step, "total", v)
+	if err != nil {
+		return 0, nil, err
+	}
+	return total, made.roll(e.String(), r.target, total), nil
+}
+
+func (s RollStep) run(r *resolveState) error {
+	total, rolled, err := r.valued(fmt.Sprintf("roll %q", s.As), s.Roll)
+	if err != nil {
+		return err
+	}
+	r.done.rolls = append(r.done.rolls, rolled)
+	r.numbers[s.As] = total
+	return nil
+}
+
+// Record a let among compared and never among rolls: a log is sent rolls
+// (VTT-1342).
+func (s LetStep) run(r *resolveState) error {
+	total, valued, err := r.valued(fmt.Sprintf("let %q", s.As), s.Let)
+	if err != nil {
+		return err
+	}
+	r.done.compared = append(r.done.compared, valued)
+	r.numbers[s.As] = total
+	return nil
+}
+
+// comparisons answers, for each word of Is, whether left is so to right.
+var comparisons = map[string]func(left, right int32) bool{
+	AtLeast:  func(left, right int32) bool { return left >= right },
+	MoreThan: func(left, right int32) bool { return left > right },
+	AtMost:   func(left, right int32) bool { return left <= right },
+	LessThan: func(left, right int32) bool { return left < right },
+	Equal:    func(left, right int32) bool { return left == right },
+}
+
+func (s CompareStep) run(r *resolveState) error {
+	step := fmt.Sprintf("compare %q", s.As)
+	left, err := r.number(step, s.Compare)
+	if err != nil {
+		return err
+	}
+	holds, known := comparisons[s.Is]
+	if !known {
+		return r.refused(step, fmt.Errorf("unknown comparison %q", s.Is))
+	}
+	against, valued, err := r.valued(step, s.Against)
+	if err != nil {
+		return err
+	}
+	r.done.compared = append(r.done.compared, valued)
+	r.labels[s.As] = s.Else
+	if holds(left, against) {
+		r.labels[s.As] = s.Then
+	}
+	return nil
+}
+
+func (s BandsStep) run(r *resolveState) error {
+	of, err := r.number(fmt.Sprintf("bands %q", s.As), s.Of)
+	if err != nil {
+		return err
+	}
+	r.labels[s.As] = s.Last
+	for _, band := range s.Bands {
+		if int(of) <= band.UpTo {
+			r.labels[s.As] = band.Label
+			break
+		}
+	}
+	return nil
+}
+
+func (s OutcomeStep) run(r *resolveState) error {
+	step := fmt.Sprintf("outcome %q", s.Outcome)
+	result, err := r.label(step, s.Outcome)
+	if err != nil {
+		return err
+	}
+	total, err := r.number(step, s.From)
+	if err != nil {
+		return err
+	}
+	target, err := r.actorOn(step, ScopeTarget)
+	if err != nil {
+		return err
+	}
+	r.done.outcomes = append(r.done.outcomes,
+		&vttv1.AbilityUsed_Outcome{TargetId: target, Result: result, Total: total})
+	return nil
+}
+
+// Keep these ifs, never a switch (tools/mutation-scope.md).
+func (s EffectStep) run(r *resolveState) error {
+	if s.Effect == EffectResourceChange {
+		return s.change(r)
+	}
+	if s.Effect == EffectApplyCondition {
+		return s.mark(r, true)
+	}
+	if s.Effect == EffectRemoveCondition {
+		return s.mark(r, false)
+	}
+	return r.refused("effect", fmt.Errorf("unknown effect %q", s.Effect))
+}
+
+func (s EffectStep) change(r *resolveState) error {
+	actor, err := r.actorOn(s.Effect, s.On)
+	if err != nil {
+		return err
+	}
+	if _, held := r.st.Actors[actor].GetResources()[s.Resource]; !held {
+		return fmt.Errorf("rules: resolve: actor %q has no resource %q required by ability %q", actor, s.Resource, r.abilityID)
+	}
+	step := fmt.Sprintf("resource_change on %q", s.Resource)
+	delta, _, err := r.evalStep(step, s.By)
+	if err != nil {
+		return err
+	}
+	if _, err := r.fits(step, "delta", delta); err != nil {
+		return err
+	}
+	left := r.applyDelta(actor, s.Resource, delta)
+	if _, err := r.fits(step, "new_value", left); err != nil {
+		return err
+	}
+	r.done.events = append(r.done.events,
+		resourceChangedEnvelope(actor, s.Resource, delta, left, r.reason()))
+	return nil
+}
+
+// mark applies or removes the condition, and appends nothing for one already
+// as asked (SPEC-028).
+func (s EffectStep) mark(r *resolveState, present bool) error {
+	actor, err := r.actorOn(s.Effect, s.On)
+	if err != nil {
+		return err
+	}
+	if r.hasCondition(actor, s.Condition) == present {
+		return nil
+	}
+	r.setCondition(actor, s.Condition, present)
+	event := conditionRemovedEnvelope(actor, s.Condition, r.reason())
+	if present {
+		event = conditionAppliedEnvelope(actor, s.Condition, r.reason())
+	}
+	r.done.events = append(r.done.events, event)
+	return nil
+}
+
+func (s BranchStep) run(r *resolveState) error {
+	step := fmt.Sprintf("branch %q", s.Branch)
+	held, err := r.label(step, s.Branch)
+	if err != nil {
+		return err
+	}
+	var taken *Arm
+	for i, arm := range s.Arms {
+		if arm.Label == held {
+			taken = &s.Arms[i]
+			continue
+		}
+		if !r.rehearsing || r.inArmOf[s.Branch] {
+			continue
+		}
+		if err := r.apart(func() error { return s.runArm(r, arm) }); err != nil {
+			return err
+		}
+	}
+	if taken == nil {
+		return r.refused(step, fmt.Errorf("holds %q, and no arm is for it", held))
+	}
+	return s.runArm(r, *taken)
+}
+
+// runArm runs arm as the arm its branch's name holds.
+func (s BranchStep) runArm(r *resolveState, arm Arm) error {
+	outer, within := r.arm, r.inArmOf
+	r.arm = arm.Label
+	r.labels[s.Branch] = arm.Label
+	r.inArmOf = maps.Clone(within)
+	if r.inArmOf == nil {
+		r.inArmOf = map[string]bool{}
+	}
+	r.inArmOf[s.Branch] = true
+	err := r.runAll(arm.Steps)
+	r.arm, r.inArmOf = outer, within
+	return err
+}
+
+// apart runs run on a copy of what the use has done so far, and leaves the
+// use as it was whatever run did (VTT-1349).
+func (r *resolveState) apart(run func() error) error {
+	kept := *r
+	r.running, r.numbers, r.labels = maps.Clone(kept.running), maps.Clone(kept.numbers), maps.Clone(kept.labels)
+	r.changedOrder = slices.Clone(kept.changedOrder)
+	r.condOverride = make(map[string]map[string]bool, len(kept.condOverride))
+	for actor, held := range kept.condOverride {
+		r.condOverride[actor] = maps.Clone(held)
+	}
+	r.done = record{
+		events: slices.Clone(kept.done.events), rolls: slices.Clone(kept.done.rolls),
+		compared: slices.Clone(kept.done.compared), outcomes: slices.Clone(kept.done.outcomes),
+	}
+	err := run()
+	*r = kept
+	return err
+}
+
+func (s EachStep) run(r *resolveState) error {
+	if s.Each == EachTarget {
+		return s.overTargets(r)
+	}
+	if s.Each != EachCount {
+		return r.refused("each", fmt.Errorf("unknown each %q", s.Each))
+	}
+	// State no evaluated count in a refusal: its sender is told it (VTT-1338).
+	const step = "each count"
+	times, _, err := r.evalStep(step, s.Times)
+	if err != nil {
+		return err
+	}
+	if times < 0 {
+		return r.refused(step, errors.New("the count is below zero"))
+	}
+	if times > s.Ceiling {
+		return r.refused(step, fmt.Errorf("the count is above the ceiling of %d", s.Ceiling))
+	}
+	for range times {
+		if err := r.runAll(s.Steps); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s EachStep) overTargets(r *resolveState) error {
+	outer := r.target
+	defer func() { r.target = outer }()
+	for _, id := range r.targetIDs {
+		r.target = id
+		if err := r.runAll(s.Steps); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Give the steps names of their own, and the caller back its own (VTT-1335).
+func (s CallStep) run(r *resolveState) error {
+	numbers, labels, within := r.numbers, r.labels, r.inArmOf
+	r.numbers, r.labels, r.inArmOf = map[string]int32{}, map[string]string{}, nil
+	err := r.runAll(s.Steps)
+	own, ownLabels := r.numbers, r.labels
+	r.numbers, r.labels, r.inArmOf = numbers, labels, within
+	if err != nil || s.Result == "" {
+		return err
+	}
+	if v, bound := own[s.Result]; bound {
+		r.numbers[s.As] = v
+		return nil
+	}
+	if l, bound := ownLabels[s.Result]; bound {
+		r.labels[s.As] = l
+		return nil
+	}
+	return r.refused(fmt.Sprintf("call %q", s.Call), fmt.Errorf("result %q is not bound", s.Result))
+}
+
+func (s RollStep) reads(into *[]Read) {
+	*into = append(*into, Read{Where: fmt.Sprintf("roll %q", s.As), Expr: s.Roll})
+}
+
+func (s LetStep) reads(into *[]Read) {
+	*into = append(*into, Read{Where: fmt.Sprintf("let %q", s.As), Expr: s.Let})
+}
+
+func (s CompareStep) reads(into *[]Read) {
+	*into = append(*into, Read{Where: fmt.Sprintf("compare %q", s.As), Expr: s.Against})
+}
+
+func (s BandsStep) reads(*[]Read) {}
+
+func (s OutcomeStep) reads(*[]Read) {}
+
+func (s EffectStep) reads(into *[]Read) {
+	if s.By != nil {
+		where := fmt.Sprintf("resource_change on %q", s.Resource)
+		*into = append(*into, Read{Where: where, Expr: s.By})
+	}
+}
+
+func (s BranchStep) reads(into *[]Read) {
+	for _, arm := range s.Arms {
+		readsOf(arm.Steps, into)
+	}
+}
+
+func (s EachStep) reads(into *[]Read) {
+	if s.Times != nil {
+		*into = append(*into, Read{Where: "each count", Expr: s.Times})
+	}
+	readsOf(s.Steps, into)
+}
+
+func (s CallStep) reads(into *[]Read) { readsOf(s.Steps, into) }

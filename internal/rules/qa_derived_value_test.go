@@ -80,7 +80,7 @@ func qadvManifest(first, last []qadvDerived) map[string]any {
 		}
 	}
 	return map[string]any{
-		"id": "qadv", "name": "QADV", "format_version": "3", "version": "1",
+		"id": "qadv", "name": "QADV", "format_version": "4", "version": "1",
 		"properties": props,
 		"forms":      []any{form("zulu", "quebec"), form("yankee", "papa")},
 		"places": []any{

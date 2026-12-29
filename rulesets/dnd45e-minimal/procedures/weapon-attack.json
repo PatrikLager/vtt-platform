@@ -1,0 +1,11 @@
+{
+  "id": "weapon-attack",
+  "params": { "attack_stat": "number", "defense": "number" },
+  "steps": [
+    { "roll": "1d20 + @caster.{attack_stat} + @item.proficiency", "as": "attack" },
+    { "compare": "attack", "is": "at_least", "against": "@target.{defense}",
+      "then": "hit", "else": "miss", "as": "struck" },
+    { "outcome": "struck", "from": "attack" }
+  ],
+  "result": "struck"
+}

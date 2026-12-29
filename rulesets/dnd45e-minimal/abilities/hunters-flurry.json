@@ -5,10 +5,19 @@
   "usage": { "limited": { "resource": "flurry_uses", "cost": 1 } },
   "item": { "place": "wielded", "form": "ranged_weapon" },
   "aim_at": ["neutral", "enemy"],
-  "compose": [
-    { "atom": "ranged-delivery", "bind": { "distance": "@item.range", "targets": 2 } },
-    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "dex", "prof": "@item.proficiency", "defense": "ac" } },
-    { "atom": "weapon-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + @caster.dex" } },
-    { "atom": "graze-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + @caster.dex" } }
+  "targeting": { "range": "@item.range", "max_targets": 2 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "weapon-attack", "with": { "attack_stat": "dex", "defense": "ac" }, "as": "strike" },
+      { "roll": "(@item.damage_dice)d(@item.damage_die) + @caster.dex", "as": "damage" },
+      { "branch": "strike", "arms": {
+        "hit": [
+          { "effect": "resource_change", "resource": "hp", "by": "0 - $damage", "on": "target" }
+        ],
+        "miss": [
+          { "effect": "resource_change", "resource": "hp", "by": "0 - half($damage)", "on": "target" }
+        ]
+      } }
+    ] }
   ]
 }

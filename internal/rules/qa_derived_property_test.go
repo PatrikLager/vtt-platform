@@ -48,7 +48,7 @@ func qadpParts(pairs ...string) string {
 }
 
 func qadpManifest(forms string, props ...string) string {
-	return `{"id":"qadp","name":"QADP","format_version":"3","version":"1",` +
+	return `{"id":"qadp","name":"QADP","format_version":"4","version":"1",` +
 		`"properties":[` + strings.Join(props, ",") + `],"forms":` + forms + `}`
 }
 
@@ -518,7 +518,7 @@ func TestQADPDerivedPropertyWithoutItsWordsIsRefused(t *testing.T) {
 // Every ruleset that loaded before the derived type still loads.
 func TestQADPCommittedRulesetsStillLoad(t *testing.T) {
 	dirs := []string{
-		filepath.Join("testdata", "valid-v2"),
+		filepath.Join("testdata", "proving-grounds"),
 		filepath.Join("..", "..", "rulesets", "tavern-brawl"),
 	}
 	for _, dir := range dirs {

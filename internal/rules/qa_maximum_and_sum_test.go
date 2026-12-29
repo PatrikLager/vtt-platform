@@ -34,7 +34,7 @@ func qamsBase() qamsRuleset {
 		vs:         "@target.bravo",
 		delta:      "0 - {ky}",
 		kx:         "0",
-		ky:         "1d4",
+		ky:         "1",
 	}
 }
 
@@ -75,7 +75,7 @@ func (q qamsRuleset) manifest() qamsObj {
 			"description": "D " + key, "properties": []string{lists}}
 	}
 	return qamsObj{
-		"id": "qams", "name": "QAMS", "format_version": "3", "version": "1",
+		"id": "qams", "name": "QAMS", "format_version": "4", "version": "1",
 		"properties": []qamsObj{
 			qamsWords("alfa", "number"), qamsWords("bravo", "number"),
 			qamsWords("quebec", "number"), qamsWords("papa", "number"),
@@ -90,20 +90,22 @@ func (q qamsRuleset) manifest() qamsObj {
 }
 
 func (q qamsRuleset) files() map[string]any {
-	resultParams := []qamsObj{{"name": "ky", "kind": "expr"}}
+	resultParams := qamsObj{"ky": "expr"}
 	resultBind := qamsObj{"ky": q.ky}
 	if q.spare != "" {
-		resultParams = append(resultParams,
-			qamsObj{"name": "kz", "kind": "expr"})
+		resultParams["kz"] = "expr"
 		resultBind["kz"] = q.spare
 	}
 	golf := qamsObj{
 		"id": "golf", "name": "Golf", "usage": "at_will",
-		"compose": []qamsObj{
-			{"atom": "qa-aim", "bind": qamsObj{}},
-			{"atom": "qa-contest", "bind": qamsObj{"kx": q.kx}},
-			{"atom": "qa-result", "bind": resultBind},
-		},
+		"targeting": qamsObj{"range": 1, "max_targets": 1},
+		"procedure": []qamsObj{{"each": "target", "steps": []qamsObj{
+			{"call": "qa-contest", "with": qamsObj{"kx": q.kx}, "as": "sierra"},
+			{"branch": "sierra", "arms": qamsObj{
+				"over": []qamsObj{
+					{"call": "qa-result", "with": resultBind}},
+				"under": []qamsObj{}}},
+		}}},
 	}
 	if q.item {
 		golf["item"] = qamsObj{"place": "mike", "form": "zulu"}
@@ -116,25 +118,20 @@ func (q qamsRuleset) files() map[string]any {
 		"ruleset.json": q.manifest(),
 		"conditions/hotel.json": qamsObj{"id": "hotel", "name": "Hotel",
 			"description": "D hotel"},
-		"atoms/qa-aim.json": qamsObj{
-			"id": "qa-aim", "provides": []string{"lima"},
-			"contributes": []qamsObj{{"kind": "targeting", "range": 1,
-				"max_targets": 1}},
+		"procedures/qa-contest.json": qamsObj{
+			"id": "qa-contest", "params": qamsObj{"kx": "expr"},
+			"steps": []qamsObj{
+				{"roll": q.roll, "as": "attack"},
+				{"compare": "attack", "is": "at_least", "against": q.vs,
+					"then": "over", "else": "under", "as": "landed"},
+				{"outcome": "landed", "from": "attack"},
+			},
+			"result": "landed",
 		},
-		"atoms/qa-contest.json": qamsObj{
-			"id":       "qa-contest",
-			"params":   []qamsObj{{"name": "kx", "kind": "expr"}},
-			"provides": []string{"sierra"}, "consumes": []string{"lima"},
-			"contributes": []qamsObj{{"kind": "resolution", "key": "sierra",
-				"roll": q.roll, "vs": q.vs,
-				"branches": []string{"over", "under"}}},
-		},
-		"atoms/qa-result.json": qamsObj{
+		"procedures/qa-result.json": qamsObj{
 			"id": "qa-result", "params": resultParams,
-			"consumes": []string{"sierra"},
-			"contributes": []qamsObj{{"kind": "outcome", "key": "sierra",
-				"branch": "over", "effects": []qamsObj{{"resource_change": qamsObj{
-					"resource": "tango", "delta_expr": q.delta}}}}},
+			"steps": []qamsObj{{"effect": "resource_change",
+				"resource": "tango", "by": q.delta, "on": "target"}},
 		},
 		"abilities/golf.json":    golf,
 		"catalogue/echo.json":    entry("echo", "zulu", "quebec"),
@@ -364,8 +361,8 @@ func TestQAMSATwoActorExpressionReadsAScopedMaximum(t *testing.T) {
 	q.ky = "^caster.tango"
 	rs := q.mustLoad(t)
 	golf := rs.Compiled["golf"]
-	if golf == nil || golf.Resolution == nil {
-		t.Fatalf("golf compiled to no resolution")
+	if golf == nil {
+		t.Fatalf("golf did not compile")
 	}
 	caster := rules.ScopedRef{Sigil: '^', Scope: rules.ScopeCaster,
 		Name: "tango"}
@@ -373,19 +370,19 @@ func TestQAMSATwoActorExpressionReadsAScopedMaximum(t *testing.T) {
 		Name: "tango"}
 	bound := rules.ScopedRef{Sigil: '^', Scope: rules.ScopeTarget,
 		Name: "xray"}
-	roll := golf.Resolution.Roll.ScopedRefs()
+	roll := firstStep[rules.RollStep](t, golf).Roll.ScopedRefs()
 	if !slices.Contains(roll, caster) || !slices.Contains(roll, bound) {
 		t.Errorf("roll ScopedRefs = %v, want %v and %v", roll, caster, bound)
 	}
-	if got := golf.Resolution.Vs.ScopedRefs(); !slices.Equal(got,
+	if got := firstStep[rules.CompareStep](t, golf).Against.ScopedRefs(); !slices.Equal(got,
 		[]rules.ScopedRef{target}) {
 		t.Errorf("vs ScopedRefs = %v, want [%v]", got, target)
 	}
-	outs := golf.BranchOutcomes[0]
-	if len(outs) != 1 || outs[0].ResourceChange == nil {
-		t.Fatalf("golf's first branch holds no single resource change")
+	outs := stepsOf[rules.EffectStep](golf)
+	if len(outs) != 1 || outs[0].Effect != rules.EffectResourceChange {
+		t.Fatalf("golf holds no single resource change")
 	}
-	delta := outs[0].ResourceChange.DeltaExpr.MaxRefs()
+	delta := outs[0].By.MaxRefs()
 	if !slices.Equal(delta, []string{"xray", "tango"}) {
 		t.Errorf("delta MaxRefs = %v, want [xray tango]", delta)
 	}
@@ -448,7 +445,7 @@ func TestQAMSAPartRefusesAReadOfTheWrongType(t *testing.T) {
 	}
 }
 
-// VTT-1210
+// VTT-1352
 func TestQAMSAThresholdRefusesAMaximumOfNoResource(t *testing.T) {
 	for _, key := range []string{"nokey", "alfa", "uniform"} {
 		good, bad := qamsBase(), qamsBase()
@@ -460,7 +457,7 @@ func TestQAMSAThresholdRefusesAMaximumOfNoResource(t *testing.T) {
 	}
 }
 
-// VTT-1210
+// VTT-1352
 func TestQAMSAnAbilityRefusesAMaximumOfNoResource(t *testing.T) {
 	sets := map[string]func(q *qamsRuleset, ref string){
 		"roll":  func(q *qamsRuleset, r string) { q.roll = "1d20 + " + r },
@@ -503,9 +500,9 @@ func TestQAMSADefaultMaximumRefusesAMaximumAndADerivedProperty(t *testing.T) {
 // VTT-1200
 func TestQAMSAnAbilityRefusesAMaximumOfItsItem(t *testing.T) {
 	sets := map[string]func(q *qamsRuleset, ref string){
-		"roll":       func(q *qamsRuleset, r string) { q.roll = "1d20 + " + r },
-		"vs":         func(q *qamsRuleset, r string) { q.vs = r },
-		"delta_expr": func(q *qamsRuleset, r string) { q.delta = "0 - " + r },
+		"roll":    func(q *qamsRuleset, r string) { q.roll = "1d20 + " + r },
+		"against": func(q *qamsRuleset, r string) { q.vs = r },
+		"by":      func(q *qamsRuleset, r string) { q.delta = "0 - " + r },
 	}
 	for field, set := range sets {
 		good, bad := qamsBase(), qamsBase()
@@ -536,7 +533,7 @@ func TestQAMSAnAbilityWithNoItemRefusesAMaximumOfAnItem(t *testing.T) {
 	good, bad := qamsBase(), qamsBase()
 	good.vs = "^target.tango"
 	bad.vs = "^item.tango"
-	qamsRefused(t, good, bad, "golf.json", `field "`, "vs")
+	qamsRefused(t, good, bad, "golf.json", `field "`, "against")
 }
 
 // VTT-1177
@@ -591,7 +588,7 @@ func TestQAMSAPartRefusesASumThatFitsNoPlace(t *testing.T) {
 	}
 }
 
-// VTT-1178
+// VTT-1350
 func TestQAMSOnlyAPartHoldsASum(t *testing.T) {
 	const sum = "sum(mike, quebec)"
 	part := qamsBase()
@@ -609,13 +606,13 @@ func TestQAMSOnlyAPartHoldsASum(t *testing.T) {
 			func(q *qamsRuleset, e string) { q.when = e }},
 		{"bind into roll", "", "",
 			func(q *qamsRuleset, e string) { q.kx = e }},
-		{"bind into delta_expr", "", "",
+		{"bind into by", "", "",
 			func(q *qamsRuleset, e string) { q.ky = e }},
 		{"roll", "", "",
 			func(q *qamsRuleset, e string) { q.roll = "1d20 + " + e }},
-		{"vs", "", "",
+		{"against", "", "",
 			func(q *qamsRuleset, e string) { q.vs = e }},
-		{"delta_expr", "", "",
+		{"by", "", "",
 			func(q *qamsRuleset, e string) { q.delta = "0 - (" + e + ")" }},
 	}
 	for _, c := range cases {
@@ -632,7 +629,7 @@ func TestQAMSOnlyAPartHoldsASum(t *testing.T) {
 	}
 }
 
-// VTT-1178
+// VTT-1350
 func TestQAMSABindingNoTemplateReadsHoldsNoSum(t *testing.T) {
 	good, bad := qamsBase(), qamsBase()
 	good.spare = "2"
@@ -643,7 +640,7 @@ func TestQAMSABindingNoTemplateReadsHoldsNoSum(t *testing.T) {
 // Every committed ruleset still loads.
 func TestQAMSCommittedRulesetsStillLoad(t *testing.T) {
 	for _, dir := range []string{"../../rulesets/tavern-brawl",
-		"../../rulesets/dnd45e-minimal", "testdata/valid-v2"} {
+		"../../rulesets/dnd45e-minimal", "testdata/proving-grounds"} {
 		rs, err := rules.Load(dir)
 		if err != nil {
 			t.Errorf("Load(%s): %v", dir, err)

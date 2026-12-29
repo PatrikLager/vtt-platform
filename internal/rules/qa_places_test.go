@@ -283,7 +283,7 @@ func TestQAPLNoPlacesWhenAbsentNullOrEmpty(t *testing.T) {
 			}
 		})
 	}
-	for _, dir := range []string{"testdata/valid-v2"} {
+	for _, dir := range []string{"testdata/proving-grounds"} {
 		rs, err := rules.Load(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -1179,7 +1179,7 @@ func TestQAPLTheSchemasStateEachIDBound(t *testing.T) {
 		"an ability id":    qaplAt(t, qaplSchema(t, "ability.schema.json"), "properties", "id"),
 		"a condition id":   qaplAt(t, qaplSchema(t, "condition.schema.json"), "properties", "id"),
 		"an entry id":      qaplAt(t, qaplSchema(t, "entry.schema.json"), "properties", "id"),
-		"a branch label":   qaplAt(t, qaplSchema(t, "atom.schema.json"), "$defs", "resolutionContribution", "properties", "branches"),
+		"a label":          qaplAt(t, qaplSchema(t, "procedure.schema.json"), "$defs", "label"),
 	}
 	for what, n := range stated {
 		if got := qaplStatedBound(t, n, what); got != qaplBound {

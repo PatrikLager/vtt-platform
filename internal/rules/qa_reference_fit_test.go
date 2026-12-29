@@ -32,7 +32,7 @@ const qaRF2PlacesThree = `[
 ]`
 
 const qaRF2Manifest = `{
- "id": "qa-rf2", "name": "QA RF2", "format_version": "3", "version": "1",
+ "id": "qa-rf2", "name": "QA RF2", "format_version": "4", "version": "1",
  "properties": [
   {"key": "pool_a", "type": "resource", "name": "Pool a",
    "description": "The QA pool."},
@@ -79,7 +79,7 @@ func qaRF2Load(t *testing.T, places string) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
 	src := filepath.Join("testdata", "valid")
-	for _, sub := range []string{"abilities", "atoms", "conditions"} {
+	for _, sub := range []string{"abilities", "procedures", "conditions"} {
 		qaRF2CopyDir(t, filepath.Join(src, sub), filepath.Join(dir, sub))
 	}
 	guide, err := os.ReadFile(filepath.Join(src, "guide.md"))

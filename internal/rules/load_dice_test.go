@@ -20,7 +20,7 @@ func TestLoadRejectsDiceInThresholdWhen(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -75,7 +75,7 @@ func TestLoadRejectsDiceInDefaultMaxExpr(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -121,58 +121,35 @@ func TestLoadRejectsDiceInDefaultMaxExpr(t *testing.T) {
 	}
 }
 
-// TestLoadResolutionContributionDeterministicMissingField pins finding R2:
-// when a resolution contribution is missing more than one of key/roll/vs,
-// WHICH field the load error names must be deterministic across process
-// runs. The presence check formerly ranged a Go map literal, so Go's
-// randomized map iteration surfaced "roll" on some runs and "vs" on
-// others for the same atom — a CI/log-diff flake this package's own
-// determinism discipline forbids. Loading the same missing-roll-and-vs atom
-// many times in one process must report the SAME field every time (the
-// first in fixed key/roll/vs order that is absent — here "roll"), the same
-// way TestCompileDeterministic pins compile output.
+// TestLoadResolutionContributionDeterministicMissingField loads many times a
+// step missing more than one field: the refusal names the same one each time.
 func TestLoadResolutionContributionDeterministicMissingField(t *testing.T) {
 	dir := t.TempDir()
 	copyDir(t, fixture(t, "valid"), dir)
-	// A resolution contribution with key + branches but NEITHER roll NOR vs:
-	// two required fields missing, so the reported one depends on iteration
-	// order unless it is fixed.
-	writeFile(t, filepath.Join(dir, "atoms", "twomiss.json"), `{
+	writeFile(t, filepath.Join(dir, "procedures", "twomiss.json"), `{
   "id": "twomiss",
-  "params": [],
-  "provides": ["x"],
-  "consumes": [],
-  "contributes": [
-    { "kind": "resolution", "key": "x", "branches": ["hit", "miss"] }
+  "params": {},
+  "steps": [
+    { "compare": "n", "as": "x" }
   ]
 }`)
 
-	var firstField string
+	var first string
 	for i := 0; i < 50; i++ {
 		_, err := rules.Load(dir)
 		if err == nil {
-			t.Fatalf("run %d: Load with a resolution missing roll and vs: want error, got nil", i)
-		}
-		msg := err.Error()
-		var field string
-		switch {
-		case strings.Contains(msg, "roll"):
-			field = "roll"
-		case strings.Contains(msg, "vs"):
-			field = "vs"
-		default:
-			t.Fatalf("run %d: error %q names neither roll nor vs", i, msg)
+			t.Fatalf("run %d: Load with a compare step missing four fields: want error, got nil", i)
 		}
 		if i == 0 {
-			firstField = field
+			first = err.Error()
 			continue
 		}
-		if field != firstField {
-			t.Fatalf("run %d: error named %q, but run 0 named %q — nondeterministic field choice on a multi-missing resolution contribution", i, field, firstField)
+		if err.Error() != first {
+			t.Fatalf("run %d: Load = %q, but run 0 answered %q", i, err, first)
 		}
 	}
-	if firstField != "roll" {
-		t.Errorf("reported field = %q, want %q (the first absent field in fixed key/roll/vs order)", firstField, "roll")
+	if want := `twomiss.json: field "steps[0].is": must be set`; !strings.HasSuffix(first, want) {
+		t.Errorf("Load = %q, want it to end %q", first, want)
 	}
 }
 
@@ -189,7 +166,7 @@ func TestLoadRejectsExpressionSizedDiceInThresholdWhen(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -243,7 +220,7 @@ func TestLoadRejectsExpressionSizedDiceInDefaultMaxExpr(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {

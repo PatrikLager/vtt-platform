@@ -24,8 +24,7 @@ type useRuleset struct {
 	// when is the threshold on victor that applies and removes hotel.
 	when       string
 	defaultMax string
-	// roll and vs are golf's resolution, none when roll is empty; stat, when
-	// set, is bound to a number parameter that the vs reads of the target.
+	// roll, vs and stat: what golf rolls, compares with, and binds, if any.
 	roll, vs, stat string
 	// deltas are golf's changes to the target's pool, in order.
 	deltas []string
@@ -83,31 +82,43 @@ func (u useRuleset) manifest() useDoc {
 		return p
 	}
 	return useDoc{
-		"id": "use", "name": "Use", "format_version": "3", "version": "1",
+		"id": "use", "name": "Use", "format_version": "4", "version": "1",
 		"properties": props, "forms": []useDoc{zulu},
 		"places": []useDoc{place("mike"), place("oscar")},
 	}
 }
 
+func useContest(r, vs string) []useDoc {
+	return []useDoc{
+		{"roll": r, "as": "try"},
+		{"compare": "try", "is": "at_least", "against": vs,
+			"then": "hit", "else": "miss", "as": "struck"},
+		{"outcome": "struck", "from": "try"},
+	}
+}
+
 func (u useRuleset) golf() useDoc {
-	compose := []useDoc{{"atom": "kilo-aim", "bind": useDoc{}}}
+	steps := []useDoc{}
 	if u.roll != "" && u.stat != "" {
-		compose = append(compose, useDoc{"atom": "kilo-stat",
-			"bind": useDoc{"r": u.roll, "stat": u.stat}})
+		steps = append(steps, useDoc{"call": "kilo-stat",
+			"with": useDoc{"r": u.roll, "stat": u.stat}})
 	} else if u.roll != "" {
-		compose = append(compose, useDoc{"atom": "kilo-clash",
-			"bind": useDoc{"r": u.roll, "v": u.vs}})
+		steps = append(steps, useContest(u.roll, u.vs)...)
 	}
 	pool := u.pool
 	if pool == "" {
 		pool = "victor"
 	}
 	for _, d := range u.deltas {
-		compose = append(compose, useDoc{"atom": "kilo-change",
-			"bind": useDoc{"pool": pool, "d": d}})
+		steps = append(steps, useDoc{"effect": "resource_change",
+			"resource": pool, "by": d, "on": "target"})
+	}
+	if len(steps) == 0 {
+		steps = append(steps, useDoc{"let": "0", "as": "idle"})
 	}
 	golf := useDoc{"id": "golf", "name": "Golf", "usage": "at_will",
-		"compose": compose}
+		"targeting": useDoc{"range": 5, "max_targets": 2},
+		"procedure": []useDoc{{"each": "target", "steps": steps}}}
 	if u.spends != "" {
 		golf["usage"] = useDoc{"limited": useDoc{
 			"resource": u.spends, "cost": u.cost}}
@@ -116,13 +127,6 @@ func (u useRuleset) golf() useDoc {
 }
 
 func (u useRuleset) files() map[string]useDoc {
-	expr := func(name string) useDoc { return useDoc{"name": name, "kind": "expr"} }
-	clash := func(id string, params []useDoc, vs string) useDoc {
-		return useDoc{"id": id, "params": params,
-			"provides": []string{"clash"}, "consumes": []string{},
-			"contributes": []useDoc{{"kind": "resolution", "key": "clash",
-				"roll": "{r}", "vs": vs, "branches": []string{"hit", "miss"}}}}
-	}
 	entry := func(id string, quebec int) useDoc {
 		e := useWords(id)
 		delete(e, "key")
@@ -137,21 +141,9 @@ func (u useRuleset) files() map[string]useDoc {
 		"conditions/hotel.json":  hotel,
 		"catalogue/echo.json":    entry("echo", 4),
 		"catalogue/foxtrot.json": entry("foxtrot", 1),
-		"atoms/kilo-aim.json": {"id": "kilo-aim", "params": []useDoc{},
-			"provides": []string{}, "consumes": []string{},
-			"contributes": []useDoc{{"kind": "targeting", "range": 5,
-				"max_targets": 2}}},
-		"atoms/kilo-clash.json": clash("kilo-clash",
-			[]useDoc{expr("r"), expr("v")}, "{v}"),
-		"atoms/kilo-stat.json": clash("kilo-stat",
-			[]useDoc{expr("r"), {"name": "stat", "kind": "number"}},
-			"@target.{stat}"),
-		"atoms/kilo-change.json": {"id": "kilo-change",
-			"params":   []useDoc{{"name": "pool", "kind": "resource"}, expr("d")},
-			"provides": []string{}, "consumes": []string{},
-			"contributes": []useDoc{{"kind": "outcome", "key": nil,
-				"branch": "always", "effects": []useDoc{{"resource_change": useDoc{
-					"resource": "{pool}", "delta_expr": "{d}"}}}}}},
+		"procedures/kilo-stat.json": {"id": "kilo-stat",
+			"params": useDoc{"r": "expr", "stat": "number"},
+			"steps":  useContest("{r}", "@target.{stat}")},
 		"abilities/golf.json": u.golf(),
 	}
 }
@@ -281,7 +273,7 @@ func useHotel(envs []*vttv1.Envelope) string {
 	return strings.Join(out, ", ")
 }
 
-// VTT-1183
+// VTT-1351
 func TestAnAbilityReadingADerivedValueCompiles(t *testing.T) {
 	sums := []string{"@bravo", "sum(mike, quebec)"}
 	for name, u := range map[string]useRuleset{
@@ -309,13 +301,13 @@ func TestAnAbilityReadingADerivedValueCompiles(t *testing.T) {
 			golfFile + `"usage.limited.resource": ` + asResource},
 		"the resource an outcome changes": {
 			useRuleset{tango: sums, deltas: []string{"1"}, pool: "tango"},
-			golfFile + `"compose[1].bind.pool": ` + asResource},
+			golfFile + `"procedure[0].steps[0].resource": ` + asResource},
 		"a current value in a two-actor position": {
-			useRuleset{tango: sums, roll: "#caster.tango", vs: "1"},
-			golfFile + `"compose[1].resolution.roll": ` + asResource},
+			useRuleset{tango: sums, roll: "1d20 + #caster.tango", vs: "1"},
+			golfFile + `"procedure[0].steps[0].roll": ` + asResource},
 		"a maximum in a two-actor position": {
-			useRuleset{tango: sums, roll: "1", vs: "^target.tango"},
-			golfFile + `"compose[1].resolution.vs": ` + asResource},
+			useRuleset{tango: sums, roll: "1d20", vs: "^target.tango"},
+			golfFile + `"procedure[0].steps[1].against": ` + asResource},
 		"a current value in a threshold": {useRuleset{tango: sums, when: "#tango"},
 			`rules: ruleset.json: field "properties[3].thresholds[0].when": ` +
 				asResource},
@@ -368,7 +360,7 @@ func TestMovingAReferenceOutOfASummedPlaceChangesTheOutcome(t *testing.T) {
 	}
 }
 
-// VTT-1213
+// VTT-1353
 func TestADerivedValueMovesWithAResourceChangedEarlierInTheUse(t *testing.T) {
 	st := useState(
 		useActor{id: "c1", victor: 5, victorMax: 9},
@@ -462,15 +454,15 @@ func TestAMaximumIsReadInAThresholdAndATwoActorExpression(t *testing.T) {
 		"a vs, of a resource the target holds with no maximum": {
 			useRuleset{roll: "1d20", vs: "^target.victor"},
 			bare, useActor{id: "t1", victor: 5},
-			`rules: resolve: ability "golf" resolution vs: ` + noMax},
+			`rules: resolve: ability "golf" compare "struck": ` + noMax},
 		"a vs, of a resource the target does not hold": {
 			useRuleset{roll: "1d20", vs: "^target.victor"},
 			bare, useActor{id: "t1", victor: -1},
-			`rules: resolve: ability "golf" resolution vs: ` + notHeld},
+			`rules: resolve: ability "golf" compare "struck": ` + notHeld},
 		"a roll, of a resource the caster holds with no maximum": {
 			useRuleset{roll: "1d20 + ^caster.victor", vs: "1"},
 			useActor{id: "c1", victor: 5}, useActor{id: "t1", victor: -1},
-			`rules: resolve: ability "golf" resolution roll: ` +
+			`rules: resolve: ability "golf" roll "try": ` +
 				`actor "c1" holds resource "victor" with no maximum`},
 		"an outcome, of a resource the target holds with no maximum": {
 			useRuleset{deltas: []string{"0 - ^target.victor"}},
@@ -490,7 +482,7 @@ func TestAMaximumIsReadInAThresholdAndATwoActorExpression(t *testing.T) {
 	}
 }
 
-// VTT-1220
+// VTT-1354
 func TestAUseReadingAnAbsentDerivedValueIsRefusedNamingWhatIsMissing(t *testing.T) {
 	sum := []string{"@alfa + @bravo"}
 	quotient := []string{"10 / @bravo"}
@@ -502,8 +494,8 @@ func TestAUseReadingAnAbsentDerivedValueIsRefusedNamingWhatIsMissing(t *testing.
 		noBravo  = `the sheet holds no "bravo"`
 		noMax    = `the sheet's resource "victor" has no maximum`
 		byZero   = `part "part a" of "tango": rules: expr: division by zero`
-		golfRoll = `rules: resolve: ability "golf" resolution roll: `
-		golfVs   = `rules: resolve: ability "golf" resolution vs: `
+		golfRoll = `rules: resolve: ability "golf" roll "try": `
+		golfVs   = `rules: resolve: ability "golf" compare "struck": `
 		change   = `rules: resolve: ability "golf" resource_change on "victor": `
 		crossing = `rules: resolve: threshold 0 on resource "victor": `
 		c1Tango  = `actor "c1" has no value for derived property "tango": `
@@ -654,7 +646,7 @@ func TestAUseReadsTheComputedValueNotASheetsOwnUnderADerivedKey(t *testing.T) {
 		st := useState(
 			useActor{id: "c1", numbers: map[string]int32{"tango": 99}, victor: -1},
 			useActor{id: "t1", numbers: stray(4), victor: 9, victorMax: 9})
-		want := `rules: resolve: ability "golf" resolution roll: actor "c1" has ` +
+		want := `rules: resolve: ability "golf" roll "try": actor "c1" has ` +
 			`no value for derived property "tango": the sheet holds no "bravo"`
 		envs, err := useGolf(rs, st, 2)
 		if envs != nil || err == nil || err.Error() != want {
@@ -696,10 +688,9 @@ func TestEvalReadsAMaximumFromTheMaximaItIsHanded(t *testing.T) {
 	}{
 		{src: "^caster.victor - #caster.victor", want: 5},
 		{src: "^target.victor - ^caster.victor", want: 21},
-		{src: "^caster.tango",
-			msg: `rules: expr: resource "tango" has no maximum for caster`},
-		{src: "^caster.quebec", msg: `rules: expr: unknown resource "quebec" for caster`},
-		{src: "^target.tango", msg: `rules: expr: unknown resource "tango" for target`},
+		{src: "^caster.tango", msg: `actor "caster" holds resource "tango" with no maximum`},
+		{src: "^caster.quebec", msg: `actor "caster" holds no resource "quebec"`},
+		{src: "^target.tango", msg: `actor "target" holds no resource "tango"`},
 		{src: "^item.victor", msg: "rules: expr: resource reference ^item.victor " +
 			"not allowed: an item holds number values only"},
 	} {

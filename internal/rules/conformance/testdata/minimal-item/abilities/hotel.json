@@ -1,0 +1,11 @@
+{
+  "id": "hotel",
+  "name": "Hotel",
+  "usage": "at_will",
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "soak", "with": { "amount": "1" } }
+    ] }
+  ]
+}

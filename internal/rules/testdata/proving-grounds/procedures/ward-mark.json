@@ -1,0 +1,8 @@
+{
+  "id": "ward-mark",
+  "params": { "mark": "condition" },
+  "steps": [
+    { "effect": "apply_condition", "condition": "{mark}", "on": "target" },
+    { "effect": "remove_condition", "condition": "steadied", "on": "target" }
+  ]
+}

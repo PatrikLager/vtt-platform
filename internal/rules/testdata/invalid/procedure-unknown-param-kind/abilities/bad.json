@@ -1,0 +1,11 @@
+{
+  "id": "bad",
+  "name": "Bad",
+  "usage": "at_will",
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "probe", "with": { "p": "1" } }
+    ] }
+  ]
+}

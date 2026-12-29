@@ -1,0 +1,11 @@
+{
+  "id": "guard-check",
+  "params": { "guard_stat": "number" },
+  "steps": [
+    { "roll": "1d20 + @caster.vim", "as": "check" },
+    { "compare": "check", "is": "at_least", "against": "@target.{guard_stat}",
+      "then": "pass", "else": "fail", "as": "held" },
+    { "outcome": "held", "from": "check" }
+  ],
+  "result": "held"
+}

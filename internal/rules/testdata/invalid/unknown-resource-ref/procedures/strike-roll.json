@@ -1,0 +1,11 @@
+{
+  "id": "strike-roll",
+  "params": { "attack_stat": "number" },
+  "steps": [
+    { "roll": "1d20 + @caster.{attack_stat}", "as": "attack" },
+    { "compare": "attack", "is": "at_least", "against": "@target.guard",
+      "then": "hit", "else": "miss", "as": "struck" },
+    { "outcome": "struck", "from": "attack" }
+  ],
+  "result": "struck"
+}

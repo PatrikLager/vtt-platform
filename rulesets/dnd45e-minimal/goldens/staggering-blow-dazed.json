@@ -23,8 +23,8 @@
       "ability_id": "staggering-blow",
       "target_ids": ["goblin-cutter"],
       "rolls": [
-        { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [8], "total": 15 },
-        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [2], "total": -6 }
+        { "expression": "1d20 + @caster.str + @item.proficiency", "results": [8], "total": 15 },
+        { "expression": "((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [2], "total": 6 }
       ],
       "outcome_summary": "Staggering Blow on goblin-cutter: hit, rolled 15",
       "compared": [{ "target_id": "goblin-cutter", "total": 12 }]

@@ -1,9 +1,0 @@
-{
-  "id": "guard-stance",
-  "name": "Guard Stance",
-  "usage": "at_will",
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "premature-hit-outcome", "bind": {} }
-  ]
-}

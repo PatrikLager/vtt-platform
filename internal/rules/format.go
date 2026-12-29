@@ -59,124 +59,12 @@ type Ruleset struct {
 	// verbatim (spec §4), not parsed or validated by this package.
 	Guide string
 
-	// Atoms holds every format-v2 ruleset-authored atom, keyed by its
-	// declared id (spec §4, sub-project 5c). Compile-time input only —
-	// Resolve (Task 5) never sees atoms, it executes Compiled powers
-	// exclusively (spec §6). Exposed
-	// for conformance/debug introspection (spec §6's "/power-debug"
-	// lesson): the atoms a power was flattened FROM, alongside the
-	// flattened form itself in Compiled.
-	Atoms map[string]*AtomDef
-
-	// Compiled holds every ability's flattened execution form, keyed by
-	// ability id — populated by Load itself: a composition compiles via
-	// compile.go's atom-graph flattening (spec §6) into the small
-	// declarative execution shape Resolve runs (spec pillar "Resolve
-	// executes CompiledPower through ONE code path"). Resolve reads Compiled
-	// ONLY — it never sees an atom graph directly. Always non-nil after a
-	// successful Load.
+	// Compiled is every ability as a use runs it, keyed by its id; Load
+	// always sets it.
 	Compiled map[string]*CompiledPower
 }
 
-// AtomDef is one ruleset-authored atomic statement (format v2, spec §4): a
-// named, parameterized fragment of an ability's execution, contributing
-// targeting/resolution/outcome pieces to whatever composition(s) include
-// it. The SAME atom may be composed by many abilities, each supplying its
-// own param bindings — an atom's Contributes fields are therefore raw
-// templates (may contain "{param}" placeholders), never a parsed *Expr;
-// only a composition's compile step (compile.go), which has concrete
-// bindings, produces parsed/evaluable expressions. See Contribution.
-type AtomDef struct {
-	ID          string
-	Params      []ParamDef
-	Provides    []string
-	Consumes    []string
-	Contributes []Contribution
-
-	// sourcePath is the atoms/*.json file this atom was decoded from, so
-	// cross-reference and compile errors discovered after decoding name the
-	// real file rather than guessing one from the atom id.
-	sourcePath string
-}
-
-// ParamDef declares one parameter an atom's templates reference as
-// "{name}". Kind int or expr is a value, spliced in parenthesized; kind
-// number, resource or condition is a name, substituted bare into a ref's
-// name segment or a name field and checked against the properties of that
-// type or the declared condition ids (VTT-614).
-type ParamDef struct {
-	Name string
-	Kind string
-}
-
-// Contribution is one piece an atom contributes to its composition's
-// flattened execution form (spec §4). Only the fields belonging to Kind
-// are populated (mirrors Outcome/Usage's oneof-by-Kind pattern elsewhere
-// in this package). All *Src string fields are RAW template text — they
-// may contain "{param}" placeholders and are not parsed until a
-// composition's compile step substitutes concrete bindings (compile.go).
-type Contribution struct {
-	// Kind is "targeting", "resolution", or "outcome" (spec §4's closed
-	// contribution-kind vocabulary).
-	Kind string
-
-	// --- Kind == "targeting" (exactly one required per composition) ---
-	//
-	// RangeSrc and MaxTargetsSrc are a literal integer or a whole-field
-	// "{param}" naming an int-kind param; a range whose param the ability
-	// binds to "@item.<key>" compiles to Targeting.RangeFrom (VTT-1093).
-	RangeSrc      string
-	MaxTargetsSrc string
-
-	// --- Kind == "resolution" (at most one per composition, spec §4) ---
-	//
-	// Key is the provided/consumed graph key this resolution is filed
-	// under (normally one of the owning atom's own Provides entries).
-	// RollSrc/VsSrc are two-actor-position expression templates. Branches
-	// is [ge-label, lt-label]: the roll total >= Vs selects Branches[0],
-	// else Branches[1].
-	Key      string
-	RollSrc  string
-	VsSrc    string
-	Branches [2]string
-
-	// --- Kind == "outcome" ---
-	//
-	// OutcomeKey names the resolution (by its Key) this outcome is
-	// conditioned on; nil exactly when Branch == "always" (an
-	// unconditional effect-phase outcome — spec §4). Branch is either
-	// "always" or one of that resolution's two Branches labels. Effects
-	// is the outcome-list shape, as raw templates.
-	OutcomeKey *string
-	Branch     string
-	Effects    []EffectTemplate
-}
-
-// EffectTemplate is one atom-contributed outcome effect, in raw
-// (unsubstituted) template form — the raw-template analogue of
-// Outcome/ResourceChangeOutcome/ApplyConditionOutcome/
-// RemoveConditionOutcome, before a composition's concrete param bindings
-// turn it into a real Outcome. Exactly one of the three template groups is
-// populated, per Kind — matching OutcomeKind's three cases.
-type EffectTemplate struct {
-	Kind OutcomeKind
-
-	// Kind == OutcomeResourceChange
-	ResourceSrc  string // name field; NAME-kind placeholder substitution only
-	DeltaExprSrc string // two-actor-position expression template
-
-	// Kind == OutcomeApplyCondition
-	ApplyConditionSrc string // name field; NAME-kind placeholder substitution only
-
-	// Kind == OutcomeRemoveCondition
-	RemoveConditionSrc string // name field; NAME-kind placeholder substitution only
-}
-
-// CompiledPower is one composition ability flattened to the small
-// declarative execution form 5a proved (spec §6): the same shape
-// Resolve (Task 5) already knows how to run, plus branch labels and a
-// vs-expression. Resolve executes CompiledPowers ONLY — it never sees
-// AtomDef/Contribution.
+// CompiledPower is one ability as a use runs it.
 type CompiledPower struct {
 	ID, Name string
 	// Description is the ruleset's words for the ability, or none (VTT-847).
@@ -188,62 +76,8 @@ type CompiledPower struct {
 	// (VTT-1082).
 	Item *AbilityItem
 
-	// Resolution is nil for a non-attack composition (no resolution
-	// contribution at all — a composition needs no resolution atom to be
-	// valid, spec §4).
-	Resolution *CompiledResolution
-
-	// BranchOutcomes is aligned with Resolution.Branches:
-	// BranchOutcomes[0] runs when the roll selects Branches[0],
-	// BranchOutcomes[1] when it selects Branches[1]. Zero-valued (both
-	// nil) when Resolution is nil.
-	//
-	// MERGE ORDER (when more than one outcome contribution targets the
-	// SAME branch, e.g. two independent atoms both reacting to a "hit"):
-	// entries appear in the graph's topological execution order (compile.
-	// go's buildAndSortDAG) — the same order every other cross-atom effect
-	// in this composition runs in. Two atoms that are mutual non-
-	// dependents (neither provides a key the other consumes — an
-	// in-degree-0 TIE at the point both become ready) are ordered by their
-	// position in the composition's own "compose" list, lower index first.
-	//
-	// This tie order is deterministic AND, when the tied outcomes touch the
-	// SAME clamped resource, semantically MEANINGFUL — not merely a
-	// reproducibility detail (finding F4 corrected the earlier "never
-	// load-bearing for correctness" claim). Resource changes clamp at floor
-	// 0 / cap max (applyDelta, resolve.go), which makes same-resource
-	// deltas NON-commutative: a [drain, gain] order and a [gain, drain]
-	// order over one resource can yield different final values (the review's
-	// probe: final 5 vs 0). The compose-list order among DAG-independent
-	// same-branch, same-resource outcomes is therefore an authoring choice
-	// the author makes deliberately, and goldens pin it. (Spec §2 guarantee
-	// 4 / §4's "never load-bearing" wording is corrected in the merge-gate
-	// amendment bundle; see the fix-wave report.) TestLoadValidV2Fixture's
-	// "tag-team" case and TestCompileDeterministic (compile_test.go) both
-	// exercise this exact tie shape.
-	BranchOutcomes [2][]Outcome
-
-	// Effects are the composition's unconditional ("always") outcomes —
-	// always run, attack or not.
-	Effects []Outcome
-}
-
-// CompiledResolution is a composition's single resolution contribution,
-// flattened: Roll and Vs are fully substituted, parsed, two-actor-position
-// expressions (spec §7: evaluated via EvalScoped); Branches carries the
-// [ge-label, lt-label] pair verbatim into testimony (AbilityUsed.
-// outcome_summary speaks the ruleset's own words).
-//
-// RollSrc/VsSrc are the DISPLAY text Resolve records onto
-// AbilityUsed.rolls[].expression when Roll/Vs actually rolls dice: the
-// fully-substituted, POST-SPLICE source text Roll/Vs were parsed from —
-// exactly what Roll.String()/Vs.String() would return — kept as an explicit
-// field so testimony code reads the recorded expression without re-
-// stringifying the AST.
-type CompiledResolution struct {
-	Roll, Vs       *Expr
-	RollSrc, VsSrc string
-	Branches       [2]string
+	// Procedure is the steps a use of the ability runs, in order (VTT-1317).
+	Procedure []Step
 }
 
 // The property types the engine runs (VTT-1207).
@@ -389,7 +223,7 @@ type Targeting struct {
 	Range      int
 	MaxTargets int
 	// RangeFrom is the key of the item's value that is the reach, in place of
-	// Range, or none (VTT-1093).
+	// Range, or none (VTT-1348).
 	RangeFrom string
 	// AimAt is in relationOrder, and none without the rule (VTT-1297).
 	AimAt []Relation
@@ -401,49 +235,141 @@ type AbilityItem struct {
 	Place, Form string
 }
 
-// OutcomeKind tags which of Outcome's three fields is populated.
-type OutcomeKind int
-
-const (
-	OutcomeResourceChange OutcomeKind = iota
-	OutcomeApplyCondition
-	OutcomeRemoveCondition
-)
-
-// Outcome is one step of an ability's hit/miss/effect list: exactly one of
-// ResourceChange, ApplyCondition, or RemoveCondition is set, matching Kind.
-type Outcome struct {
-	Kind            OutcomeKind
-	ResourceChange  *ResourceChangeOutcome
-	ApplyCondition  *ApplyConditionOutcome
-	RemoveCondition *RemoveConditionOutcome
-}
-
-// ResourceChangeOutcome adjusts a named resource by DeltaExpr (which may be
-// negative, e.g. a cost, or positive, e.g. a gain).
-type ResourceChangeOutcome struct {
-	Resource     string
-	DeltaExpr    *Expr
-	DeltaExprSrc string
-}
-
-// ApplyConditionOutcome names a condition to apply to the outcome's target.
-type ApplyConditionOutcome struct {
-	ID string
-}
-
-// RemoveConditionOutcome names a condition to remove from the outcome's
-// target.
-type RemoveConditionOutcome struct {
-	ID string
-}
-
-// Condition is a named marker a ruleset's abilities can apply or remove.
-// Conditions carry no mechanical effect of their own (engine.
-// ActorCondition doc, ruleset-interpreter spec §4) — they are DM-narrated
-// bookkeeping the platform tracks structurally only.
+// Condition is a named marker a ruleset's abilities can apply or remove; it
+// has no effect of its own.
 type Condition struct {
 	ID          string
 	Name        string
 	Description string
+}
+
+// Step is one step of a procedure: one of the nine types below, and no other.
+type Step interface {
+	run(r *resolveState) error
+	reads(into *[]Read)
+}
+
+// Read is one expression of a procedure, with the words of the step it
+// stands in, as a refusal of a use names that step.
+type Read struct {
+	Where string
+	Expr  *Expr
+}
+
+// Reads is every expression p's procedure holds, each arm's and each called
+// procedure's among them, in the order written.
+func (p *CompiledPower) Reads() []Read {
+	var out []Read
+	readsOf(p.Procedure, &out)
+	return out
+}
+
+func readsOf(steps []Step, into *[]Read) {
+	for _, s := range steps {
+		s.reads(into)
+	}
+}
+
+// RollStep rolls Roll, records it, and binds its total to As (VTT-1340).
+type RollStep struct {
+	Roll *Expr
+	As   string
+}
+
+// LetStep binds the value of Let, which holds no die, to As (VTT-1342).
+type LetStep struct {
+	Let *Expr
+	As  string
+}
+
+// The comparisons a CompareStep's Is names (VTT-1336).
+const (
+	AtLeast  = "at_least"
+	MoreThan = "more_than"
+	AtMost   = "at_most"
+	LessThan = "less_than"
+	Equal    = "equal"
+)
+
+// CompareStep binds to As the label Then when the number Compare names is Is
+// to Against, and Else otherwise (VTT-1336).
+type CompareStep struct {
+	Compare, Is string
+	Against     *Expr
+	Then, Else  string
+	As          string
+}
+
+// Band is the numbers up to UpTo, under Label.
+type Band struct {
+	UpTo  int
+	Label string
+}
+
+// BandsStep binds to As the label of the first of Bands, ascending, that the
+// number Of names falls in, and Last above them all (VTT-1337).
+type BandsStep struct {
+	Bands []Band
+	Last  string
+	Of    string
+	As    string
+}
+
+// OutcomeStep states the result of the lap's target: the label Outcome names
+// and the number From names (VTT-1341).
+type OutcomeStep struct {
+	Outcome, From string
+}
+
+// The effects an EffectStep's Effect names.
+const (
+	EffectResourceChange  = "resource_change"
+	EffectApplyCondition  = "apply_condition"
+	EffectRemoveCondition = "remove_condition"
+)
+
+// EffectStep changes Resource by By, or applies or removes Condition, on the
+// caster or the lap's target, as On says.
+type EffectStep struct {
+	Effect    string
+	Resource  string
+	By        *Expr
+	Condition string
+	On        Scope
+}
+
+// Arm is the steps a BranchStep runs when its name holds Label.
+type Arm struct {
+	Label string
+	Steps []Step
+}
+
+// BranchStep runs the arm of the label the name Branch holds, and no other.
+type BranchStep struct {
+	Branch string
+	Arms   []Arm
+}
+
+// What an EachStep's Each names.
+const (
+	EachTarget = "target"
+	EachCount  = "count"
+)
+
+// EachStep runs Steps once per target of the use, in its order, or the value
+// of Times times, which is refused above Ceiling (VTT-1338).
+type EachStep struct {
+	Each    string
+	Times   *Expr
+	Ceiling int
+	Steps   []Step
+}
+
+// CallStep runs Steps, the procedure Call compiled for this call, with names
+// of their own, and binds what Result holds among them to As (VTT-1335).
+type CallStep struct {
+	Call   string
+	Steps  []Step
+	Result string
+	As     string
 }

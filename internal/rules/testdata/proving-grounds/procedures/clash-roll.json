@@ -1,0 +1,11 @@
+{
+  "id": "clash-roll",
+  "params": { "clash_stat": "number", "edge": "expr" },
+  "steps": [
+    { "roll": "1d20 + @caster.{clash_stat} + {edge}", "as": "clash" },
+    { "compare": "clash", "is": "at_least", "against": "@target.brace",
+      "then": "connect", "else": "graze", "as": "landed" },
+    { "outcome": "landed", "from": "clash" }
+  ],
+  "result": "landed"
+}

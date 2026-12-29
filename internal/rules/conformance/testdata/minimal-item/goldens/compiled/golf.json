@@ -1,0 +1,63 @@
+{
+  "id": "golf",
+  "name": "Golf",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "item-roll",
+          "as": "strike",
+          "result": "struck",
+          "steps": [
+            {
+              "roll": "1d20 + @item.quebec + @caster.str",
+              "as": "attack"
+            },
+            {
+              "compare": "attack",
+              "is": "at_least",
+              "against": "@target.def",
+              "then": "hit",
+              "else": "miss",
+              "as": "struck"
+            },
+            {
+              "outcome": "struck",
+              "from": "attack"
+            }
+          ]
+        },
+        {
+          "branch": "strike",
+          "arms": {
+            "hit": [
+              {
+                "roll": "(@item.quebec)d(@item.romeo)",
+                "as": "dealt"
+              },
+              {
+                "effect": "resource_change",
+                "resource": "pool",
+                "by": "$dealt",
+                "on": "target"
+              }
+            ],
+            "miss": []
+          }
+        }
+      ]
+    }
+  ]
+}

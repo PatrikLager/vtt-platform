@@ -76,12 +76,7 @@ func qaAimRuleset(t *testing.T, sorted bool) *rules.Ruleset {
 			} else {
 				delete(doc, "aim_at")
 			}
-			for _, step := range doc["compose"].([]any) {
-				step := step.(map[string]any)
-				if step["atom"] == "brawl-reach" {
-					step["bind"] = map[string]any{"reach": 10}
-				}
-			}
+			doc["targeting"].(map[string]any)["range"] = 10
 		})
 	}
 	rs, err := rules.Load(dst)

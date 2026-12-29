@@ -40,7 +40,7 @@ var qaasRulesetFiles = map[string]string{
 	"ruleset.json": `{
   "id": "qa-sight",
   "name": "QA Sight",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -66,50 +66,29 @@ var qaasRulesetFiles = map[string]string{
   ]
 }`,
 	"guide.md": "# QA Sight\n",
-	"atoms/aim.json": `{
-  "id": "aim",
-  "params": [{ "name": "distance", "kind": "int" }, { "name": "targets", "kind": "int" }],
-  "provides": ["aimed"], "consumes": [],
-  "contributes": [{ "kind": "targeting", "range": "{distance}", "max_targets": "{targets}" }]
-}`,
-	"atoms/contest.json": `{
-  "id": "contest", "params": [], "provides": ["clash"], "consumes": ["aimed"],
-  "contributes": [{ "kind": "resolution", "key": "clash",
-    "roll": "1d20 + @caster.knack", "vs": "@target.guard",
-    "branches": ["struck", "glanced"] }]
-}`,
-	"atoms/rolled-contest.json": `{
-  "id": "rolled-contest", "params": [], "provides": ["clash"], "consumes": ["aimed"],
-  "contributes": [{ "kind": "resolution", "key": "clash",
-    "roll": "1d20 + @caster.knack", "vs": "@target.guard + 1d4",
-    "branches": ["struck", "glanced"] }]
-}`,
-	"atoms/mend.json": `{
-  "id": "mend", "params": [], "provides": [], "consumes": [],
-  "contributes": [{ "kind": "outcome", "key": null, "branch": "always",
-    "effects": [{ "resource_change": { "resource": "pool", "delta_expr": "1" } }] }]
-}`,
-	"abilities/volley.json": `{
-  "id": "volley", "name": "Volley", "usage": "at_will",
-  "compose": [
-    { "atom": "aim", "bind": { "distance": 15, "targets": 2 } },
-    { "atom": "contest", "bind": {} }
-  ]
-}`,
-	"abilities/duel.json": `{
-  "id": "duel", "name": "Duel", "usage": "at_will",
-  "compose": [
-    { "atom": "aim", "bind": { "distance": 15, "targets": 1 } },
-    { "atom": "rolled-contest", "bind": {} }
-  ]
-}`,
-	"abilities/salve.json": `{
-  "id": "salve", "name": "Salve", "usage": "at_will",
-  "compose": [
-    { "atom": "aim", "bind": { "distance": 15, "targets": 1 } },
-    { "atom": "mend", "bind": {} }
-  ]
-}`,
+	"abilities/volley.json": qaasAbility("volley", "Volley", 2, `
+    { "roll": "1d20 + @caster.knack", "as": "clash" },`+
+		qaasAgainst("@target.guard")),
+	"abilities/duel.json": qaasAbility("duel", "Duel", 1, `
+    { "roll": "1d20 + @caster.knack", "as": "clash" },`+
+		qaasAgainst("@target.guard + 4")),
+	"abilities/salve.json": qaasAbility("salve", "Salve", 1, `
+    { "effect": "resource_change", "resource": "pool", "by": "1", "on": "target" }`),
+}
+
+func qaasAbility(id, name string, targets int, steps string) string {
+	return fmt.Sprintf(`{
+  "id": %q, "name": %q, "usage": "at_will",
+  "targeting": { "range": 15, "max_targets": %d },
+  "procedure": [{ "each": "target", "steps": [%s] }]
+}`, id, name, targets, steps)
+}
+
+func qaasAgainst(against string) string {
+	return `
+    { "compare": "clash", "is": "at_least", "against": "` + against + `",
+      "then": "struck", "else": "glanced", "as": "landed" },
+    { "outcome": "landed", "from": "clash" }`
 }
 
 func qaasLoad(t *testing.T) *rules.Ruleset {
@@ -199,7 +178,7 @@ func qaasVolleyState(t *testing.T) *engine.State {
 	)
 }
 
-// VTT-473
+// VTT-1344
 func TestQAASEachTargetOfAResolvedAbilityGetsItsOwnOutcomeInTargetOrder(t *testing.T) {
 	rs := qaasLoad(t)
 	st := qaasVolleyState(t)
@@ -229,7 +208,7 @@ func TestQAASEachTargetOfAResolvedAbilityGetsItsOwnOutcomeInTargetOrder(t *testi
 	}
 }
 
-// VTT-473
+// VTT-1344
 func TestQAASAnOutcomeCarriesTheTargetTheBranchAndTheTotalAndNothingElse(t *testing.T) {
 	desc := (&vttv1.AbilityUsed_Outcome{}).ProtoReflect().Descriptor()
 	var names []string
@@ -271,7 +250,7 @@ func TestQAASAnOutcomeCarriesTheTargetTheBranchAndTheTotalAndNothingElse(t *test
 	}
 }
 
-// VTT-473
+// VTT-1344
 func TestQAASAnOutcomeTotalIsTheResolutionRollAndNotWhatItWasComparedWith(t *testing.T) {
 	rs := qaasLoad(t)
 	st := qaasState(t,
@@ -280,7 +259,7 @@ func TestQAASAnOutcomeTotalIsTheResolutionRollAndNotWhatItWasComparedWith(t *tes
 	)
 	envs, err := rules.Resolve(rs, st, &vttv1.UseAbility{
 		ActorId: "caster", AbilityId: "duel", TargetIds: []string{"zed"},
-	}, &qaasRoller{faces: []int{14, 4}})
+	}, &qaasRoller{faces: []int{14}})
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -294,7 +273,7 @@ func TestQAASAnOutcomeTotalIsTheResolutionRollAndNotWhatItWasComparedWith(t *tes
 	}
 }
 
-// VTT-473
+// VTT-1344
 func TestQAASAnAbilityWithoutAResolutionCarriesNoOutcome(t *testing.T) {
 	rs := qaasLoad(t)
 	st := qaasState(t,
@@ -314,7 +293,7 @@ func TestQAASAnAbilityWithoutAResolutionCarriesNoOutcome(t *testing.T) {
 	}
 }
 
-// VTT-1244 VTT-1242
+// VTT-1357 VTT-1342
 func TestQAASTheOutcomeSummaryCarriesNoComparedValue(t *testing.T) {
 	rs := qaasLoad(t)
 	envs, err := rules.Resolve(rs, qaasVolleyState(t), &vttv1.UseAbility{
@@ -334,7 +313,7 @@ func TestQAASTheOutcomeSummaryCarriesNoComparedValue(t *testing.T) {
 	}
 }
 
-// VTT-473
+// VTT-1344
 func TestQAASTheShippedRulesetsOutcomesSpeakTheirOwnBranchWords(t *testing.T) {
 	cases := []struct {
 		dir, ability string

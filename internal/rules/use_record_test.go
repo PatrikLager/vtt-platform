@@ -39,8 +39,7 @@ func (r *climbRoller) Roll(n, _ int) ([]int, int) {
 	return out, total
 }
 
-// recUse resolves golf by c1 on targets and answers its AbilityUsed. An
-// expression an atom binds is recorded in the brackets the binding gives it.
+// recUse resolves golf by c1 on targets and answers its AbilityUsed.
 func recUse(t *testing.T, rs *rules.Ruleset, st *engine.State, roller rules.Roller,
 	targets ...string) *vttv1.AbilityUsed {
 	t.Helper()
@@ -66,14 +65,14 @@ func wantRolls(t *testing.T, what string, got, want []*recRoll) {
 
 // VTT-1237 VTT-1239
 func TestEachRollNamesItsTargetAndEachDiesSize(t *testing.T) {
-	rs := useRuleset{deltas: []string{"1d8 + 1d4 + 2d6"}}.load(t)
+	rs := useRuleset{roll: "1d8 + 1d4 + 2d6", vs: "0"}.load(t)
 	st := useState(useActor{id: "c1", victor: -1},
 		useActor{id: "t1", victor: 0}, useActor{id: "t2", victor: 0})
 	u := recUse(t, rs, st, &climbRoller{}, "t1", "t2")
 	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{
-		{Expression: "(1d8 + 1d4 + 2d6)", Results: []int32{1, 2, 3, 4},
+		{Expression: "1d8 + 1d4 + 2d6", Results: []int32{1, 2, 3, 4},
 			Sides: []int32{8, 4, 6, 6}, Total: 10, TargetId: "t1"},
-		{Expression: "(1d8 + 1d4 + 2d6)", Results: []int32{5, 6, 7, 8},
+		{Expression: "1d8 + 1d4 + 2d6", Results: []int32{5, 6, 7, 8},
 			Sides: []int32{8, 4, 6, 6}, Total: 26, TargetId: "t2"},
 	})
 }
@@ -94,7 +93,7 @@ func TestARollCarriesEachValueItsExpressionReadInOrder(t *testing.T) {
 		{Scope: recTarget, Kind: recNumber, Key: "bravo", Value: 7},
 		{Scope: recCaster, Kind: recNumber, Key: "alfa", Value: 4},
 	}
-	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{{Expression: "(" + src + ")",
+	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{{Expression: src,
 		Results: []int32{9}, Sides: []int32{20}, Total: 31, TargetId: "t1",
 		Operands: want}})
 	parsed, err := rules.Parse(src)
@@ -118,21 +117,34 @@ func TestARollReadingNothingCarriesNoOperand(t *testing.T) {
 	rs := useRuleset{roll: "1d20", vs: "0"}.load(t)
 	st := useState(useActor{id: "c1", victor: -1}, useActor{id: "t1", victor: -1})
 	u := recUse(t, rs, st, useRoller{face: 9}, "t1")
-	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{{Expression: "(1d20)",
+	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{{Expression: "1d20",
 		Results: []int32{9}, Sides: []int32{20}, Total: 9, TargetId: "t1"}})
 }
 
-// VTT-1238
-func TestAChangeThatRollsNoDiceRecordsARoll(t *testing.T) {
+// A change's amount stands in its ResourceChanged and in no roll.
+// VTT-1355
+func TestAChangeThatRollsNoDiceRecordsNoRoll(t *testing.T) {
 	rs := useRuleset{deltas: []string{"0 - @caster.alfa", "3"}}.load(t)
 	st := useState(useActor{id: "c1", numbers: map[string]int32{"alfa": 2}, victor: -1},
 		useActor{id: "t1", victor: 6, victorMax: 9})
-	u := recUse(t, rs, st, nil, "t1")
-	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{
-		{Expression: "(0 - @caster.alfa)", Total: -2, TargetId: "t1", Operands: []*recOperand{
-			{Scope: recCaster, Kind: recNumber, Key: "alfa", Value: 2}}},
-		{Expression: "(3)", Total: 3, TargetId: "t1"},
-	})
+	cmd := &vttv1.UseAbility{ActorId: "c1", AbilityId: "golf", TargetIds: []string{"t1"}}
+	envs, err := rules.Resolve(rs, st, cmd, nil)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	u := envs[0].GetAbilityUsed()
+	if len(u.GetRolls()) != 0 || len(u.GetCompared()) != 0 {
+		t.Errorf("rolls %v and compared %v, want neither", u.GetRolls(), u.GetCompared())
+	}
+	var deltas []int32
+	for _, e := range envs[1:] {
+		if rc := e.GetResourceChanged(); rc != nil {
+			deltas = append(deltas, rc.GetDelta())
+		}
+	}
+	if len(deltas) != 2 || deltas[0] != -2 || deltas[1] != 3 {
+		t.Errorf("deltas = %v, want [-2 3]", deltas)
+	}
 }
 
 // recDerived is a ruleset whose tango is alfa and twice victor, read by
@@ -176,14 +188,14 @@ func TestAnOperandOfADerivedValueCarriesItsPartsAndNoOtherDoes(t *testing.T) {
 		t.Fatalf("the fixture's parts are %v, want 3 and 10", parts)
 	}
 	wantRolls(t, "rolls", u.GetRolls(), []*recRoll{{
-		Expression: "(1d20 + @caster.tango + @caster.alfa)",
+		Expression: "1d20 + @caster.tango + @caster.alfa",
 		Results:    []int32{2}, Sides: []int32{20}, Total: 18, TargetId: "t1",
 		Operands: []*recOperand{
 			{Scope: recCaster, Kind: recNumber, Key: "tango", Value: 13, Parts: parts},
 			{Scope: recCaster, Kind: recNumber, Key: "alfa", Value: 3},
 		}}})
 	wantRolls(t, "compared", u.GetCompared(), []*recRoll{{
-		Expression: "(@target.tango)", Total: 9, TargetId: "t1",
+		Expression: "@target.tango", Total: 9, TargetId: "t1",
 		Operands: []*recOperand{{Scope: recTarget, Kind: recNumber, Key: "tango",
 			Value: 9, Parts: recParts(t, rs, recDerivedState(5), "t1")}}}})
 }
@@ -218,25 +230,17 @@ func TestAUseWhoseOperandOrPartIsOutsideTheWireRangeIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1242 VTT-1243
+// VTT-1342
 func TestEachTargetOfAResolutionHasWhatItsRollWasComparedWith(t *testing.T) {
 	for _, c := range []struct {
 		vs   string
 		want []*recRoll
 	}{
 		{"@target.alfa", []*recRoll{
-			{Expression: "(@target.alfa)", Total: 8, TargetId: "t1", Operands: []*recOperand{
+			{Expression: "@target.alfa", Total: 8, TargetId: "t1", Operands: []*recOperand{
 				{Scope: recTarget, Kind: recNumber, Key: "alfa", Value: 8}}},
-			{Expression: "(@target.alfa)", Total: 46, TargetId: "t2", Operands: []*recOperand{
+			{Expression: "@target.alfa", Total: 46, TargetId: "t2", Operands: []*recOperand{
 				{Scope: recTarget, Kind: recNumber, Key: "alfa", Value: 46}}},
-		}},
-		{"1d4 + @target.alfa", []*recRoll{
-			{Expression: "(1d4 + @target.alfa)", Results: []int32{2}, Sides: []int32{4},
-				Total: 10, TargetId: "t1", Operands: []*recOperand{
-					{Scope: recTarget, Kind: recNumber, Key: "alfa", Value: 8}}},
-			{Expression: "(1d4 + @target.alfa)", Results: []int32{4}, Sides: []int32{4},
-				Total: 50, TargetId: "t2", Operands: []*recOperand{
-					{Scope: recTarget, Kind: recNumber, Key: "alfa", Value: 46}}},
 		}},
 	} {
 		rs := useRuleset{roll: "1d20", vs: c.vs}.load(t)
@@ -250,14 +254,14 @@ func TestEachTargetOfAResolutionHasWhatItsRollWasComparedWith(t *testing.T) {
 				len(u.GetRolls()), u.GetRolls())
 		}
 		for _, r := range u.GetRolls() {
-			if r.GetExpression() != "(1d20)" {
+			if r.GetExpression() != "1d20" {
 				t.Errorf("vs %q: rolls holds %v, want no roll but the resolution's", c.vs, r)
 			}
 		}
 	}
 }
 
-// VTT-1242
+// VTT-1342
 func TestAnAbilityWithNoResolutionRecordsNothingCompared(t *testing.T) {
 	rs := useRuleset{deltas: []string{"1"}}.load(t)
 	st := useState(useActor{id: "c1", victor: -1}, useActor{id: "t1", victor: 0})
@@ -266,7 +270,7 @@ func TestAnAbilityWithNoResolutionRecordsNothingCompared(t *testing.T) {
 	}
 }
 
-// VTT-1244
+// VTT-1357
 func TestTheSummaryNamesEachBranchAndRollAndNothingCompared(t *testing.T) {
 	rs := useRuleset{roll: "1d20", vs: "@target.alfa"}.load(t)
 	st := useState(useActor{id: "c1", victor: -1},

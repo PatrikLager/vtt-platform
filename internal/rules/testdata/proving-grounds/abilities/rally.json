@@ -1,0 +1,11 @@
+{
+  "id": "rally",
+  "name": "Rally",
+  "usage": { "limited": { "resource": "focus", "cost": 1 } },
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "rally-effect", "with": { "gain": "5" } }
+    ] }
+  ]
+}

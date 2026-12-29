@@ -138,7 +138,7 @@
   "Notes": {},
   "RulesetID": "tavern-brawl",
   "RulesetName": "Tavern Brawl",
-  "RulesetVersion": "2",
+  "RulesetVersion": "3",
   "Scenes": {
     "door-hall": {
       "ID": "door-hall",

@@ -14,7 +14,7 @@ import (
 
 var tangoRulesetFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "tango-table", "name": "Tango Table", "format_version": "3", "version": "1",
+  "id": "tango-table", "name": "Tango Table", "format_version": "4", "version": "1",
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},
@@ -32,19 +32,16 @@ var tangoRulesetFiles = map[string]string{
     {"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true}
   ]
 }`,
-	"atoms/reach.json": `{"id": "reach", "params": [{"name": "reach", "kind": "int"}],
-  "provides": ["reach"], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": "{reach}", "max_targets": 1}]}`,
-	"atoms/nudge.json": `{"id": "nudge", "params": [{"name": "amount", "kind": "expr"}],
-  "provides": [], "consumes": [],
-  "contributes": [{"kind": "outcome", "key": null, "branch": "always",
-    "effects": [{"resource_change": {"resource": "tango", "delta_expr": "{amount}"}}]}]}`,
 	"abilities/india.json": `{"id": "india", "name": "India", "usage": {"limited": {"resource": "tango", "cost": 1}},
   "item": {"place": "kilo", "form": "yankee"},
-  "compose": [{"atom": "reach", "bind": {"reach": 1}}, {"atom": "nudge", "bind": {"amount": "@item.romeo"}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "@item.romeo", "on": "target"}]}]}`,
 	"abilities/juliet.json": `{"id": "juliet", "name": "Juliet", "usage": {"limited": {"resource": "tango", "cost": 1}},
   "item": {"place": "mike", "form": "zulu"},
-  "compose": [{"atom": "reach", "bind": {"reach": "@item.romeo"}}, {"atom": "nudge", "bind": {"amount": "1"}}]}`,
+  "targeting": {"range": "@item.romeo", "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "1", "on": "target"}]}]}`,
 	"catalogue/echo.json": `{"id": "echo", "name": "Echo", "description": "A zulu.", "form": "zulu",
   "values": {"quebec": 2, "romeo": 6}}`,
 	"catalogue/delta.json": `{"id": "delta", "name": "Delta", "description": "A yankee.", "form": "yankee",

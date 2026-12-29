@@ -1,0 +1,55 @@
+{
+  "id": "poke",
+  "name": "Poke",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "strike-roll",
+          "as": "strike",
+          "result": "struck",
+          "steps": [
+            {
+              "roll": "1d20 + @caster.str",
+              "as": "attack"
+            },
+            {
+              "compare": "attack",
+              "is": "at_least",
+              "against": "@target.def",
+              "then": "hit",
+              "else": "miss",
+              "as": "struck"
+            },
+            {
+              "outcome": "struck",
+              "from": "attack"
+            }
+          ]
+        },
+        {
+          "branch": "strike",
+          "arms": {
+            "hit": [
+              {
+                "effect": "resource_change",
+                "resource": "pool",
+                "by": "1",
+                "on": "target"
+              }
+            ],
+            "miss": []
+          }
+        }
+      ]
+    }
+  ]
+}

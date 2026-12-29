@@ -80,7 +80,7 @@ func TestOneAbilityUsedThroughTwoEntriesRollsEachEntrysValues(t *testing.T) {
 // VTT-1089
 func TestAUseReadsItsItemInAVsAndInAnUnconditionalDelta(t *testing.T) {
 	f := itemBase(t)
-	f.atom("item-contest")["vs"] = "@target.footing + @item.romeo"
+	f.step("item-contest", 1)["against"] = "@target.footing + @item.romeo"
 	rs := f.mustLoad(t)
 	for ref, want := range map[string]struct {
 		word string
@@ -106,7 +106,6 @@ func TestAUseReadsItsItemInAVsAndInAnUnconditionalDelta(t *testing.T) {
 	}
 	assertEnvelopes(t, envs, []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{ActorId: "ada", AbilityId: "india", TargetIds: []string{"bo"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "(@item.romeo)", Total: 4, TargetId: "bo"}},
 			OutcomeSummary: "India on bo", ReferenceId: "r-delta", EntryId: "delta"}),
 		envResourceChanged("ada", "tango", -1, 1, "ability:india:usage"),
 		envResourceChanged("bo", "drink", 4, 4, "ability:india:effect"),

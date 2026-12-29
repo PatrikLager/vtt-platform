@@ -1,18 +1,15 @@
 # Test Ruleset
 
-A minimal format-v2 ruleset fixture used to exercise the `internal/rules`
+A minimal ruleset fixture used to exercise the `internal/rules`
 loader and interpreter in tests. Not a real game system.
 
-## Atoms
+## Procedures
 
-- **melee-delivery** (`reach`: int) — targeting at the given reach.
-- **self-delivery** — targeting at range 0.
-- **strike-roll** (`attack_stat`: number) — `1d20 + attack_stat` vs
-  `guard`, labeled `hit`/`miss`.
-- **strike-damage** (`power`: int) — on a `strike-roll` hit, spends
-  `power` points of `pool_a`.
-- **apply-guarded** / **remove-guarded** — unconditionally apply/remove
-  `guarded`.
+- **strike-roll** (`attack_stat`: number) - rolls `1d20 + attack_stat`
+  against `guard` and answers `hit` or `miss`.
+- **strike-damage** (`power`: expr) - spends `power` points of the
+  target's `pool_a`.
+- **apply-guarded** / **remove-guarded** - apply and remove `guarded`.
 
 ## Abilities
 

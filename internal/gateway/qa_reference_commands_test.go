@@ -32,7 +32,7 @@ func qarc2RulesetFiles(version string) map[string]string {
 		"ruleset.json": `{
   "id": "qa-rc2",
   "name": "QA RC2",
-  "format_version": "3",
+  "format_version": "4",
   "version": "` + version + `",
   "properties": [
     {"key": "tally", "type": "number", "name": "Tally",
@@ -58,11 +58,8 @@ func qarc2RulesetFiles(version string) map[string]string {
 }`,
 		"abilities/stay.json": `{
   "id": "stay", "name": "Stay", "usage": "at_will",
-  "compose": [{"atom": "here", "bind": {}}]
-}`,
-		"atoms/here.json": `{
-  "id": "here", "params": [], "provides": ["delivery"], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": 0, "max_targets": 1}]
+  "targeting": {"range": 0, "max_targets": 1},
+  "procedure": [{"let": "0", "as": "kilo"}]
 }`,
 		"catalogue/echo.json": `{
   "id": "echo", "name": "Echo", "description": "The zulu entry.",

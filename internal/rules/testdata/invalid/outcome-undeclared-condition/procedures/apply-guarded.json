@@ -1,0 +1,7 @@
+{
+  "id": "apply-guarded",
+  "params": {},
+  "steps": [
+    { "effect": "apply_condition", "condition": "no-such-condition", "on": "target" }
+  ]
+}

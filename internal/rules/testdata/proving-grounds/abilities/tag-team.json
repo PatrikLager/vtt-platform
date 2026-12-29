@@ -1,0 +1,18 @@
+{
+  "id": "tag-team",
+  "name": "Tag Team",
+  "usage": "at_will",
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "clash-roll", "with": { "clash_stat": "vim", "edge": "0" }, "as": "clash" },
+      { "branch": "clash", "arms": {
+        "connect": [
+          { "effect": "resource_change", "resource": "focus", "by": "1", "on": "target" },
+          { "effect": "resource_change", "resource": "focus", "by": "2", "on": "target" }
+        ],
+        "graze": []
+      } }
+    ] }
+  ]
+}

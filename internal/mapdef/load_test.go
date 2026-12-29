@@ -71,7 +71,7 @@ func TestObjectFieldsSurviveTheJSONToMapShapeConversion(t *testing.T) {
 }
 
 // Every refusal in spec §4.4 gets a case. Table-driven over fixture dirs,
-// following internal/rules/testdata/invalid-v2/'s pattern.
+// following internal/rules/testdata/invalid/'s pattern.
 // VTT-275 VTT-279 VTT-280 VTT-294 VTT-295
 func TestInvalidMapsAreRefusedWithAUsefulReason(t *testing.T) {
 	for _, c := range []struct{ dir, want string }{

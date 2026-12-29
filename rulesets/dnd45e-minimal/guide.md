@@ -12,10 +12,11 @@ carries (see "Equipment" below). Every attack is made with a weapon the
 creature wields and reads that weapon's numbers: its proficiency bonus, its
 damage dice and how far it reaches (see "Attacking with a weapon" below).
 
-Every ability below is built from this ruleset's OWN atomic statements under
-`atoms/` — no borrowed vocabulary, no shared atom with any other ruleset.
-See "Atoms" below for what each one does; see "Abilities" for how they're
-composed.
+Every ability below is a targeting and a procedure: the steps a use runs, in
+the order they are written. The steps abilities share stand in this
+ruleset's OWN `procedures/`, borrowed from no other ruleset. See "Procedures"
+below for what a step is and for the two this ruleset shares; see
+"Abilities" for what each ability runs.
 
 ## Properties
 
@@ -134,60 +135,65 @@ capping a dazed fighter at one action, is entirely on the DM's narration
 at the table — the same call a human DM would make, just without any
 engine backup.
 
-## Atoms
+## Procedures
 
-Seven small, D&D-flavored statements, composed into the seven abilities
-below. None of these names, shapes, or mechanics are shared with any other
-ruleset — they model THIS ruleset's own attack-roll-vs-defense idea in its
-own words.
+An ability's `targeting` says how far it reaches and how many it may be aimed
+at; a weapon attack's range is `@item.reach` or `@item.range`, the reach or
+range of the weapon it is made with. Its `procedure` is a list of steps, run
+top to bottom. A `roll` rolls an expression and keeps the total under a name;
+a `compare` holds a kept number against another and keeps the label of the
+side it fell on; an `outcome` puts that label on record for the target; a
+`branch` runs the steps under the label a comparison kept and no others; an
+`effect` changes a resource or puts on or takes off a condition; `each` runs
+its steps once for every target; a `call` runs a shared procedure with the
+values the ability hands it. A later step reads a kept total as `$name`,
+except under a `compare`'s `against`: what a number is compared against reads
+a sheet's numbers and literals only, and a ruleset in which an ability runs an
+`against` that reads a `$name`, in its own steps or in a procedure it calls,
+does not load. A procedure no ability calls is checked for the shape of its
+steps, its `{placeholders}`, its calls being declared and its calls making no
+cycle, and for nothing else: what its expressions hold, whether they parse
+included, is checked as an ability runs them.
 
-- **melee-delivery** (`reach`: int) — contributes targeting for a
-  hand-to-hand ability: range `reach`, one target. Composed by every melee
-  ability, each binding `reach` to `@item.reach`, its weapon's reach, and
-  by `rally` too, which binds it to 1 (its "self or adjacent" range is the
-  same shape as a melee reach).
-- **ranged-delivery** (`distance`: int, `targets`: int) — contributes
-  targeting for a ranged ability: range `distance`, up to `targets`
-  simultaneous targets. Every ranged ability binds `distance` to
-  `@item.range`, its weapon's range. `hunters-flurry` is the one ability in
-  this slice that binds `targets` above 1 — everything else binds it to 1.
-- **weapon-attack-roll** (`attack_stat`: number, `prof`: expr, `defense`:
-  number) — the universal attack roll: `1d20 + attack_stat + prof` against
-  the target's named `defense`, labeled `hit`/`miss`. Every attack in this
-  slice — all six of goblin-scimitar, goblin-shortbow, longsword-strike,
-  crossbow-shot, hunters-flurry, and staggering-blow — composes this SAME
-  atom and binds `prof` to `@item.proficiency`, the bonus of the weapon it
-  is made with, so they differ only in which stat and which defense they
-  bind. This is the ruleset's biggest single piece of reuse: one roll
-  shape, six abilities.
-- **weapon-damage** (`damage_expr`: expr) — on a `weapon-attack-roll` hit,
-  subtracts `damage_expr` points from the target's `hp`. Composed by all
-  six attacking abilities, each binding the dice of the weapon it is made
-  with, `(@item.damage_dice)d(@item.damage_die)`, plus what the power adds
-  (a flat `+ 2` for a goblin's baked-in damage bonus, a caster-scoped
+This ruleset shares two procedures, and both model THIS ruleset's own
+attack-roll-against-a-defense idea in its own words.
+
+- **weapon-attack** (`attack_stat`: number, `defense`: number) — the
+  universal attack roll: rolls
+  `1d20 + @caster.<attack_stat> + @item.proficiency`, the proficiency bonus
+  being that of the weapon the attack is made with, compares the total
+  against the target's named `defense`, and records `hit` when it is at
+  least that and `miss` otherwise. Its result is that label, which the
+  ability calling it branches on. Every attack in this slice —
+  goblin-scimitar, goblin-shortbow, longsword-strike, crossbow-shot,
+  hunters-flurry and staggering-blow — calls this SAME procedure, so they
+  differ only in which stat and which defense they hand it. This is the
+  ruleset's biggest single piece of reuse: one roll shape for every attack.
+- **weapon-damage** (`amount`: expr) — rolls `amount` and subtracts the
+  total from the target's `hp`. Called under the `hit` label by every
+  attack but `hunters-flurry`, each handing it the dice of the weapon it is
+  made with, `(@item.damage_dice)d(@item.damage_die)`, plus what the power
+  adds (a flat `+ 2` for a goblin's baked-in damage bonus, a caster-scoped
   `+ @caster.str` for a PC's weapon swing, and so on).
-- **graze-damage** (`damage_expr`: expr) — on a `weapon-attack-roll` MISS,
-  subtracts `half(damage_expr)` points from the target's `hp`. Composed
-  ONLY by `hunters-flurry`, bound to the exact same `damage_expr` its own
-  `weapon-damage` composition uses — Hunter's Flurry is the one power in
-  this slice whose arrows still graze on a miss.
-- **condition-rider** (`condition`: condition) — on a `weapon-attack-roll`
-  hit, applies `condition` to the target directly (independent of any hp
-  threshold). Composed ONLY by `staggering-blow`, bound to `dazed` — the
-  daze is the blow's own mechanical result, not a side effect of hp loss.
-- **recovery** (`amount`: expr) — unconditionally raises the ability's
-  target's `hp` by `amount`. Composed ONLY by `rally`, bound to
-  `1d6 + @target.con` — the recipient's OWN constitution drives how much
-  they rally back, whether that recipient is the caster themselves or an
-  ally standing next to them. This is a raw positive `hp` change, not a
-  healing-surge system (out of scope for this slice) — just morale
-  recovery that can push a bloodied or dying creature back over those
-  thresholds, removing the condition automatically.
+
+Three abilities write steps of their own beside these. `hunters-flurry`
+rolls its damage before it branches, so a hit subtracts the total and a
+MISS still subtracts `half` of the same total — it is the one power in this
+slice whose arrows still graze on a miss. `staggering-blow` applies `dazed`
+to the target under `hit`, directly and independent of any hp threshold —
+the daze is the blow's own mechanical result, not a side effect of hp loss.
+`rally` rolls `1d6 + @target.con` and raises its target's `hp` by the
+total, with no attack roll — the recipient's OWN constitution drives how
+much they rally back, whether that recipient is the caster themselves or an
+ally standing next to them. This is a raw positive `hp` change, not a
+healing-surge system (out of scope for this slice) — just morale recovery
+that can push a bloodied or dying creature back over those thresholds,
+removing the condition automatically.
 
 ### Caster vs. target scoping
 
-Every two-actor expression in this ruleset (every `weapon-attack-roll`
-roll/vs, every `weapon-damage`/`graze-damage` delta, `recovery`'s amount)
+Every two-actor expression in this ruleset (`weapon-attack`'s roll and the
+defense it is compared against, every damage roll, `rally`'s roll)
 must name which actor a ref reads from, or read the weapon the attack is
 made with as `@item.<key>`, the value its catalogue entry holds. The rule of
 thumb this ruleset follows throughout: **whoever's stat drives the number is
@@ -204,55 +210,51 @@ single-actor position (the resource's own owner).
 ## Abilities
 
 Below, `dice` stands for `(@item.damage_dice)d(@item.damage_die)`, the
-damage dice of the weapon the attack is made with.
+damage dice of the weapon the attack is made with. Every ability takes one
+target unless it says otherwise.
 
-- **Goblin Scimitar** — `melee-delivery(@item.reach)` +
-  `weapon-attack-roll(dex, @item.proficiency, ac)` + `weapon-damage(dice +
-  2)`: a goblin's melee basic attack, made with a `melee_weapon` it
-  wields. With its scimitar it reaches 1 square and, on a hit, deals
-  `1d6 + 2` damage (the `+2` is the goblin's own baked-in damage bonus, not
-  a stat and not its scimitar's — goblins don't carry a damage-relevant
-  `str`/`dex` bonus here).
-- **Goblin Shortbow** — `ranged-delivery(@item.range, 1)` +
-  `weapon-attack-roll(dex, @item.proficiency, ac)` + `weapon-damage(dice)`:
-  a goblin's ranged basic attack, made with a `ranged_weapon` it wields.
-  With its shortbow it reaches 10 squares and, on a hit, deals flat `1d8`
-  damage.
-- **Longsword Strike** — `melee-delivery(@item.reach)` +
-  `weapon-attack-roll(str, @item.proficiency, ac)` + `weapon-damage(dice +
-  @caster.str)`: the fighter's melee basic attack, made with a
-  `melee_weapon` it wields. With its longsword it rolls `+ 3` to hit,
-  reaches 1 square and, on a hit, deals `1d8` plus the fighter's OWN `str`
-  modifier.
-- **Crossbow Shot** — `ranged-delivery(@item.range, 1)` +
-  `weapon-attack-roll(dex, @item.proficiency, ac)` + `weapon-damage(dice)`:
-  the fighter's ranged basic attack, made with a `ranged_weapon` it
-  wields. With its crossbow it reaches 15 squares and, on a hit, deals flat
-  `1d8` damage.
-- **Hunter's Flurry** — `ranged-delivery(@item.range, 2)` +
-  `weapon-attack-roll(dex, @item.proficiency, ac)` + `weapon-damage(dice +
-  @caster.dex)` + `graze-damage(dice + @caster.dex)`: the fighter's one
-  encounter power (costs 1 `flurry_uses`), made with a `ranged_weapon` it
-  wields, up to two simultaneous targets within that weapon's range, 15
-  squares with its crossbow. On a hit, the weapon's dice `+ dex` damage
-  (`1d8 + dex` with the crossbow); on a MISS, still `half` of it — the
-  damage die is rolled and recorded even on a miss (every roll an ability
-  makes is recorded on `AbilityUsed`, hit or miss — the platform's
-  testimony contract).
-- **Staggering Blow** — `melee-delivery(@item.reach)` +
-  `weapon-attack-roll(str, @item.proficiency, fort)` +
-  `weapon-damage(dice + @caster.str)` + `condition-rider(dazed)`: the
-  fighter's melee attack against Fortitude instead of AC, made with a
-  `melee_weapon` it wields. On a hit, the weapon's dice `+ str` damage
-  (`1d8 + str` with its longsword) AND applies `dazed` directly — the daze
-  is the attack's own effect, independent of whatever the
+- **Goblin Scimitar** — range `@item.reach`; `weapon-attack` with `dex`
+  against `ac`; on a hit, `weapon-damage` of `dice + 2`: a goblin's melee
+  basic attack, made with a `melee_weapon` it wields. With its scimitar it
+  reaches 1 square and, on a hit, deals `1d6 + 2` damage (the `+2` is the
+  goblin's own baked-in damage bonus, not a stat and not its scimitar's —
+  goblins don't carry a damage-relevant `str`/`dex` bonus here).
+- **Goblin Shortbow** — range `@item.range`; `weapon-attack` with `dex`
+  against `ac`; on a hit, `weapon-damage` of `dice`: a goblin's ranged
+  basic attack, made with a `ranged_weapon` it wields. With its shortbow it
+  reaches 10 squares and, on a hit, deals flat `1d8` damage.
+- **Longsword Strike** — range `@item.reach`; `weapon-attack` with `str`
+  against `ac`; on a hit, `weapon-damage` of `dice + @caster.str`: the
+  fighter's melee basic attack, made with a `melee_weapon` it wields. With
+  its longsword it rolls `+ 3` to hit, reaches 1 square and, on a hit,
+  deals `1d8` plus the fighter's OWN `str` modifier.
+- **Crossbow Shot** — range `@item.range`; `weapon-attack` with `dex`
+  against `ac`; on a hit, `weapon-damage` of `dice`: the fighter's ranged
+  basic attack, made with a `ranged_weapon` it wields. With its crossbow it
+  reaches 15 squares and, on a hit, deals flat `1d8` damage.
+- **Hunter's Flurry** — range `@item.range`, up to two targets;
+  `weapon-attack` with `dex` against `ac` at each; a damage roll of
+  `dice + @caster.dex` at each, hit or miss: the fighter's one encounter
+  power (costs 1 `flurry_uses`), made with a `ranged_weapon` it wields, up
+  to two simultaneous targets within that weapon's range, 15 squares with
+  its crossbow. On a hit, the weapon's dice `+ dex` damage (`1d8 + dex`
+  with the crossbow); on a MISS, still `half` of it — the damage die is
+  rolled and recorded even on a miss (every roll an ability makes is
+  recorded on `AbilityUsed`, hit or miss — the platform's testimony
+  contract).
+- **Staggering Blow** — range `@item.reach`; `weapon-attack` with `str`
+  against `fort`; on a hit, `weapon-damage` of `dice + @caster.str` and
+  `dazed`: the fighter's melee attack against Fortitude instead of AC, made
+  with a `melee_weapon` it wields. On a hit, the weapon's dice `+ str`
+  damage (`1d8 + str` with its longsword) AND applies `dazed` directly —
+  the daze is the attack's own effect, independent of whatever the
   `bloodied`/`dying` thresholds do to that same hit's damage.
-- **Rally** — `melee-delivery(1)` + `recovery(1d6 + @target.con)`: a
-  non-attack power (range 1, self or an adjacent creature); no attack roll, no
-  hit/miss. Unconditionally heals `1d6` plus the recipient's own `con`
-  modifier. Not a healing-surge system — just morale recovery that can
-  push a bloodied or dying creature back over those thresholds, removing
-  the condition automatically.
+- **Rally** — range 1; a roll of `1d6 + @target.con`: a non-attack power
+  (self or an adjacent creature); no attack roll, no hit/miss.
+  Unconditionally heals `1d6` plus the recipient's own `con` modifier. Not
+  a healing-surge system — just morale recovery that can push a bloodied or
+  dying creature back over those thresholds, removing the condition
+  automatically.
 
 ### Whom an ability may be aimed at
 
@@ -284,19 +286,20 @@ at the table.
 The fighter (`str: 4`) swings `longsword-strike` with its longsword
 (`"referenceId": "longsword"`, a proficiency bonus of 3) at the goblin
 cutter (`base_ac: 13` and leather armor worn, so an Armor Class of 15;
-`hp: 8/8`). `weapon-attack-roll`'s roll is
-`1d20 + @caster.str + (@item.proficiency)`; suppose it comes up 9 (total 16,
-a hit against 15). The batch: `AbilityUsed` (testimony, carrying both the
+`hp: 8/8`). `weapon-attack`'s roll is
+`1d20 + @caster.str + @item.proficiency`; suppose it comes up 9 (total 16, a
+hit against 15). The batch: `AbilityUsed` (testimony: under `rolls` the
 attack roll and `weapon-damage`'s
-`0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)` damage roll,
-each recorded as written, `@item` keys and all, with the total it came to —
-the parentheses around `(@item.proficiency)` and around the damage
-expression are the composition splice: an `int`- or `expr`-kind param
-binding always splices in as a parenthesized subtree, the format's hygiene
-guarantee — see the compiled-form goldens under `goldens/compiled/` for
-exactly what each ability flattens to), a `ResourceChanged` lowering the
-goblin's `hp`, and — if that hit brought the goblin to or below half hp — a
-`ConditionApplied` for `bloodied`, fired automatically by the `hp`
+`((@item.damage_dice)d(@item.damage_die) + @caster.str)` damage roll, each
+recorded as written, `@item` keys and all, with the total it came to; under
+`compared` the goblin's Armor Class, the number the attack was held against;
+under `outcomes` the goblin with `hit` — the parentheses around the damage
+expression are where the value the ability handed `weapon-damage` was put
+in: an expression handed to a procedure always goes in as a parenthesized
+whole — see the compiled-form goldens under `goldens/compiled/` for exactly
+what each ability runs), a `ResourceChanged` lowering the goblin's `hp` by
+the damage rolled, and — if that hit brought the goblin to or below half
+hp — a `ConditionApplied` for `bloodied`, fired automatically by the `hp`
 resource's own threshold, not by the ability itself.
 
 ## Suggested turn flow

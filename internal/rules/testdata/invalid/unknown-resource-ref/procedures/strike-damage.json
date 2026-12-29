@@ -1,0 +1,7 @@
+{
+  "id": "strike-damage",
+  "params": { "power": "expr" },
+  "steps": [
+    { "effect": "resource_change", "resource": "pool_a", "by": "0 - {power} + #target.no_such_pool", "on": "target" }
+  ]
+}

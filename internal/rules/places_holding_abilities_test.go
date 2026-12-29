@@ -44,10 +44,11 @@ func abilitiesReferenceRuleset(t *testing.T, november placeDoc) *rules.Ruleset {
 	writeJSONFile(t, filepath.Join(catalogue, "delta.json"),
 		entryDoc{"id": "delta", "name": "Delta", "description": "An entry of yankee.", "form": "yankee"})
 	writeJSONFile(t, filepath.Join(dir, "abilities", "hotel.json"), map[string]any{
-		"id": "hotel", "name": "Hotel", "usage": "at_will", "compose": []any{
-			map[string]any{"atom": "self-delivery", "bind": map[string]any{}},
-			map[string]any{"atom": "remove-guarded", "bind": map[string]any{}},
-		}})
+		"id": "hotel", "name": "Hotel", "usage": "at_will",
+		"targeting": map[string]any{"range": 0, "max_targets": 1},
+		"procedure": []any{map[string]any{"each": "target", "steps": []any{
+			map[string]any{"call": "remove-guarded", "with": map[string]any{}},
+		}}}})
 	rs, err := rules.Load(dir)
 	if err != nil {
 		t.Fatalf("rules.Load: %v", err)

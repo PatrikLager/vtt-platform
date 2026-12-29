@@ -74,7 +74,7 @@ var qaprWantPlaces = []qaprPlace{
 }
 
 func qaprManifest(extra string) string {
-	return `{"id": "qa-places", "name": "QA Places", "format_version": "3",
+	return `{"id": "qa-places", "name": "QA Places", "format_version": "4",
   "version": "1", "properties": ` + qaprProperties + `,
   "forms": ` + qaprForms + extra + `}`
 }

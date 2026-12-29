@@ -110,8 +110,8 @@ internal/rules/conformance  conformance.go  CONDITIONALS_NEGATION  offset=10  nt
 
 # --- internal/rules -----------------------------------------------------------
 #
-# Sixteen entries, every one verified by injecting the mutant and running the
-# WHOLE suite. Four shapes only, and each is stated with what would END it --
+# Every entry is verified by injecting the mutant and running the WHOLE
+# suite. Four shapes only, and each is stated with what would END it --
 # an equivalence is a claim about the code as it stands, not a permanent
 # licence.
 
@@ -143,10 +143,6 @@ internal/rules  expr.go  CONDITIONALS_BOUNDARY  offset=14  nth=1  copies=1
     code: if arity.min > 0 && len(args) < arity.min {
     `arity.min > 0 && len(args) < arity.min` -> `>= 0`. parseFuncCall seeds args with `first` before this check, so len(args) >= 1 always and the guarded `len(args) < 0` is unreachable. NOTE both `len(args) < arity.min` siblings on this line are NOT equivalent and both ARE killed, but by DIFFERENT cases, and the distinction is the point: max/min have min 2, so the negation `>=` dies to max(1) (1 >= 2 is false, so the mutant accepts a call the original rejects) while the boundary `<=` survives max(1) -- 1 < 2 and 1 <= 2 both error -- and dies only to the two-argument cases, where 2 < 2 is false and 2 <= 2 is not.
 
-internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=25  nth=1  copies=1
-    code: if len(ability.Effects) > 0 {
-    `len(ability.Effects) > 0` -> `>= 0`. At length 0 the mutant calls applyOutcomes with an empty slice, which iterates nothing and returns (nil, nil, nil) -- identical to skipping it. COUPLED: this depends on applyOutcomes having NO observable statement before its loop. Today the only one is `reason := fmt.Sprintf(...)`, which is pure and discarded when the loop body never runs. A phase-start event, a counter, or any touch of resolveState added above that loop makes this mutant killable, and nothing at resolve.go's `if len(ability.Effects) > 0 {` will say so.
-
 internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=7  nth=1  copies=1
     code: if nv < 0 {
     applyDelta's `nv < 0 { nv = 0 }` -> `<=`. At nv == 0 the branch assigns 0, the value it already holds.
@@ -166,14 +162,6 @@ internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=7  nth=1  copies=1
 internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=7  nth=1  copies=1
     code: if dx > dy {
     `if dx > dy { return dx }; return dy` -> `>=`. At dx == dy the mutant returns dx where the original returns dy, and those are the same value.
-
-internal/rules  compile.go  CONDITIONALS_BOUNDARY  offset=33  nth=1  copies=1
-    code: if p := contributionPhase(c); p > phase {
-    producePhaseForKey's `p > phase { phase = p }` -> `>=`, taking a maximum. At p == phase the branch assigns the value phase already holds.
-
-internal/rules  compile.go  CONDITIONALS_BOUNDARY  offset=33  nth=1  copies=1
-    code: if p := contributionPhase(c); p < phase {
-    consumePhaseForAtom's `p < phase { phase = p }` -> `<=`, taking a minimum. Same reasoning as producePhaseForKey's `p > phase` entry above.
 
 # ------------------------------------------------------------------------
 # internal/sight (visibility Task 1). Gated from the package's first commit,

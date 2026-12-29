@@ -1,0 +1,7 @@
+{
+  "id": "probe",
+  "params": { "stat": "number" },
+  "steps": [
+    { "effect": "resource_change", "resource": "focus", "by": "@caster.{stat}", "on": "target" }
+  ]
+}

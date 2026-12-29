@@ -33,13 +33,8 @@
 //	  "rolls": [{"results": [15]}],        // one entry per dice term Resolve
 //	                                       // rolls (an expression with two
 //	                                       // dice terms takes two), in the
-//	                                       // exact order Resolve evaluates
-//	                                       // them, per target: the
-//	                                       // resolution roll first, then —
-//	                                       // for a v2 vs-with-dice
-//	                                       // resolution — the Vs roll,
-//	                                       // then each hit/miss/effect
-//	                                       // resource_change that rolls
+//	                                       // order the procedure's roll
+//	                                       // steps run
 //	  "want_error": "",                    // set XOR want_events, never both
 //	  "want_events": [
 //	    {"type": "AbilityUsed", "actor_id": "...", "ability_id": "...",
@@ -67,7 +62,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"reflect"
 	"sort"
 	"strings"
 
@@ -79,9 +73,9 @@ import (
 // Run validates the ruleset directory at dir: nil means it loads, each ability
 // resolves against a fixture actor built from the ruleset alone and ships at
 // least one golden under goldens/*.json, each reproducing exactly, and a compiled
-// golden under goldens/compiled/; an item ability resolves, and its outcomes that
-// read the item evaluate, through each entry of its form; and both fixture
-// actors compute every derived property (VTT-1096, VTT-1156, VTT-1216).
+// golden under goldens/compiled/; an item ability resolves, and every arm it
+// does not take runs, through each entry of its form; and both fixture
+// actors compute every derived property (VTT-1096, VTT-1349, VTT-1216).
 func Run(dir string) error {
 	rs, err := rules.Load(dir)
 	if err != nil {
@@ -136,15 +130,6 @@ func (smokeRoller) Roll(n, sides int) ([]int, int) {
 func smokeTest(rs *rules.Ruleset) error {
 	st, unheld := buildFixtureState(rs)
 
-	// Iterates rs.Compiled, not rs.Abilities (Task 3, spec 5c pillar:
-	// "Resolve executes CompiledPower through ONE code path"): Compiled is
-	// now populated for EVERY successfully-loaded ruleset, v1 (via the
-	// load.go adapter) and v2 (via compile.go) alike, with the exact same
-	// key set Abilities would have had for a v1 ruleset — so this is a
-	// pure rename for v1's existing behavior, and closes a real gap for
-	// v2: a v2-loaded Ruleset's Abilities is deliberately empty (v2's
-	// abilities/*.json are compositions, not v1 Ability-shaped), so this
-	// smoke pass previously iterated zero abilities for any v2 ruleset.
 	ids := make([]string, 0, len(rs.Compiled))
 	for id := range rs.Compiled {
 		ids = append(ids, id)
@@ -168,10 +153,6 @@ func smokeTest(rs *rules.Ruleset) error {
 			if err := smokeUse(rs, st, id, fixtureReferenceID(cp.Item.Place, entry)); err != nil {
 				return fmt.Errorf("ability %q failed to resolve against the generated fixture actor through entry %q: %w", id, entry, err)
 			}
-			// Keep the walk after Resolve: a fault Resolve meets is named in its words.
-			if err := unevaluableOutcome(rs, cp, st, rs.Catalogue[entry].Values); err != nil {
-				return fmt.Errorf("ability %q fails through entry %q: %w", id, entry, err)
-			}
 		}
 	}
 	// Keep this after every ability: a failing ability is named first (VTT-1066,
@@ -184,8 +165,8 @@ func smokeTest(rs *rules.Ruleset) error {
 
 func smokeUse(rs *rules.Ruleset, st *engine.State, abilityID, referenceID string) error {
 	cmd := &vttv1.UseAbility{ActorId: fixtureCasterID, AbilityId: abilityID, TargetIds: []string{fixtureTargetID}, ReferenceId: referenceID}
-	_, err := rules.Resolve(rs, st, cmd, smokeRoller{})
-	return err
+	// Rehearse, never Resolve: the smoke pass's roll takes one arm (VTT-1349).
+	return rules.Rehearse(rs, st, cmd, smokeRoller{})
 }
 
 // Keep byte order: the first entry that fails is the one the smoke pass names.
@@ -198,102 +179,6 @@ func entriesOf(rs *rules.Ruleset, form string) []string {
 	}
 	sort.Strings(ids)
 	return ids
-}
-
-type branchRead struct {
-	where    string
-	expr     *rules.Expr
-	onBranch bool
-}
-
-// Walk every branch: the smoke pass's roll takes one (VTT-1066, VTT-1156).
-func branchReads(cp *rules.CompiledPower) []branchRead {
-	var reads []branchRead
-	outcomeReads := func(where string, onBranch bool, outcomes []rules.Outcome) {
-		for _, o := range outcomes {
-			if o.ResourceChange != nil {
-				reads = append(reads, branchRead{where, o.ResourceChange.DeltaExpr, onBranch})
-			}
-		}
-	}
-	if r := cp.Resolution; r != nil {
-		reads = append(reads, branchRead{"resolution roll", r.Roll, false}, branchRead{"resolution vs", r.Vs, false})
-		for i, outcomes := range cp.BranchOutcomes {
-			outcomeReads(r.Branches[i]+" outcome", true, outcomes)
-		}
-	}
-	outcomeReads("effect", false, cp.Effects)
-	return reads
-}
-
-// Walk only a branch's outcome that reads the item: Resolve has evaluated the
-// roll, the vs and the effects through the same entry, and an outcome reading no
-// item is no entry's fault (VTT-1156).
-func unevaluableOutcome(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, item map[string]int) error {
-	caster, target := st.Actors[fixtureCasterID], st.Actors[fixtureTargetID]
-	// Spend the cost as Resolve does before any outcome; Resolve has refused a
-	// caster that cannot pay it.
-	if lu := cp.Usage.Limited; lu != nil {
-		caster = spending(caster, lu)
-	}
-	casterCtx, targetCtx := evalContextOf(rs, caster), evalContextOf(rs, target)
-	opening := derivedOf(rs, st.Actors[fixtureCasterID])
-	derived := map[rules.Scope]map[string]rules.DerivedValue{
-		rules.ScopeCaster: derivedOf(rs, caster), rules.ScopeTarget: derivedOf(rs, target)}
-	for _, rd := range branchReads(cp) {
-		if !rd.onBranch || !readsItem(rd.expr) {
-			continue
-		}
-		// Name an absent value before the evaluator calls its key unknown: no
-		// use has read one on a branch the smoke pass's roll does not take.
-		for _, ref := range rd.expr.ScopedRefs() {
-			v := derived[ref.Scope][ref.Name]
-			if ref.Sigil != '@' || !v.Absent() {
-				continue
-			}
-			role := roleOf(ref.Scope)
-			if before := opening[ref.Name]; ref.Scope == rules.ScopeCaster && before.Absent() {
-				v = before
-			} else if ref.Scope == rules.ScopeCaster {
-				role += fmt.Sprintf(" after the cost of ability %q", cp.ID)
-			}
-			return fmt.Errorf("the %s cannot be evaluated: %w", rd.where, absentError(v, role))
-		}
-		v, err := rules.EvalScoped(rd.expr, casterCtx, targetCtx, item, smokeRoller{})
-		if err != nil {
-			return fmt.Errorf("the %s cannot be evaluated: %w", rd.where, err)
-		}
-		// Keep Resolve's bound on a delta (int32Checked in resolve.go).
-		if v < math.MinInt32 || v > math.MaxInt32 {
-			return fmt.Errorf("the %s evaluates to %d, outside the 32-bit range [%d, %d]", rd.where, v, math.MinInt32, math.MaxInt32)
-		}
-	}
-	return nil
-}
-
-func readsItem(e *rules.Expr) bool {
-	for _, ref := range e.ScopedRefs() {
-		if ref.Scope == rules.ScopeItem {
-			return true
-		}
-	}
-	return false
-}
-
-// spending is a with lu's cost off the resource it spends, a left as it was.
-func spending(a *vttv1.Actor, lu *rules.LimitedUsage) *vttv1.Actor {
-	resources := make(map[string]*vttv1.Resource, len(a.GetResources()))
-	for k, r := range a.GetResources() {
-		resources[k] = r
-	}
-	if r, held := resources[lu.Resource]; held {
-		// Keep both bounds, for the linter's int32 conversion. Neither is reached:
-		// Resolve refuses a caster that cannot pay, rules.Load a negative cost.
-		left := min(max(int(r.GetCurrent())-lu.Cost, 0), math.MaxInt32)
-		resources[lu.Resource] = &vttv1.Resource{Current: int32(left), Max: r.GetMax()}
-	}
-	return &vttv1.Actor{ActorId: a.GetActorId(), Name: a.GetName(), Attributes: a.GetAttributes(),
-		Resources: resources, References: a.GetReferences()}
 }
 
 func roleOf(scope rules.Scope) string {
@@ -334,33 +219,9 @@ func absentError(v rules.DerivedValue, role string) error {
 	return fmt.Errorf("derived property %q has no value on the generated fixture %s: %s", v.Key, role, v.Why())
 }
 
-// Answer a's values as given: Resolve reads its resources after the cost and
-// after each earlier outcome. Keep Resolve's reading of a maximum and of a
-// derived value (readingOf in resolve.go): no maximum unless above zero, and
-// a derived value read as a number, an absent one as none. Pass only an
-// actor holding no derived key, as buildFixtureState's do.
-func evalContextOf(rs *rules.Ruleset, a *vttv1.Actor) rules.EvalContext {
-	ctx := rules.EvalContext{Attrs: map[string]int{}, Resources: map[string]int{}, Maxima: map[string]int{}}
-	for k, v := range a.GetAttributes() {
-		ctx.Attrs[k] = int(v)
-	}
-	for k, r := range a.GetResources() {
-		ctx.Resources[k] = int(r.GetCurrent())
-		if r.GetMax() > 0 {
-			ctx.Maxima[k] = int(r.GetMax())
-		}
-	}
-	for key, v := range derivedOf(rs, a) {
-		if !v.Absent() {
-			ctx.Attrs[key] = v.Total
-		}
-	}
-	return ctx
-}
-
 func unheldRead(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
-	for _, rd := range branchReads(cp) {
-		for _, ref := range rd.expr.ScopedRefs() {
+	for _, rd := range cp.Reads() {
+		for _, ref := range rd.Expr.ScopedRefs() {
 			// Skip an item's key: VTT-1088 holds every entry to the keys an ability reads.
 			if ref.Sigil != '@' || ref.Scope == rules.ScopeItem {
 				continue
@@ -378,7 +239,7 @@ func unheldRead(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, un
 				continue
 			}
 			return fmt.Errorf("the %s reads attribute %q from the %s, which form %q lists: no sheet holds it",
-				rd.where, ref.Name, role, unheld[ref.Name].Form)
+				rd.Where, ref.Name, role, unheld[ref.Name].Form)
 		}
 	}
 	return nil
@@ -389,7 +250,7 @@ func unheldRead(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, un
 // every number property a sheet may hold is fixturePlaceholder on both actors
 // (VTT-1066), and every resource property starts full at its default_max_expr
 // when that is positive, else at fixtureResourceFallbackMax
-// (minimal-v2-zero-default-max). Both tokens share one square.
+// (minimal-zero-default-max). Both tokens share one square.
 func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.SheetFault) {
 	st := engine.NewState()
 	st.Scenes[fixtureSceneID] = engine.Scene{ID: fixtureSceneID, Name: fixtureSceneID, GridWidth: 1, GridHeight: 1}
@@ -501,15 +362,8 @@ func runGoldens(dir string, rs *rules.Ruleset) error {
 		covered[g.AbilityID] = true
 	}
 
-	// Spec §8: a golden scenario per ability. Enforce that every declared
-	// ability has at least one golden — otherwise the forever-gate can
-	// silently lose all its pins (a goldens/ rename, a .JSON typo, an
-	// accidental deletion) with zero signal, or a future ruleset can satisfy
-	// "the SAME suite untouched" with no golden coverage at all. Deterministic
-	// error (sorted) naming the first uncovered ability. Iterates rs.Compiled
-	// (Task 3), not rs.Abilities — see smokeTest's comment; this is what
-	// makes batch-golden enforcement apply to v2 rulesets' abilities for the
-	// first time, not just v1's.
+	// Keep this over rs.Compiled, every ability the ruleset loads: an ability
+	// with no golden fails the run (TestRunMissingPerAbilityGolden).
 	var uncovered []string
 	for id := range rs.Compiled {
 		if !covered[id] {
@@ -595,7 +449,7 @@ type goldenEvent struct {
 	Source         string            `json:"source"`
 }
 
-// goldenCompared is what one target's resolution roll was compared with.
+// goldenCompared is one number a let bound or a compare compared against.
 type goldenCompared struct {
 	TargetID string `json:"target_id"`
 	Total    int32  `json:"total"`
@@ -708,7 +562,7 @@ func compareEvents(name string, got []*vttv1.Envelope, want []goldenEvent) error
 }
 
 // compareCompared holds a use's compared to a golden's, whole and always: no
-// other field of a golden holds what a roll was compared with (VTT-1242).
+// other field of a golden holds what a roll was compared with (VTT-1342).
 func compareCompared(got []*vttv1.AbilityUsed_Roll, want []goldenCompared) error {
 	if len(got) != len(want) {
 		return fmt.Errorf("AbilityUsed.Compared = %v, want %v", got, want)
@@ -799,14 +653,12 @@ func DumpCompiledPower(cp *rules.CompiledPower) ([]byte, error) {
 }
 
 type compiledPowerDump struct {
-	ID             string           `json:"id"`
-	Name           string           `json:"name"`
-	Usage          usageDump        `json:"usage"`
-	Targeting      targetingDump    `json:"targeting"`
-	Item           *itemDump        `json:"item,omitempty"`
-	Resolution     *resolutionDump  `json:"resolution,omitempty"`
-	BranchOutcomes [2][]outcomeDump `json:"branch_outcomes"`
-	Effects        []outcomeDump    `json:"effects,omitempty"`
+	ID        string        `json:"id"`
+	Name      string        `json:"name"`
+	Usage     usageDump     `json:"usage"`
+	Targeting targetingDump `json:"targeting"`
+	Item      *itemDump     `json:"item,omitempty"`
+	Procedure []stepDump    `json:"procedure"`
 }
 
 type usageDump struct {
@@ -831,37 +683,102 @@ type itemDump struct {
 	Form  string `json:"form"`
 }
 
-type resolutionDump struct {
-	Roll     string    `json:"roll"`
-	Vs       string    `json:"vs"`
-	Branches [2]string `json:"branches"`
+// stepDump is one compiled step in the words an ability file writes it in. A
+// call holds the steps compiled for where it stands.
+type stepDump struct {
+	Roll      string     `json:"roll,omitempty"`
+	Let       string     `json:"let,omitempty"`
+	Compare   string     `json:"compare,omitempty"`
+	Is        string     `json:"is,omitempty"`
+	Against   string     `json:"against,omitempty"`
+	Then      string     `json:"then,omitempty"`
+	Else      string     `json:"else,omitempty"`
+	Bands     []bandDump `json:"bands,omitempty"`
+	Of        string     `json:"of,omitempty"`
+	Outcome   string     `json:"outcome,omitempty"`
+	From      string     `json:"from,omitempty"`
+	Effect    string     `json:"effect,omitempty"`
+	Resource  string     `json:"resource,omitempty"`
+	By        string     `json:"by,omitempty"`
+	Condition string     `json:"condition,omitempty"`
+	On        string     `json:"on,omitempty"`
+	Branch    string     `json:"branch,omitempty"`
+	Arms      armsDump   `json:"arms,omitempty"`
+	Each      string     `json:"each,omitempty"`
+	Times     string     `json:"times,omitempty"`
+	Ceiling   int        `json:"ceiling,omitempty"`
+	Call      string     `json:"call,omitempty"`
+	As        string     `json:"as,omitempty"`
+	Result    string     `json:"result,omitempty"`
+	Steps     []stepDump `json:"steps,omitempty"`
 }
 
-// outcomeDump mirrors rules.Outcome's oneof-by-Kind shape (format.go):
-// exactly one of Resource+DeltaExpr, ConditionID (for apply_condition), or
-// ConditionID (for remove_condition — Kind disambiguates which) is
-// populated, matching the field it came from.
-type outcomeDump struct {
-	Kind        string `json:"kind"`
-	Resource    string `json:"resource,omitempty"`
-	DeltaExpr   string `json:"delta_expr,omitempty"`
-	ConditionID string `json:"condition_id,omitempty"`
+// bandDump holds no up_to for a step's last band.
+type bandDump struct {
+	UpTo  *int   `json:"up_to,omitempty"`
+	Label string `json:"label"`
 }
 
-const (
-	outcomeKindResourceChange  = "resource_change"
-	outcomeKindApplyCondition  = "apply_condition"
-	outcomeKindRemoveCondition = "remove_condition"
-)
+type armDump struct {
+	label string
+	steps []stepDump
+}
+
+// armsDump is a branch's arms as one JSON object, kept in the order of the
+// labels its name can hold: encoding/json sorts a map's keys.
+type armsDump []armDump
+
+func (a armsDump) MarshalJSON() ([]byte, error) {
+	var out bytes.Buffer
+	out.WriteByte('{')
+	for i, arm := range a {
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		label, err := json.Marshal(arm.label)
+		if err != nil {
+			return nil, err
+		}
+		steps, err := json.Marshal(arm.steps)
+		if err != nil {
+			return nil, err
+		}
+		out.Write(label)
+		out.WriteByte(':')
+		out.Write(steps)
+	}
+	out.WriteByte('}')
+	return out.Bytes(), nil
+}
+
+func (a *armsDump) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return fmt.Errorf("arms must be an object holding a list of steps for each label")
+	}
+	*a = armsDump{}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		arm := armDump{label: fmt.Sprint(tok)}
+		if err := dec.Decode(&arm.steps); err != nil {
+			return err
+		}
+		*a = append(*a, arm)
+	}
+	return nil
+}
 
 func toCompiledPowerDump(cp *rules.CompiledPower) compiledPowerDump {
 	dto := compiledPowerDump{
-		ID:             cp.ID,
-		Name:           cp.Name,
-		Usage:          usageDump{AtWill: cp.Usage.AtWill},
-		Targeting:      targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets, RangeFrom: cp.Targeting.RangeFrom, AimAt: cp.Targeting.AimAt},
-		BranchOutcomes: [2][]outcomeDump{toOutcomeDumps(cp.BranchOutcomes[0]), toOutcomeDumps(cp.BranchOutcomes[1])},
-		Effects:        toOutcomeDumps(cp.Effects),
+		ID:        cp.ID,
+		Name:      cp.Name,
+		Usage:     usageDump{AtWill: cp.Usage.AtWill},
+		Targeting: targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets, RangeFrom: cp.Targeting.RangeFrom, AimAt: cp.Targeting.AimAt},
+		Procedure: toStepDumps(cp.Procedure),
 	}
 	if cp.Usage.Limited != nil {
 		dto.Usage.Limited = &limitedDump{Resource: cp.Usage.Limited.Resource, Cost: cp.Usage.Limited.Cost}
@@ -869,32 +786,62 @@ func toCompiledPowerDump(cp *rules.CompiledPower) compiledPowerDump {
 	if cp.Item != nil {
 		dto.Item = &itemDump{Place: cp.Item.Place, Form: cp.Item.Form}
 	}
-	if cp.Resolution != nil {
-		dto.Resolution = &resolutionDump{
-			Roll:     cp.Resolution.RollSrc,
-			Vs:       cp.Resolution.VsSrc,
-			Branches: cp.Resolution.Branches,
-		}
-	}
 	return dto
 }
 
-func toOutcomeDumps(outcomes []rules.Outcome) []outcomeDump {
-	if len(outcomes) == 0 {
-		return nil
-	}
-	out := make([]outcomeDump, len(outcomes))
-	for i, o := range outcomes {
-		switch o.Kind {
-		case rules.OutcomeResourceChange:
-			out[i] = outcomeDump{Kind: outcomeKindResourceChange, Resource: o.ResourceChange.Resource, DeltaExpr: o.ResourceChange.DeltaExprSrc}
-		case rules.OutcomeApplyCondition:
-			out[i] = outcomeDump{Kind: outcomeKindApplyCondition, ConditionID: o.ApplyCondition.ID}
-		case rules.OutcomeRemoveCondition:
-			out[i] = outcomeDump{Kind: outcomeKindRemoveCondition, ConditionID: o.RemoveCondition.ID}
-		}
+// Answer a list that is never nil: an arm that does nothing is written [].
+func toStepDumps(steps []rules.Step) []stepDump {
+	out := make([]stepDump, 0, len(steps))
+	for _, s := range steps {
+		out = append(out, toStepDump(s))
 	}
 	return out
+}
+
+var scopeWords = map[rules.Scope]string{rules.ScopeCaster: "caster", rules.ScopeTarget: "target"}
+
+// Keep these ifs, never a type switch (tools/mutation-scope.md).
+func toStepDump(step rules.Step) stepDump {
+	if s, ok := step.(rules.RollStep); ok {
+		return stepDump{Roll: s.Roll.String(), As: s.As}
+	}
+	if s, ok := step.(rules.LetStep); ok {
+		return stepDump{Let: s.Let.String(), As: s.As}
+	}
+	if s, ok := step.(rules.CompareStep); ok {
+		return stepDump{Compare: s.Compare, Is: s.Is, Against: s.Against.String(), Then: s.Then, Else: s.Else, As: s.As}
+	}
+	if s, ok := step.(rules.BandsStep); ok {
+		return stepDump{Bands: toBandDumps(s), Of: s.Of, As: s.As}
+	}
+	if s, ok := step.(rules.OutcomeStep); ok {
+		return stepDump{Outcome: s.Outcome, From: s.From}
+	}
+	if s, ok := step.(rules.EffectStep); ok {
+		return stepDump{Effect: s.Effect, Resource: s.Resource, By: s.By.String(), Condition: s.Condition, On: scopeWords[s.On]}
+	}
+	if s, ok := step.(rules.BranchStep); ok {
+		arms := armsDump{}
+		for _, arm := range s.Arms {
+			arms = append(arms, armDump{label: arm.Label, steps: toStepDumps(arm.Steps)})
+		}
+		return stepDump{Branch: s.Branch, Arms: arms}
+	}
+	if s, ok := step.(rules.EachStep); ok {
+		return stepDump{Each: s.Each, Times: s.Times.String(), Ceiling: s.Ceiling, Steps: toStepDumps(s.Steps)}
+	}
+	if s, ok := step.(rules.CallStep); ok {
+		return stepDump{Call: s.Call, As: s.As, Result: s.Result, Steps: toStepDumps(s.Steps)}
+	}
+	return stepDump{}
+}
+
+func toBandDumps(s rules.BandsStep) []bandDump {
+	out := make([]bandDump, 0, len(s.Bands)+1)
+	for _, band := range s.Bands {
+		out = append(out, bandDump{UpTo: &band.UpTo, Label: band.Label})
+	}
+	return append(out, bandDump{Label: s.Last})
 }
 
 // runCompiledGoldens requires goldens/compiled/<id>.json for every ability
@@ -920,12 +867,17 @@ func runCompiledGoldens(dir string, rs *rules.Ruleset) error {
 		if err := dec.Decode(&want); err != nil {
 			return fmt.Errorf("ability %q: compiled golden %s: decode: %w", id, path, err)
 		}
-		got := toCompiledPowerDump(rs.Compiled[id])
-		if !reflect.DeepEqual(got, want) {
-			gotBytes, dumpErr := DumpCompiledPower(rs.Compiled[id])
-			if dumpErr != nil {
-				return fmt.Errorf("ability %q: compiled golden %s does not match the compiled power (drift), and re-dumping for diagnostics failed: %w", id, path, dumpErr)
-			}
+		// Compare the two as written again: a decoded list and a built one differ
+		// by more than what they hold.
+		gotBytes, err := DumpCompiledPower(rs.Compiled[id])
+		if err != nil {
+			return err
+		}
+		wantAgain, err := json.MarshalIndent(want, "", "  ")
+		if err != nil {
+			return fmt.Errorf("ability %q: compiled golden %s: %w", id, path, err)
+		}
+		if !bytes.Equal(gotBytes, append(wantAgain, '\n')) {
 			return fmt.Errorf("ability %q: compiled golden %s does not match the compiled power (drift)\ngot:\n%s\nwant:\n%s", id, path, gotBytes, wantBytes)
 		}
 	}

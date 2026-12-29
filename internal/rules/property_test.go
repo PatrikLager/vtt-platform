@@ -31,7 +31,7 @@ func writeProperties(t *testing.T, dir string, edit func(props []map[string]any)
 	props := baseProperties()
 	edit(props)
 	raw, err := json.MarshalIndent(map[string]any{
-		"id": "test-ruleset", "name": "Test Ruleset", "format_version": "3", "version": "1", "properties": props,
+		"id": "test-ruleset", "name": "Test Ruleset", "format_version": "4", "version": "1", "properties": props,
 	}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -121,15 +121,11 @@ type propertySite struct {
 	place func(t *testing.T, dir, key string)
 }
 
-// drainAtom binds a resource-kind param, which testdata/valid has no atom for.
-const drainAtom = `{
+const drainProcedure = `{
   "id": "drain",
-  "params": [{ "name": "pool", "kind": "resource" }],
-  "provides": [],
-  "consumes": [],
-  "contributes": [
-    { "kind": "outcome", "key": null, "branch": "always",
-      "effects": [{ "resource_change": { "resource": "{pool}", "delta_expr": "0 - 1" } }] }
+  "params": { "pool": "resource" },
+  "steps": [
+    { "effect": "resource_change", "resource": "{pool}", "by": "0 - 1", "on": "target" }
   ]
 }`
 
@@ -138,9 +134,11 @@ func drainAbility(key string) string {
   "id": "drain",
   "name": "Drain",
   "usage": "at_will",
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "drain", "bind": { "pool": "` + key + `" } }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "drain", "with": { "pool": "` + key + `" } }
+    ] }
   ]
 }`
 }
@@ -157,29 +155,29 @@ func propertySites() []propertySite {
 				props[3]["thresholds"] = []map[string]any{{"when": "#" + key, "apply_condition": "guarded", "remove_when_false": true}}
 			})
 		}},
-		{"a resolution's roll", "strike.json", "compose[1].resolution.roll", "number", func(t *testing.T, dir, key string) {
+		{"a roll step's roll", "strike.json", "call(strike-roll).steps[0].roll", "number", func(t *testing.T, dir, key string) {
 			t.Helper()
-			rulesetEdit(t, dir, "atoms/strike-roll.json", `"1d20 + @caster.{attack_stat}"`, `"1d20 + @caster.{attack_stat} + @caster.`+key+`"`)
+			rulesetEdit(t, dir, "procedures/strike-roll.json", `"1d20 + @caster.{attack_stat}"`, `"1d20 + @caster.{attack_stat} + @caster.`+key+`"`)
 		}},
-		{"a resolution's vs", "strike.json", "compose[1].resolution.vs", "resource", func(t *testing.T, dir, key string) {
+		{"a compare step's against", "strike.json", "call(strike-roll).steps[1].against", "resource", func(t *testing.T, dir, key string) {
 			t.Helper()
-			rulesetEdit(t, dir, "atoms/strike-roll.json", `"@target.guard"`, `"#target.`+key+`"`)
+			rulesetEdit(t, dir, "procedures/strike-roll.json", `"@target.guard"`, `"#target.`+key+`"`)
 		}},
-		{"a resource change's delta_expr", "strike.json", "resource_change.delta_expr", "number", func(t *testing.T, dir, key string) {
+		{"a resource change's by", "strike.json", "call(strike-damage).steps[0].by", "number", func(t *testing.T, dir, key string) {
 			t.Helper()
-			rulesetEdit(t, dir, "atoms/strike-damage.json", `"0 - {power}"`, `"0 - {power} - @target.`+key+`"`)
+			rulesetEdit(t, dir, "procedures/strike-damage.json", `"0 - {power}"`, `"0 - {power} - @target.`+key+`"`)
 		}},
-		{"a resource change's resource", "strike.json", "resource_change.resource", "resource", func(t *testing.T, dir, key string) {
+		{"a resource change's resource", "strike.json", "call(strike-damage).steps[0].resource", "resource", func(t *testing.T, dir, key string) {
 			t.Helper()
-			rulesetEdit(t, dir, "atoms/strike-damage.json", `"resource": "pool_a"`, `"resource": "`+key+`"`)
+			rulesetEdit(t, dir, "procedures/strike-damage.json", `"resource": "pool_a"`, `"resource": "`+key+`"`)
 		}},
-		{"a number param's binding", "strike.json", "compose[1].bind.attack_stat", "number", func(t *testing.T, dir, key string) {
+		{"a number param's binding", "strike.json", "steps[0].with.attack_stat", "number", func(t *testing.T, dir, key string) {
 			t.Helper()
 			rulesetEdit(t, dir, "abilities/strike.json", `"attack_stat": "brawn"`, `"attack_stat": "`+key+`"`)
 		}},
-		{"a resource param's binding", "drain.json", "compose[1].bind.pool", "resource", func(t *testing.T, dir, key string) {
+		{"a resource param's binding", "drain.json", "steps[0].with.pool", "resource", func(t *testing.T, dir, key string) {
 			t.Helper()
-			writeFile(t, filepath.Join(dir, "atoms", "drain.json"), drainAtom)
+			writeFile(t, filepath.Join(dir, "procedures", "drain.json"), drainProcedure)
 			writeFile(t, filepath.Join(dir, "abilities", "drain.json"), drainAbility(key))
 		}},
 		{"an ability's cost", "guard-stance.json", "usage.limited.resource", "resource", func(t *testing.T, dir, key string) {
@@ -198,7 +196,7 @@ func loadWithKeyAt(t *testing.T, site propertySite, key string) error {
 	return err
 }
 
-// VTT-613
+// VTT-1345
 func TestAnUndeclaredKeyIsRefusedWhereverItIsNamed(t *testing.T) {
 	for _, site := range propertySites() {
 		t.Run(site.name, func(t *testing.T) {
@@ -208,7 +206,7 @@ func TestAnUndeclaredKeyIsRefusedWhereverItIsNamed(t *testing.T) {
 	}
 }
 
-// VTT-614
+// VTT-1346
 func TestAPropertyReadAsTheOtherTypeIsRefused(t *testing.T) {
 	other := map[string]struct{ key, want string }{
 		"number":   {"pool_a", `reads resource property "pool_a" as a number`},
@@ -271,14 +269,14 @@ const replacedManifest = `{
 
 // VTT-616
 func TestARulesetInTheReplacedFormatIsRefusedWithWhatToDo(t *testing.T) {
-	const what = `this loader reads format_version "3", which declares every property under "properties" with its key, type, name and description (docs/adr/012-the-rules-contract.md)`
+	const what = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
 	cases := []struct {
 		name, written, want string
 	}{
 		{"format v2", `"format_version": "2"`, `unsupported value "2": ` + what},
 		{"format v1", `"format_version": "1"`, `unsupported value "1": ` + what},
 		{"an empty version", `"format_version": ""`, `unsupported value "": ` + what},
-		{"a number", `"format_version": 3`, `unsupported value 3: ` + what},
+		{"a number", `"format_version": 4`, `unsupported value 4: ` + what},
 		{"no version", `"no_version": "2"`, `is absent: ` + what},
 	}
 	for _, c := range cases {

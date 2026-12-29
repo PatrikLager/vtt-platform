@@ -2176,13 +2176,16 @@ type AbilityUsed struct {
 	AbilityId string                 `protobuf:"bytes,2,opt,name=ability_id,json=abilityId,proto3" json:"ability_id,omitempty"`
 	// Actor ids, as UseAbility.target_ids names them: the projection forwards
 	// this event by the actors it names (SPEC-016).
-	TargetIds      []string               `protobuf:"bytes,3,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
+	TargetIds []string `protobuf:"bytes,3,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
+	// One per roll a step of the ability made, in the order the steps ran. A
+	// change of a resource made with no die is in none: ResourceChanged.delta
+	// holds it.
 	Rolls          []*AbilityUsed_Roll    `protobuf:"bytes,4,rep,name=rolls,proto3" json:"rolls,omitempty"`
 	OutcomeSummary string                 `protobuf:"bytes,5,opt,name=outcome_summary,json=outcomeSummary,proto3" json:"outcome_summary,omitempty"`
 	Outcomes       []*AbilityUsed_Outcome `protobuf:"bytes,6,rep,name=outcomes,proto3" json:"outcomes,omitempty"`
-	// One per target of an ability with a resolution: what that target's
-	// resolution roll was compared with. Never forward it to a player or
-	// spectator (SPEC-016).
+	// One per number a let step bound and one per number a compare step
+	// compared against, in the order the steps ran: no entry holds a die.
+	// Never forward it to a player or spectator (SPEC-016).
 	Compared []*AbilityUsed_Roll `protobuf:"bytes,7,rep,name=compared,proto3" json:"compared,omitempty"`
 	// The reference a use drew and the catalogue entry it named, both empty
 	// for an ability that draws none. Never forward either to a player or
@@ -4216,9 +4219,9 @@ func (x *AbilityUsed_Roll) GetOperands() []*AbilityUsed_Operand {
 	return nil
 }
 
-// One per target of an ability with a resolution: the branch it resolved
-// and the resolution roll's total, and nothing of what that total was
-// compared with.
+// One per outcome a step of the ability stated, in the order the steps
+// ran: the target it was stated for, its label and the number it was
+// stated from, and nothing of what that number was compared with.
 type AbilityUsed_Outcome struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TargetId      string                 `protobuf:"bytes,1,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`

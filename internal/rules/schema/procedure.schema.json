@@ -1,0 +1,388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/PatrikLager/vtt-platform/internal/rules/schema/procedure.schema.json",
+  "title": "Procedure (procedures/*.json)",
+  "description": "Steps that abilities share: a procedure an ability's call step runs with each of its parameters bound, the steps reading none of the caller's names and the caller reading none of theirs but the result. internal/rules/procedure.go is the loader; this document is the external contract for ruleset authors and is cross-checked against loader behavior by internal/rules/schema_test.go. An ability's own steps (ability.schema.json's procedure) are the steps of $defs/step. A procedure no ability calls is held to this document, its placeholders, its calls being declared and its calls making no cycle only: what its expressions hold, whether they parse included, is checked as an ability runs them.",
+  "type": "object",
+  "required": [
+    "id",
+    "params",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "At most 128 bytes of UTF-8."
+    },
+    "params": {
+      "type": "object",
+      "description": "Each parameter's name and its kind; {} for a procedure with none. A step writes a parameter as \"{name}\". An expr is spliced into an expression in parentheses, so a binding never changes how the words around it are read; a number, a resource and a condition are spliced bare where a key or an id stands, and a call must bind each to a property of that type or to a declared condition.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "expr",
+          "number",
+          "resource",
+          "condition"
+        ]
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "result": {
+      "$ref": "#/$defs/name",
+      "description": "Optional. The name, bound on every path of the steps, whose number or label a call's \"as\" binds for its caller."
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "A name a step binds or reads."
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "description": "At most 128 bytes of UTF-8. A word of the ruleset's own, written as it is: a \"{param}\" placeholder in one is refused. \"usage\" and \"effect\" are refused: a use's reasons hold them for its cost and for an effect in no arm."
+    },
+    "expr": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An expression. Every reference says whose value it reads (@caster.x, #target.y, ^caster.y, @item.x), a bound number is read as $name, and a die stands only in a roll step. In a procedure file it may hold \"{param}\" placeholders."
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "step": {
+      "type": "object",
+      "description": "Exactly one of the nine steps below, told by the word it holds.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/roll"
+        },
+        {
+          "$ref": "#/$defs/let"
+        },
+        {
+          "$ref": "#/$defs/compare"
+        },
+        {
+          "$ref": "#/$defs/bands"
+        },
+        {
+          "$ref": "#/$defs/outcome"
+        },
+        {
+          "$ref": "#/$defs/effect"
+        },
+        {
+          "$ref": "#/$defs/branch"
+        },
+        {
+          "$ref": "#/$defs/each"
+        },
+        {
+          "$ref": "#/$defs/call"
+        }
+      ]
+    },
+    "roll": {
+      "type": "object",
+      "description": "Rolls the expression, which holds at least one die, records it among the use's rolls and binds its total.",
+      "required": [
+        "roll",
+        "as"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "roll": {
+          "$ref": "#/$defs/expr"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "let": {
+      "type": "object",
+      "description": "Binds the value of an expression that holds no die, and records it among what the use compared.",
+      "required": [
+        "let",
+        "as"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "let": {
+          "$ref": "#/$defs/expr"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "compare": {
+      "type": "object",
+      "description": "Compares a bound number with an expression, recorded among what the use compared, and binds one of two labels. The expression under against reads a sheet's numbers and literals and no bound name: one that reads a bound name, as an ability runs it, is refused.",
+      "required": [
+        "compare",
+        "is",
+        "against",
+        "then",
+        "else",
+        "as"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "compare": {
+          "$ref": "#/$defs/name"
+        },
+        "is": {
+          "type": "string",
+          "enum": [
+            "at_least",
+            "more_than",
+            "at_most",
+            "less_than",
+            "equal"
+          ]
+        },
+        "against": {
+          "$ref": "#/$defs/expr"
+        },
+        "then": {
+          "$ref": "#/$defs/label"
+        },
+        "else": {
+          "$ref": "#/$defs/label"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "bands": {
+      "type": "object",
+      "description": "Binds the label of the first band, ascending, that a bound number is at most; the last band has no up_to and holds every number above the others.",
+      "required": [
+        "bands",
+        "of",
+        "as"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "up_to": {
+                "type": "integer"
+              },
+              "label": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          }
+        },
+        "of": {
+          "$ref": "#/$defs/name"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "description": "States the result of the lap's target: a bound label, and a bound number that a roll step rolled. Each one run is recorded, in the order run, so a target may have several.",
+      "required": [
+        "outcome",
+        "from"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/name"
+        },
+        "from": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "description": "Changes a resource of the caster or the target by an expression that holds no die, or applies or removes a condition.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "effect",
+            "resource",
+            "by",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "effect": {
+              "const": "resource_change"
+            },
+            "resource": {
+              "type": "string",
+              "minLength": 1
+            },
+            "by": {
+              "$ref": "#/$defs/expr"
+            },
+            "on": {
+              "$ref": "#/$defs/on"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "effect",
+            "condition",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "effect": {
+              "enum": [
+                "apply_condition",
+                "remove_condition"
+              ]
+            },
+            "condition": {
+              "type": "string",
+              "minLength": 1
+            },
+            "on": {
+              "$ref": "#/$defs/on"
+            }
+          }
+        }
+      ]
+    },
+    "on": {
+      "type": "string",
+      "enum": [
+        "caster",
+        "target"
+      ]
+    },
+    "branch": {
+      "type": "object",
+      "description": "Runs the arm of the label a name holds, and no other. The arms are exactly the labels the name can hold; an arm may be empty.",
+      "required": [
+        "branch",
+        "arms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "$ref": "#/$defs/name"
+        },
+        "arms": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/steps"
+          }
+        }
+      }
+    },
+    "each": {
+      "type": "object",
+      "description": "Runs its steps once for each target of the use, or a counted number of times that the ceiling, a whole number of at least 1 written in the file, bounds. A name bound in a lap is read in that lap only.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "each",
+            "steps"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "each": {
+              "const": "target"
+            },
+            "steps": {
+              "$ref": "#/$defs/steps",
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "each",
+            "times",
+            "ceiling",
+            "steps"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "each": {
+              "const": "count"
+            },
+            "times": {
+              "$ref": "#/$defs/expr"
+            },
+            "ceiling": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "steps": {
+              "$ref": "#/$defs/steps",
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    },
+    "call": {
+      "type": "object",
+      "description": "Runs a procedure of procedures/ with each of its parameters bound, and binds its result when it states one: \"as\" is required then and refused otherwise.",
+      "required": [
+        "call",
+        "with"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "type": "string",
+          "minLength": 1
+        },
+        "with": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "probe",
+  "params": { "who": "number" },
+  "steps": [
+    { "effect": "resource_change", "resource": "focus", "by": "@{who}.vim", "on": "target" }
+  ]
+}

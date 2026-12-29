@@ -39,8 +39,8 @@ func TestLoadValidFixture(t *testing.T) {
 	if rs.Name != "Test Ruleset" {
 		t.Errorf("Name = %q, want %q", rs.Name, "Test Ruleset")
 	}
-	if rs.FormatVersion != "3" {
-		t.Errorf("FormatVersion = %q, want %q", rs.FormatVersion, "3")
+	if rs.FormatVersion != "4" {
+		t.Errorf("FormatVersion = %q, want %q", rs.FormatVersion, "4")
 	}
 
 	var keys, types []string
@@ -87,17 +87,18 @@ func TestLoadValidFixture(t *testing.T) {
 	if !ok {
 		t.Fatal(`Compiled["strike"]: want present`)
 	}
-	if strike.Resolution == nil {
-		t.Fatal("strike.Resolution: want non-nil")
-	}
-	if strike.Resolution.VsSrc != "@target.guard" {
-		t.Errorf("strike.Resolution.VsSrc = %q, want %q", strike.Resolution.VsSrc, "@target.guard")
+	if got := firstStep[rules.CompareStep](t, strike).Against.String(); got != "@target.guard" {
+		t.Errorf("strike compares against %q, want %q", got, "@target.guard")
 	}
 	if !strike.Usage.AtWill || strike.Usage.Limited != nil {
 		t.Errorf("strike.Usage = %+v, want AtWill=true Limited=nil", strike.Usage)
 	}
-	if len(strike.BranchOutcomes[0]) != 1 || strike.BranchOutcomes[0][0].Kind != rules.OutcomeResourceChange {
-		t.Fatalf("strike.BranchOutcomes[0] (hit) = %+v, want one ResourceChange outcome", strike.BranchOutcomes[0])
+	hit := firstStep[rules.BranchStep](t, strike).Arms[0]
+	if hit.Label != "hit" || len(hit.Steps) != 1 {
+		t.Fatalf("strike's first arm = %+v, want hit holding one step", hit)
+	}
+	if got := stepsOf[rules.EffectStep](strike); len(got) != 1 || got[0].Effect != rules.EffectResourceChange {
+		t.Fatalf("strike's effects = %+v, want one resource change", got)
 	}
 
 	guardStance, ok := rs.Compiled["guard-stance"]
@@ -110,22 +111,23 @@ func TestLoadValidFixture(t *testing.T) {
 	if guardStance.Usage.Limited.Resource != "pool_a" || guardStance.Usage.Limited.Cost != 1 {
 		t.Errorf("guard-stance.Usage.Limited = %+v, want {pool_a 1}", guardStance.Usage.Limited)
 	}
-	if guardStance.Resolution != nil {
-		t.Error("guard-stance.Resolution: want nil (non-attack ability, no resolution atom)")
+	if got := stepsOf[rules.RollStep](guardStance); len(got) != 0 {
+		t.Errorf("guard-stance rolls %+v, want no roll", got)
 	}
-	if len(guardStance.Effects) != 1 || guardStance.Effects[0].Kind != rules.OutcomeApplyCondition {
-		t.Fatalf("guard-stance.Effects = %+v, want one ApplyCondition outcome", guardStance.Effects)
+	applied := stepsOf[rules.EffectStep](guardStance)
+	if len(applied) != 1 || applied[0].Effect != rules.EffectApplyCondition {
+		t.Fatalf("guard-stance's effects = %+v, want one apply_condition", applied)
 	}
-	if guardStance.Effects[0].ApplyCondition.ID != "guarded" {
-		t.Errorf("guard-stance.Effects[0].ApplyCondition.ID = %q, want %q", guardStance.Effects[0].ApplyCondition.ID, "guarded")
+	if applied[0].Condition != "guarded" {
+		t.Errorf("guard-stance applies %q, want %q", applied[0].Condition, "guarded")
 	}
 
 	standDown, ok := rs.Compiled["stand-down"]
 	if !ok {
 		t.Fatal(`Compiled["stand-down"]: want present`)
 	}
-	if len(standDown.Effects) != 1 || standDown.Effects[0].Kind != rules.OutcomeRemoveCondition {
-		t.Fatalf("stand-down.Effects = %+v, want one RemoveCondition outcome", standDown.Effects)
+	if got := stepsOf[rules.EffectStep](standDown); len(got) != 1 || got[0].Effect != rules.EffectRemoveCondition {
+		t.Fatalf("stand-down's effects = %+v, want one remove_condition", got)
 	}
 
 	if len(rs.Conditions) != 1 {
@@ -160,7 +162,7 @@ func TestLoadRejectsFormatVersion1(t *testing.T) {
 	if err == nil {
 		t.Fatal("Load(invalid/format-version-1): want error, got nil")
 	}
-	for _, sub := range []string{"ruleset.json", `field "format_version": unsupported value "1": this loader reads format_version "3"`, "docs/adr/012-the-rules-contract.md"} {
+	for _, sub := range []string{"ruleset.json", `field "format_version": unsupported value "1": this loader reads format_version "4"`, "docs/adr/012-the-rules-contract.md"} {
 		if !strings.Contains(err.Error(), sub) {
 			t.Errorf("Load(invalid/format-version-1) error = %q, want it to contain %q", err.Error(), sub)
 		}
@@ -211,7 +213,7 @@ func TestLoadInvalidFixtures(t *testing.T) {
 		},
 		{
 			dir:         "malformed-expression",
-			wantErrSubs: []string{"strike.json", "resolution.roll"},
+			wantErrSubs: []string{"strike.json", "call(strike-roll).steps[0].roll", "parse error"},
 		},
 		{
 			dir:         "threshold-undeclared-condition",
@@ -229,10 +231,23 @@ func TestLoadInvalidFixtures(t *testing.T) {
 			dir:         "outcome-undeclared-condition",
 			wantErrSubs: []string{"guard-stance.json", "no-such-condition"},
 		},
-		{
-			dir:         "hit-without-attack",
-			wantErrSubs: []string{"guard-stance.json", "no resolution contribution"},
-		},
+		{"usage-undeclared-resource", []string{"bad.json", "usage.limited.resource", "no_such_pool"}},
+		{"negative-targeting-range", []string{"bad.json", `"targeting.range": must not be negative`}},
+		{"bare-ref-two-actor-position", []string{"bad.json", "bare reference"}},
+		{"effect-undeclared-resource", []string{"bad.json", "steps[0].resource", "no_such_pool"}},
+		{"reserved-arm-label", []string{"bad.json", "steps[1].then", "is reserved"}},
+		{"scope-position-placeholder", []string{"probe.json", "scope position"}},
+		{"procedure-unknown-param-kind", []string{"probe.json", "params.p", "bogus"}},
+		{"binding-kind-mismatch", []string{"bad.json", "with.stat", "nope"}},
+		{"procedure-unknown-placeholder", []string{"probe.json", "{nope}"}},
+		// The second placeholder is the one no parameter declares: a scan that
+		// stops after the first would pass it.
+		{"second-placeholder-unknown", []string{"probe.json", "{nope}"}},
+		{"call-missing-with", []string{"bad.json", "steps[0].with", "must be set"}},
+		{"reserved-scope-word-attribute", []string{"ruleset.json", "caster", "reserved"}},
+		{"reserved-scope-word-condition", []string{"bad.json", "target", "reserved"}},
+		{"scoped-ref-single-actor-position", []string{"ruleset.json", "scoped reference"}},
+		{"attribute-defense-name-collision", []string{"ruleset.json", "duplicate property key", "brace"}},
 	}
 
 	// Catalogue completeness, checked from the SAME table the assertions use.
@@ -293,7 +308,7 @@ func TestLoadRejectsThresholdMissingRemoveWhenFalse(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -348,7 +363,7 @@ func TestLoadAcceptsThresholdExplicitFalse(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -405,9 +420,11 @@ func TestLoadRejectsUsageLimitedMissingCost(t *testing.T) {
   "id": "guard-stance",
   "name": "Guard Stance",
   "usage": { "limited": { "resource": "pool_a" } },
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "apply-guarded", "bind": {} }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "apply-guarded", "with": {} }
+    ] }
   ]
 }`)
 	_, err := rules.Load(dir)
@@ -430,9 +447,11 @@ func TestLoadRejectsUsageLimitedNegativeCost(t *testing.T) {
   "id": "guard-stance",
   "name": "Guard Stance",
   "usage": { "limited": { "resource": "pool_a", "cost": -5 } },
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "apply-guarded", "bind": {} }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "apply-guarded", "with": {} }
+    ] }
   ]
 }`)
 	_, err := rules.Load(dir)
@@ -454,9 +473,11 @@ func TestLoadAcceptsUsageLimitedZeroCost(t *testing.T) {
   "id": "guard-stance",
   "name": "Guard Stance",
   "usage": { "limited": { "resource": "pool_a", "cost": 0 } },
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "apply-guarded", "bind": {} }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "apply-guarded", "with": {} }
+    ] }
   ]
 }`)
 	rs, err := rules.Load(dir)
@@ -476,7 +497,7 @@ func TestLoadRejectsANumberKeyThatIsNotAnIdentifier(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -524,7 +545,7 @@ func TestLoadRejectsAResourceKeyThatIsNotAnIdentifier(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {
@@ -616,27 +637,31 @@ func rulesetAtTheBound(t *testing.T) (string, rulesetBound) {
 		branch:    strings.Repeat("m", 128),
 	}
 	dir := rulesetCopy(t, fixture(t, "valid"))
-	for _, f := range []string{"ruleset.json", "conditions/guarded.json", "atoms/apply-guarded.json", "atoms/remove-guarded.json"} {
+	for _, f := range []string{"ruleset.json", "conditions/guarded.json", "procedures/apply-guarded.json", "procedures/remove-guarded.json"} {
 		rulesetEdit(t, dir, f, `"guarded"`, `"`+b.condition+`"`)
 	}
-	for _, f := range []string{"ruleset.json", "atoms/strike-damage.json", "abilities/guard-stance.json"} {
+	for _, f := range []string{"ruleset.json", "procedures/strike-damage.json", "abilities/guard-stance.json"} {
 		rulesetEdit(t, dir, f, "pool_a", b.resource)
 	}
 	numberAt(t, dir, b.number)
-	rulesetEdit(t, dir, "atoms/strike-roll.json", `"miss"`, `"`+b.branch+`"`)
+	for _, f := range []string{"procedures/strike-roll.json", "abilities/strike.json"} {
+		rulesetEdit(t, dir, f, `"miss"`, `"`+b.branch+`"`)
+	}
 	writeFile(t, filepath.Join(dir, "abilities", "at-the-bound.json"), `{
   "id": "`+b.ability+`",
   "name": "At The Bound",
   "usage": { "limited": { "resource": "`+b.resource+`", "cost": 1 } },
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "apply-guarded", "bind": {} }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "apply-guarded", "with": {} }
+    ] }
   ]
 }`)
 	return dir, b
 }
 
-// VTT-624 VTT-284
+// VTT-624 VTT-1343
 func TestARulesetWhoseIDOrNameExceedsTheBoundIsRefused(t *testing.T) {
 	over := strings.Repeat("o", 129)
 	for _, c := range []struct {
@@ -649,7 +674,7 @@ func TestARulesetWhoseIDOrNameExceedsTheBoundIsRefused(t *testing.T) {
 		}},
 		{"condition id", "guarded.json", "id", func(t *testing.T, dir string) {
 			t.Helper()
-			for _, f := range []string{"ruleset.json", "conditions/guarded.json", "atoms/apply-guarded.json", "atoms/remove-guarded.json"} {
+			for _, f := range []string{"ruleset.json", "conditions/guarded.json", "procedures/apply-guarded.json", "procedures/remove-guarded.json"} {
 				rulesetEdit(t, dir, f, `"guarded"`, `"`+strings.Repeat("é", 64)+`i"`)
 			}
 		}},
@@ -659,13 +684,15 @@ func TestARulesetWhoseIDOrNameExceedsTheBoundIsRefused(t *testing.T) {
 		}},
 		{"resource key", "ruleset.json", "properties[0].key", func(t *testing.T, dir string) {
 			t.Helper()
-			for _, f := range []string{"ruleset.json", "atoms/strike-damage.json", "abilities/guard-stance.json"} {
+			for _, f := range []string{"ruleset.json", "procedures/strike-damage.json", "abilities/guard-stance.json"} {
 				rulesetEdit(t, dir, f, "pool_a", over)
 			}
 		}},
-		{"branch label", "strike-roll.json", "contributes[0].branches[1]", func(t *testing.T, dir string) {
+		{"branch label", "strike-roll.json", "steps[1].else", func(t *testing.T, dir string) {
 			t.Helper()
-			rulesetEdit(t, dir, "atoms/strike-roll.json", `"miss"`, `"`+over+`"`)
+			for _, f := range []string{"procedures/strike-roll.json", "abilities/strike.json"} {
+				rulesetEdit(t, dir, f, `"miss"`, `"`+over+`"`)
+			}
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -680,7 +707,7 @@ func TestARulesetWhoseIDOrNameExceedsTheBoundIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-624 VTT-284
+// VTT-624 VTT-1343
 func TestARulesetWhoseIDsAndNamesAreExactlyTheBoundLoads(t *testing.T) {
 	dir, b := rulesetAtTheBound(t)
 	rs, err := rules.Load(dir)
@@ -699,8 +726,8 @@ func TestARulesetWhoseIDsAndNamesAreExactlyTheBoundLoads(t *testing.T) {
 	if p := rs.Property(b.resource); p == nil || p.Resource == nil {
 		t.Errorf("no resource property under the 128-byte key")
 	}
-	if strike := rs.Compiled["strike"]; strike == nil || strike.Resolution == nil || strike.Resolution.Branches[1] != b.branch {
-		t.Errorf("strike's resolution does not hold the 128-byte branch label")
+	if strike := rs.Compiled["strike"]; strike == nil || firstStep[rules.CompareStep](t, strike).Else != b.branch {
+		t.Errorf("strike's compare step does not hold the 128-byte label")
 	}
 }
 

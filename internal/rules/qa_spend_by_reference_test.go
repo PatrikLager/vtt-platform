@@ -12,7 +12,7 @@ import (
 
 var qasbRulesetFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qasb", "name": "QASB", "format_version": "3", "version": "1",
+  "id": "qasb", "name": "QASB", "format_version": "4", "version": "1",
   "properties": [
     {"key": "sierra", "type": "number", "name": "Sierra", "description": "A number."},
     {"key": "whiskey", "type": "number", "name": "Whiskey", "description": "Listed."},
@@ -40,19 +40,21 @@ var qasbRulesetFiles = map[string]string{
   ]
 }`,
 	"guide.md": "# QASB\n\nA fixture.\n",
-	"atoms/reach.json": `{"id": "reach", "params": [], "provides": [], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": 1, "max_targets": 1}]}`,
 	"abilities/golf.json": `{"id": "golf", "name": "Golf",
   "usage": {"limited": {"resource": "quebec", "cost": 1}},
-  "compose": [{"atom": "reach", "bind": {}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"let": "1", "as": "kept"}]}`,
 	"abilities/oscar.json": `{"id": "oscar", "name": "Oscar",
   "usage": {"limited": {"resource": "quebec", "cost": 1}},
-  "compose": [{"atom": "reach", "bind": {}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"let": "1", "as": "kept"}]}`,
 	"abilities/juliet.json": `{"id": "juliet", "name": "Juliet",
   "usage": {"limited": {"resource": "romeo", "cost": 1}},
-  "compose": [{"atom": "reach", "bind": {}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"let": "1", "as": "kept"}]}`,
 	"abilities/hotel.json": `{"id": "hotel", "name": "Hotel", "usage": "at_will",
-  "compose": [{"atom": "reach", "bind": {}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"let": "1", "as": "kept"}]}`,
 	"catalogue/echo.json": `{"id": "echo", "name": "Echo", "description": "A zulu.",
   "form": "zulu"}`,
 	"catalogue/delta.json": `{"id": "delta", "name": "Delta", "description": "A yankee.",

@@ -86,6 +86,10 @@ func FuzzParse(f *testing.F) {
 		"sum", "sum(", "sum()", "sum(mike)", "sum(mike,", "sum(mike, quebec",
 		"sum(mike, quebec, alfa)", "sum(@mike, quebec)", "sum(mike, ^tango)",
 		"sum(1, 2)", "sum(mike.x, quebec)", "sum(sum(mike, quebec), alfa)",
+
+		"$golf", "0 - $golf", "half($golf) + $kilo", "($golf)d($kilo)",
+		"$", "$$", "$1", "$golf.kilo", "$caster.golf", "$ golf", "@$golf",
+		"sum($golf, quebec)", "$d6", "1d$golf", "$golf d 6",
 	}
 	for _, s := range seeds {
 		f.Add(s)

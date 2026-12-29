@@ -69,16 +69,17 @@ func qaivDir(t *testing.T, o qaivOpts) string {
 		t.Fatalf("encode manifest: %v", err)
 	}
 	qaivWrite(t, path, string(out))
-	qaivWrite(t, filepath.Join(dir, "atoms", "qaiv-roll.json"), `{"id": "qaiv-roll",
-"params": [{"name": "a", "kind": "number"}, {"name": "d", "kind": "number"}],
-"provides": ["strike"], "consumes": ["delivery"],
-"contributes": [{"kind": "resolution", "key": "strike",
-"roll": "1d20 + @caster.{a}", "vs": "@target.{d}", "branches": ["hit", "miss"]}]}`)
+	qaivWrite(t, filepath.Join(dir, "procedures", "qaiv-roll.json"), `{"id": "qaiv-roll",
+"params": {"a": "number", "d": "number"}, "steps": [
+{"roll": "1d20 + @caster.{a}", "as": "attack"},
+{"compare": "attack", "is": "at_least", "against": "@target.{d}",
+"then": "hit", "else": "miss", "as": "struck"},
+{"outcome": "struck", "from": "attack"}], "result": "struck"}`)
 	qaivWrite(t, filepath.Join(dir, "abilities", "jab.json"), `{"id": "jab",
-"name": "Victor", "usage": "at_will", "compose": [
-{"atom": "melee-delivery", "bind": {"reach": 1}},
-{"atom": "qaiv-roll", "bind": {"a": "quebec", "d": "romeo"}},
-{"atom": "strike-damage", "bind": {}}]}`)
+"name": "Victor", "usage": "at_will", "targeting": {"range": 1, "max_targets": 1},
+"procedure": [{"each": "target", "steps": [
+{"call": "qaiv-roll", "with": {"a": "quebec", "d": "romeo"}, "as": "strike"},
+{"branch": "strike", "arms": {"hit": [`+qaivPool("1")+`], "miss": []}}]}]}`)
 	qaivWrite(t, filepath.Join(dir, "goldens", "jab-out-of-range.json"), `{
 "name": "jab-out-of-range", "ability_id": "jab",
 "actors": [{"id": "caster", "x": 0, "y": 0, "attributes": {"quebec": 3}},
@@ -108,6 +109,10 @@ func qaivDir(t *testing.T, o qaivOpts) string {
 		}
 	}
 	return dir
+}
+
+func qaivPool(by string) string {
+	return `{"effect": "resource_change", "resource": "pool", "by": "` + by + `", "on": "target"}`
 }
 
 func qaivOneForm(keys ...string) []qaivForm {
@@ -230,19 +235,20 @@ func TestQAIVEveryShippedRulesetPassesRun(t *testing.T) {
 
 // VTT-1066
 func TestQAIVAListedKeyReadInAnOutcomeFails(t *testing.T) {
-	keys := map[string]string{"hit": `"strike"`, "miss": `"strike"`, "always": "null"}
 	for _, branch := range []string{"hit", "miss", "always"} {
 		t.Run(branch, func(t *testing.T) {
 			dir := qaivDir(t, qaivOpts{forms: qaivOneForm("quebec")})
+			steps := map[string]string{branch: qaivPool("@caster.quebec")}
+			always := ""
+			if steps["always"] != "" {
+				always = ", " + steps["always"]
+			}
 			qaivWrite(t, filepath.Join(dir, "abilities", "jab.json"), `{"id": "jab",
-"name": "Victor", "usage": "at_will", "compose": [
-{"atom": "melee-delivery", "bind": {"reach": 1}},
-{"atom": "strike-roll", "bind": {"attack_stat": "str"}},
-{"atom": "qaiv-read", "bind": {}}]}`)
-			qaivWrite(t, filepath.Join(dir, "atoms", "qaiv-read.json"), `{"id": "qaiv-read",
-"params": [], "provides": [], "consumes": ["strike"],
-"contributes": [{"kind": "outcome", "key": `+keys[branch]+`, "branch": "`+branch+`",
-"effects": [{"resource_change": {"resource": "pool", "delta_expr": "@caster.quebec"}}]}]}`)
+"name": "Victor", "usage": "at_will", "targeting": {"range": 1, "max_targets": 1},
+"procedure": [{"each": "target", "steps": [
+{"call": "strike-roll", "with": {"attack_stat": "str"}, "as": "strike"},
+{"branch": "strike", "arms": {"hit": [`+steps["hit"]+`], "miss": [`+steps["miss"]+`]}}`+
+				always+`]}]}`)
 			qaivWrite(t, filepath.Join(dir, "goldens", "jab-out-of-range.json"), `{
 "name": "jab-out-of-range", "ability_id": "jab",
 "actors": [{"id": "caster", "x": 0, "y": 0, "attributes": {"str": 3}},
@@ -263,22 +269,9 @@ func TestQAIVAListedKeyReadInAnOutcomeFails(t *testing.T) {
 }
 
 func qaivRefs(cp *rules.CompiledPower) []string {
-	var exprs []*rules.Expr
-	if r := cp.Resolution; r != nil {
-		exprs = append(exprs, r.Roll, r.Vs)
-	}
-	outs := append(append([]rules.Outcome{}, cp.Effects...), cp.BranchOutcomes[0]...)
-	for _, o := range append(outs, cp.BranchOutcomes[1]...) {
-		if o.ResourceChange != nil {
-			exprs = append(exprs, o.ResourceChange.DeltaExpr)
-		}
-	}
 	var keys []string
-	for _, e := range exprs {
-		if e == nil {
-			continue
-		}
-		for _, r := range e.ScopedRefs() {
+	for _, rd := range cp.Reads() {
+		for _, r := range rd.Expr.ScopedRefs() {
 			if r.Sigil == '@' && r.Scope != rules.ScopeItem {
 				keys = append(keys, r.Name)
 			}

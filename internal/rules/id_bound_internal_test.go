@@ -28,7 +28,8 @@ func TestTheSchemasStateTheIDBound(t *testing.T) {
 		{"ruleset", []string{"properties", "forms", "items", "properties", "key"}},
 		{"ruleset", []string{"properties", "places", "items", "properties", "key"}},
 		{"ruleset", []string{"properties", "places", "items", "properties", "states"}},
-		{"atom", []string{"$defs", "resolutionContribution", "properties", "branches"}},
+		{"procedure", []string{"properties", "id"}},
+		{"procedure", []string{"$defs", "label"}},
 	} {
 		raw, err := Schemas.ReadFile("schema/" + c.file + ".schema.json")
 		if err != nil {

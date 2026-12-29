@@ -15,7 +15,7 @@ import (
 // section's places out of the declared order, or a sort passes for either
 // order (VTT-1052, VTT-1053).
 const placesRouteManifest = `{
-  "id": "places-route", "name": "Places Route", "format_version": "3", "version": "1",
+  "id": "places-route", "name": "Places Route", "format_version": "4", "version": "1",
   "properties": [
     {"key": "sierra", "type": "number", "name": "Sierra", "description": "A number no form lists."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "A number both forms list."},
@@ -111,14 +111,14 @@ func TestAPlaceIsServedWhetherItCopiesAndAPlaceNamingNoStateAnEmptyList(t *testi
 
 // VTT-1052
 func TestNoPlacesAreAnEmptyListForEveryRole(t *testing.T) {
-	bare, err := rules.Load(filepath.Join("..", "rules", "testdata", "valid-v2"))
+	bare, err := rules.Load(filepath.Join("..", "rules", "testdata", "proving-grounds"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(bare.Places) != 0 {
-		t.Fatalf("fixture: valid-v2 declares %d places", len(bare.Places))
+		t.Fatalf("fixture: proving-grounds declares %d places", len(bare.Places))
 	}
-	for name, rs := range map[string]*rules.Ruleset{"valid-v2": bare, "nothing loaded": nil} {
+	for name, rs := range map[string]*rules.Ruleset{"proving-grounds": bare, "nothing loaded": nil} {
 		tb := qacrServe(t, rs)
 		for _, role := range qacrRoles {
 			if got := string(tb.readRuleset(t, role)["places"]); got != "[]" {

@@ -457,7 +457,7 @@ func TestQAEXRefusesAnUnresolvableExtends(t *testing.T) {
 		{"absent id", "kit", "ent-nowhere"},
 		{"ability id", "kit", "fists"},
 		{"condition id", "kit", "dazed-by-ale"},
-		{"atom id", "kit", "brawl-reach"},
+		{"procedure id", "kit", "footing-contest"},
 		{"form key", "kit", "kit"},
 		{"file name of an entry", "kit", "pfile"},
 		{"padded id", "kit", " ent-parent"},

@@ -1,0 +1,7 @@
+{
+  "id": "remove-guarded",
+  "params": {},
+  "steps": [
+    { "effect": "remove_condition", "condition": "guarded", "on": "target" }
+  ]
+}

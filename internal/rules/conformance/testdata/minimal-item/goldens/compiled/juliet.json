@@ -1,0 +1,34 @@
+{
+  "id": "juliet",
+  "name": "Juliet",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 0,
+    "max_targets": 1,
+    "range_from": "romeo"
+  },
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "soak",
+          "steps": [
+            {
+              "effect": "resource_change",
+              "resource": "pool",
+              "by": "(1)",
+              "on": "target"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

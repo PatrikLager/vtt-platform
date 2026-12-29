@@ -1,0 +1,7 @@
+{
+  "id": "probe",
+  "params": {},
+  "steps": [
+    { "effect": "resource_change", "resource": "focus", "by": "1", "on": "target" }
+  ]
+}

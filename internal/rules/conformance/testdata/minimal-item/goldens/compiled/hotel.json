@@ -1,0 +1,29 @@
+{
+  "id": "hotel",
+  "name": "Hotel",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "soak",
+          "steps": [
+            {
+              "effect": "resource_change",
+              "resource": "pool",
+              "by": "(1)",
+              "on": "target"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -91,7 +91,7 @@
   "Notes": {},
   "RulesetID": "tavern-brawl",
   "RulesetName": "Tavern Brawl",
-  "RulesetVersion": "2",
+  "RulesetVersion": "3",
   "Scenes": {
     "scn-tavern": {
       "ID": "scn-tavern",

@@ -24,10 +24,10 @@
       "ability_id": "hunters-flurry",
       "target_ids": ["goblin-cutter", "goblin-archer"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [13], "total": 17 },
-        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.dex)", "results": [5], "total": -7 },
-        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [3], "total": 7 },
-        { "expression": "0 - half(((@item.damage_dice)d(@item.damage_die) + @caster.dex))", "results": [6], "total": -4 }
+        { "expression": "1d20 + @caster.dex + @item.proficiency", "results": [13], "total": 17 },
+        { "expression": "(@item.damage_dice)d(@item.damage_die) + @caster.dex", "results": [5], "total": 7 },
+        { "expression": "1d20 + @caster.dex + @item.proficiency", "results": [3], "total": 7 },
+        { "expression": "(@item.damage_dice)d(@item.damage_die) + @caster.dex", "results": [6], "total": 8 }
       ],
       "outcome_summary": "Hunter's Flurry on goblin-cutter: hit, rolled 17; Hunter's Flurry on goblin-archer: miss, rolled 7",
       "compared": [{ "target_id": "goblin-cutter", "total": 15 }, { "target_id": "goblin-archer", "total": 14 }]

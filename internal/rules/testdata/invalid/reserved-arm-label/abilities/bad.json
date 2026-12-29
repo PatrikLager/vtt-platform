@@ -1,0 +1,12 @@
+{
+  "id": "bad",
+  "name": "Bad",
+  "usage": "at_will",
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "roll": "1d20", "as": "n" },
+      { "compare": "n", "is": "at_least", "against": "@target.brace", "then": "effect", "else": "miss", "as": "struck" }
+    ] }
+  ]
+}

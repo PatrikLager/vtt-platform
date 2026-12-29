@@ -667,9 +667,9 @@ client/src/app.ts  ArrayDeclaration  offset=28  span=2  nth=1  copies=1  ["Stryk
 # client checks neither half (fetchRuleset checks no ability's id, and the
 # fold's actorAdded and referenceAdded arms check no reference's entry id), so
 # the bound is the server's: the list
-# /api/ruleset answers holds only the served ruleset's compositions (`ID: ca.ID`
-# in internal/rules/compile.go), and loadCompositions in internal/rules/load.go
-# refuses a composition with an empty id. Do not kill these mutants with that
+# /api/ruleset answers holds only the served ruleset's abilities (`ID: def.id`
+# in internal/rules/procedure.go), and loadAbility in internal/rules/procedure.go
+# refuses an ability with an empty id. Do not kill these mutants with that
 # input: a test that did would pin the arming without a click.
 
 client/src/app.ts  ObjectLiteral  offset=27  span=65  nth=1  copies=1  {}

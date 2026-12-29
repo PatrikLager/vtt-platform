@@ -4,8 +4,11 @@
   "description": "Rally yourself or a creature within reach, with no attack roll: they regain hit points plus their Constitution.",
   "usage": "at_will",
   "aim_at": ["own_team", "allied"],
-  "compose": [
-    { "atom": "melee-delivery", "bind": { "reach": 1 } },
-    { "atom": "recovery", "bind": { "amount": "1d6 + @target.con" } }
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "roll": "1d6 + @target.con", "as": "mend" },
+      { "effect": "resource_change", "resource": "hp", "by": "$mend", "on": "target" }
+    ] }
   ]
 }

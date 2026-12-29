@@ -1,8 +1,8 @@
 package rules_test
 
 import (
-	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -19,21 +19,42 @@ type itemDoc = map[string]any
 type itemFixture struct {
 	manifest   itemDoc
 	entries    map[string]entryDoc
-	atoms      map[string]itemDoc
+	procedures map[string]itemDoc
 	abilities  map[string]itemDoc
 	conditions map[string]itemDoc
 }
 
-func compose(atom string, bind itemDoc) itemDoc {
-	return itemDoc{"atom": atom, "bind": bind}
+func itemCall(id string, with itemDoc, as string) itemDoc {
+	step := itemDoc{"call": id, "with": with}
+	if as != "" {
+		step["as"] = as
+	}
+	return step
 }
 
-func targetingAtom(id string, params []any, contributes ...any) itemDoc {
-	return itemDoc{"id": id, "params": params, "provides": []any{"reach"}, "consumes": []any{},
-		"contributes": contributes}
+func itemLap(steps ...any) []any {
+	return []any{itemDoc{"each": "target", "steps": steps}}
 }
 
-func intParam(name string) itemDoc { return itemDoc{"name": name, "kind": "int"} }
+func itemContested(stat string, hit ...any) []any {
+	hit = append([]any{}, hit...)
+	return itemLap(itemCall("item-contest", itemDoc{"stat": stat}, "swing"),
+		itemDoc{"branch": "swing", "arms": itemDoc{"hit": hit, "miss": []any{}}})
+}
+
+func itemReach(reach any) itemDoc { return itemDoc{"range": reach, "max_targets": 1} }
+
+func drinkBy(by string) itemDoc {
+	return itemDoc{"effect": "resource_change", "resource": "drink", "by": by, "on": "target"}
+}
+
+func itemProcedure(id string, params itemDoc, result string, steps ...any) itemDoc {
+	p := itemDoc{"id": id, "params": params, "steps": steps}
+	if result != "" {
+		p["result"] = result
+	}
+	return p
+}
 
 func itemBase(t *testing.T) *itemFixture {
 	t.Helper()
@@ -66,42 +87,57 @@ func itemBase(t *testing.T) *itemFixture {
 			"delta": {"id": "delta", "name": "Delta", "description": "A yankee.", "form": "yankee",
 				"values": itemDoc{"quebec": 1, "romeo": 4}},
 		},
-		atoms: map[string]itemDoc{
-			"item-contest": {"id": "item-contest", "params": []any{itemDoc{"name": "stat", "kind": "number"}},
-				"provides": []any{"swing"}, "consumes": []any{"reach"}, "contributes": []any{itemDoc{
-					"kind": "resolution", "key": "swing", "roll": "1d20 + @item.{stat}", "vs": "@target.footing",
-					"branches": []any{"hit", "miss"}}}},
-			"soak-always": {"id": "soak-always", "params": []any{itemDoc{"name": "amount", "kind": "expr"}},
-				"provides": []any{}, "consumes": []any{}, "contributes": []any{itemDoc{
-					"kind": "outcome", "key": nil, "branch": "always", "effects": []any{
-						itemDoc{"resource_change": itemDoc{"resource": "drink", "delta_expr": "{amount}"}}}}}},
+		procedures: map[string]itemDoc{
+			"item-contest": itemProcedure("item-contest", itemDoc{"stat": "number"}, "landed",
+				itemDoc{"roll": "1d20 + @item.{stat}", "as": "attack"},
+				itemDoc{"compare": "attack", "is": "at_least", "against": "@target.footing",
+					"then": "hit", "else": "miss", "as": "landed"},
+				itemDoc{"outcome": "landed", "from": "attack"}),
+			"drink-soak": itemProcedure("drink-soak", itemDoc{"amount": "expr"}, "",
+				itemDoc{"roll": "{amount}", "as": "spill"}, drinkBy("$spill")),
+			"soak-always": itemProcedure("soak-always", itemDoc{"amount": "expr"}, "", drinkBy("{amount}")),
 		},
 		abilities: map[string]itemDoc{
 			"golf": {"id": "golf", "name": "Golf", "usage": "at_will", "item": itemDoc{"place": "mike", "form": "zulu"},
-				"compose": []any{
-					compose("brawl-reach", itemDoc{"reach": 1}),
-					compose("item-contest", itemDoc{"stat": "quebec"}),
-					compose("drink-soak", itemDoc{"amount": "(@item.quebec)d(@item.romeo)"}),
-				}},
-			"hotel": {"id": "hotel", "name": "Hotel", "usage": "at_will", "compose": []any{
-				compose("brawl-reach", itemDoc{"reach": 1}), compose("towel-off", itemDoc{})}},
+				"targeting": itemReach(1),
+				"procedure": itemContested("quebec",
+					itemCall("drink-soak", itemDoc{"amount": "(@item.quebec)d(@item.romeo)"}, ""))},
+			"hotel": {"id": "hotel", "name": "Hotel", "usage": "at_will", "targeting": itemReach(1),
+				"procedure": itemLap(drinkBy("0 - #target.drink"))},
 			"india": {"id": "india", "name": "India", "usage": itemDoc{"limited": itemDoc{"resource": "tango", "cost": 1}},
-				"item": itemDoc{"place": "kilo", "form": "yankee"}, "compose": []any{
-					compose("brawl-reach", itemDoc{"reach": 1}), compose("soak-always", itemDoc{"amount": "@item.romeo"})}},
+				"item": itemDoc{"place": "kilo", "form": "yankee"}, "targeting": itemReach(1),
+				"procedure": itemLap(itemCall("soak-always", itemDoc{"amount": "@item.romeo"}, ""))},
 			"juliet": {"id": "juliet", "name": "Juliet", "usage": "at_will", "item": itemDoc{"place": "mike", "form": "zulu"},
-				"compose": []any{
-					compose("brawl-reach", itemDoc{"reach": "@item.romeo"}), compose("towel-off", itemDoc{})}},
+				"targeting": itemReach("@item.romeo"), "procedure": itemLap(drinkBy("0 - #target.drink"))},
 		},
 		conditions: map[string]itemDoc{},
 	}
 }
 
-func (f *itemFixture) bind(ability string, at int, param string, value any) {
-	asMap(asMap(asList(f.abilities[ability]["compose"])[at])["bind"])[param] = value
+func callsOf(doc any, id string) []itemDoc {
+	var out []itemDoc
+	switch v := doc.(type) {
+	case itemDoc:
+		if v["call"] == id {
+			out = append(out, v)
+		}
+		for _, key := range slices.Sorted(maps.Keys(v)) {
+			out = append(out, callsOf(v[key], id)...)
+		}
+	case []any:
+		for _, e := range v {
+			out = append(out, callsOf(e, id)...)
+		}
+	}
+	return out
 }
 
-func (f *itemFixture) atom(id string) itemDoc {
-	return asMap(asList(f.atoms[id]["contributes"])[0])
+func (f *itemFixture) with(ability, procedure string) itemDoc {
+	return asMap(callsOf(f.abilities[ability]["procedure"], procedure)[0]["with"])
+}
+
+func (f *itemFixture) step(procedure string, i int) itemDoc {
+	return asMap(asList(f.procedures[procedure]["steps"])[i])
 }
 
 func (f *itemFixture) write(t *testing.T) string {
@@ -114,8 +150,8 @@ func (f *itemFixture) write(t *testing.T) string {
 	for id, e := range f.entries {
 		writeJSONFile(t, filepath.Join(dir, "catalogue", id+".json"), e)
 	}
-	for id, a := range f.atoms {
-		writeJSONFile(t, filepath.Join(dir, "atoms", id+".json"), a)
+	for id, p := range f.procedures {
+		writeJSONFile(t, filepath.Join(dir, "procedures", id+".json"), p)
 	}
 	for id, a := range f.abilities {
 		writeJSONFile(t, filepath.Join(dir, "abilities", id+".json"), a)
@@ -145,14 +181,16 @@ func (f *itemFixture) wantRefusal(t *testing.T, file, field, msg string) {
 	}
 }
 
-func mustBeAnInteger(t *testing.T, written string) string {
-	t.Helper()
-	var n int
-	err := json.Unmarshal([]byte(written), &n)
-	if err == nil {
-		t.Fatalf("%s decodes as an integer", written)
-	}
-	return "must be an integer: " + err.Error()
+const (
+	contestStep = "procedure[0].steps[0].call(item-contest).steps"
+	soakRoll    = "procedure[0].steps[1].arms.hit[0].call(drink-soak).steps[0].roll"
+	alwaysBy    = "procedure[0].steps[0].call(soak-always).steps[0].by"
+	hitBy       = "procedure[0].steps[1].arms.hit[0].call(soak-always).steps[0].by"
+)
+
+func (f *itemFixture) hitBy(amount string) {
+	f.abilities["golf"]["procedure"] = itemContested("quebec",
+		itemCall("soak-always", itemDoc{"amount": amount}, ""))
 }
 
 // VTT-1082
@@ -202,8 +240,8 @@ func TestAnAbilitysItemIsReadBeforeItsUsageAndItsBindings(t *testing.T) {
 	f := itemBase(t)
 	f.abilities["india"]["item"] = itemDoc{"place": "kilo", "form": "zulu"}
 	f.abilities["india"]["usage"] = itemDoc{"limited": itemDoc{"resource": "uniform", "cost": 1}}
-	f.bind("india", 0, "reach", "x")
-	f.bind("india", 1, "amount", "@item.sierra")
+	f.abilities["india"]["targeting"] = itemReach("x")
+	f.with("india", "soak-always")["amount"] = "@item.sierra"
 	f.wantRefusal(t, "abilities/india.json", "item.form", `names form "zulu", which place "kilo" does not hold`)
 }
 
@@ -232,9 +270,12 @@ func TestTheAbilitySchemaDescribesAnItemAsAPlaceAndAForm(t *testing.T) {
 		delete(f.abilities["golf"]["item"].(itemDoc), key)
 		f.wantRefusal(t, "abilities/golf.json", "item."+key, "must not be empty")
 	}
-	bind := asMap(asMap(asMap(asMap(schema["$defs"])["composeEntry"])["properties"])["bind"])
-	if desc, _ := bind["description"].(string); !strings.Contains(desc, `"@item.<key>"`) {
-		t.Errorf("bind's description = %q, want it to say a reach may be bound to the item", desc)
+	reach := asMap(asMap(asMap(asMap(schema["properties"])["targeting"])["properties"])["range"])
+	desc, _ := reach["description"].(string)
+	for _, want := range []string{`"@item.<key>"`, "the value the use's entry holds"} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("range's description = %q, want it to say %q", desc, want)
+		}
 	}
 }
 
@@ -243,17 +284,15 @@ func TestAnAbilityNamingNoItemThatReadsAnItemIsRefused(t *testing.T) {
 	const quebec = "reads @item.quebec, and the ability names no item"
 	t.Run("in a roll", func(t *testing.T) {
 		f := itemBase(t)
-		f.abilities["hotel"]["compose"] = []any{compose("brawl-reach", itemDoc{"reach": 1}),
-			compose("item-contest", itemDoc{"stat": "quebec"})}
-		f.wantRefusal(t, "abilities/hotel.json", "compose[1].resolution.roll", quebec)
+		f.abilities["hotel"]["procedure"] = itemContested("quebec")
+		f.wantRefusal(t, "abilities/hotel.json", contestStep+"[0].roll", quebec)
 	})
 	t.Run("in a vs", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["roll"] = "1d20 + @caster.{stat}"
-		f.atom("item-contest")["vs"] = "@target.footing + @item.{stat}"
-		f.abilities["hotel"]["compose"] = []any{compose("brawl-reach", itemDoc{"reach": 1}),
-			compose("item-contest", itemDoc{"stat": "quebec"})}
-		f.wantRefusal(t, "abilities/hotel.json", "compose[1].resolution.vs", quebec)
+		f.step("item-contest", 0)["roll"] = "1d20 + @caster.{stat}"
+		f.step("item-contest", 1)["against"] = "@target.footing + @item.{stat}"
+		f.abilities["hotel"]["procedure"] = itemContested("quebec")
+		f.wantRefusal(t, "abilities/hotel.json", contestStep+"[1].against", quebec)
 	})
 	for _, c := range []struct{ name, amount, msg string }{
 		{"in a delta", "@item.quebec", quebec},
@@ -262,9 +301,8 @@ func TestAnAbilityNamingNoItemThatReadsAnItemIsRefused(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := itemBase(t)
-			f.abilities["hotel"]["compose"] = []any{compose("brawl-reach", itemDoc{"reach": 1}),
-				compose("soak-always", itemDoc{"amount": c.amount})}
-			f.wantRefusal(t, "abilities/hotel.json", "compose[1].contributes[0].effects[0].resource_change.delta_expr", c.msg)
+			f.abilities["hotel"]["procedure"] = itemLap(itemCall("soak-always", itemDoc{"amount": c.amount}, ""))
+			f.wantRefusal(t, "abilities/hotel.json", alwaysBy, c.msg)
 		})
 	}
 }
@@ -273,14 +311,14 @@ func TestAnAbilityNamingNoItemThatReadsAnItemIsRefused(t *testing.T) {
 func TestAnItemReadAsAResourceIsRefused(t *testing.T) {
 	t.Run("in a delta", func(t *testing.T) {
 		f := itemBase(t)
-		f.bind("golf", 2, "amount", "(#item.quebec)d(@item.romeo)")
-		f.wantRefusal(t, "abilities/golf.json", "compose[2].contributes[0].effects[0].resource_change.delta_expr",
+		f.with("golf", "drink-soak")["amount"] = "(#item.quebec)d(@item.romeo)"
+		f.wantRefusal(t, "abilities/golf.json", soakRoll,
 			"reads #item.quebec, and an item holds number values only")
 	})
 	t.Run("in a roll", func(t *testing.T) {
 		f := itemBase(t)
-		f.atom("item-contest")["roll"] = "1d20 + #item.{stat}"
-		f.wantRefusal(t, "abilities/golf.json", "compose[1].resolution.roll",
+		f.step("item-contest", 0)["roll"] = "1d20 + #item.{stat}"
+		f.wantRefusal(t, "abilities/golf.json", contestStep+"[0].roll",
 			"reads #item.quebec, and an item holds number values only")
 	})
 }
@@ -289,19 +327,19 @@ func TestAnItemReadAsAResourceIsRefused(t *testing.T) {
 func TestAnItemKeyTheItemsFormDoesNotListIsRefused(t *testing.T) {
 	t.Run("in a roll", func(t *testing.T) {
 		f := itemBase(t)
-		f.bind("golf", 1, "stat", "sierra")
-		f.wantRefusal(t, "abilities/golf.json", "compose[1].resolution.roll", `reads @item.sierra, which form "zulu" does not list`)
+		f.with("golf", "item-contest")["stat"] = "sierra"
+		f.wantRefusal(t, "abilities/golf.json", contestStep+"[0].roll", `reads @item.sierra, which form "zulu" does not list`)
 	})
 	t.Run("a key no property declares", func(t *testing.T) {
 		f := itemBase(t)
-		f.bind("golf", 2, "amount", "(@item.quebec)d(@item.uniform)")
-		f.wantRefusal(t, "abilities/golf.json", "compose[2].contributes[0].effects[0].resource_change.delta_expr",
+		f.with("golf", "drink-soak")["amount"] = "(@item.quebec)d(@item.uniform)"
+		f.wantRefusal(t, "abilities/golf.json", soakRoll,
 			`reads @item.uniform, which form "zulu" does not list`)
 	})
 	t.Run("of another form", func(t *testing.T) {
 		f := itemBase(t)
-		f.bind("india", 1, "amount", "@item.sierra")
-		f.wantRefusal(t, "abilities/india.json", "compose[1].contributes[0].effects[0].resource_change.delta_expr",
+		f.with("india", "soak-always")["amount"] = "@item.sierra"
+		f.wantRefusal(t, "abilities/india.json", alwaysBy,
 			`reads @item.sierra, which form "yankee" does not list`)
 	})
 }
@@ -310,23 +348,23 @@ func TestAnItemKeyTheItemsFormDoesNotListIsRefused(t *testing.T) {
 func TestAnAbilityReadsItsItemInARollAVsAndADelta(t *testing.T) {
 	rs := itemBase(t).mustLoad(t)
 	golf := rs.Compiled["golf"]
-	if got := golf.Resolution.RollSrc; got != "1d20 + @item.quebec" {
+	if got := firstStep[rules.RollStep](t, golf).Roll.String(); got != "1d20 + @item.quebec" {
 		t.Errorf("golf's roll = %q", got)
 	}
-	if got := golf.BranchOutcomes[0][0].ResourceChange.DeltaExprSrc; got != "((@item.quebec)d(@item.romeo))" {
+	if got := stepsOf[rules.RollStep](golf)[1].Roll.String(); got != "((@item.quebec)d(@item.romeo))" {
 		t.Errorf("golf's hit delta = %q", got)
 	}
-	if got := rs.Compiled["india"].Effects[0].ResourceChange.DeltaExprSrc; got != "(@item.romeo)" {
+	if got := firstStep[rules.EffectStep](t, rs.Compiled["india"]).By.String(); got != "(@item.romeo)" {
 		t.Errorf("india's delta = %q", got)
 	}
 	f := itemBase(t)
-	f.atom("item-contest")["vs"] = "@target.footing + @item.romeo"
-	if got := f.mustLoad(t).Compiled["golf"].Resolution.VsSrc; got != "@target.footing + @item.romeo" {
+	f.step("item-contest", 1)["against"] = "@target.footing + @item.romeo"
+	if got := firstStep[rules.CompareStep](t, f.mustLoad(t).Compiled["golf"]).Against.String(); got != "@target.footing + @item.romeo" {
 		t.Errorf("golf's vs = %q", got)
 	}
 }
 
-// VTT-630
+// VTT-1347
 func TestAnItemReadInASingleActorPositionIsRefused(t *testing.T) {
 	const scoped = "must not contain a scoped reference (@caster.x / @target.x): "
 	drink := func(f *itemFixture) itemDoc { return asMap(asList(f.manifest["properties"])[3]) }
@@ -426,7 +464,7 @@ func TestAnItemOfAFormNoEntryHasIsRefused(t *testing.T) {
 
 // VTT-1088
 func TestAnEntryOfTheItemsFormHoldingNoValueForAKeyTheAbilityReadsIsRefused(t *testing.T) {
-	const roll, golfDelta = "compose[1].resolution.roll", "compose[2].contributes[0].effects[0].resource_change.delta_expr"
+	const roll, golfDelta = contestStep + "[0].roll", soakRoll
 	for _, c := range []struct {
 		name, file, field, msg string
 		edit                   func(f *itemFixture)
@@ -440,7 +478,7 @@ func TestAnEntryOfTheItemsFormHoldingNoValueForAKeyTheAbilityReadsIsRefused(t *t
 		{"an entry extending none", "abilities/golf.json", roll,
 			`reads @item.quebec, and entry "foxtrot" of form "zulu" holds no value for it`,
 			func(f *itemFixture) { delete(f.entries["foxtrot"], "extends") }},
-		{"the other form", "abilities/india.json", "compose[1].contributes[0].effects[0].resource_change.delta_expr",
+		{"the other form", "abilities/india.json", alwaysBy,
 			`reads @item.romeo, and entry "delta" of form "yankee" holds no value for it`,
 			func(f *itemFixture) { f.entries["delta"]["values"] = itemDoc{"quebec": 1} }},
 	} {
@@ -462,7 +500,7 @@ func TestAnEntryHoldsTheValuesItExtendsForTheKeysAnAbilityReads(t *testing.T) {
 	}
 }
 
-// VTT-1093
+// VTT-1348
 func TestAReachBoundToTheItemIsKeptAsTheKeyItReads(t *testing.T) {
 	rs := itemBase(t).mustLoad(t)
 	for id, want := range map[string]rules.Targeting{
@@ -476,82 +514,34 @@ func TestAReachBoundToTheItemIsKeptAsTheKeyItReads(t *testing.T) {
 	}
 }
 
-// VTT-1093
-func TestAReachBoundToTheItemIsRefusedUnlessTheFormListsItAndOnlyTheRangeReadsIt(t *testing.T) {
-	spread := targetingAtom("spread-reach", []any{intParam("reach"), intParam("width")},
-		itemDoc{"kind": "targeting", "range": "{reach}", "max_targets": "{width}"})
-	doubled := targetingAtom("doubled-reach", []any{intParam("reach")},
-		itemDoc{"kind": "targeting", "range": "{reach}", "max_targets": "{reach}"})
-	contest := targetingAtom("reach-contest", []any{intParam("reach")},
-		itemDoc{"kind": "targeting", "range": "{reach}", "max_targets": 1},
-		itemDoc{"kind": "resolution", "key": "swing", "roll": "1d20 + {reach}", "vs": "@target.footing",
-			"branches": []any{"hit", "miss"}})
-	contest["provides"] = []any{"swing"}
-	trailing := targetingAtom("trailing-reach", []any{intParam("reach"), intParam("lean")},
-		itemDoc{"kind": "targeting", "range": "{reach}", "max_targets": 1},
-		itemDoc{"kind": "resolution", "key": "swing", "roll": "1d20 + {lean} + {reach}", "vs": "@target.footing",
-			"branches": []any{"hit", "miss"}})
-	trailing["provides"] = []any{"swing"}
-	edge := itemDoc{"id": "edge-soak", "params": []any{intParam("edge")}, "provides": []any{}, "consumes": []any{},
-		"contributes": []any{itemDoc{"kind": "outcome", "key": nil, "branch": "always", "effects": []any{
-			itemDoc{"resource_change": itemDoc{"resource": "drink", "delta_expr": "{edge}"}}}}}}
-	for _, c := range []struct {
-		name, ability, field, msg string
-		atom                      itemDoc
-		compose                   []any
-	}{
-		{"in an ability naming no item", "hotel", "compose[0].bind.reach", "binds @item.romeo, and the ability names no item",
-			nil, []any{compose("brawl-reach", itemDoc{"reach": "@item.romeo"}), compose("towel-off", itemDoc{})}},
-		{"naming no item before a key no form lists", "hotel", "compose[0].bind.reach",
-			"binds @item.sierra, and the ability names no item",
-			nil, []any{compose("brawl-reach", itemDoc{"reach": "@item.sierra"}), compose("towel-off", itemDoc{})}},
-		{"a key the form does not list", "juliet", "compose[0].bind.reach", `binds @item.sierra, which form "zulu" does not list`,
-			nil, []any{compose("brawl-reach", itemDoc{"reach": "@item.sierra"}), compose("towel-off", itemDoc{})}},
-		{"a param the range does not name", "juliet", "compose[0].bind.width",
-			`binds @item.romeo, and only the param that atom "spread-reach"'s targeting range names may`,
-			spread, []any{compose("spread-reach", itemDoc{"reach": 1, "width": "@item.romeo"}), compose("towel-off", itemDoc{})}},
-		{"a key before the param", "juliet", "compose[0].bind.width", `binds @item.sierra, which form "zulu" does not list`,
-			spread, []any{compose("spread-reach", itemDoc{"reach": 1, "width": "@item.sierra"}), compose("towel-off", itemDoc{})}},
-		{"a param of an atom contributing no targeting", "juliet", "compose[1].bind.edge",
-			`binds @item.romeo, and only the param that atom "edge-soak"'s targeting range names may`,
-			edge, []any{compose("brawl-reach", itemDoc{"reach": 1}), compose("edge-soak", itemDoc{"edge": "@item.romeo"})}},
-		{"a param the maximum reads too", "juliet", "compose[0].bind.reach",
-			`binds @item.romeo, and atom "doubled-reach" reads "reach" in another field too`,
-			doubled, []any{compose("doubled-reach", itemDoc{"reach": "@item.romeo"}), compose("towel-off", itemDoc{})}},
-		{"a param a roll reads too", "juliet", "compose[0].bind.reach",
-			`binds @item.romeo, and atom "reach-contest" reads "reach" in another field too`,
-			contest, []any{compose("reach-contest", itemDoc{"reach": "@item.romeo"}), compose("drink-soak", itemDoc{"amount": "1"})}},
-		{"a param a roll reads after another param", "juliet", "compose[0].bind.reach",
-			`binds @item.romeo, and atom "trailing-reach" reads "reach" in another field too`,
-			trailing, []any{compose("trailing-reach", itemDoc{"reach": "@item.romeo", "lean": 1}),
-				compose("drink-soak", itemDoc{"amount": "1"})}},
+// VTT-1348
+func TestAReachReadFromTheItemIsRefusedUnlessTheAbilityNamesAnItemWhoseFormListsIt(t *testing.T) {
+	for _, c := range []struct{ name, ability, reach, msg string }{
+		{"in an ability naming no item", "hotel", "@item.romeo", "binds @item.romeo, and the ability names no item"},
+		{"naming no item before a key no form lists", "hotel", "@item.sierra",
+			"binds @item.sierra, and the ability names no item"},
+		{"a key the form does not list", "juliet", "@item.sierra", `binds @item.sierra, which form "zulu" does not list`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := itemBase(t)
-			if c.atom != nil {
-				f.atoms[c.atom["id"].(string)] = c.atom
-			}
-			f.abilities[c.ability]["compose"] = c.compose
-			f.wantRefusal(t, "abilities/"+c.ability+".json", c.field, c.msg)
+			f.abilities[c.ability]["targeting"] = itemReach(c.reach)
+			f.wantRefusal(t, "abilities/"+c.ability+".json", "targeting.range", c.msg)
 		})
 	}
 }
 
-// VTT-1093
-func TestAnyOtherIntBindingIsReadAsBefore(t *testing.T) {
-	for _, written := range []string{`"romeo"`, `"@item."`, `"@item.romeo + 1"`, `"@caster.romeo"`, `" @item.romeo"`} {
+// VTT-1348
+func TestARangeThatIsNeitherAWholeNumberNorAnItemsKeyIsRefused(t *testing.T) {
+	const words = `must be a whole number, or "@item.<key>" in an ability that names an item`
+	for _, written := range []string{"romeo", "@item.", "@item.romeo + 1", "@caster.romeo", " @item.romeo"} {
 		t.Run(written, func(t *testing.T) {
 			f := itemBase(t)
-			var value any
-			if err := json.Unmarshal([]byte(written), &value); err != nil {
-				t.Fatal(err)
-			}
-			f.bind("juliet", 0, "reach", value)
-			f.wantRefusal(t, "abilities/juliet.json", "compose[0].bind.reach", mustBeAnInteger(t, written))
+			f.abilities["juliet"]["targeting"] = itemReach(written)
+			f.wantRefusal(t, "abilities/juliet.json", "targeting.range", words)
 		})
 	}
 	f := itemBase(t)
-	f.bind("golf", 0, "reach", 3)
+	f.abilities["golf"]["targeting"] = itemReach(3)
 	if got := f.mustLoad(t).Compiled["golf"].Targeting; !reflect.DeepEqual(got, rules.Targeting{Range: 3, MaxTargets: 1}) {
 		t.Errorf("golf's targeting = %+v, want range 3", got)
 	}
@@ -559,7 +549,7 @@ func TestAnyOtherIntBindingIsReadAsBefore(t *testing.T) {
 
 // VTT-1094
 func TestAnEntryWhoseReachIsAbsentOrNegativeIsRefused(t *testing.T) {
-	const reach = "compose[0].bind.reach"
+	const reach = "targeting.range"
 	for _, c := range []struct {
 		name, msg string
 		edit      func(f *itemFixture)
@@ -584,17 +574,5 @@ func TestAnEntryWhoseReachIsAbsentOrNegativeIsRefused(t *testing.T) {
 	f.entries["foxtrot"]["values"] = itemDoc{}
 	if got := f.mustLoad(t).Catalogue["foxtrot"].Values["romeo"]; got != 0 {
 		t.Fatalf("foxtrot's romeo = %d, want 0 from echo", got)
-	}
-}
-
-func TestTheAtomSchemaSaysATargetingRangeParamMayBeBoundToTheItem(t *testing.T) {
-	desc, _ := asMap(asMap(readSchema(t, "atom.schema.json")["$defs"])["intOrParam"])["description"].(string)
-	for _, want := range []string{`"@item.<key>"`, "the value the use's entry holds"} {
-		if !strings.Contains(desc, want) {
-			t.Errorf("intOrParam's description = %q, want it to say %q", desc, want)
-		}
-	}
-	if strings.Contains(desc, "compile-time constant") {
-		t.Errorf("intOrParam's description = %q, which calls a range a compile-time constant", desc)
 	}
 }

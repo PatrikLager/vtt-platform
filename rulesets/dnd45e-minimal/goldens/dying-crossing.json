@@ -24,8 +24,8 @@
       "ability_id": "crossbow-shot",
       "target_ids": ["goblin-archer"],
       "rolls": [
-        { "expression": "1d20 + @caster.dex + (@item.proficiency)", "results": [11], "total": 15 },
-        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die))", "results": [3], "total": -3 }
+        { "expression": "1d20 + @caster.dex + @item.proficiency", "results": [11], "total": 15 },
+        { "expression": "((@item.damage_dice)d(@item.damage_die))", "results": [3], "total": 3 }
       ],
       "outcome_summary": "Crossbow Shot on goblin-archer: hit, rolled 15",
       "compared": [{ "target_id": "goblin-archer", "total": 14 }]

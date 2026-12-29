@@ -216,7 +216,7 @@
     "participantId": "p-dm",
     "rulesetNamed": {
       "rulesetId": "tavern-brawl",
-      "version": "2",
+      "version": "3",
       "name": "Tavern Brawl"
     }
   },
@@ -251,11 +251,6 @@
               "value": 1
             }
           ]
-        },
-        {
-          "expression": "(1)",
-          "total": 1,
-          "targetId": "act-hidden"
         }
       ],
       "outcomeSummary": "Fists on act-hidden: hit, rolled 2",

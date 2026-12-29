@@ -2,8 +2,10 @@
   "id": "stand-down",
   "name": "Stand Down",
   "usage": "at_will",
-  "compose": [
-    { "atom": "self-delivery", "bind": {} },
-    { "atom": "remove-guarded", "bind": {} }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "remove-guarded", "with": {} }
+    ] }
   ]
 }

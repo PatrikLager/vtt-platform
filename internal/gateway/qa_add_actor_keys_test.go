@@ -28,7 +28,7 @@ func qaKeysRuleset() *rules.Ruleset {
 	return &rules.Ruleset{
 		ID:            "qa-keys",
 		Name:          "QA keys",
-		FormatVersion: "3",
+		FormatVersion: "4",
 		Properties: []rules.Property{
 			{Key: "qa_num", Type: rules.PropertyNumber, Name: "QA number", Description: "A number."},
 			{Key: "qa_num_two", Type: rules.PropertyNumber, Name: "QA number two", Description: "Another number."},
@@ -36,7 +36,6 @@ func qaKeysRuleset() *rules.Ruleset {
 			{Key: "qa_pool_two", Type: rules.PropertyResource, Name: "QA pool two", Description: "Another resource.", Resource: &rules.ResourceDef{}},
 		},
 		Conditions: map[string]*rules.Condition{},
-		Atoms:      map[string]*rules.AtomDef{},
 		Compiled:   map[string]*rules.CompiledPower{},
 	}
 }
@@ -47,7 +46,7 @@ func qaKeysLoadedRuleset(t *testing.T) *rules.Ruleset {
 	manifest := `{
   "id": "qa-keys",
   "name": "QA keys",
-  "format_version": "3",
+  "format_version": "4",
   "version": "1",
   "properties": [
     {"key": "qa_num", "type": "number", "name": "QA number", "description": "A number."},
@@ -62,7 +61,7 @@ func qaKeysLoadedRuleset(t *testing.T) *rules.Ruleset {
 	if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("QA guide.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, sub := range []string{"abilities", "atoms", "conditions"} {
+	for _, sub := range []string{"abilities", "conditions"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o700); err != nil {
 			t.Fatal(err)
 		}

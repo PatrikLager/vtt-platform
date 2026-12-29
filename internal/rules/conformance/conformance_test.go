@@ -111,15 +111,15 @@ func TestRunGoldenMismatch(t *testing.T) {
 // missing-golden check, closing the one load-bearing filename convention the
 // suite previously validated in only one direction.
 func TestRunOrphanCompiledGolden(t *testing.T) {
-	err := conformance.Run(fixture("minimal-v2-orphan-compiled-golden"))
+	err := conformance.Run(fixture("minimal-orphan-compiled-golden"))
 	if err == nil {
-		t.Fatal("Run(minimal-v2-orphan-compiled-golden): want error for the orphan compiled golden, got nil")
+		t.Fatal("Run(minimal-orphan-compiled-golden): want error for the orphan compiled golden, got nil")
 	}
 	if !strings.Contains(err.Error(), "ghost") {
-		t.Errorf("Run(minimal-v2-orphan-compiled-golden) error = %q, want it to name the orphan %q", err.Error(), "ghost")
+		t.Errorf("Run(minimal-orphan-compiled-golden) error = %q, want it to name the orphan %q", err.Error(), "ghost")
 	}
 	if !strings.Contains(err.Error(), "orphan") {
-		t.Errorf("Run(minimal-v2-orphan-compiled-golden) error = %q, want it to call out the orphan", err.Error())
+		t.Errorf("Run(minimal-orphan-compiled-golden) error = %q, want it to call out the orphan", err.Error())
 	}
 }
 
@@ -129,37 +129,21 @@ func TestRunUnknownDirectory(t *testing.T) {
 	}
 }
 
-// TestRunValidV2Ruleset is TestRunValidRuleset's format-v2 counterpart
-// (Task 3): a single composed ability ("poke", minimal-v2/) whose batch
-// golden (goldens/poke-hit.json) AND compiled-form golden
-// (goldens/compiled/poke.json) both reproduce exactly — proving the smoke
-// pass, the batch-golden pass, and the NEW compiled-form-golden pass
-// (spec §8) all actually run for a v2 ruleset, not just a v1 one (a v2
-// ruleset's Abilities map is deliberately empty — Task 2's design
-// decision — so before Task 3 rewired smokeTest/runGoldens to iterate
-// rs.Compiled instead, both passes silently covered ZERO abilities for
-// any v2 ruleset; this test would have passed vacuously against that gap).
-func TestRunValidV2Ruleset(t *testing.T) {
-	if err := conformance.Run(fixture("minimal-v2")); err != nil {
-		t.Fatalf("Run(minimal-v2): unexpected error: %v", err)
-	}
-}
-
 // TestRunCompiledGoldenMissing proves the compiled-form golden pass is
 // actually enforced for a v2 ruleset (spec §8, Task 3): a ruleset
-// otherwise identical to minimal-v2 but shipping no goldens/compiled/
+// otherwise identical to minimal but shipping no goldens/compiled/
 // directory at all must fail Run, naming the ability with no compiled
 // golden.
 func TestRunCompiledGoldenMissing(t *testing.T) {
-	err := conformance.Run(fixture("minimal-v2-missing-compiled-golden"))
+	err := conformance.Run(fixture("minimal-missing-compiled-golden"))
 	if err == nil {
-		t.Fatal("Run(minimal-v2-missing-compiled-golden): want error, got nil")
+		t.Fatal("Run(minimal-missing-compiled-golden): want error, got nil")
 	}
 	if !strings.Contains(err.Error(), "poke") {
-		t.Errorf("Run(minimal-v2-missing-compiled-golden) error = %q, want it to name the ability %q", err.Error(), "poke")
+		t.Errorf("Run(minimal-missing-compiled-golden) error = %q, want it to name the ability %q", err.Error(), "poke")
 	}
 	if !strings.Contains(err.Error(), "missing compiled golden") {
-		t.Errorf("Run(minimal-v2-missing-compiled-golden) error = %q, want it to say the golden is missing", err.Error())
+		t.Errorf("Run(minimal-missing-compiled-golden) error = %q, want it to say the golden is missing", err.Error())
 	}
 }
 
@@ -169,15 +153,15 @@ func TestRunCompiledGoldenMissing(t *testing.T) {
 // of 1 — a drifted/hand-edited golden) must fail Run, naming the ability
 // and the drift.
 func TestRunCompiledGoldenMismatch(t *testing.T) {
-	err := conformance.Run(fixture("minimal-v2-compiled-golden-mismatch"))
+	err := conformance.Run(fixture("minimal-compiled-golden-mismatch"))
 	if err == nil {
-		t.Fatal("Run(minimal-v2-compiled-golden-mismatch): want error, got nil")
+		t.Fatal("Run(minimal-compiled-golden-mismatch): want error, got nil")
 	}
 	if !strings.Contains(err.Error(), "poke") {
-		t.Errorf("Run(minimal-v2-compiled-golden-mismatch) error = %q, want it to name the ability %q", err.Error(), "poke")
+		t.Errorf("Run(minimal-compiled-golden-mismatch) error = %q, want it to name the ability %q", err.Error(), "poke")
 	}
 	if !strings.Contains(err.Error(), "drift") {
-		t.Errorf("Run(minimal-v2-compiled-golden-mismatch) error = %q, want it to call out the drift", err.Error())
+		t.Errorf("Run(minimal-compiled-golden-mismatch) error = %q, want it to call out the drift", err.Error())
 	}
 	// Naming the ability and saying "drift" does not distinguish the drift
 	// report from its FALLBACK. runCompiledGoldens re-dumps the compiled power
@@ -187,7 +171,7 @@ func TestRunCompiledGoldenMismatch(t *testing.T) {
 	// this error to whoever hits it is the payload.
 	for _, want := range []string{"got:", "want:"} {
 		if !strings.Contains(err.Error(), want) {
-			t.Errorf("Run(minimal-v2-compiled-golden-mismatch) error = %q, want it to carry %q — a drift "+
+			t.Errorf("Run(minimal-compiled-golden-mismatch) error = %q, want it to carry %q — a drift "+
 				"report without the got/want dump tells the reader nothing they can act on", err.Error(), want)
 		}
 	}
@@ -204,8 +188,8 @@ func TestRunCompiledGoldenMismatch(t *testing.T) {
 // `poke` costs 1 of it. At `v >= 0` the actor is built with max 0, cannot pay,
 // and Run fails naming poke.
 func TestRunZeroDefaultMaxFallsBackRatherThanBuildingAnUnusableActor(t *testing.T) {
-	if err := conformance.Run(fixture("minimal-v2-zero-default-max")); err != nil {
-		t.Fatalf("Run(minimal-v2-zero-default-max): unexpected error: %v\n"+
+	if err := conformance.Run(fixture("minimal-zero-default-max")); err != nil {
+		t.Fatalf("Run(minimal-zero-default-max): unexpected error: %v\n"+
 			"a default_max_expr of 0 must fall back to fixtureResourceFallbackMax; building the "+
 			"smoke actor with max 0 makes every limited ability unaffordable", err)
 	}
@@ -224,8 +208,8 @@ func TestRunZeroDefaultMaxFallsBackRatherThanBuildingAnUnusableActor(t *testing.
 func TestRunGoldenWithNoRecordedRollsDegradesRatherThanPanicking(t *testing.T) {
 	// A panic in the roller would fail this test by crashing the process, which
 	// is the point: the assertion is that we reach a verdict at all.
-	if err := conformance.Run(fixture("minimal-v2-rolls-exhausted")); err != nil {
-		t.Fatalf("Run(minimal-v2-rolls-exhausted): unexpected error: %v\n"+
+	if err := conformance.Run(fixture("minimal-rolls-exhausted")); err != nil {
+		t.Fatalf("Run(minimal-rolls-exhausted): unexpected error: %v\n"+
 			"an exhausted roll table must yield a zero roll, not an out-of-range index", err)
 	}
 }
@@ -238,13 +222,13 @@ func TestRunGoldenWithNoRecordedRollsDegradesRatherThanPanicking(t *testing.T) {
 // the drift-diagnostic path, where its error return is swallowed into a
 // message about diagnostics rather than surfaced.
 func TestDumpCompiledPowerSucceedsForARealCompiledPower(t *testing.T) {
-	rs, err := rules.Load(fixture("minimal-v2"))
+	rs, err := rules.Load(fixture("minimal"))
 	if err != nil {
-		t.Fatalf("Load(minimal-v2): %v", err)
+		t.Fatalf("Load(minimal): %v", err)
 	}
 	cp := rs.Compiled["poke"]
 	if cp == nil {
-		t.Fatal(`Load(minimal-v2): no compiled power for "poke"; the fixture changed shape`)
+		t.Fatal(`Load(minimal): no compiled power for "poke"; the fixture changed shape`)
 	}
 
 	b, err := conformance.DumpCompiledPower(cp)

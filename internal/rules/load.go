@@ -14,11 +14,11 @@ import (
 )
 
 // formatVersion is the one format_version Load reads (VTT-616).
-const formatVersion = "3"
+const formatVersion = "4"
 
 // formatVersionWant ends every refusal of a format_version, and tells the
 // author what to do (VTT-616).
-const formatVersionWant = `this loader reads format_version "3", which declares every property under "properties" with its key, type, name and description (docs/adr/012-the-rules-contract.md)`
+const formatVersionWant = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
 
 // maxIDBytes mirrors internal/engine's bound on an id (SPEC-018).
 const maxIDBytes = 128
@@ -28,8 +28,8 @@ const maxNameBytes = 256
 
 // Load reads and validates the ruleset directory at dir: every file strictly
 // decoded, every expression parsed, every property and condition a resource,
-// threshold or composed atom reads checked against what the ruleset declares
-// (VTT-613, VTT-614), and every ability compiled into Ruleset.Compiled. Every
+// threshold or step reads checked against what the ruleset declares
+// (VTT-1345, VTT-1346), and every ability compiled into Ruleset.Compiled. Every
 // error names the offending file and field.
 func Load(dir string) (*Ruleset, error) {
 	info, err := os.Stat(dir)
@@ -45,27 +45,12 @@ func Load(dir string) (*Ruleset, error) {
 		return nil, err
 	}
 
-	return loadV2(dir, manifest)
-}
+	// Refuse the directory before any file of it is read (VTT-1320).
+	if _, err := os.Stat(filepath.Join(dir, "atoms")); err == nil {
+		return nil, fmt.Errorf("rules: load %s: this loader reads no atoms: an ability writes its steps under \"procedure\", and steps abilities share stand in procedures/", filepath.Join(dir, "atoms"))
+	}
 
-// loadV2 is the Load path (spec §3, §6): manifest plus conditions/
-// (unchanged shape), atoms/, and abilities/-as-compositions, compiled into
-// Ruleset.Compiled. Resolve reads Compiled only; v2's abilities/*.json files
-// are compositions (decoded into a distinct internal type by
-// loadCompositions and consumed only by compile.go), never a standalone
-// ability shape.
-func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 	conditions, conditionFiles, err := loadConditions(filepath.Join(dir, "conditions"))
-	if err != nil {
-		return nil, err
-	}
-
-	atoms, err := loadAtoms(filepath.Join(dir, "atoms"))
-	if err != nil {
-		return nil, err
-	}
-
-	compositions, err := loadCompositions(filepath.Join(dir, "abilities"), manifest.aimByTeam)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +71,6 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		Forms:         manifest.forms,
 		Places:        manifest.places,
 		Conditions:    conditions,
-		Atoms:         atoms,
 		Guide:         string(guide),
 	}
 
@@ -94,7 +78,7 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 		return nil, err
 	}
 
-	compiled, scopes, err := compileCompositions(rs, atoms, compositions)
+	compiled, scopes, abilityFiles, err := compileProcedures(dir, rs)
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +96,6 @@ func loadV2(dir string, manifest *loadedManifest) (*Ruleset, error) {
 	catalogue, entryFiles, err := loadCatalogue(filepath.Join(dir, "catalogue"), rs.Forms)
 	if err != nil {
 		return nil, err
-	}
-	abilityFiles := make(map[string]string, len(compositions))
-	for id, c := range compositions {
-		abilityFiles[id] = c.sourcePath
 	}
 	if err := checkOneNamespace(entryFiles, abilityFiles, conditionFiles); err != nil {
 		return nil, err
@@ -221,9 +201,9 @@ type loadedManifest struct {
 	aimByTeam     bool
 }
 
-// checkFormatVersion refuses any format_version but "3" (VTT-616). It reads
-// the field alone, before the shape is decoded, so that a ruleset in a
-// retired format is told what to do rather than which field is unknown.
+// checkFormatVersion refuses any format_version but formatVersion (VTT-616).
+// It reads the field alone, before the shape is decoded, so that a ruleset
+// in a retired format is told what to do rather than which field is unknown.
 func checkFormatVersion(path string, written json.RawMessage) error {
 	if written == nil {
 		return fieldErr(path, "format_version", "is absent: "+formatVersionWant)
@@ -506,6 +486,9 @@ func loadParts(path, field string, p propertyJSON) ([]Part, error) {
 		if err != nil {
 			return refuse(".expression", err.Error())
 		}
+		if err := nameOutsideAStep(path, pfield+".expression", e); err != nil {
+			return nil, err
+		}
 		if e.HasDice() {
 			return refuse(".expression", "must not contain dice (a part is evaluated without recording its rolls)")
 		}
@@ -659,10 +642,18 @@ func checkSum(path, field string, sum SumRef, forms []Form, places []Place) erro
 	return fieldErr(path, field, fmt.Sprintf("sums property %q over place %q, and no form that place holds lists it", sum.Key, sum.Place))
 }
 
-// sumOutsideAPart refuses e at path/field when it holds a sum (VTT-1178).
+// sumOutsideAPart refuses e at path/field when it holds a sum (VTT-1350).
 func sumOutsideAPart(path, field string, e *Expr) error {
 	if sums := e.Sums(); len(sums) > 0 {
 		return fieldErr(path, field, fmt.Sprintf("holds %s, and only a derived property's part holds a sum", sums[0]))
+	}
+	return nil
+}
+
+// nameOutsideAStep refuses e at path/field when it reads a bound name.
+func nameOutsideAStep(path, field string, e *Expr) error {
+	if names := e.Names(); len(names) > 0 {
+		return fieldErr(path, field, fmt.Sprintf("reads $%s, and only a step of a procedure reads a bound name", names[0]))
 	}
 	return nil
 }
@@ -678,6 +669,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 			return nil, fieldErr(path, field+".default_max_expr", err.Error())
 		}
 		if err := sumOutsideAPart(path, field+".default_max_expr", e); err != nil {
+			return nil, err
+		}
+		if err := nameOutsideAStep(path, field+".default_max_expr", e); err != nil {
 			return nil, err
 		}
 		if r, ok := maxRefIn(e); ok {
@@ -714,6 +708,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 			return nil, fieldErr(path, thField+".when", err.Error())
 		}
 		if err := sumOutsideAPart(path, thField+".when", whenExpr); err != nil {
+			return nil, err
+		}
+		if err := nameOutsideAStep(path, thField+".when", whenExpr); err != nil {
 			return nil, err
 		}
 		if whenExpr.HasDice() {
@@ -943,31 +940,6 @@ func checkOneNamespace(sets ...map[string]string) error {
 		}
 	}
 	return nil
-}
-
-// --- outcome/effect JSON shapes ---
-//
-// These three types (outcomeJSON + its two field types) are the shape an
-// atom's outcome contribution's "effects" array is made of
-// (decodeOutcomeContribution, below, via its own rawEffects []outcomeJSON).
-
-type outcomeJSON struct {
-	ResourceChange  *resourceChangeJSON  `json:"resource_change,omitempty"`
-	ApplyCondition  *applyConditionJSON  `json:"apply_condition,omitempty"`
-	RemoveCondition *removeConditionJSON `json:"remove_condition,omitempty"`
-}
-
-type resourceChangeJSON struct {
-	Resource  string `json:"resource"`
-	DeltaExpr string `json:"delta_expr"`
-}
-
-type applyConditionJSON struct {
-	ID string `json:"id"`
-}
-
-type removeConditionJSON struct {
-	ID string `json:"id"`
 }
 
 // UnmarshalJSON decodes Usage from either the bare string "at_will" or an
@@ -1220,8 +1192,8 @@ func propertyTypes(rs *Ruleset) map[string]string {
 }
 
 // checkPropertyRef refuses key at path/field unless a property of type want
-// declares it, or a derived one where a number is wanted (VTT-613, VTT-614,
-// VTT-1183). Ask for a number only where key is read: no sheet holds a
+// declares it, or a derived one where a number is wanted (VTT-1345, VTT-1346,
+// VTT-1351). Ask for a number only where key is read: no sheet holds a
 // derived value to write.
 func checkPropertyRef(path, field, key, want string, types map[string]string) error {
 	got, ok := types[key]
@@ -1325,7 +1297,7 @@ func toSet(items []string) map[string]bool {
 }
 
 // itemRefIn answers e's first item ref as written: a single-actor position
-// refuses it in its own words before a caster's or target's (VTT-630).
+// refuses it in its own words before a caster's or target's (VTT-1347).
 func itemRefIn(e *Expr) (string, bool) {
 	for _, r := range e.ScopedRefs() {
 		if r.Scope == ScopeItem {
@@ -1337,7 +1309,7 @@ func itemRefIn(e *Expr) (string, bool) {
 
 // hasScopedRef reports whether e contains any scoped ref (@caster.x /
 // @target.x, either sigil), which a single-actor position refuses
-// (VTT-630).
+// (VTT-1347).
 func hasScopedRef(e *Expr) bool {
 	for _, s := range e.Scopes() {
 		if s != ScopeNone {
@@ -1347,17 +1319,10 @@ func hasScopedRef(e *Expr) bool {
 	return false
 }
 
-// --- atoms/*.json ---
-
 // placeholderRe matches one "{name}" template placeholder occurrence.
 // IDENT charset matches expr.go's (^[A-Za-z_][A-Za-z0-9_]*$) so a
 // placeholder name is always a legal param name.
 var placeholderRe = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
-
-// placeholderWholeFieldRe matches a JSON string value that is EXACTLY one
-// placeholder and nothing else — the shape targeting's range/max_targets
-// fields require, so no arithmetic or parenthesization applies there.
-var placeholderWholeFieldRe = regexp.MustCompile(`^\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 
 // scopePositionPlaceholderRe matches a "{param}" placeholder occupying a
 // ref's SCOPE position — directly between a sigil ('@'/'#'/'^') and the '.'
@@ -1371,27 +1336,9 @@ var scopePositionPlaceholderRe = regexp.MustCompile(`[@#^]\{[A-Za-z_][A-Za-z0-9_
 // which substTemplate relies on being impossible.
 var reservedScopeWords = map[string]bool{"caster": true, "target": true, "item": true}
 
-// reservedBranchLabels are the branch-label words a resolution may NOT use
-// because Resolve stamps them as fixed reason phases (finding R3): "always"
-// marks an unconditional outcome contribution's branch, "usage" is the
-// usage-spend event's reason phase, and "effect" is unconditional effect-
-// phase outcomes' reason phase. Each maps to the reason it would forge.
-var reservedBranchLabels = map[string]string{
-	"always": "it marks an unconditional outcome contribution's branch",
-	"usage":  "it is the fixed reason phase for the usage-spend event",
-	"effect": "it is the fixed reason phase for unconditional effect-phase outcomes",
-}
-
-// checkNoScopePositionPlaceholder rejects a contribution expression
-// template in which a "{param}" placeholder occupies a ref's SCOPE position
-// — directly between a sigil and the '.' introducing the ref name (e.g.
-// "@{who}.vim"). Such a placeholder is NOT substituted as the ref's name:
-// its bound VALUE becomes the scope word, so a binding of "caster"/"target"
-// changes the parse SHAPE of the surrounding expression (a scoped ref to a
-// different name) while any other binding is a parse/scope error — the
-// hygiene hole finding F2 documents. Name-kind params belong in the ref's
-// NAME segment ("@caster.{stat}") or a plain name field, never its scope
-// position.
+// checkNoScopePositionPlaceholder refuses a placeholder between a sigil and
+// the '.' of a reference ("@{who}.vim"): its binding would become the scope
+// word and change whose value the expression reads.
 func checkNoScopePositionPlaceholder(path, field, raw string) error {
 	if m := scopePositionPlaceholderRe.FindString(raw); m != "" {
 		return fieldErr(path, field, fmt.Sprintf("placeholder in %q occupies a reference's scope position (between the sigil and '.'): a name-kind param's bound value would become the actor scope, changing the expression's parse shape — put the placeholder in the ref's NAME segment instead (e.g. \"@caster.{name}\"), never its scope position", m))
@@ -1399,105 +1346,7 @@ func checkNoScopePositionPlaceholder(path, field, raw string) error {
 	return nil
 }
 
-// validParamKinds is the closed set of param kinds; number and resource
-// name a property of that type (VTT-614).
-var validParamKinds = map[string]bool{
-	"int": true, "expr": true,
-	PropertyNumber: true, PropertyResource: true, "condition": true,
-}
-
-type atomJSON struct {
-	ID          string            `json:"id"`
-	Params      []paramJSON       `json:"params"`
-	Provides    []string          `json:"provides"`
-	Consumes    []string          `json:"consumes"`
-	Contributes []json.RawMessage `json:"contributes"`
-}
-
-type paramJSON struct {
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-}
-
-// loadAtoms decodes and statically validates every atoms/*.json file: its
-// strict JSON shape, each param's kind against validParamKinds, and every
-// "{name}" placeholder against the params the atom declares. Bindings, the
-// provides/consumes graph and an atom's parsed *Expr wait for a composition's
-// concrete bindings, in compile.go (compileCompositions), since one atom is
-// bound differently by many abilities.
-func loadAtoms(dir string) (map[string]*AtomDef, error) {
-	out := map[string]*AtomDef{}
-	paths, err := jsonFilesIn(dir)
-	if err != nil {
-		return nil, err
-	}
-	for _, path := range paths {
-		var raw atomJSON
-		if err := decodeStrict(path, &raw); err != nil {
-			return nil, err
-		}
-		if raw.ID == "" {
-			return nil, fieldErr(path, "id", "must not be empty")
-		}
-		if _, dup := out[raw.ID]; dup {
-			return nil, fieldErr(path, "id", fmt.Sprintf("duplicate atom id %q", raw.ID))
-		}
-		if len(raw.Contributes) == 0 {
-			return nil, fieldErr(path, "contributes", "must not be empty")
-		}
-
-		paramNames := map[string]bool{}
-		paramKinds := map[string]string{}
-		params := make([]ParamDef, 0, len(raw.Params))
-		for i, p := range raw.Params {
-			field := fmt.Sprintf("params[%d]", i)
-			if p.Name == "" {
-				return nil, fieldErr(path, field+".name", "must not be empty")
-			}
-			if !isValidIdentName(p.Name) {
-				return nil, fieldErr(path, field+".name", fmt.Sprintf("param name %q must match the expression IDENT charset ^[A-Za-z_][A-Za-z0-9_]*$ (it is substituted into \"{name}\" placeholders)", p.Name))
-			}
-			if paramNames[p.Name] {
-				return nil, fieldErr(path, field+".name", fmt.Sprintf("duplicate param name %q", p.Name))
-			}
-			if !validParamKinds[p.Kind] {
-				return nil, fieldErr(path, field+".kind", fmt.Sprintf("unknown param kind %q (want one of: int, expr, number, resource, condition)", p.Kind))
-			}
-			paramNames[p.Name] = true
-			paramKinds[p.Name] = p.Kind
-			params = append(params, ParamDef(p))
-		}
-
-		contributes := make([]Contribution, 0, len(raw.Contributes))
-		for i, c := range raw.Contributes {
-			contrib, err := decodeContribution(path, i, c, paramNames)
-			if err != nil {
-				return nil, err
-			}
-			contributes = append(contributes, contrib)
-		}
-
-		// Key-validity (F1, spec §4's third composition-validity clause):
-		// a resolution contribution's key must be among this atom's
-		// provides; a non-"always" outcome contribution's key must be among
-		// its consumes. Atom-local, so checked here per atom — see the
-		// composition validity matrix in compile.go.
-		if err := checkAtomContributionKeys(path, raw.Provides, raw.Consumes, contributes); err != nil {
-			return nil, err
-		}
-
-		out[raw.ID] = &AtomDef{
-			ID: raw.ID, Params: params, Provides: raw.Provides, Consumes: raw.Consumes,
-			Contributes: contributes, sourcePath: path,
-		}
-	}
-	return out, nil
-}
-
-// checkPlaceholders scans raw for every "{name}" occurrence and confirms
-// each name is a declared param — the "unknown param placeholder"
-// validation rule, applied uniformly to every template string an atom's
-// contributions carry.
+// checkPlaceholders refuses a "{name}" in raw that names no declared param.
 func checkPlaceholders(path, field, raw string, paramNames map[string]bool) error {
 	for _, m := range placeholderRe.FindAllStringSubmatch(raw, -1) {
 		name := m[1]
@@ -1508,399 +1357,9 @@ func checkPlaceholders(path, field, raw string, paramNames map[string]bool) erro
 	return nil
 }
 
-// checkIntOrPlaceholderField validates a targeting range/max_targets raw
-// field: either a JSON integer, or a JSON string holding EXACTLY one
-// "{param}" placeholder. Returns the field's normalized source text (decimal
-// digits, or the bare placeholder text) for compile.go's resolveIntField to
-// resolve per composition.
-func checkIntOrPlaceholderField(path, field string, raw json.RawMessage, paramNames map[string]bool) (string, error) {
-	var n int
-	if err := json.Unmarshal(raw, &n); err == nil {
-		return fmt.Sprintf("%d", n), nil
-	}
-	var s string
-	if err := json.Unmarshal(raw, &s); err == nil {
-		if !placeholderWholeFieldRe.MatchString(s) {
-			return "", fieldErr(path, field, fmt.Sprintf("string value %q must be exactly one \"{param}\" placeholder (targeting fields take a literal integer or a whole-field param reference, never a partial-text template)", s))
-		}
-		if err := checkPlaceholders(path, field, s, paramNames); err != nil {
-			return "", err
-		}
-		return s, nil
-	}
-	return "", fieldErr(path, field, "must be an integer or a \"{param}\" placeholder string")
-}
-
-// contributionKeys enumerates the JSON keys decodeContribution recognizes
-// for each contribution kind — used to reject a field that belongs to a
-// DIFFERENT kind's shape (e.g. a "roll" key on a "targeting" contribution)
-// even though the Go decode type below declares all of them (so
-// DisallowUnknownFields alone can't catch a cross-kind field).
-var contributionKeys = map[string]map[string]bool{
-	"targeting":  {"kind": true, "range": true, "max_targets": true},
-	"resolution": {"kind": true, "key": true, "roll": true, "vs": true, "branches": true},
-	"outcome":    {"kind": true, "key": true, "branch": true, "effects": true},
-}
-
-func decodeContribution(path string, idx int, raw json.RawMessage, paramNames map[string]bool) (Contribution, error) {
-	field := fmt.Sprintf("contributes[%d]", idx)
-
-	var probe map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &probe); err != nil {
-		return Contribution{}, fieldErr(path, field, fmt.Sprintf("invalid JSON object: %v", err))
-	}
-	kindRaw, ok := probe["kind"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".kind", "must be set")
-	}
-	var kind string
-	if err := json.Unmarshal(kindRaw, &kind); err != nil {
-		return Contribution{}, fieldErr(path, field+".kind", "must be a string")
-	}
-
-	allowed, ok := contributionKeys[kind]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".kind", fmt.Sprintf("unknown contribution kind %q (want one of: targeting, resolution, outcome)", kind))
-	}
-	for k := range probe {
-		if !allowed[k] {
-			return Contribution{}, fieldErr(path, field, fmt.Sprintf("field %q is not valid on a %q contribution", k, kind))
-		}
-	}
-
-	switch kind {
-	case "targeting":
-		return decodeTargetingContribution(path, field, probe, paramNames)
-	case "resolution":
-		return decodeResolutionContribution(path, field, probe, paramNames)
-	default: // "outcome"
-		return decodeOutcomeContribution(path, field, probe, paramNames)
-	}
-}
-
-func decodeTargetingContribution(path, field string, probe map[string]json.RawMessage, paramNames map[string]bool) (Contribution, error) {
-	rangeRaw, ok := probe["range"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".range", "must be set")
-	}
-	maxRaw, ok := probe["max_targets"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".max_targets", "must be set")
-	}
-	rangeSrc, err := checkIntOrPlaceholderField(path, field+".range", rangeRaw, paramNames)
-	if err != nil {
-		return Contribution{}, err
-	}
-	maxSrc, err := checkIntOrPlaceholderField(path, field+".max_targets", maxRaw, paramNames)
-	if err != nil {
-		return Contribution{}, err
-	}
-	return Contribution{Kind: "targeting", RangeSrc: rangeSrc, MaxTargetsSrc: maxSrc}, nil
-}
-
-func decodeResolutionContribution(path, field string, probe map[string]json.RawMessage, paramNames map[string]bool) (Contribution, error) {
-	var key, roll, vs string
-	var branches []string
-	// Fixed key/roll/vs order (not a map range): when more than one of these
-	// is missing/mistyped/empty, the reported field must be deterministic
-	// across process runs — Go's randomized map iteration would otherwise
-	// flake a CI/log-diff pinned on the error text (finding R2; matches this
-	// package's determinism discipline — see compile.go's doc).
-	for _, f := range []struct {
-		name string
-		dst  *string
-	}{{"key", &key}, {"roll", &roll}, {"vs", &vs}} {
-		raw, ok := probe[f.name]
-		if !ok {
-			return Contribution{}, fieldErr(path, field+"."+f.name, "must be set")
-		}
-		if err := json.Unmarshal(raw, f.dst); err != nil {
-			return Contribution{}, fieldErr(path, field+"."+f.name, "must be a string")
-		}
-		if *f.dst == "" {
-			return Contribution{}, fieldErr(path, field+"."+f.name, "must not be empty")
-		}
-	}
-	branchesRaw, ok := probe["branches"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".branches", "must be set")
-	}
-	if err := json.Unmarshal(branchesRaw, &branches); err != nil {
-		return Contribution{}, fieldErr(path, field+".branches", "must be an array of strings")
-	}
-	if len(branches) != 2 {
-		return Contribution{}, fieldErr(path, field+".branches", fmt.Sprintf("must have exactly 2 entries ([ge-label, lt-label]), got %d", len(branches)))
-	}
-	for i, b := range branches {
-		if b == "" {
-			return Contribution{}, fieldErr(path, fmt.Sprintf("%s.branches[%d]", field, i), "must not be empty")
-		}
-		if len(b) > maxIDBytes {
-			return Contribution{}, fieldErr(path, fmt.Sprintf("%s.branches[%d]", field, i), fmt.Sprintf("must be at most %d bytes, got %d", maxIDBytes, len(b)))
-		}
-		// Reserve "always"/"usage"/"effect" as branch labels (finding R3):
-		// Resolve stamps each outcome event's reason as
-		// "ability:<id>:<phase>", where phase is the branch label for branch
-		// outcomes but the FIXED words "usage" (the usage-spend event) and
-		// "effect" (unconditional effect-phase outcomes). A resolution branch
-		// sharing one of those words would forge that fixed reason shape,
-		// making the append-only log's testimony unable to distinguish a
-		// conditional branch outcome from a usage-spend or an unconditional
-		// effect — so they are rejected here, like "always".
-		if why, ok := reservedBranchLabels[b]; ok {
-			return Contribution{}, fieldErr(path, fmt.Sprintf("%s.branches[%d]", field, i), fmt.Sprintf("%q is reserved (%s) and cannot be a resolution branch label", b, why))
-		}
-	}
-	if branches[0] == branches[1] {
-		return Contribution{}, fieldErr(path, field+".branches", fmt.Sprintf("both branch labels are %q — labels must be distinct", branches[0]))
-	}
-
-	if err := checkPlaceholders(path, field+".roll", roll, paramNames); err != nil {
-		return Contribution{}, err
-	}
-	if err := checkPlaceholders(path, field+".vs", vs, paramNames); err != nil {
-		return Contribution{}, err
-	}
-	if err := checkNoScopePositionPlaceholder(path, field+".roll", roll); err != nil {
-		return Contribution{}, err
-	}
-	if err := checkNoScopePositionPlaceholder(path, field+".vs", vs); err != nil {
-		return Contribution{}, err
-	}
-
-	return Contribution{
-		Kind: "resolution", Key: key, RollSrc: roll, VsSrc: vs,
-		Branches: [2]string{branches[0], branches[1]},
-	}, nil
-}
-
-// Complexity: one decoder over a wide oneof; the branches are mutually
-// exclusive shapes, not nested logic.
-//
-//nolint:gocyclo
-func decodeOutcomeContribution(path, field string, probe map[string]json.RawMessage, paramNames map[string]bool) (Contribution, error) {
-	keyRaw, ok := probe["key"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".key", `must be set (a string, or explicit null for an "always" outcome)`)
-	}
-	var key *string
-	if string(keyRaw) != "null" {
-		var k string
-		if err := json.Unmarshal(keyRaw, &k); err != nil {
-			return Contribution{}, fieldErr(path, field+".key", "must be a string or null")
-		}
-		if k == "" {
-			return Contribution{}, fieldErr(path, field+".key", "must not be empty (use null for an unconditional outcome)")
-		}
-		key = &k
-	}
-
-	branchRaw, ok := probe["branch"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".branch", "must be set")
-	}
-	var branch string
-	if err := json.Unmarshal(branchRaw, &branch); err != nil {
-		return Contribution{}, fieldErr(path, field+".branch", "must be a string")
-	}
-	if branch == "" {
-		return Contribution{}, fieldErr(path, field+".branch", "must not be empty")
-	}
-
-	if branch == "always" && key != nil {
-		return Contribution{}, fieldErr(path, field+".key", `must be null when branch is "always" (an unconditional outcome names no resolution)`)
-	}
-	if branch != "always" && key == nil {
-		return Contribution{}, fieldErr(path, field+".key", `must be set (non-null) when branch is not "always" — it names which resolution's branch this outcome is conditioned on`)
-	}
-
-	effectsRaw, ok := probe["effects"]
-	if !ok {
-		return Contribution{}, fieldErr(path, field+".effects", "must be set")
-	}
-	var rawEffects []outcomeJSON
-	if err := json.Unmarshal(effectsRaw, &rawEffects); err != nil {
-		return Contribution{}, fieldErr(path, field+".effects", fmt.Sprintf("invalid JSON: %v", err))
-	}
-
-	effects := make([]EffectTemplate, 0, len(rawEffects))
-	for i, o := range rawEffects {
-		itemField := fmt.Sprintf("%s.effects[%d]", field, i)
-		set := 0
-		if o.ResourceChange != nil {
-			set++
-		}
-		if o.ApplyCondition != nil {
-			set++
-		}
-		if o.RemoveCondition != nil {
-			set++
-		}
-		if set != 1 {
-			return Contribution{}, fieldErr(path, itemField, "must set exactly one of resource_change, apply_condition, or remove_condition")
-		}
-		switch {
-		case o.ResourceChange != nil:
-			if o.ResourceChange.Resource == "" {
-				return Contribution{}, fieldErr(path, itemField+".resource_change.resource", "must not be empty")
-			}
-			if o.ResourceChange.DeltaExpr == "" {
-				return Contribution{}, fieldErr(path, itemField+".resource_change.delta_expr", "must not be empty")
-			}
-			if err := checkPlaceholders(path, itemField+".resource_change.resource", o.ResourceChange.Resource, paramNames); err != nil {
-				return Contribution{}, err
-			}
-			if err := checkPlaceholders(path, itemField+".resource_change.delta_expr", o.ResourceChange.DeltaExpr, paramNames); err != nil {
-				return Contribution{}, err
-			}
-			if err := checkNoScopePositionPlaceholder(path, itemField+".resource_change.delta_expr", o.ResourceChange.DeltaExpr); err != nil {
-				return Contribution{}, err
-			}
-			effects = append(effects, EffectTemplate{
-				Kind: OutcomeResourceChange, ResourceSrc: o.ResourceChange.Resource, DeltaExprSrc: o.ResourceChange.DeltaExpr,
-			})
-		case o.ApplyCondition != nil:
-			if o.ApplyCondition.ID == "" {
-				return Contribution{}, fieldErr(path, itemField+".apply_condition.id", "must not be empty")
-			}
-			if err := checkPlaceholders(path, itemField+".apply_condition.id", o.ApplyCondition.ID, paramNames); err != nil {
-				return Contribution{}, err
-			}
-			effects = append(effects, EffectTemplate{Kind: OutcomeApplyCondition, ApplyConditionSrc: o.ApplyCondition.ID})
-		case o.RemoveCondition != nil:
-			if o.RemoveCondition.ID == "" {
-				return Contribution{}, fieldErr(path, itemField+".remove_condition.id", "must not be empty")
-			}
-			if err := checkPlaceholders(path, itemField+".remove_condition.id", o.RemoveCondition.ID, paramNames); err != nil {
-				return Contribution{}, err
-			}
-			effects = append(effects, EffectTemplate{Kind: OutcomeRemoveCondition, RemoveConditionSrc: o.RemoveCondition.ID})
-		}
-	}
-
-	return Contribution{Kind: "outcome", OutcomeKey: key, Branch: branch, Effects: effects}, nil
-}
-
-// --- abilities/*.json as compositions ---
-
-// compositionAbility is an ability decoded but not yet compiled: id, name,
-// description and usage are plain fields; Compose is the atom-ref+binding list
-// compile.go's compileCompositions flattens into a CompiledPower.
-type compositionAbility struct {
-	ID          string
-	Name        string
-	Description string
-	Usage       Usage
-	Item        *AbilityItem
-	AimAt       []Relation
-	Compose     []composeEntry
-
-	sourcePath string
-}
-
-// composeEntry is one "{atom, bind}" element of a composition's "compose"
-// list. Bind values are kept as raw JSON (validated against the atom's
-// declared param kinds in compile.go, which is the first point a
-// composeEntry's atom reference has been resolved to an actual AtomDef).
-type composeEntry struct {
-	Atom string
-	Bind map[string]json.RawMessage
-}
-
-type compositionJSON struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// A pointer, so that "" is told apart from no description (VTT-848).
-	Description *string          `json:"description"`
-	Usage       Usage            `json:"usage"`
-	Item        *abilityItemJSON `json:"item"`
-	// A pointer, so that "aim_at": [] is told apart from none (VTT-1299).
-	AimAt   *[]string          `json:"aim_at"`
-	Compose []composeEntryJSON `json:"compose"`
-}
-
 type abilityItemJSON struct {
 	Place string `json:"place"`
 	Form  string `json:"form"`
-}
-
-// composeEntryJSON's Bind is json.RawMessage, not map[string]json.RawMessage
-// directly: a plain map can't distinguish "the \"bind\" key is absent" from
-// "the \"bind\" key is present as {}" — both decode to a nil Go map. The
-// schema requires "bind" (composeEntry.required = ["atom","bind"]), and for
-// a PARAM-LESS atom omitting it entirely would otherwise go undetected (an
-// atom WITH params already fails indirectly, via bindAtom's per-param
-// "missing binding" check finding nothing in a nil map — but that
-// consequential catch doesn't fire when there's nothing to bind).
-type composeEntryJSON struct {
-	Atom string          `json:"atom"`
-	Bind json.RawMessage `json:"bind"`
-}
-
-func loadCompositions(dir string, aimByTeam bool) (map[string]*compositionAbility, error) {
-	out := map[string]*compositionAbility{}
-	paths, err := jsonFilesIn(dir)
-	if err != nil {
-		return nil, err
-	}
-	for _, path := range paths {
-		var raw compositionJSON
-		if err := decodeStrict(path, &raw); err != nil {
-			return nil, err
-		}
-		if raw.ID == "" {
-			return nil, fieldErr(path, "id", "must not be empty")
-		}
-		if len(raw.ID) > maxIDBytes {
-			return nil, fieldErr(path, "id", fmt.Sprintf("must be at most %d bytes, got %d", maxIDBytes, len(raw.ID)))
-		}
-		if raw.Name == "" {
-			return nil, fieldErr(path, "name", "must not be empty")
-		}
-		description := ""
-		if raw.Description != nil {
-			if *raw.Description == "" {
-				return nil, fieldErr(path, "description", "must not be empty")
-			}
-			description = *raw.Description
-		}
-		if _, dup := out[raw.ID]; dup {
-			return nil, fieldErr(path, "id", fmt.Sprintf("duplicate ability id %q", raw.ID))
-		}
-		// A JSON document with no "usage" key at all decodes Usage to its
-		// zero value without UnmarshalJSON ever running.
-		if !raw.Usage.AtWill && raw.Usage.Limited == nil {
-			return nil, fieldErr(path, "usage", `must be set (either "at_will" or {"limited": {...}})`)
-		}
-		aimAt, err := loadAimAt(path, raw.AimAt, aimByTeam)
-		if err != nil {
-			return nil, err
-		}
-		if len(raw.Compose) == 0 {
-			return nil, fieldErr(path, "compose", "must not be empty")
-		}
-		compose := make([]composeEntry, 0, len(raw.Compose))
-		for i, c := range raw.Compose {
-			field := fmt.Sprintf("compose[%d]", i)
-			if c.Atom == "" {
-				return nil, fieldErr(path, field+".atom", "must not be empty")
-			}
-			if c.Bind == nil {
-				return nil, fieldErr(path, field+".bind", `must be set (use {} for an atom with no params)`)
-			}
-			var bind map[string]json.RawMessage
-			if err := json.Unmarshal(c.Bind, &bind); err != nil {
-				return nil, fieldErr(path, field+".bind", fmt.Sprintf("must be an object: %v", err))
-			}
-			compose = append(compose, composeEntry{Atom: c.Atom, Bind: bind})
-		}
-
-		out[raw.ID] = &compositionAbility{
-			ID: raw.ID, Name: raw.Name, Description: description, Usage: raw.Usage, Item: (*AbilityItem)(raw.Item),
-			AimAt: aimAt, Compose: compose, sourcePath: path,
-		}
-	}
-	return out, nil
 }
 
 // loadAimAt checks an ability's aim_at against what the manifest says of

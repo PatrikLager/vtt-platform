@@ -72,41 +72,24 @@ func qaduManifest(props []string) string {
 		`{"key":"oscar",` + qaduWords + `,"forms":["zulu"]}`,
 		`{"key":"november",` + qaduWords + `,"abilities":true}`,
 	}
-	return `{"id":"qadu","name":"QADU","format_version":"3","version":"1",` +
+	return `{"id":"qadu","name":"QADU","format_version":"4","version":"1",` +
 		`"properties":[` + strings.Join(all, ",") + `],` +
 		`"forms":[` + form + `],` +
 		`"places":[` + strings.Join(places, ",") + `]}`
 }
 
-func qaduShiftAtom(id, key, branch string) string {
-	consumes := `[]`
-	if key != "null" {
-		consumes = `["clash"]`
-	}
-	return `{"id":"` + id + `","params":[{"name":"res","kind":"resource"},` +
-		`{"name":"amount","kind":"expr"}],"provides":[],"consumes":` + consumes +
-		`,"contributes":[{"kind":"outcome","key":` + key + `,"branch":"` + branch +
-		`","effects":[{"resource_change":{"resource":"{res}",` +
-		`"delta_expr":"{amount}"}}]}]}`
+func qaduAgainst(against string) string {
+	return fmt.Sprintf(`{"compare":"try","is":"at_least","against":%q,`+
+		`"then":"over","else":"under","as":"went"},`+
+		`{"outcome":"went","from":"try"}`, against)
 }
 
-func qaduAtoms() map[string]string {
+func qaduProcedures() map[string]string {
 	return map[string]string{
-		"aim-near": `{"id":"aim-near","params":[],"provides":[],"consumes":[],` +
-			`"contributes":[{"kind":"targeting","range":5,"max_targets":2}]}`,
-		"clash-expr": `{"id":"clash-expr","params":[{"name":"roll","kind":"expr"},` +
-			`{"name":"vs","kind":"expr"}],"provides":["clash"],"consumes":[],` +
-			`"contributes":[{"kind":"resolution","key":"clash","roll":"{roll}",` +
-			`"vs":"{vs}","branches":["over","under"]}]}`,
-		"clash-named": `{"id":"clash-named","params":[` +
-			`{"name":"stat","kind":"number"},{"name":"guard","kind":"number"}],` +
-			`"provides":["clash"],"consumes":[],"contributes":[{"kind":"resolution",` +
-			`"key":"clash","roll":"1d20 + @caster.{stat}",` +
-			`"vs":"@target.{guard}","branches":["over","under"]}]}`,
-		"shift-over":       qaduShiftAtom("shift-over", `"clash"`, "over"),
-		"shift-over-two":   qaduShiftAtom("shift-over-two", `"clash"`, "over"),
-		"shift-always":     qaduShiftAtom("shift-always", "null", "always"),
-		"shift-always-two": qaduShiftAtom("shift-always-two", "null", "always"),
+		"clash-named": `{"id":"clash-named",` +
+			`"params":{"stat":"number","guard":"number"},"steps":[` +
+			`{"roll":"1d20 + @caster.{stat}","as":"try"},` +
+			qaduAgainst("@target.{guard}") + `],"result":"went"}`,
 	}
 }
 
@@ -116,26 +99,50 @@ func qaduLimited(resource string, cost int) string {
 	return fmt.Sprintf(`{"limited":{"resource":%q,"cost":%d}}`, resource, cost)
 }
 
-func qaduUse(atom string, bind ...string) string {
+func qaduUse(procedure string, bind ...string) string {
 	pairs := make([]string, 0, len(bind)/2)
 	for i := 0; i+1 < len(bind); i += 2 {
 		pairs = append(pairs, fmt.Sprintf(`%q:%q`, bind[i], bind[i+1]))
 	}
-	return fmt.Sprintf(`{"atom":%q,"bind":{%s}}`, atom, strings.Join(pairs, ","))
+	return fmt.Sprintf(`{"call":%q,"with":{%s},"as":"went"}`, procedure,
+		strings.Join(pairs, ","))
 }
 
 func qaduClash(roll, vs string) string {
-	return qaduUse("clash-expr", "roll", roll, "vs", vs)
+	return fmt.Sprintf(`{"roll":%q,"as":"try"},`, roll) + qaduAgainst(vs)
 }
 
-func qaduShift(atom, res, amount string) string {
-	return qaduUse(atom, "res", res, "amount", amount)
+const qaduOver = "over:"
+
+func qaduShift(arm, res, amount string) string {
+	step := fmt.Sprintf(`{"effect":"resource_change","resource":%q,"by":%q,`+
+		`"on":"target"}`, res, amount)
+	if strings.HasPrefix(arm, "shift-over") {
+		return qaduOver + step
+	}
+	return step
 }
 
-func qaduAbility(id, usage string, compose ...string) string {
-	all := append([]string{qaduUse("aim-near")}, compose...)
-	return fmt.Sprintf(`{"id":%q,"name":"n","usage":%s,"compose":[%s]}`,
-		id, usage, strings.Join(all, ","))
+func qaduAbility(id, usage string, steps ...string) string {
+	var first, over, after []string
+	for _, s := range steps {
+		switch {
+		case strings.HasPrefix(s, qaduOver):
+			over = append(over, strings.TrimPrefix(s, qaduOver))
+		case strings.Contains(s, `"effect"`):
+			after = append(after, s)
+		default:
+			first = append(first, s)
+		}
+	}
+	if len(over) > 0 {
+		first = append(first, `{"branch":"went","arms":{"over":[`+
+			strings.Join(over, ",")+`],"under":[]}}`)
+	}
+	return fmt.Sprintf(`{"id":%q,"name":"n","usage":%s,`+
+		`"targeting":{"range":5,"max_targets":2},`+
+		`"procedure":[{"each":"target","steps":[%s]}]}`,
+		id, usage, strings.Join(append(first, after...), ","))
 }
 
 func qaduWrite(t *testing.T, dir, rel, body string) {
@@ -156,8 +163,8 @@ func qaduTryLoad(
 	dir := t.TempDir()
 	qaduWrite(t, dir, "ruleset.json", qaduManifest(props))
 	qaduWrite(t, dir, "guide.md", "guide\n")
-	for id, body := range qaduAtoms() {
-		qaduWrite(t, dir, "atoms/"+id+".json", body)
+	for id, body := range qaduProcedures() {
+		qaduWrite(t, dir, "procedures/"+id+".json", body)
 	}
 	for _, id := range []string{"hotel", "juliett"} {
 		qaduWrite(t, dir, "conditions/"+id+".json",
@@ -334,15 +341,8 @@ func qaduOutcome(t *testing.T, envs []*vttv1.Envelope, result string, total int3
 func qaduRollTotals(t *testing.T, envs []*vttv1.Envelope, roll, vs int32) {
 	t.Helper()
 	used := envs[0].GetAbilityUsed()
-	changes := 0
-	for _, env := range envs {
-		if env.GetResourceChanged() != nil {
-			changes++
-		}
-	}
-	if len(used.GetRolls()) != 1+changes || len(used.GetCompared()) != 1 {
-		t.Fatalf("want a roll, one for each of %d changes, and one compared: %v",
-			changes, used)
+	if len(used.GetRolls()) != 1 || len(used.GetCompared()) != 1 {
+		t.Fatalf("want the roll and one compared: %v", used)
 	}
 	if got := used.GetRolls()[0].GetTotal(); got != roll {
 		t.Errorf("roll total: got %d, want %d", got, roll)
@@ -431,12 +431,12 @@ func qaduPlacedState(
 // VTT-1184
 func TestQADUOneRollIsDecidedByThePlaceTheReferenceSitsIn(t *testing.T) {
 	rs := qaduLoad(t, qaduPlacedProps(), qaduAbility("golf", qaduAtWill,
-		qaduClash("1d20 + @caster.alfa", "1d4 + @target.victor"),
+		qaduClash("1d20 + @caster.alfa", "1 + @target.victor"),
 		qaduShift("shift-over", "tango", "0 - 4")))
 
 	t.Run("summed place", func(t *testing.T) {
 		st := qaduPlacedState(map[string][2]string{"r1": {"echo", "mike"}}, nil)
-		envs := qaduResolve(t, rs, st, "golf", 9, 1)
+		envs := qaduResolve(t, rs, st, "golf", 9)
 		qaduOutcome(t, envs, "under", 12)
 		qaduRollTotals(t, envs, 12, 17)
 		if n := len(qaduChanges(envs, "romeo", "tango")); n != 0 {
@@ -445,7 +445,7 @@ func TestQADUOneRollIsDecidedByThePlaceTheReferenceSitsIn(t *testing.T) {
 	})
 	t.Run("other place", func(t *testing.T) {
 		st := qaduPlacedState(map[string][2]string{"r1": {"echo", "oscar"}}, nil)
-		envs := qaduResolve(t, rs, st, "golf", 9, 1)
+		envs := qaduResolve(t, rs, st, "golf", 9)
 		qaduOutcome(t, envs, "over", 12)
 		qaduRollTotals(t, envs, 12, 11)
 		qaduChange(t, envs, "romeo", "tango", 0, -4, 16)
@@ -454,18 +454,18 @@ func TestQADUOneRollIsDecidedByThePlaceTheReferenceSitsIn(t *testing.T) {
 		st := qaduPlacedState(map[string][2]string{
 			"r1": {"echo", "mike"}, "r2": {"foxtrot", "mike"},
 		}, nil)
-		envs := qaduResolve(t, rs, st, "golf", 9, 1)
+		envs := qaduResolve(t, rs, st, "golf", 9)
 		qaduOutcome(t, envs, "under", 12)
 		qaduRollTotals(t, envs, 12, 19)
 	})
 	t.Run("no reference", func(t *testing.T) {
-		envs := qaduResolve(t, rs, qaduPlacedState(nil, nil), "golf", 9, 1)
+		envs := qaduResolve(t, rs, qaduPlacedState(nil, nil), "golf", 9)
 		qaduOutcome(t, envs, "over", 12)
 		qaduRollTotals(t, envs, 12, 11)
 	})
 }
 
-// VTT-1183
+// VTT-1351
 func TestQADUANumberParameterBoundToADerivedKeyReadsItsComputedValue(t *testing.T) {
 	rs := qaduLoad(t, qaduPlacedProps(), qaduAbility("india", qaduAtWill,
 		qaduUse("clash-named", "stat", "uniform", "guard", "victor")))
@@ -480,7 +480,7 @@ func TestQADUANumberParameterBoundToADerivedKeyReadsItsComputedValue(t *testing.
 // A number the sheet holds under a derived key is not read.
 func TestQADUANumberHeldUnderADerivedKeyIsNotRead(t *testing.T) {
 	rs := qaduLoad(t, qaduPlacedProps(), qaduAbility("golf", qaduAtWill,
-		qaduClash("1d20 + @caster.alfa", "1d4 + @target.victor")))
+		qaduClash("1d20 + @caster.alfa", "1 + @target.victor")))
 
 	t.Run("held far below", func(t *testing.T) {
 		st := qaduPlacedState(map[string][2]string{"r1": {"echo", "mike"}},
@@ -488,7 +488,7 @@ func TestQADUANumberHeldUnderADerivedKeyIsNotRead(t *testing.T) {
 		if got := qaduDerivedHeld(rs, st); len(got) != 1 || got[0] != "romeo/victor" {
 			t.Fatalf("the detector answered %v", got)
 		}
-		envs := qaduResolve(t, rs, st, "golf", 9, 1)
+		envs := qaduResolve(t, rs, st, "golf", 9)
 		qaduOutcome(t, envs, "under", 12)
 		qaduRollTotals(t, envs, 12, 17)
 		after := qaduFold(t, st, envs)
@@ -499,13 +499,13 @@ func TestQADUANumberHeldUnderADerivedKeyIsNotRead(t *testing.T) {
 	t.Run("held far above", func(t *testing.T) {
 		st := qaduPlacedState(map[string][2]string{"r1": {"echo", "oscar"}},
 			map[string]int32{"victor": 99})
-		envs := qaduResolve(t, rs, st, "golf", 9, 1)
+		envs := qaduResolve(t, rs, st, "golf", 9)
 		qaduOutcome(t, envs, "over", 12)
 		qaduRollTotals(t, envs, 12, 11)
 	})
 }
 
-// VTT-1213
+// VTT-1353
 func TestQADUARollReadsAResourceAsTheCostLeftIt(t *testing.T) {
 	clash := qaduClash("1d20 + @caster.whiskey", "@target.bravo")
 	rs := qaduLoad(t, []string{
@@ -533,7 +533,7 @@ func TestQADUARollReadsAResourceAsTheCostLeftIt(t *testing.T) {
 	qaduOutcome(t, qaduResolve(t, rs, state(), "india", 10), "over", 15)
 }
 
-// VTT-1213
+// VTT-1353
 func TestQADUAnOutcomeReadsAResourceAsAnEarlierOutcomeLeftIt(t *testing.T) {
 	later := qaduShift("shift-always-two", "sierra", "0 - @target.whiskey")
 	rs := qaduLoad(t, []string{
@@ -845,7 +845,7 @@ func qaduAbsentState(reader string, lack func(*qaduSheet)) *engine.State {
 		qaduActor("papa", sheets["papa"]), qaduActor("romeo", sheets["romeo"]))
 }
 
-// VTT-1220
+// VTT-1354
 func TestQADUAUseReadingAnAbsentDerivedValueIsRefusedWhole(t *testing.T) {
 	for _, pos := range qaduPositions() {
 		for _, kind := range qaduKinds() {
@@ -876,7 +876,7 @@ func TestQADUAUseReadingAnAbsentDerivedValueIsRefusedWhole(t *testing.T) {
 	}
 }
 
-// VTT-1220
+// VTT-1354
 func TestQADUADerivedValueTheCostMakesAbsentRefusesTheUse(t *testing.T) {
 	cases := []struct {
 		name, roll, vs string

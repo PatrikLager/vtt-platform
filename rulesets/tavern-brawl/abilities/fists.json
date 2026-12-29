@@ -4,9 +4,16 @@
   "description": "Throw a punch at a patron within reach, rolling Brawn against their Footing; a hit spills Drink on them.",
   "usage": "at_will",
   "aim_at": ["own_team", "allied", "neutral", "enemy"],
-  "compose": [
-    { "atom": "brawl-reach", "bind": { "reach": 1 } },
-    { "atom": "footing-contest", "bind": { "attack_stat": "brawn" } },
-    { "atom": "drink-soak", "bind": { "amount": "1" } }
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "footing-contest", "with": { "attack_stat": "brawn" }, "as": "swing" },
+      { "branch": "swing", "arms": {
+        "hit": [
+          { "effect": "resource_change", "resource": "drink", "by": "1", "on": "target" }
+        ],
+        "miss": []
+      } }
+    ] }
   ]
 }

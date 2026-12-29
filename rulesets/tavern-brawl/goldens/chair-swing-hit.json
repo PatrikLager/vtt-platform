@@ -17,7 +17,7 @@
       "target_ids": ["patron"],
       "rolls": [
         { "expression": "1d20 + @caster.brawn", "results": [16], "total": 19 },
-        { "expression": "(1 + 1d4)", "results": [2], "total": 3 }
+        { "expression": "1 + 1d4", "results": [2], "total": 3 }
       ],
       "outcome_summary": "Chair Swing on patron: hit, rolled 19",
       "compared": [{ "target_id": "patron", "total": 10 }]

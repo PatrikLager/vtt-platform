@@ -1,0 +1,36 @@
+{
+  "id": "india",
+  "name": "India",
+  "usage": {
+    "limited": {
+      "resource": "tango",
+      "cost": 1
+    }
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "item": {
+    "place": "kilo",
+    "form": "yankee"
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "soak",
+          "steps": [
+            {
+              "effect": "resource_change",
+              "resource": "pool",
+              "by": "(@item.romeo + #caster.tango)",
+              "on": "target"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

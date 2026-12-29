@@ -11,30 +11,8 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// --- fixture ruleset (hand-built via exported format.go types, not through
-// Load — Resolve takes an already-loaded *rules.Ruleset, so these tests
-// exercise it directly without depending on load.go's cross-validation
-// having run; testdata/valid stays load.go's own fixture) ---
-//
-// Resources: vigor (threshold: nonzero -> winded, removeWhenFalse) / focus
-// (plain usage-cost pool, no threshold) / steam (threshold: nonzero ->
-// heated, NOT removeWhenFalse — proves a threshold without the flag holds
-// its condition once applied, even after "when" goes false again).
-// Abilities: jab (attack, hit raises vigor by 1 — the ONLY way this fixture
-// raises a threshold-gated resource, so it doubles as the apply-direction
-// case) / haymaker (attack, hit lowers vigor by 1d6 — dice-bearing damage,
-// and the remove-direction + clamp-floor case) / vent (attack, hit lowers
-// steam by a flat 2 — the removeWhenFalse=false negative case) / brace
-// (limited-use self-effect, applies braced) / unbrace (at-will self-effect,
-// removes braced) / sweep (attack, max_targets 2, hit raises vigor by 1 —
-// the multi-target ordering case).
-
-// fixtureRuleset builds the shared Resolve fixture directly in the
-// CompiledPower shape Resolve executes (spec 5c pillar: "Resolve executes
-// CompiledPower through ONE code path") — no intermediate ability/adapter.
-// These tests take an already-loaded *rules.Ruleset, so they exercise
-// Resolve directly without depending on Load's cross-validation; testdata/
-// valid stays load.go's own fixture.
+// fixtureRuleset is the ruleset these tests resolve against, built by hand:
+// Load is not theirs to test.
 func fixtureRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	return &rules.Ruleset{
@@ -54,82 +32,46 @@ func fixtureRuleset(t *testing.T) *rules.Ruleset {
 	}
 }
 
-// attackResolution is the shared attack-roll resolution these fixture
-// powers use. The recorded RollSrc/VsSrc are kept as the DISPLAY text the
-// tests' recorded-expression assertions pin ("1d20 + @brawn"), while
-// Roll/Vs are the caster-/target-scoped parses EvalScoped executes — the
-// recorded-vs-executed split a CompiledPower supports (format.go's
-// CompiledResolution doc). Branches are the ruleset's own words ["hit",
-// "miss"], carried verbatim into testimony.
-func attackResolution(t *testing.T) *rules.CompiledResolution {
+// fixtureAttack is one lap per target: brawn against guard, and hit's steps
+// on a hit.
+func fixtureAttack(t *testing.T, hit []rules.Step) []rules.Step {
 	t.Helper()
-	return &rules.CompiledResolution{
-		Roll: mustParse(t, "1d20 + @caster.brawn"), RollSrc: "1d20 + @brawn",
-		Vs: mustParse(t, "@target.guard"), VsSrc: "@target.guard",
-		Branches: [2]string{"hit", "miss"},
-	}
+	return overTargets(contest(t, "1d20 + @caster.brawn", "@target.guard", hit, nil)...)
 }
 
-// rcOutcome builds a resource_change Outcome whose DeltaExpr is the
-// target-scoped parse of src and whose recorded DeltaExprSrc is src itself
-// (every fixture delta here is ref-free — a constant or a bare die — so
-// scoping is a no-op and src doubles as both).
-func rcOutcome(t *testing.T, resource, src string) rules.Outcome {
-	t.Helper()
-	return rules.Outcome{Kind: rules.OutcomeResourceChange, ResourceChange: &rules.ResourceChangeOutcome{
-		Resource: resource, DeltaExpr: mustParse(t, src), DeltaExprSrc: src,
-	}}
-}
-
-// fixtureCompiled builds the fixture's abilities directly as CompiledPowers.
-// Attack powers: jab (hit raises vigor by 1 — the apply-direction case and
-// the ONLY way this fixture raises a threshold-gated resource) / haymaker
-// (hit lowers vigor by 1d6 — dice-bearing damage, remove-direction + clamp
-// floor) / vent (hit lowers steam by 2 — the removeWhenFalse=false case) /
-// sweep (max_targets 2, hit raises vigor by 1 — multi-target ordering).
-// Non-attack (Resolution nil, Effects only): brace (limited-use, applies
-// braced) / unbrace (at-will, removes braced).
 func fixtureCompiled(t *testing.T) map[string]*rules.CompiledPower {
 	t.Helper()
 	return map[string]*rules.CompiledPower{
 		"jab": {
 			ID: "jab", Name: "Jab", Usage: rules.Usage{AtWill: true},
-			Targeting:      rules.Targeting{Range: 1, MaxTargets: 1},
-			Resolution:     attackResolution(t),
-			BranchOutcomes: [2][]rules.Outcome{{rcOutcome(t, "vigor", "1")}, nil},
+			Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
+			Procedure: fixtureAttack(t, change(t, "vigor", "1")),
 		},
 		"haymaker": {
 			ID: "haymaker", Name: "Haymaker", Usage: rules.Usage{AtWill: true},
-			Targeting:      rules.Targeting{Range: 1, MaxTargets: 1},
-			Resolution:     attackResolution(t),
-			BranchOutcomes: [2][]rules.Outcome{{rcOutcome(t, "vigor", "0 - 1d6")}, nil},
+			Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
+			Procedure: fixtureAttack(t, change(t, "vigor", "0 - 1d6")),
 		},
 		"vent": {
 			ID: "vent", Name: "Vent", Usage: rules.Usage{AtWill: true},
-			Targeting:      rules.Targeting{Range: 1, MaxTargets: 1},
-			Resolution:     attackResolution(t),
-			BranchOutcomes: [2][]rules.Outcome{{rcOutcome(t, "steam", "0 - 2")}, nil},
+			Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
+			Procedure: fixtureAttack(t, change(t, "steam", "0 - 2")),
 		},
 		"brace": {
 			ID: "brace", Name: "Brace",
 			Usage:     rules.Usage{Limited: &rules.LimitedUsage{Resource: "focus", Cost: 1}},
 			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
-			Effects: []rules.Outcome{
-				{Kind: rules.OutcomeApplyCondition, ApplyCondition: &rules.ApplyConditionOutcome{ID: "braced"}},
-			},
+			Procedure: overTargets(marking(rules.EffectApplyCondition, "braced")),
 		},
 		"unbrace": {
 			ID: "unbrace", Name: "Unbrace", Usage: rules.Usage{AtWill: true},
 			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
-			Effects: []rules.Outcome{
-				{Kind: rules.OutcomeRemoveCondition, RemoveCondition: &rules.RemoveConditionOutcome{ID: "braced"}},
-			},
+			Procedure: overTargets(marking(rules.EffectRemoveCondition, "braced")),
 		},
 		"sweep": {
 			ID: "sweep", Name: "Sweep", Usage: rules.Usage{AtWill: true},
-			Targeting:      rules.Targeting{Range: 1, MaxTargets: 2},
-			Resolution:     attackResolution(t),
-			BranchOutcomes: [2][]rules.Outcome{{rcOutcome(t, "vigor", "1")}, nil},
+			Targeting: rules.Targeting{Range: 1, MaxTargets: 2},
+			Procedure: fixtureAttack(t, change(t, "vigor", "1")),
 		},
 	}
 }
@@ -289,7 +231,7 @@ func TestResolveMissingAttackAttribute(t *testing.T) {
 	putToken(st, "ta", "s1", "a", 0, 0)
 	putToken(st, "tb", "s1", "b", 1, 0)
 	envs, err := rules.Resolve(rs, st, useAbility("a", "jab", "b"), &queueRoller{})
-	wantErr(t, err, `missing attribute "brawn"`)
+	wantErr(t, err, `ability "jab" roll "attack": actor "a" has no value for number property "brawn"`)
 	wantNoEvents(t, envs)
 }
 
@@ -300,8 +242,8 @@ func TestResolveMissingDefenseStat(t *testing.T) {
 	putActor(st, "b", map[string]int32{}, nil) // no "guard"
 	putToken(st, "ta", "s1", "a", 0, 0)
 	putToken(st, "tb", "s1", "b", 1, 0)
-	envs, err := rules.Resolve(rs, st, useAbility("a", "jab", "b"), &queueRoller{})
-	wantErr(t, err, `missing defense "guard"`)
+	envs, err := rules.Resolve(rs, st, useAbility("a", "jab", "b"), &queueRoller{queue: []int{15}})
+	wantErr(t, err, `ability "jab" compare "struck": actor "b" has no value for number property "guard"`)
 	wantNoEvents(t, envs)
 }
 
@@ -428,8 +370,7 @@ func TestResolveHitFullEnvelope(t *testing.T) {
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "jab", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
-				{Expression: "1d20 + @brawn", Results: []int32{15}, Total: 18, TargetId: "b"},
-				{Expression: "1", Total: 1, TargetId: "b"},
+				{Expression: "1d20 + @caster.brawn", Results: []int32{15}, Total: 18, TargetId: "b"},
 			},
 			OutcomeSummary: "Jab on b: hit, rolled 18",
 			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 10)},
@@ -458,7 +399,7 @@ func TestResolveMissFullEnvelope(t *testing.T) {
 	want := []*vttv1.Envelope{
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "jab", TargetIds: []string{"b"},
-			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @brawn", Results: []int32{2}, Total: 5, TargetId: "b"}},
+			Rolls:          []*vttv1.AbilityUsed_Roll{{Expression: "1d20 + @caster.brawn", Results: []int32{2}, Total: 5, TargetId: "b"}},
 			OutcomeSummary: "Jab on b: miss, rolled 5",
 			Compared:       []*vttv1.AbilityUsed_Roll{vsOf("b", "@target.guard", 30)},
 			Outcomes:       []*vttv1.AbilityUsed_Outcome{{TargetId: "b", Result: "miss", Total: 5}},
@@ -599,7 +540,7 @@ func TestResolveThresholdRemovesConditionWhenFalse(t *testing.T) {
 		envAbilityUsed(&vttv1.AbilityUsed{
 			ActorId: "a", AbilityId: "haymaker", TargetIds: []string{"b"},
 			Rolls: []*vttv1.AbilityUsed_Roll{
-				{Expression: "1d20 + @brawn", Results: []int32{20}, Total: 23, TargetId: "b"},
+				{Expression: "1d20 + @caster.brawn", Results: []int32{20}, Total: 23, TargetId: "b"},
 				{Expression: "0 - 1d6", Results: []int32{3}, Total: -3, TargetId: "b"},
 			},
 			OutcomeSummary: "Haymaker on b: hit, rolled 23",
@@ -717,8 +658,8 @@ func TestResolveMultipleTargetsOrderPreserved(t *testing.T) {
 	for _, r := range au.AbilityUsed.Rolls {
 		rolledFor = append(rolledFor, r.GetTargetId())
 	}
-	if len(rolledFor) != 3 || rolledFor[0] != "c" || rolledFor[1] != "b" || rolledFor[2] != "b" {
-		t.Fatalf("Rolls are for %v, want [c b b]", rolledFor)
+	if len(rolledFor) != 2 || rolledFor[0] != "c" || rolledFor[1] != "b" {
+		t.Fatalf("Rolls are for %v, want [c b]", rolledFor)
 	}
 	// Only b's ResourceChanged should appear (c missed, empty miss list).
 	var changed []string
@@ -991,7 +932,7 @@ func fmtErr(err error) string {
 	return err.Error()
 }
 
-// VTT-473
+// VTT-1344
 func TestAnAbilityUsedCarriesEachTargetsResultAndRollTotalOnly(t *testing.T) {
 	rs := fixtureRuleset(t)
 	st := newTestState()
@@ -1024,7 +965,7 @@ func TestAnAbilityUsedCarriesEachTargetsResultAndRollTotalOnly(t *testing.T) {
 	}
 }
 
-// VTT-473
+// VTT-1344
 func TestAnAbilityWithNoResolutionCarriesNoOutcome(t *testing.T) {
 	rs := fixtureRuleset(t)
 	st := newTestState()

@@ -2,9 +2,16 @@
   "id": "strike",
   "name": "Strike",
   "usage": "at_will",
-  "compose": [
-    { "atom": "melee-delivery", "bind": { "reach": 1 } },
-    { "atom": "strike-roll", "bind": { "attack_stat": "no_such_attr" } },
-    { "atom": "strike-damage", "bind": { "power": 1 } }
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "strike-roll", "with": { "attack_stat": "no_such_attr" }, "as": "strike" },
+      { "branch": "strike", "arms": {
+        "hit": [
+          { "call": "strike-damage", "with": { "power": "1" } }
+        ],
+        "miss": []
+      } }
+    ] }
   ]
 }

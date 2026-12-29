@@ -1,9 +1,0 @@
-{
-  "id": "bad",
-  "name": "Bad",
-  "usage": "at_will",
-  "compose": [
-    { "atom": "roll", "bind": {} },
-    { "atom": "dmg", "bind": {} }
-  ]
-}

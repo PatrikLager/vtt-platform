@@ -12,7 +12,7 @@ import (
 
 // VTT-1096
 func TestTheFixtureCasterRefersToEachEntryOfAnItemsFormInItsPlaceAsASheetMay(t *testing.T) {
-	rs, err := rules.Load(filepath.Join("testdata", "minimal-v2-item"))
+	rs, err := rules.Load(filepath.Join("testdata", "minimal-item"))
 	if err != nil {
 		t.Fatal(err)
 	}

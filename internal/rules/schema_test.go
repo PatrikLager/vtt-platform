@@ -130,37 +130,9 @@ func TestSchemaPropertiesCoverFixtureFields(t *testing.T) {
 		{"ability.schema.json", "testdata/valid/abilities/strike.json"},
 		{"condition.schema.json", "testdata/valid/conditions/guarded.json"},
 		{"entry.schema.json", "testdata/valid/catalogue/plain-crate.json"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.schemaFile, func(t *testing.T) {
-			schema := readSchema(t, tc.schemaFile)
-			props := propertyKeys(t, schema)
-			for key := range jsonKeys(t, tc.fixtureFile) {
-				if !props[key] {
-					t.Errorf("fixture %s uses field %q, but %s's properties do not declare it", tc.fixtureFile, key, tc.schemaFile)
-				}
-			}
-		})
-	}
-}
-
-// TestSchemaPropertiesCoverV2FixtureFields is
-// TestSchemaPropertiesCoverFixtureFields's format-v2 counterpart: atom.
-// schema.json (new this task) and ability.schema.json's v2 composition
-// shape, cross-checked against testdata/valid-v2 fixtures. Kept as its
-// own test rather than added to TestSchemaPropertiesCoverFixtureFields's
-// `cases` table because that table already has a "ability.schema.json"
-// entry (the v1 fixture) — a second entry with the same schemaFile would
-// still run correctly (Go disambiguates same-named subtests), but a
-// distinct function name is clearer about which fixture generation is
-// under test.
-func TestSchemaPropertiesCoverV2FixtureFields(t *testing.T) {
-	cases := []struct {
-		schemaFile  string
-		fixtureFile string
-	}{
-		{"atom.schema.json", "testdata/valid-v2/atoms/clash-roll.json"},
-		{"ability.schema.json", "testdata/valid-v2/abilities/quick-jab.json"},
+		{"procedure.schema.json", "testdata/valid/procedures/strike-roll.json"},
+		{"procedure.schema.json", "testdata/proving-grounds/procedures/clash-roll.json"},
+		{"ability.schema.json", "testdata/proving-grounds/abilities/quick-jab.json"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.schemaFile+"/"+filepath.Base(tc.fixtureFile), func(t *testing.T) {
@@ -250,24 +222,26 @@ func navigatePath(root any, path []pathStep) (map[string]any, bool) {
 	return obj, ok
 }
 
-// resolveRef resolves a "$ref": "#/$defs/NAME" pointer against root — the
-// only $ref shape this repo's schemas use.
-func resolveRef(t *testing.T, root map[string]any, ref string) map[string]any {
+// resolveRef answers the definition a "$ref" names and the document it is
+// in: "#/$defs/NAME" in root, or "FILE#/$defs/NAME" in another schema.
+func resolveRef(t *testing.T, root map[string]any, ref string) (def, in map[string]any) {
 	t.Helper()
-	const prefix = "#/$defs/"
-	if !strings.HasPrefix(ref, prefix) {
-		t.Fatalf("unsupported $ref %q (only #/$defs/NAME is handled by this test)", ref)
+	file, name, ok := strings.Cut(ref, "#/$defs/")
+	if !ok {
+		t.Fatalf("unsupported $ref %q (only [FILE]#/$defs/NAME is handled by this test)", ref)
 	}
-	name := strings.TrimPrefix(ref, prefix)
+	if file != "" {
+		root = readSchema(t, file)
+	}
 	defs, ok := root["$defs"].(map[string]any)
 	if !ok {
 		t.Fatalf("schema has $ref %q but no $defs object", ref)
 	}
-	def, ok := defs[name].(map[string]any)
+	def, ok = defs[name].(map[string]any)
 	if !ok {
 		t.Fatalf("schema $defs has no entry %q for $ref %q", name, ref)
 	}
-	return def
+	return def, root
 }
 
 type reqCase struct {
@@ -275,20 +249,24 @@ type reqCase struct {
 	field string
 }
 
-// collectRequired recursively walks a schema node, collecting every
-// "required" array found anywhere under it (via "properties", "items",
-// "oneOf", and "$ref"/"$defs" resolution), each paired with the path
-// (relative to root) at which that requirement applies. depth guards
-// against a self-referential schema causing infinite recursion (none of
-// this repo's schemas are self-referential, but the guard costs nothing).
-func collectRequired(t *testing.T, root, node map[string]any, path []pathStep, depth int) []reqCase {
-	t.Helper()
-	if depth > 20 {
-		t.Fatalf("collectRequired: exceeded max depth at path %q — possible $ref cycle", pathString(path))
-	}
+// maxRefNesting is how many times collectRequired follows one "$ref" inside
+// itself: a step holds steps, and the walk stops at the third level of them.
+const maxRefNesting = 3
 
+// collectRequired walks a schema node and answers every "required" array
+// under it (through "properties", "items", "oneOf" and "$ref"), each with
+// the path, from the document's root, at which it applies. inside counts the
+// "$ref"s being followed.
+func collectRequired(t *testing.T, root, node map[string]any, path []pathStep, inside map[string]int) []reqCase {
+	t.Helper()
 	if ref, ok := node["$ref"].(string); ok {
-		return collectRequired(t, root, resolveRef(t, root, ref), path, depth+1)
+		if inside[ref] == maxRefNesting {
+			return nil
+		}
+		inside[ref]++
+		defer func() { inside[ref]-- }()
+		def, in := resolveRef(t, root, ref)
+		return collectRequired(t, in, def, path, inside)
 	}
 
 	var out []reqCase
@@ -307,11 +285,11 @@ func collectRequired(t *testing.T, root, node map[string]any, path []pathStep, d
 			if !ok {
 				continue
 			}
-			out = append(out, collectRequired(t, root, sub, extendPath(path, pathStep{key: name}), depth+1)...)
+			out = append(out, collectRequired(t, root, sub, extendPath(path, pathStep{key: name}), inside)...)
 		}
 	}
 	if items, ok := node["items"].(map[string]any); ok {
-		out = append(out, collectRequired(t, root, items, extendPath(path, pathStep{index0: true}), depth+1)...)
+		out = append(out, collectRequired(t, root, items, extendPath(path, pathStep{index0: true}), inside)...)
 	}
 	if oneOf, ok := node["oneOf"].([]any); ok {
 		for _, branchRaw := range oneOf {
@@ -319,7 +297,7 @@ func collectRequired(t *testing.T, root, node map[string]any, path []pathStep, d
 			if !ok {
 				continue
 			}
-			out = append(out, collectRequired(t, root, branch, path, depth+1)...)
+			out = append(out, collectRequired(t, root, branch, path, inside)...)
 		}
 	}
 	return out
@@ -370,25 +348,30 @@ func deleteNestedJSONKey(t *testing.T, path string, steps []pathStep, field stri
 // growing the fixture set to demonstrate more combinations is a fixture
 // task, not evidence of a loader bug.
 func TestSchemaRequiredFieldsMatchLoaderEnforcement(t *testing.T) {
+	const valid, proving = "testdata/valid", "testdata/proving-grounds"
 	cases := []struct {
 		schemaFile string
+		fixture    string
 		probeFiles []string // tried in order; first with the field present wins
 	}{
-		{"ruleset.schema.json", []string{"ruleset.json"}},
-		{"ability.schema.json", []string{"abilities/strike.json", "abilities/guard-stance.json", "abilities/stand-down.json"}},
-		{"condition.schema.json", []string{"conditions/guarded.json"}},
-		{"entry.schema.json", []string{"catalogue/plain-crate.json", "catalogue/sturdy-crate.json"}},
+		{"ruleset.schema.json", valid, []string{"ruleset.json"}},
+		{"ability.schema.json", valid, []string{"abilities/strike.json", "abilities/guard-stance.json", "abilities/stand-down.json"}},
+		{"condition.schema.json", valid, []string{"conditions/guarded.json"}},
+		{"entry.schema.json", valid, []string{"catalogue/plain-crate.json", "catalogue/sturdy-crate.json"}},
+		{"procedure.schema.json", valid, []string{"procedures/strike-roll.json", "procedures/strike-damage.json", "procedures/apply-guarded.json"}},
+		{"ability.schema.json", proving, []string{"abilities/quick-jab.json", "abilities/rally.json", "abilities/tag-team.json", "abilities/ward-shift.json"}},
+		{"procedure.schema.json", proving, []string{"procedures/clash-roll.json", "procedures/clash-damage.json", "procedures/ward-mark.json"}},
 	}
 
 	for _, tc := range cases {
 		schema := readSchema(t, tc.schemaFile)
-		reqCases := dedupeReqCases(collectRequired(t, schema, schema, nil, 0))
+		reqCases := dedupeReqCases(collectRequired(t, schema, schema, nil, map[string]int{}))
 		if len(reqCases) == 0 {
 			t.Fatalf("%s declares no required fields anywhere — nothing to cross-check (this itself would be a schema authoring bug)", tc.schemaFile)
 		}
 
 		for _, rc := range reqCases {
-			name := tc.schemaFile + "/"
+			name := tc.schemaFile + "/" + filepath.Base(tc.fixture) + "/"
 			if p := pathString(rc.path); p != "" {
 				name += p + "."
 			}
@@ -397,7 +380,7 @@ func TestSchemaRequiredFieldsMatchLoaderEnforcement(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				var targetFile string
 				for _, pf := range tc.probeFiles {
-					data := readJSONFile(t, filepath.Join("testdata/valid", pf))
+					data := readJSONFile(t, filepath.Join(tc.fixture, pf))
 					container, found := navigatePath(any(data), rc.path)
 					if !found {
 						continue
@@ -408,94 +391,11 @@ func TestSchemaRequiredFieldsMatchLoaderEnforcement(t *testing.T) {
 					}
 				}
 				if targetFile == "" {
-					t.Skipf("no fixture under testdata/valid demonstrates %s required field %q at path %q — nothing to exercise", tc.schemaFile, rc.field, pathString(rc.path))
+					t.Skipf("no fixture under %s demonstrates %s required field %q at path %q — nothing to exercise", tc.fixture, tc.schemaFile, rc.field, pathString(rc.path))
 				}
 
 				dir := t.TempDir()
-				copyDir(t, "testdata/valid", dir)
-				deleteNestedJSONKey(t, filepath.Join(dir, targetFile), rc.path, rc.field)
-
-				_, err := rules.Load(dir)
-				if err == nil {
-					t.Fatalf("%s declares %q required at %q, but Load succeeded after deleting it from %s", tc.schemaFile, rc.field, pathString(rc.path), targetFile)
-				}
-			})
-		}
-	}
-}
-
-// TestSchemaRequiredFieldsMatchLoaderEnforcementV2 is
-// TestSchemaRequiredFieldsMatchLoaderEnforcement's format-v2 counterpart
-// (P10 task-2 brief: "the nested-required anti-drift walker must cover
-// atom.schema.json"). The walker mechanism above does NOT auto-glob
-// schema/*.json — its `cases` table is hand-maintained and hardcoded to
-// testdata/valid, so atom.schema.json (new this task) and ability.
-// schema.json's v2 "compose" branch need their OWN entry point: running
-// them through the v1 function's `cases` table would just skip every v2
-// requirement (as the v1 test's own skip messages already show for
-// "compose" — testdata/valid, a v1 fixture set, never demonstrates it).
-// Same collectRequired/navigatePath/deleteNestedJSONKey/dedupeReqCases
-// machinery, pointed at testdata/valid-v2 instead. Kept as a separate
-// function (duplicating the v1 loop's body rather than parameterizing it)
-// so this task's addition carries zero risk of altering the v1 test's
-// behavior — v1 loading, and everything that verifies it, stays untouched
-// per this task's brief.
-func TestSchemaRequiredFieldsMatchLoaderEnforcementV2(t *testing.T) {
-	cases := []struct {
-		schemaFile string
-		probeFiles []string // tried in order; first with the field present wins
-	}{
-		{"atom.schema.json", []string{
-			"atoms/reach-delivery.json", // targeting contribution
-			"atoms/clash-roll.json",     // resolution contribution
-			"atoms/clash-damage.json",   // outcome contribution + resource_change effect
-			"atoms/rally-effect.json",   // outcome contribution, branch "always" / null key
-			"atoms/ward-mark.json",      // outcome effects[0]: apply_condition (review fix wave, item 4 — closes the prior apply_condition SKIP)
-			"atoms/ward-clear.json",     // outcome effects[0]: remove_condition (walker only probes array index 0, so this needed its own file — closes the prior remove_condition SKIP)
-			"atoms/wide-delivery.json",  // targeting max_targets as a "{param}" placeholder
-			"atoms/guard-check.json",    // number-kind param used in "vs"
-		}},
-		{"ability.schema.json", []string{
-			"abilities/quick-jab.json",
-			"abilities/rally.json",
-			"abilities/tag-team.json",
-			"abilities/ward-shift.json",
-		}},
-	}
-
-	for _, tc := range cases {
-		schema := readSchema(t, tc.schemaFile)
-		reqCases := dedupeReqCases(collectRequired(t, schema, schema, nil, 0))
-		if len(reqCases) == 0 {
-			t.Fatalf("%s declares no required fields anywhere — nothing to cross-check (this itself would be a schema authoring bug)", tc.schemaFile)
-		}
-
-		for _, rc := range reqCases {
-			name := tc.schemaFile + "/"
-			if p := pathString(rc.path); p != "" {
-				name += p + "."
-			}
-			name += rc.field
-
-			t.Run(name, func(t *testing.T) {
-				var targetFile string
-				for _, pf := range tc.probeFiles {
-					data := readJSONFile(t, filepath.Join("testdata/valid-v2", pf))
-					container, found := navigatePath(any(data), rc.path)
-					if !found {
-						continue
-					}
-					if _, hasField := container[rc.field]; hasField {
-						targetFile = pf
-						break
-					}
-				}
-				if targetFile == "" {
-					t.Skipf("no fixture under testdata/valid-v2 demonstrates %s required field %q at path %q — nothing to exercise", tc.schemaFile, rc.field, pathString(rc.path))
-				}
-
-				dir := t.TempDir()
-				copyDir(t, "testdata/valid-v2", dir)
+				copyDir(t, tc.fixture, dir)
 				deleteNestedJSONKey(t, filepath.Join(dir, targetFile), rc.path, rc.field)
 
 				_, err := rules.Load(dir)
@@ -563,87 +463,71 @@ func TestSchemaFormatVersionEnumMatchesLoader(t *testing.T) {
 	})
 }
 
-// TestSchemaOutcomeOneOfMatchesLoader cross-checks the ability/atom
-// schemas' outcome-effect oneOf (exactly one of resource_change/
-// apply_condition/remove_condition) against the loader: an effect object
-// setting ZERO of the three, and one setting TWO, must both be rejected —
-// AND named as this specific validation rule (not just "some error"),
-// since a v2 outcome-effect list lives inside an atom's outcome
-// contribution and several OTHER load-time checks could otherwise mask a
-// gap here with an unrelated rejection.
-//
-// Format v2 (Task 4): v1's abilityJSON.Hit/Miss/Effect (a bare outcome
-// list on the ability itself) is gone — the shape this test exercises now
-// lives exclusively inside an atom's outcome contribution's "effects"
-// array (decodeOutcomeContribution, load.go), so this test targets
-// testdata/valid/atoms/apply-guarded.json instead of an ability file.
-// Before this rewrite, this test targeted abilities/guard-stance.json's
-// (removed) top-level "effect" field — once that field stopped existing
-// in valid v2 ability JSON, writing to it just tripped
-// decodeStrict's DisallowUnknownFields ("unknown field \"effect\"") and
-// the test kept PASSING for an entirely different, unintended reason
-// (any error satisfies "err == nil" failing) — a latent coverage gap this
-// rewrite closes, not just a mechanical port.
+// TestSchemaOutcomeOneOfMatchesLoader holds the loader to the effect step's
+// oneOf in procedure.schema.json: an effect of no known kind is refused, and
+// so is one holding the fields of two kinds, each by its own rule.
 func TestSchemaOutcomeOneOfMatchesLoader(t *testing.T) {
-	t.Run("zero_of_three", func(t *testing.T) {
-		dir := t.TempDir()
-		copyDir(t, "testdata/valid", dir)
-		writeOutcomeAtomEffects(t, dir, `[ {} ]`)
-		_, err := rules.Load(dir)
-		if err == nil {
-			t.Fatal("Load with an effect setting none of resource_change/apply_condition/remove_condition: want error, got nil")
-		}
-		if !strings.Contains(err.Error(), "must set exactly one of") {
-			t.Errorf("error = %q, want it to name the exactly-one-of-three rule (not some other rejection)", err)
-		}
-	})
-	t.Run("two_of_three", func(t *testing.T) {
-		dir := t.TempDir()
-		copyDir(t, "testdata/valid", dir)
-		writeOutcomeAtomEffects(t, dir, `[ {"apply_condition": {"id": "guarded"}, "remove_condition": {"id": "guarded"}} ]`)
-		_, err := rules.Load(dir)
-		if err == nil {
-			t.Fatal("Load with an effect setting two of resource_change/apply_condition/remove_condition: want error, got nil")
-		}
-		if !strings.Contains(err.Error(), "must set exactly one of") {
-			t.Errorf("error = %q, want it to name the exactly-one-of-three rule (not some other rejection)", err)
-		}
-	})
+	for name, c := range map[string]struct{ step, want string }{
+		"no_kind_of_the_three": {`{ "effect": "guard", "condition": "guarded", "on": "target" }`,
+			"must be one of resource_change, apply_condition, remove_condition"},
+		"the_fields_of_two_kinds": {`{ "effect": "apply_condition", "condition": "guarded",` +
+			` "resource": "pool_a", "by": "1", "on": "target" }`,
+			"is not a field of"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			copyDir(t, "testdata/valid", dir)
+			writeFile(t, filepath.Join(dir, "procedures", "apply-guarded.json"),
+				`{ "id": "apply-guarded", "params": {}, "steps": [ `+c.step+` ] }`)
+			_, err := rules.Load(dir)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("Load = %v, want a refusal holding %q", err, c.want)
+			}
+		})
+	}
 }
 
-// writeOutcomeAtomEffects overwrites atoms/apply-guarded.json's
-// contributes[0].effects list with rawEffects (a JSON array literal) for
-// TestSchemaOutcomeOneOfMatchesLoader — the v2 home of the outcome-effect
-// oneOf shape (decodeOutcomeContribution, load.go).
-func writeOutcomeAtomEffects(t *testing.T, dir, rawEffects string) {
-	t.Helper()
-	path := filepath.Join(dir, "atoms", "apply-guarded.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("writeOutcomeAtomEffects: read %s: %v", path, err)
+// The schema bounds what the loader bounds (SPEC-024): a lap holds a step and
+// a call hands each parameter some text.
+func TestSchemaHoldsALapToAStepAndAWithValueToSomeText(t *testing.T) {
+	defs := readSchema(t, "procedure.schema.json")["$defs"].(map[string]any)
+	at := func(node any, path ...string) any {
+		for _, key := range path {
+			node = node.(map[string]any)[key]
+		}
+		return node
 	}
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(data, &obj); err != nil {
-		t.Fatalf("writeOutcomeAtomEffects: unmarshal %s: %v", path, err)
+	for i, arm := range at(defs, "each", "oneOf").([]any) {
+		if got := at(arm, "properties", "steps", "minItems"); got != float64(1) {
+			t.Errorf("each.oneOf[%d].properties.steps.minItems = %v, want 1", i, got)
+		}
 	}
-	var contributes []map[string]json.RawMessage
-	if err := json.Unmarshal(obj["contributes"], &contributes); err != nil {
-		t.Fatalf("writeOutcomeAtomEffects: unmarshal %s contributes: %v", path, err)
+	if got := at(defs, "call", "properties", "with", "additionalProperties", "minLength"); got != float64(1) {
+		t.Errorf("call.properties.with.additionalProperties.minLength = %v, want 1", got)
 	}
-	if len(contributes) != 1 {
-		t.Fatalf("writeOutcomeAtomEffects: %s: want exactly 1 contribution, got %d", path, len(contributes))
+	for name, c := range map[string]struct{ step, want string }{
+		"a lap over targets of no step": {`{ "each": "target", "steps": [] }`, "must not be empty"},
+		"a counted lap of no step": {`{ "each": "count", "times": "1", "ceiling": 1, "steps": [] }`,
+			"must not be empty"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			copyDir(t, "testdata/valid", dir)
+			writeFile(t, filepath.Join(dir, "procedures", "apply-guarded.json"),
+				`{ "id": "apply-guarded", "params": {}, "steps": [ `+c.step+` ] }`)
+			_, err := rules.Load(dir)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("Load = %v, want a refusal holding %q", err, c.want)
+			}
+		})
 	}
-	contributes[0]["effects"] = json.RawMessage(rawEffects)
-	contributesOut, err := json.Marshal(contributes)
-	if err != nil {
-		t.Fatalf("writeOutcomeAtomEffects: marshal contributes: %v", err)
-	}
-	obj["contributes"] = contributesOut
-	out, err := json.Marshal(obj)
-	if err != nil {
-		t.Fatalf("writeOutcomeAtomEffects: marshal %s: %v", path, err)
-	}
-	if err := os.WriteFile(path, out, 0o644); err != nil {
-		t.Fatalf("writeOutcomeAtomEffects: write %s: %v", path, err)
-	}
+	t.Run("a with value of no text", func(t *testing.T) {
+		dir := t.TempDir()
+		copyDir(t, "testdata/valid", dir)
+		rulesetEdit(t, dir, "abilities/strike.json", `"attack_stat": "brawn"`, `"attack_stat": ""`)
+		_, err := rules.Load(dir)
+		if err == nil || !strings.Contains(err.Error(), "with.attack_stat") {
+			t.Fatalf("Load = %v, want a refusal naming with.attack_stat", err)
+		}
+	})
 }

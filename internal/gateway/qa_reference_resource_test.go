@@ -32,7 +32,7 @@ const (
 
 var qarsFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qars-set", "name": "QARS Set", "format_version": "3", "version": "2",
+  "id": "qars-set", "name": "QARS Set", "format_version": "4", "version": "2",
   "properties": [
     {"key": "xray", "type": "number", "name": "Xray", "description": "A number."},
     {"key": "quebec", "type": "resource", "name": "Quebec",
@@ -55,9 +55,7 @@ var qarsFiles = map[string]string{
      "forms": ["zulu"], "copies": true, "states": ["open", "shut"]}
   ]
 }`,
-	"guide.md": "# QARS Set\n\nA fixture.\n",
-	"atoms/qars-aim.json": `{"id": "qars-aim", "params": [], "provides": ["delivery"],
-  "consumes": [], "contributes": [{"kind": "targeting", "range": 0, "max_targets": 1}]}`,
+	"guide.md":              "# QARS Set\n\nA fixture.\n",
 	"abilities/golf.json":   qarsLimited("golf", "quebec"),
 	"abilities/hotel.json":  qarsLimited("hotel", "quebec"),
 	"abilities/india.json":  qarsLimited("india", "romeo"),
@@ -70,7 +68,8 @@ var qarsFiles = map[string]string{
 
 func qarsAbility(id, usage string) string {
 	return fmt.Sprintf(`{"id": %q, "name": %q, "usage": %s,
-  "compose": [{"atom": "qars-aim", "bind": {}}]}`, id, strings.ToUpper(id[:1])+id[1:], usage)
+  "targeting": {"range": 0, "max_targets": 1},
+  "procedure": [{"let": "0", "as": "kilo"}]}`, id, strings.ToUpper(id[:1])+id[1:], usage)
 }
 
 func qarsLimited(id, resource string) string {

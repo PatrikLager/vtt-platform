@@ -1,0 +1,19 @@
+{
+  "id": "golf",
+  "name": "Golf",
+  "usage": "at_will",
+  "item": { "place": "mike", "form": "zulu" },
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "item-roll", "with": {}, "as": "strike" },
+      { "branch": "strike", "arms": {
+        "hit": [
+          { "roll": "(@item.quebec)d(@item.romeo)", "as": "dealt" },
+          { "effect": "resource_change", "resource": "pool", "by": "$dealt", "on": "target" }
+        ],
+        "miss": []
+      } }
+    ] }
+  ]
+}

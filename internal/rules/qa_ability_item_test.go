@@ -84,9 +84,17 @@ func qaaiEntry(id, form string, values qaaiDoc, extends string) qaaiDoc {
 	return e
 }
 
-func qaaiAbility(id string, item qaaiDoc, compose ...qaaiDoc) qaaiDoc {
+func qaaiAbility(id string, item qaaiDoc, reach any, lap ...qaaiDoc) qaaiDoc {
+	return qaaiVolley(id, item, reach, 1, lap...)
+}
+
+func qaaiVolley(id string, item qaaiDoc, reach, count any, lap ...qaaiDoc) qaaiDoc {
+	if lap == nil {
+		lap = []qaaiDoc{}
+	}
 	a := qaaiDoc{"id": id, "name": strings.ToUpper(id), "usage": "at_will",
-		"compose": compose}
+		"targeting": qaaiDoc{"range": reach, "max_targets": count},
+		"procedure": []any{qaaiDoc{"each": "target", "steps": lap}}}
 	if item != nil {
 		a["item"] = item
 	}
@@ -97,26 +105,45 @@ func qaaiItem(place, form string) qaaiDoc {
 	return qaaiDoc{"place": place, "form": form}
 }
 
-func qaaiUse(atom string, bind qaaiDoc) qaaiDoc {
-	if bind == nil {
-		bind = qaaiDoc{}
+func qaaiCall(procedure string, with qaaiDoc) qaaiDoc {
+	if with == nil {
+		with = qaaiDoc{}
 	}
-	return qaaiDoc{"atom": atom, "bind": bind}
+	return qaaiDoc{"call": procedure, "with": with}
+}
+
+func qaaiContest(procedure string, with qaaiDoc, hit ...qaaiDoc) []qaaiDoc {
+	if hit == nil {
+		hit = []qaaiDoc{}
+	}
+	call := qaaiCall(procedure, with)
+	call["as"] = "blow"
+	return []qaaiDoc{call, {"branch": "blow",
+		"arms": qaaiDoc{"hit": hit, "miss": []any{}}}}
+}
+
+func qaaiTowel() qaaiDoc {
+	return qaaiDoc{"effect": "remove_condition", "condition": "dazed-by-ale",
+		"on": "target"}
+}
+
+func qaaiDrink(by string) qaaiDoc {
+	return qaaiDoc{"effect": "resource_change", "resource": "drink", "by": by,
+		"on": "target"}
 }
 
 func qaaiResolution(id, roll, vs string) qaaiDoc {
-	return qaaiDoc{"id": id, "params": []any{}, "provides": []any{"blow"},
-		"consumes": []any{"reach"}, "contributes": []any{qaaiDoc{
-			"kind": "resolution", "key": "blow", "roll": roll, "vs": vs,
-			"branches": []any{"hit", "miss"}}}}
+	return qaaiDoc{"id": id, "params": qaaiDoc{}, "result": "landed",
+		"steps": []any{
+			qaaiDoc{"roll": roll, "as": "attack"},
+			qaaiDoc{"compare": "attack", "is": "at_least", "against": vs,
+				"then": "hit", "else": "miss", "as": "landed"},
+			qaaiDoc{"outcome": "landed", "from": "attack"}}}
 }
 
 func qaaiOnHit(id, delta string) qaaiDoc {
-	return qaaiDoc{"id": id, "params": []any{}, "provides": []any{},
-		"consumes": []any{"blow"}, "contributes": []any{qaaiDoc{
-			"kind": "outcome", "key": "blow", "branch": "hit",
-			"effects": []any{qaaiDoc{"resource_change": qaaiDoc{
-				"resource": "drink", "delta_expr": delta}}}}}}
+	return qaaiDoc{"id": id, "params": qaaiDoc{},
+		"steps": []any{qaaiDrink(delta)}}
 }
 
 func qaaiBaseFiles() map[string]any {
@@ -127,23 +154,12 @@ func qaaiBaseFiles() map[string]any {
 			qaaiDoc{"romeo": 2}, "echo"),
 		"catalogue/delta.json": qaaiEntry("delta", "yankee",
 			qaaiDoc{"quebec": 7}, ""),
-		"atoms/item-contest.json": qaaiResolution("item-contest",
+		"procedures/item-contest.json": qaaiResolution("item-contest",
 			"(@item.quebec)d(@item.romeo)", "@target.footing + @item.romeo"),
-		"atoms/item-soak.json": qaaiOnHit("item-soak", "@item.romeo"),
-		"atoms/volley-reach.json": qaaiDoc{"id": "volley-reach",
-			"params": []any{qaaiDoc{"name": "reach", "kind": "int"},
-				qaaiDoc{"name": "count", "kind": "int"}},
-			"provides": []any{"reach"}, "consumes": []any{},
-			"contributes": []any{qaaiDoc{"kind": "targeting",
-				"range": "{reach}", "max_targets": "{count}"}}},
-		"atoms/reach-echo.json": qaaiDoc{"id": "reach-echo",
-			"params":   []any{qaaiDoc{"name": "reach", "kind": "int"}},
-			"provides": []any{"reach"}, "consumes": []any{},
-			"contributes": []any{
-				qaaiDoc{"kind": "targeting", "range": "{reach}", "max_targets": 1},
-				qaaiDoc{"kind": "outcome", "key": nil, "branch": "always",
-					"effects": []any{qaaiDoc{"resource_change": qaaiDoc{
-						"resource": "drink", "delta_expr": "{reach}"}}}}}},
+		"procedures/item-soak.json": qaaiOnHit("item-soak", "@item.romeo"),
+		"procedures/drink-soak.json": qaaiDoc{"id": "drink-soak",
+			"params": qaaiDoc{"amount": "expr"},
+			"steps":  []any{qaaiDrink("{amount}")}},
 	}
 }
 
@@ -253,8 +269,8 @@ func qaaiNames(t *testing.T, field, msg string, words ...string) {
 // VTT-1082
 func TestQAAIAnAbilityNamingAValidItemLoadsWithIt(t *testing.T) {
 	rs := qaaiLoad(t, qaaiOne("whiskey", qaaiAbility("whiskey",
-		qaaiItem("mike", "zulu"), qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-		qaaiUse("item-contest", nil), qaaiUse("item-soak", nil))))
+		qaaiItem("mike", "zulu"), 1,
+		qaaiContest("item-contest", nil, qaaiCall("item-soak", nil))...)))
 	got := rs.Compiled["whiskey"].Item
 	if got == nil || got.Place != "mike" || got.Form != "zulu" {
 		t.Fatalf("Item = %+v, want place mike, form zulu", got)
@@ -283,8 +299,7 @@ func TestQAAIAnItemsPlaceOrFormThatDoesNotFitIsRefused(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			field, _ := qaaiRefused(t, qaaiOne("whiskey", qaaiAbility("whiskey",
-				c.item, qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-				qaaiUse("towel-off", nil))), qaaiAbilityFile("whiskey"))
+				c.item, 1, qaaiTowel())), qaaiAbilityFile("whiskey"))
 			if field != c.field {
 				t.Fatalf("field = %q, want %q", field, c.field)
 			}
@@ -295,14 +310,14 @@ func TestQAAIAnItemsPlaceOrFormThatDoesNotFitIsRefused(t *testing.T) {
 // VTT-1082
 func TestQAAIAnItemsPlaceIsReadBeforeItsFormAndBeforeAnyBinding(t *testing.T) {
 	field, _ := qaaiRefused(t, qaaiOne("whiskey", qaaiAbility("whiskey",
-		qaaiItem("oscar", ""), qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-		qaaiUse("item-contest", qaaiDoc{"extra": 1}))), qaaiAbilityFile("whiskey"))
+		qaaiItem("oscar", ""), 1,
+		qaaiContest("item-contest", qaaiDoc{"extra": "1"})...)), qaaiAbilityFile("whiskey"))
 	if field != "item.place" {
 		t.Fatalf("field = %q, want item.place", field)
 	}
 	field, _ = qaaiRefused(t, qaaiOne("whiskey", qaaiAbility("whiskey",
-		qaaiItem("mike", "papa"), qaaiUse("brawl-reach", qaaiDoc{"reach": -1}),
-		qaaiUse("item-contest", nil))), qaaiAbilityFile("whiskey"))
+		qaaiItem("mike", "papa"), -1,
+		qaaiContest("item-contest", nil)...)), qaaiAbilityFile("whiskey"))
 	if field != "item.form" {
 		t.Fatalf("field = %q, want item.form", field)
 	}
@@ -315,34 +330,32 @@ func TestQAAIAnItemReadInAnAbilityNamingNoItemIsRefused(t *testing.T) {
 	cases := []struct {
 		name, field string
 		files       map[string]any
-		compose     []qaaiDoc
+		lap         []qaaiDoc
 	}{
-		{"roll", "roll", map[string]any{"atoms/zz-roll.json": qaaiResolution(
+		{"roll", "roll", map[string]any{"procedures/zz-roll.json": qaaiResolution(
 			"zz-roll", "1d20 + @item.quebec", "@target.footing")},
-			[]qaaiDoc{qaaiUse("zz-roll", nil)}},
-		{"vs", "vs", map[string]any{"atoms/zz-roll.json": qaaiResolution(
-			"zz-roll", "1d20", "@item.quebec")}, []qaaiDoc{qaaiUse("zz-roll", nil)}},
-		{"delta_expr", "delta_expr", map[string]any{
-			"atoms/zz-roll.json": qaaiPlainRoll,
-			"atoms/zz-hit.json":  qaaiOnHit("zz-hit", "@item.quebec")},
-			[]qaaiDoc{qaaiUse("zz-roll", nil), qaaiUse("zz-hit", nil)}},
-		{"spliced binding", "delta_expr", nil, []qaaiDoc{
-			qaaiUse("footing-contest", qaaiDoc{"attack_stat": "brawn"}),
-			qaaiUse("drink-soak", qaaiDoc{"amount": "@item.quebec"})}},
+			qaaiContest("zz-roll", nil)},
+		{"against", "against", map[string]any{"procedures/zz-roll.json": qaaiResolution(
+			"zz-roll", "1d20", "@item.quebec")}, qaaiContest("zz-roll", nil)},
+		{"by", "by", map[string]any{
+			"procedures/zz-roll.json": qaaiPlainRoll,
+			"procedures/zz-hit.json":  qaaiOnHit("zz-hit", "@item.quebec")},
+			qaaiContest("zz-roll", nil, qaaiCall("zz-hit", nil))},
+		{"spliced binding", "call(drink-soak).steps[0].by", nil,
+			qaaiContest("footing-contest", qaaiDoc{"attack_stat": "brawn"},
+				qaaiCall("drink-soak", qaaiDoc{"amount": "@item.quebec"}))},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			compose := append([]qaaiDoc{qaaiUse("brawl-reach",
-				qaaiDoc{"reach": 1})}, c.compose...)
 			s := qaaiSpec{files: map[string]any{
-				qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", nil, compose...)}}
+				qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", nil, 1, c.lap...)}}
 			for k, v := range c.files {
 				s.files[k] = v
 			}
 			field, _ := qaaiRefused(t, s, qaaiAbilityFile("whiskey"))
 			qaaiFieldEnds(t, field, c.field)
 			s.files[qaaiAbilityFile("whiskey")] = qaaiAbility("whiskey",
-				qaaiItem("mike", "zulu"), compose...)
+				qaaiItem("mike", "zulu"), 1, c.lap...)
 			qaaiLoad(t, s)
 		})
 	}
@@ -353,20 +366,19 @@ func TestQAAIAResourceReadOfTheItemIsRefused(t *testing.T) {
 	for _, expr := range []string{"#item.quebec", "#item.drink"} {
 		for _, item := range []qaaiDoc{qaaiItem("mike", "zulu"), nil} {
 			field, _ := qaaiRefused(t, qaaiSpec{files: map[string]any{
-				"atoms/zz-roll.json": qaaiPlainRoll,
-				"atoms/zz-hit.json":  qaaiOnHit("zz-hit", expr),
-				qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", item,
-					qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-					qaaiUse("zz-roll", nil), qaaiUse("zz-hit", nil))}},
+				"procedures/zz-roll.json": qaaiPlainRoll,
+				"procedures/zz-hit.json":  qaaiOnHit("zz-hit", expr),
+				qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", item, 1,
+					qaaiContest("zz-roll", nil, qaaiCall("zz-hit", nil))...)}},
 				qaaiAbilityFile("whiskey"))
-			qaaiFieldEnds(t, field, "delta_expr")
+			qaaiFieldEnds(t, field, "by")
 		}
 	}
 	field, _ := qaaiRefused(t, qaaiOne("tango", qaaiAbility("tango",
-		qaaiItem("mike", "zulu"), qaaiUse("brawl-reach", qaaiDoc{"reach": "#item.romeo"}),
-		qaaiUse("towel-off", nil))), qaaiAbilityFile("tango"))
-	if !strings.Contains(field, "bind") || !strings.Contains(field, "reach") {
-		t.Fatalf("field = %q, want the binding of reach", field)
+		qaaiItem("mike", "zulu"), "#item.romeo", qaaiTowel())),
+		qaaiAbilityFile("tango"))
+	if field != "targeting.range" {
+		t.Fatalf("field = %q, want targeting.range", field)
 	}
 }
 
@@ -374,11 +386,10 @@ func TestQAAIAResourceReadOfTheItemIsRefused(t *testing.T) {
 func TestQAAIAKeyTheItemsFormDoesNotListIsRefused(t *testing.T) {
 	reader := func(form, key string) qaaiSpec {
 		return qaaiSpec{files: map[string]any{
-			"atoms/zz-roll.json": qaaiResolution("zz-roll",
+			"procedures/zz-roll.json": qaaiResolution("zz-roll",
 				"1d20 + @item."+key, "@target.footing"),
 			qaaiAbilityFile("whiskey"): qaaiAbility("whiskey",
-				qaaiItem("mike", form), qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-				qaaiUse("zz-roll", nil))}}
+				qaaiItem("mike", form), 1, qaaiContest("zz-roll", nil)...)}}
 	}
 	cases := []struct{ name, form, key string }{
 		{"listed by the other form", "yankee", "romeo"},
@@ -435,8 +446,7 @@ func TestQAAIAConditionWhoseIdIsAScopeWordIsRefused(t *testing.T) {
 
 // VTT-1087
 func TestQAAIAnItemFormNoEntryHasIsRefused(t *testing.T) {
-	ability := qaaiAbility("xray", qaaiItem("kilo", "yankee"),
-		qaaiUse("brawl-reach", qaaiDoc{"reach": 1}), qaaiUse("towel-off", nil))
+	ability := qaaiAbility("xray", qaaiItem("kilo", "yankee"), 1, qaaiTowel())
 	s := qaaiSpec{files: map[string]any{qaaiAbilityFile("xray"): ability},
 		drop: []string{"catalogue/delta.json"}}
 	field, _ := qaaiRefused(t, s, qaaiAbilityFile("xray"))
@@ -454,20 +464,18 @@ func TestQAAIAnItemFormNoEntryHasIsRefused(t *testing.T) {
 
 func qaaiReader(roll, vs, delta string) map[string]any {
 	return map[string]any{
-		"atoms/zz-roll.json": qaaiResolution("zz-roll", roll, vs),
-		"atoms/zz-hit.json":  qaaiOnHit("zz-hit", delta),
-		qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", qaaiItem("mike", "zulu"),
-			qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-			qaaiUse("zz-roll", nil), qaaiUse("zz-hit", nil)),
+		"procedures/zz-roll.json": qaaiResolution("zz-roll", roll, vs),
+		"procedures/zz-hit.json":  qaaiOnHit("zz-hit", delta),
+		qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", qaaiItem("mike", "zulu"), 1,
+			qaaiContest("zz-roll", nil, qaaiCall("zz-hit", nil))...),
 	}
 }
 
 func qaaiSpliced(amount string) map[string]any {
 	return map[string]any{
-		qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", qaaiItem("mike", "zulu"),
-			qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-			qaaiUse("footing-contest", qaaiDoc{"attack_stat": "brawn"}),
-			qaaiUse("drink-soak", qaaiDoc{"amount": amount})),
+		qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", qaaiItem("mike", "zulu"), 1,
+			qaaiContest("footing-contest", qaaiDoc{"attack_stat": "brawn"},
+				qaaiCall("drink-soak", qaaiDoc{"amount": amount}))...),
 	}
 }
 
@@ -478,8 +486,8 @@ func TestQAAIAnEntryHoldingNoValueForAKeyTheAbilityReadsIsRefused(t *testing.T) 
 		files map[string]any
 	}{
 		{"roll", qaaiReader("1d20 + @item.romeo", "@target.footing", "1")},
-		{"vs", qaaiReader("1d20", "@item.romeo", "1")},
-		{"delta_expr", qaaiReader("1d20", "@target.footing", "@item.romeo")},
+		{"against", qaaiReader("1d20", "@item.romeo", "1")},
+		{"by", qaaiReader("1d20", "@target.footing", "@item.romeo")},
 		{"dice sides", qaaiReader("1d(@item.romeo)", "@target.footing", "1")},
 		{"spliced binding", qaaiSpliced("@item.romeo")},
 	}
@@ -511,7 +519,7 @@ func TestQAAIAKeyTheAbilityDoesNotReadMayBeAbsentFromAnEntry(t *testing.T) {
 	qaaiLoad(t, qaaiSpec{files: files})
 }
 
-// VTT-630
+// VTT-1347
 func TestQAAIAnItemReadInASingleActorPositionIsRefused(t *testing.T) {
 	withDrink := func(edit func(p qaaiDoc)) func(m qaaiDoc) {
 		return func(m qaaiDoc) {
@@ -532,24 +540,21 @@ func TestQAAIAnItemReadInASingleActorPositionIsRefused(t *testing.T) {
 	qaaiFieldEnds(t, field, "when")
 }
 
-func qaaiRanged(id string, item qaaiDoc, atom string, bind qaaiDoc) map[string]any {
-	compose := []qaaiDoc{qaaiUse(atom, bind)}
-	if atom != "reach-echo" {
-		compose = append(compose, qaaiUse("towel-off", nil))
-	}
-	return map[string]any{qaaiAbilityFile(id): qaaiAbility(id, item, compose...)}
+func qaaiRanged(id string, item qaaiDoc, reach, count any) map[string]any {
+	return map[string]any{qaaiAbilityFile(id): qaaiVolley(id, item, reach, count,
+		qaaiTowel())}
 }
 
-// VTT-1093
+// VTT-1348
 func TestQAAIAReachBoundToTheItemLoadsAsTheItemsKey(t *testing.T) {
 	rs := qaaiLoad(t, qaaiSpec{files: qaaiRanged("tango", qaaiItem("mike", "zulu"),
-		"brawl-reach", qaaiDoc{"reach": "@item.romeo"})})
+		"@item.romeo", 1)})
 	tg := rs.Compiled["tango"].Targeting
 	if tg.RangeFrom != "romeo" || tg.Range != 0 || tg.MaxTargets != 1 {
 		t.Fatalf("Targeting = %+v, want RangeFrom romeo, Range 0, MaxTargets 1", tg)
 	}
 	rs = qaaiLoad(t, qaaiSpec{files: qaaiRanged("tango", qaaiItem("mike", "zulu"),
-		"volley-reach", qaaiDoc{"reach": "@item.quebec", "count": 2})})
+		"@item.quebec", 2)})
 	tg = rs.Compiled["tango"].Targeting
 	if tg.RangeFrom != "quebec" || tg.Range != 0 || tg.MaxTargets != 2 {
 		t.Fatalf("Targeting = %+v, want RangeFrom quebec, Range 0, MaxTargets 2", tg)
@@ -559,55 +564,33 @@ func TestQAAIAReachBoundToTheItemLoadsAsTheItemsKey(t *testing.T) {
 	}
 }
 
-func qaaiAmount(amount any) map[string]any {
-	return map[string]any{
-		"atoms/zz-amount.json": qaaiDoc{"id": "zz-amount",
-			"params":   []any{qaaiDoc{"name": "amount", "kind": "int"}},
-			"provides": []any{}, "consumes": []any{},
-			"contributes": []any{qaaiDoc{"kind": "outcome", "key": nil,
-				"branch": "always", "effects": []any{qaaiDoc{"resource_change": qaaiDoc{
-					"resource": "drink", "delta_expr": "{amount}"}}}}}},
-		qaaiAbilityFile("tango"): qaaiAbility("tango", qaaiItem("mike", "zulu"),
-			qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-			qaaiUse("zz-amount", qaaiDoc{"amount": amount})),
-	}
-}
-
-// VTT-1093
+// VTT-1348
 func TestQAAIAReachBoundToTheItemThatDoesNotFitIsRefused(t *testing.T) {
 	zulu := qaaiItem("mike", "zulu")
+	yankee := qaaiItem("mike", "yankee")
 	cases := []struct {
-		name, param    string
+		name, field    string
 		files, control map[string]any
 	}{
-		{"ability naming no item", "reach",
-			qaaiRanged("tango", nil, "brawl-reach", qaaiDoc{"reach": "@item.romeo"}),
-			qaaiRanged("tango", zulu, "brawl-reach", qaaiDoc{"reach": "@item.romeo"})},
-		{"key the form does not list", "reach",
-			qaaiRanged("tango", qaaiItem("mike", "yankee"), "brawl-reach",
-				qaaiDoc{"reach": "@item.romeo"}),
-			qaaiRanged("tango", qaaiItem("mike", "yankee"), "brawl-reach",
-				qaaiDoc{"reach": "@item.quebec"})},
-		{"key listed by no form", "reach",
-			qaaiRanged("tango", zulu, "brawl-reach", qaaiDoc{"reach": "@item.sierra"}),
-			qaaiRanged("tango", zulu, "brawl-reach", qaaiDoc{"reach": "@item.quebec"})},
-		{"param the range does not name", "count",
-			qaaiRanged("tango", zulu, "volley-reach",
-				qaaiDoc{"reach": 1, "count": "@item.quebec"}),
-			qaaiRanged("tango", zulu, "volley-reach",
-				qaaiDoc{"reach": "@item.quebec", "count": 1})},
-		{"param no targeting reads", "amount",
-			qaaiAmount("@item.romeo"), qaaiAmount(2)},
-		{"param another field reads", "reach",
-			qaaiRanged("tango", zulu, "reach-echo", qaaiDoc{"reach": "@item.romeo"}),
-			qaaiRanged("tango", zulu, "reach-echo", qaaiDoc{"reach": 2})},
+		{"ability naming no item", "targeting.range",
+			qaaiRanged("tango", nil, "@item.romeo", 1),
+			qaaiRanged("tango", zulu, "@item.romeo", 1)},
+		{"key the form does not list", "targeting.range",
+			qaaiRanged("tango", yankee, "@item.romeo", 1),
+			qaaiRanged("tango", yankee, "@item.quebec", 1)},
+		{"key listed by no form", "targeting.range",
+			qaaiRanged("tango", zulu, "@item.sierra", 1),
+			qaaiRanged("tango", zulu, "@item.quebec", 1)},
+		{"the number of targets", "targeting",
+			qaaiRanged("tango", zulu, 1, "@item.quebec"),
+			qaaiRanged("tango", zulu, "@item.quebec", 1)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			qaaiLoad(t, qaaiSpec{files: c.control})
 			field, _ := qaaiRefused(t, qaaiSpec{files: c.files}, qaaiAbilityFile("tango"))
-			if !strings.Contains(field, "bind") || !strings.Contains(field, c.param) {
-				t.Fatalf("field = %q, want the binding of %q", field, c.param)
+			if field != c.field {
+				t.Fatalf("field = %q, want %q", field, c.field)
 			}
 		})
 	}
@@ -627,8 +610,7 @@ func TestQAAIAnEntryWhoseReachIsAbsentOrNegativeIsRefused(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			files := qaaiRanged("tango", qaaiItem("mike", "zulu"), "brawl-reach",
-				qaaiDoc{"reach": "@item.romeo"})
+			files := qaaiRanged("tango", qaaiItem("mike", "zulu"), "@item.romeo", 1)
 			files["catalogue/"+c.entry+".json"] = c.extra
 			field, msg := qaaiRefused(t, qaaiSpec{files: files}, qaaiAbilityFile("tango"))
 			qaaiNames(t, field, msg, c.entry)
@@ -638,8 +620,7 @@ func TestQAAIAnEntryWhoseReachIsAbsentOrNegativeIsRefused(t *testing.T) {
 
 // VTT-1094
 func TestQAAIAReachOfZeroOrInheritedLoads(t *testing.T) {
-	files := qaaiRanged("tango", qaaiItem("mike", "zulu"), "brawl-reach",
-		qaaiDoc{"reach": "@item.romeo"})
+	files := qaaiRanged("tango", qaaiItem("mike", "zulu"), "@item.romeo", 1)
 	files["catalogue/golf.json"] = qaaiEntry("golf", "zulu", qaaiDoc{"romeo": 0}, "")
 	files["catalogue/hotel.json"] = qaaiEntry("hotel", "zulu", qaaiDoc{"quebec": 9}, "echo")
 	qaaiLoad(t, qaaiSpec{files: files})
@@ -651,8 +632,7 @@ func TestQAAIANegativeValueTheReachDoesNotReadLoads(t *testing.T) {
 	files := qaaiReader("1d20 + @item.quebec", "@target.footing", "1")
 	files["catalogue/golf.json"] = golf
 	qaaiLoad(t, qaaiSpec{files: files})
-	files = qaaiRanged("tango", qaaiItem("mike", "zulu"), "brawl-reach",
-		qaaiDoc{"reach": "@item.romeo"})
+	files = qaaiRanged("tango", qaaiItem("mike", "zulu"), "@item.romeo", 1)
 	files["catalogue/golf.json"] = golf
 	qaaiLoad(t, qaaiSpec{files: files})
 }
@@ -671,21 +651,17 @@ func (r *qaaiRoller) Roll(n, sides int) ([]int, int) {
 func qaaiPlay(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	files := map[string]any{
-		qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", qaaiItem("mike", "zulu"),
-			qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-			qaaiUse("item-contest", nil), qaaiUse("item-soak", nil)),
-		qaaiAbilityFile("xray"): qaaiAbility("xray", qaaiItem("kilo", "yankee"),
-			qaaiUse("brawl-reach", qaaiDoc{"reach": 1}),
-			qaaiUse("footing-contest", qaaiDoc{"attack_stat": "brawn"}),
-			qaaiUse("drink-soak", qaaiDoc{"amount": "@item.quebec"})),
+		qaaiAbilityFile("whiskey"): qaaiAbility("whiskey", qaaiItem("mike", "zulu"), 1,
+			qaaiContest("item-contest", nil, qaaiCall("item-soak", nil))...),
+		qaaiAbilityFile("xray"): qaaiAbility("xray", qaaiItem("kilo", "yankee"), 1,
+			qaaiContest("footing-contest", qaaiDoc{"attack_stat": "brawn"},
+				qaaiCall("drink-soak", qaaiDoc{"amount": "@item.quebec"}))...),
 		"catalogue/golf.json": qaaiEntry("golf", "zulu",
 			qaaiDoc{"quebec": 4, "romeo": 3}, ""),
 	}
 	for _, m := range []map[string]any{
-		qaaiRanged("tango", qaaiItem("mike", "zulu"), "brawl-reach",
-			qaaiDoc{"reach": "@item.romeo"}),
-		qaaiRanged("victor", qaaiItem("mike", "zulu"), "brawl-reach",
-			qaaiDoc{"reach": "@item.quebec"}),
+		qaaiRanged("tango", qaaiItem("mike", "zulu"), "@item.romeo", 1),
+		qaaiRanged("victor", qaaiItem("mike", "zulu"), "@item.quebec", 1),
 	} {
 		for k, v := range m {
 			files[k] = v
@@ -755,11 +731,9 @@ func TestQAAIAUseRollsWithItsReferencesEntry(t *testing.T) {
 				t.Fatalf("roller asked %v, want [[%d %d]]", roller.asked, c.count, c.sides)
 			}
 			used := evs[0].GetAbilityUsed()
-			if used == nil || len(used.GetRolls()) != 2 ||
-				used.GetRolls()[0].GetTotal() != c.total ||
-				len(used.GetRolls()[1].GetResults()) != 0 {
-				t.Fatalf("AbilityUsed = %v, want a roll totalling %d and a change's with no die",
-					used, c.total)
+			if used == nil || len(used.GetRolls()) != 1 ||
+				used.GetRolls()[0].GetTotal() != c.total {
+				t.Fatalf("AbilityUsed = %v, want one roll totalling %d", used, c.total)
 			}
 			if got := used.GetCompared(); len(got) != 1 || got[0].GetTotal() != c.vs {
 				t.Fatalf("compared = %v, want one totalling %d", got, c.vs)

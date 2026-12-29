@@ -1,0 +1,7 @@
+{
+  "id": "rally-effect",
+  "params": { "gain": "expr" },
+  "steps": [
+    { "effect": "resource_change", "resource": "focus", "by": "{gain}", "on": "target" }
+  ]
+}

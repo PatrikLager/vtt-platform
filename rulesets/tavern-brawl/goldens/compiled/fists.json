@@ -14,22 +14,48 @@
       "enemy"
     ]
   },
-  "resolution": {
-    "roll": "1d20 + @caster.brawn",
-    "vs": "@target.footing",
-    "branches": [
-      "hit",
-      "miss"
-    ]
-  },
-  "branch_outcomes": [
-    [
-      {
-        "kind": "resource_change",
-        "resource": "drink",
-        "delta_expr": "(1)"
-      }
-    ],
-    null
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "footing-contest",
+          "as": "swing",
+          "result": "landed",
+          "steps": [
+            {
+              "roll": "1d20 + @caster.brawn",
+              "as": "attack"
+            },
+            {
+              "compare": "attack",
+              "is": "at_least",
+              "against": "@target.footing",
+              "then": "hit",
+              "else": "miss",
+              "as": "landed"
+            },
+            {
+              "outcome": "landed",
+              "from": "attack"
+            }
+          ]
+        },
+        {
+          "branch": "swing",
+          "arms": {
+            "hit": [
+              {
+                "effect": "resource_change",
+                "resource": "drink",
+                "by": "1",
+                "on": "target"
+              }
+            ],
+            "miss": []
+          }
+        }
+      ]
+    }
   ]
 }

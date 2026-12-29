@@ -27,7 +27,7 @@
       "ability_id": "longsword-strike",
       "target_ids": ["guard"],
       "rolls": [
-        { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [9], "total": 16 }
+        { "expression": "1d20 + @caster.str + @item.proficiency", "results": [9], "total": 16 }
       ],
       "outcome_summary": "Longsword Strike on guard: miss, rolled 16",
       "compared": [{ "target_id": "guard", "total": 17 }]

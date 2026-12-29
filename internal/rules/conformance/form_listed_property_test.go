@@ -34,7 +34,7 @@ func editJSON(t *testing.T, path string, edit func(m map[string]any)) {
 
 func formListedCopy(t *testing.T, attackStat string) string {
 	t.Helper()
-	src := fixture("minimal-v2")
+	src := fixture("minimal")
 	dst := t.TempDir()
 	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -63,9 +63,14 @@ func formListedCopy(t *testing.T, attackStat string) string {
 			"key": "zulu", "name": "Zulu", "description": "A form.", "properties": []any{"quebec"}}}
 	})
 	editJSON(t, filepath.Join(dst, "abilities", "poke.json"), func(m map[string]any) {
-		m["compose"].([]any)[1].(map[string]any)["bind"].(map[string]any)["attack_stat"] = attackStat
+		call := pokeLap(m)[0].(map[string]any)
+		call["with"].(map[string]any)["attack_stat"] = attackStat
 	})
 	return dst
+}
+
+func pokeLap(m map[string]any) []any {
+	return m["procedure"].([]any)[0].(map[string]any)["steps"].([]any)
 }
 
 // VTT-1066
@@ -77,7 +82,7 @@ func TestRunFailsAtTheSmokePassAnAbilityReadingAPropertyAFormLists(t *testing.T)
 	// Keep the smoke pass's own words here: a fixture actor holding quebec
 	// passes the smoke pass and fails at poke-hit's golden, naming poke too.
 	want := `ability "poke" failed to resolve against the generated fixture actor: ` +
-		`the resolution roll reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`
+		`the roll "attack" reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`
 	if !strings.Contains(err.Error(), want) {
 		t.Errorf("Run error = %q, want it to contain %q", err.Error(), want)
 	}
@@ -93,23 +98,15 @@ func TestRunPassesARulesetWhoseAbilityReadsAPropertyNoFormLists(t *testing.T) {
 func outcomeCopy(t *testing.T, branch, deltaExpr string) string {
 	t.Helper()
 	dir := formListedCopy(t, "str")
-	var key any
-	consumes := []any{}
-	if branch != "always" {
-		key, consumes = "strike", []any{"strike"}
-	}
-	atom, err := json.Marshal(map[string]any{"id": "extra-outcome", "params": []any{}, "provides": []any{},
-		"consumes": consumes, "contributes": []any{map[string]any{"kind": "outcome", "key": key,
-			"branch": branch, "effects": []any{map[string]any{
-				"resource_change": map[string]any{"resource": "pool", "delta_expr": deltaExpr}}}}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "atoms", "extra-outcome.json"), atom, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	effect := map[string]any{"effect": "resource_change", "resource": "pool", "by": deltaExpr, "on": "target"}
 	editJSON(t, filepath.Join(dir, "abilities", "poke.json"), func(m map[string]any) {
-		m["compose"] = append(m["compose"].([]any), map[string]any{"atom": "extra-outcome", "bind": map[string]any{}})
+		lap := m["procedure"].([]any)[0].(map[string]any)
+		if branch == "always" {
+			lap["steps"] = append(pokeLap(m), effect)
+			return
+		}
+		arms := pokeLap(m)[1].(map[string]any)["arms"].(map[string]any)
+		arms[branch] = append(arms[branch].([]any), effect)
 	})
 	rs, err := rules.Load(dir)
 	if err != nil {
@@ -129,9 +126,9 @@ func outcomeCopy(t *testing.T, branch, deltaExpr string) string {
 func TestRunFailsAtTheSmokePassAnAbilityReadingAListedKeyOnlyWhenItMisses(t *testing.T) {
 	for _, c := range []struct{ name, expr, reason string }{
 		{"from the caster", "@caster.quebec",
-			`the miss outcome reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`},
+			`the resource_change on "pool" reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`},
 		{"from the target", "@target.quebec",
-			`the miss outcome reads attribute "quebec" from the target, which form "zulu" lists: no sheet holds it`},
+			`the resource_change on "pool" reads attribute "quebec" from the target, which form "zulu" lists: no sheet holds it`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			err := conformance.Run(outcomeCopy(t, "miss", c.expr))
@@ -159,19 +156,19 @@ func TestRunNamesTheVsAndTheEffectThatReadAListedKey(t *testing.T) {
 		dir   func(t *testing.T) string
 		cause string
 	}{
-		{"the resolution vs", func(t *testing.T) string {
+		{"the compare", func(t *testing.T) string {
 			t.Helper()
 			dir := formListedCopy(t, "str")
-			editJSON(t, filepath.Join(dir, "atoms", "strike-roll.json"), func(m map[string]any) {
-				m["contributes"].([]any)[0].(map[string]any)["vs"] = "@target.quebec"
+			editJSON(t, filepath.Join(dir, "procedures", "strike-roll.json"), func(m map[string]any) {
+				m["steps"].([]any)[1].(map[string]any)["against"] = "@target.quebec"
 			})
 			return dir
-		}, `the resolution vs reads attribute "quebec" from the target, which form "zulu" lists: no sheet holds it`},
+		}, `the compare "struck" reads attribute "quebec" from the target, which form "zulu" lists: no sheet holds it`},
 		{"an effect", func(t *testing.T) string {
 			t.Helper()
 			return outcomeCopy(t, "always", "@caster.quebec")
 		},
-			`the effect reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`},
+			`the resource_change on "pool" reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			err := conformance.Run(c.dir(t))

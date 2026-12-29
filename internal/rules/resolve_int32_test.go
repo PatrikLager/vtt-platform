@@ -20,59 +20,29 @@ func int32Ruleset(t *testing.T) *rules.Ruleset {
 	}
 }
 
-// int32FixtureCompiled builds the int32-parity abilities directly as
-// CompiledPowers (the shape Resolve executes) — no intermediate ability/
-// adapter.
+// int32FixtureCompiled is the abilities whose numbers leave or touch the
+// int32 range: exactly-max and exactly-min land on its two bounds, which are
+// accepted, and creep's change fits while the value it makes does not.
 func int32FixtureCompiled(t *testing.T) map[string]*rules.CompiledPower {
 	t.Helper()
-	rc := func(src string) rules.Outcome {
-		return rules.Outcome{Kind: rules.OutcomeResourceChange, ResourceChange: &rules.ResourceChangeOutcome{
-			Resource: "vigor", DeltaExpr: mustParse(t, src), DeltaExprSrc: src,
-		}}
+	self := func(id, name, by string) *rules.CompiledPower {
+		return &rules.CompiledPower{
+			ID: id, Name: name, Usage: rules.Usage{AtWill: true},
+			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
+			Procedure: overTargets(change(t, "vigor", by)...),
+		}
 	}
 	return map[string]*rules.CompiledPower{
-		"overload": {
-			ID: "overload", Name: "Overload", Usage: rules.Usage{AtWill: true},
-			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
-			Effects:   []rules.Outcome{rc("2000000 * 2000")},
-		},
-		// bigswing: an attack whose roll total overflows int32 when the
-		// caster's brawn attribute (an int32) sits near its max.
+		"overload": self("overload", "Overload", "2000000 * 2000"),
 		"bigswing": {
 			ID: "bigswing", Name: "Big Swing", Usage: rules.Usage{AtWill: true},
 			Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
-			Resolution: &rules.CompiledResolution{
-				Roll: mustParse(t, "1d20 + @caster.brawn"), RollSrc: "1d20 + @brawn",
-				Vs: mustParse(t, "@target.guard"), VsSrc: "@target.guard",
-				Branches: [2]string{"hit", "miss"},
-			},
-			BranchOutcomes: [2][]rules.Outcome{{rc("1")}, nil},
+			Procedure: overTargets(contest(t, "1d20 + @caster.brawn", "@target.guard",
+				change(t, "vigor", "1"), nil)...),
 		},
-		// exactly-max / exactly-min: deltas landing EXACTLY on the int32
-		// bounds, which must be ACCEPTED. Every other ability here overflows,
-		// so the range was only ever tested from outside — int32Checked's two
-		// comparisons (`v < MinInt32`, `v > MaxInt32`) differ from `<=`/`>=`
-		// at precisely these two values and nowhere else.
-		"exactly-max": {
-			ID: "exactly-max", Name: "Exactly Max", Usage: rules.Usage{AtWill: true},
-			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
-			Effects:   []rules.Outcome{rc("2147483647")},
-		},
-		"exactly-min": {
-			ID: "exactly-min", Name: "Exactly Min", Usage: rules.Usage{AtWill: true},
-			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
-			// The grammar has no unary minus, so the literal is reached by
-			// subtraction.
-			Effects: []rules.Outcome{rc("0 - 2147483648")},
-		},
-		// creep: a self-effect whose delta itself fits int32 (2e9) but
-		// whose new_value (current 2e9 + 2e9) does not, on an uncapped
-		// resource — isolates the new_value bound from the delta bound.
-		"creep": {
-			ID: "creep", Name: "Creep", Usage: rules.Usage{AtWill: true},
-			Targeting: rules.Targeting{Range: 0, MaxTargets: 1},
-			Effects:   []rules.Outcome{rc("2000000000")},
-		},
+		"exactly-max": self("exactly-max", "Exactly Max", "2147483647"),
+		"exactly-min": self("exactly-min", "Exactly Min", "0 - 2147483648"),
+		"creep":       self("creep", "Creep", "2000000000"),
 	}
 }
 
@@ -122,25 +92,16 @@ func TestResolveRejectsOverflowRollTotal(t *testing.T) {
 	wantNoEvents(t, envs)
 }
 
-// vsOverflowRuleset hand-builds a Ruleset with one CompiledPower whose Vs
-// expression rolls dice and overflows int32 — the one int32-bounded position
-// (resolve.go's vs-total check) no golden or other resolve test drives. A
-// v2 Vs is a full two-actor expression evaluated per target (Task 3), so it
-// can overflow exactly like a roll or a delta; this fixture is the pin that
-// makes dropping the vs-total int32 check a caught mutation.
+// vsOverflowRuleset holds one ability whose compare step reads a number
+// past int32 for any guard of three or more.
 func vsOverflowRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	bigvs := &rules.CompiledPower{
 		ID: "bigvs", Name: "Big Vs",
 		Usage:     rules.Usage{AtWill: true},
 		Targeting: rules.Targeting{Range: 1, MaxTargets: 1},
-		Resolution: &rules.CompiledResolution{
-			Roll: mustParse(t, "1d20 + @caster.brawn"), RollSrc: "1d20 + @caster.brawn",
-			// 1000000000 * 1d4 overflows int32 for any die face >= 3.
-			Vs: mustParse(t, "1000000000 * 1d4"), VsSrc: "1000000000 * 1d4",
-			Branches: [2]string{"hit", "miss"},
-		},
-		BranchOutcomes: [2][]rules.Outcome{nil, nil},
+		Procedure: overTargets(contest(t, "1d20 + @caster.brawn",
+			"1000000000 * @target.guard", nil, nil)...),
 	}
 	return &rules.Ruleset{
 		ID: "vsoverflow-fixture", Name: "Vs Overflow Fixture",
@@ -150,12 +111,8 @@ func vsOverflowRuleset(t *testing.T) *rules.Ruleset {
 	}
 }
 
-// TestResolveRejectsOverflowVsTotal is the vs-total int32 pin (pre-authorized
-// item 2): a Vs expression that evaluates past int32 must be rejected with a
-// clean rules error naming the vs total, NOT truncated into a bogus branch
-// comparison. The die roll happens SECOND (roll first, then vs — Resolve's
-// recording order), so the queue is [roll, vs]: 1d20 -> 10 (roll total 12),
-// then 1d4 -> 3 makes the vs total 3e9, past int32.
+// TestResolveRejectsOverflowVsTotal holds the number a compare step reads to
+// int32: guard 5 makes it 5e9, and the refusal names the compare step.
 func TestResolveRejectsOverflowVsTotal(t *testing.T) {
 	rs := vsOverflowRuleset(t)
 	st := newTestState()
@@ -164,9 +121,9 @@ func TestResolveRejectsOverflowVsTotal(t *testing.T) {
 	putToken(st, "ta", "s1", "a", 0, 0)
 	putToken(st, "tb", "s1", "b", 1, 0)
 
-	envs, err := rules.Resolve(rs, st, useAbility("a", "bigvs", "b"), &queueRoller{queue: []int{10, 3}})
+	envs, err := rules.Resolve(rs, st, useAbility("a", "bigvs", "b"), &queueRoller{queue: []int{10}})
 	wantErr(t, err, "int32")
-	wantErr(t, err, "vs total") // pins that it is the VS bound specifically, not the roll or a delta
+	wantErr(t, err, `compare "struck" total`)
 	wantNoEvents(t, envs)
 }
 

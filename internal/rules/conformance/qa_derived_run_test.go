@@ -60,27 +60,22 @@ func qadcWrite(t *testing.T, rs qadcRuleset) string {
 		}
 	}
 	write("ruleset.json", `{"id": "qadc", "name": "QADC", `+
-		`"format_version": "3", "version": "1", `+rs.extra+
+		`"format_version": "4", "version": "1", `+rs.extra+
 		` "properties": [`+strings.Join(rs.props, ", ")+`]}`)
 	write("guide.md", "# QADC\n")
-	write("atoms/reach.json", `{"id": "reach", "params": [], `+
-		`"provides": ["reach"], "consumes": [], "contributes": [`+
-		`{"kind": "targeting", "range": 1, "max_targets": 1}]}`)
-	write("atoms/contest.json", `{"id": "contest", `+
-		`"params": [{"name": "stat", "kind": "number"}], `+
-		`"provides": ["swing"], "consumes": ["reach"], "contributes": [`+
-		`{"kind": "resolution", "key": "swing", "roll": "`+rs.roll+
-		`", "vs": "`+rs.vs+`", "branches": ["hit", "miss"]}]}`)
-	write("atoms/soak.json", `{"id": "soak", "params": [], `+
-		`"provides": [], "consumes": ["swing"], "contributes": [`+
-		`{"kind": "outcome", "key": "swing", "branch": "hit", "effects": [`+
-		`{"resource_change": {"resource": "mike", "delta_expr": "`+
-		rs.delta+`"}}]}]}`)
+	write("procedures/contest.json", `{"id": "contest", `+
+		`"params": {"stat": "number"}, "steps": [`+
+		`{"roll": "`+rs.roll+`", "as": "swing"}, `+
+		`{"compare": "swing", "is": "at_least", "against": "`+rs.vs+
+		`", "then": "hit", "else": "miss", "as": "landed"}, `+
+		`{"outcome": "landed", "from": "swing"}], "result": "landed"}`)
 	write("abilities/echo.json", `{"id": "echo", "name": "Echo", `+
-		`"usage": "at_will", "compose": [`+
-		`{"atom": "reach", "bind": {}}, `+
-		`{"atom": "contest", "bind": {"stat": "`+rs.stat+`"}}, `+
-		`{"atom": "soak", "bind": {}}]}`)
+		`"usage": "at_will", "targeting": {"range": 1, "max_targets": 1}, `+
+		`"procedure": [{"each": "target", "steps": [`+
+		`{"call": "contest", "with": {"stat": "`+rs.stat+`"}, "as": "swing"}, `+
+		`{"branch": "swing", "arms": {"hit": [`+
+		`{"effect": "resource_change", "resource": "mike", "by": "`+
+		rs.delta+`", "on": "target"}], "miss": []}}]}]}`)
 	for name, body := range rs.goldens {
 		write("goldens/"+name+".json", body)
 	}
@@ -95,10 +90,8 @@ func qadcWrite(t *testing.T, rs qadcRuleset) string {
 }
 
 func qadcGolden(name, actors, die, rollExpr, total, word, vs string, changes ...qadcChanged) string {
-	rolls, events := "", ""
+	events := ""
 	for _, c := range changes {
-		rolls += `, {"expression": "` + c.expr + `", "results": [], "total": ` +
-			c.delta + `}`
 		events += `, {"type": "ResourceChanged", "actor_id": "two", ` +
 			`"resource": "mike", "delta": ` + c.delta + `, "new_value": ` +
 			c.newValue + `, "reason": "ability:echo:hit"}`
@@ -108,7 +101,7 @@ func qadcGolden(name, actors, die, rollExpr, total, word, vs string, changes ...
 		`"rolls": [{"results": [` + die + `]}], "want_events": [` +
 		`{"type": "AbilityUsed", "actor_id": "one", "ability_id": "echo", ` +
 		`"target_ids": ["two"], "rolls": [{"expression": "` + rollExpr +
-		`", "results": [` + die + `], "total": ` + total + `}` + rolls + `], ` +
+		`", "results": [` + die + `], "total": ` + total + `}], ` +
 		`"outcome_summary": "Echo on two: ` + word + `, rolled ` + total + `", ` +
 		`"compared": [{"target_id": "two", "total": ` + vs + `}]}` + events + `]}`
 }
@@ -123,10 +116,10 @@ const (
 	qadcDerivedRoll = "1d20 + @caster.quebec"
 )
 
-type qadcChanged struct{ expr, delta, newValue string }
+type qadcChanged struct{ delta, newValue string }
 
-func qadcChange(expr, delta, newValue string) qadcChanged {
-	return qadcChanged{expr, delta, newValue}
+func qadcChange(delta, newValue string) qadcChanged {
+	return qadcChanged{delta, newValue}
 }
 
 // qadcDerivedRuleset reads quebec in the roll and the outcome and victor in
@@ -145,7 +138,7 @@ func qadcDerivedRuleset() qadcRuleset {
 		delta: "0 - @caster.quebec",
 		goldens: map[string]string{
 			"echo-hit": qadcGolden("echo-hit", qadcActors, "19",
-				qadcDerivedRoll, "26", "hit", "26", qadcChange("0 - @caster.quebec", "-7", "5")),
+				qadcDerivedRoll, "26", "hit", "26", qadcChange("-7", "5")),
 			"echo-miss": qadcGolden("echo-miss", qadcActors, "18",
 				qadcDerivedRoll, "25", "miss", "26"),
 		},
@@ -182,17 +175,17 @@ func TestQADCAnAbilityReadingDerivedPropertiesPasses(t *testing.T) {
 func TestQADCAGoldenHoldsTheRunToTheDerivedValues(t *testing.T) {
 	rs := qadcDerivedRuleset()
 	rs.goldens["echo-hit"] = qadcGolden("echo-hit", qadcActors, "19",
-		qadcDerivedRoll, "27", "hit", "26", qadcChange("0 - @caster.quebec", "-7", "5"))
+		qadcDerivedRoll, "27", "hit", "26", qadcChange("-7", "5"))
 	qadcWantFail(t, rs, "echo-hit")
 
 	rs = qadcDerivedRuleset()
 	rs.goldens["echo-hit"] = qadcGolden("echo-hit", qadcActors, "19",
-		qadcDerivedRoll, "26", "hit", "27", qadcChange("0 - @caster.quebec", "-7", "5"))
+		qadcDerivedRoll, "26", "hit", "27", qadcChange("-7", "5"))
 	qadcWantFail(t, rs, "echo-hit")
 
 	rs = qadcDerivedRuleset()
 	rs.goldens["echo-hit"] = qadcGolden("echo-hit", qadcActors, "19",
-		qadcDerivedRoll, "26", "hit", "26", qadcChange("0 - @caster.quebec", "-8", "4"))
+		qadcDerivedRoll, "26", "hit", "26", qadcChange("-8", "4"))
 	qadcWantFail(t, rs, "echo-hit")
 }
 
@@ -270,7 +263,7 @@ func qadcMaxRuleset() qadcRuleset {
 		delta: "0 - ^caster.mike",
 		goldens: map[string]string{
 			"echo-hit": qadcGolden("echo-hit", qadcActors, "9",
-				roll, "13", "hit", "13", qadcChange("0 - ^caster.mike", "-4", "8")),
+				roll, "13", "hit", "13", qadcChange("-4", "8")),
 			"echo-miss": qadcGolden("echo-miss", qadcActors, "8",
 				roll, "12", "miss", "13"),
 		},
@@ -286,12 +279,12 @@ func TestQADCAnAbilityReadingMaximaPasses(t *testing.T) {
 func TestQADCAGoldenHoldsTheRunToTheMaxima(t *testing.T) {
 	rs := qadcMaxRuleset()
 	rs.goldens["echo-hit"] = qadcGolden("echo-hit", qadcActors, "9",
-		rs.roll, "14", "hit", "13", qadcChange("0 - ^caster.mike", "-4", "8"))
+		rs.roll, "14", "hit", "13", qadcChange("-4", "8"))
 	qadcWantFail(t, rs, "echo-hit")
 
 	rs = qadcMaxRuleset()
 	rs.goldens["echo-hit"] = qadcGolden("echo-hit", qadcActors, "9",
-		rs.roll, "13", "hit", "13", qadcChange("0 - ^caster.mike", "-2", "10"))
+		rs.roll, "13", "hit", "13", qadcChange("-2", "10"))
 	qadcWantFail(t, rs, "echo-hit")
 }
 
@@ -313,7 +306,7 @@ func TestQADCARulesetWithNoDerivedPropertyPassesAsBefore(t *testing.T) {
 		delta: "0 - @caster.alfa",
 		goldens: map[string]string{
 			"echo-hit": qadcGolden("echo-hit", qadcActors, "2",
-				roll, "5", "hit", "5", qadcChange("0 - @caster.alfa", "-3", "9")),
+				roll, "5", "hit", "5", qadcChange("-3", "9")),
 		},
 	}
 	qadcWantPass(t, rs)
@@ -344,7 +337,7 @@ func TestQADCTheCommittedRulesetsPass(t *testing.T) {
 	}
 }
 
-// VTT-1242
+// VTT-1342
 func TestQADCAGoldenHoldsTheRunToWhatARollWasComparedWith(t *testing.T) {
 	const stated = `"compared": [{"target_id": "two", "total": 26}]`
 	for name, wrong := range map[string]string{

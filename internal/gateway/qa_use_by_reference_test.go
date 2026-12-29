@@ -29,7 +29,7 @@ const quWait = 10 * time.Second
 
 var quRulesetFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qa-ur", "name": "QA UR", "format_version": "3", "version": "1",
+  "id": "qa-ur", "name": "QA UR", "format_version": "4", "version": "1",
   "properties": [
     { "key": "quebec", "type": "number", "name": "Quebec", "description": "Both forms list it." },
     { "key": "romeo", "type": "number", "name": "Romeo", "description": "Both forms list it." },
@@ -52,14 +52,7 @@ var quRulesetFiles = map[string]string{
     { "key": "november", "name": "November", "description": "Abilities.", "abilities": true }
   ]
 }`,
-	"guide.md": "# QA UR\n\nA ruleset built for independent QA.\n",
-	"atoms/qa-reach.json": `{ "id": "qa-reach", "params": [ { "name": "reach", "kind": "int" } ],
-  "provides": ["reach"], "consumes": [],
-  "contributes": [ { "kind": "targeting", "range": "{reach}", "max_targets": 1 } ] }`,
-	"atoms/qa-drain.json": `{ "id": "qa-drain", "params": [ { "name": "amount", "kind": "expr" } ],
-  "provides": [], "consumes": [],
-  "contributes": [ { "kind": "outcome", "key": null, "branch": "always",
-    "effects": [ { "resource_change": { "resource": "pool", "delta_expr": "{amount}" } } ] } ] }`,
+	"guide.md":                 "# QA UR\n\nA ruleset built for independent QA.\n",
 	"abilities/ab-kappa.json":  quAbility("ab-kappa", `"at_will"`, "", "0 - 1"),
 	"abilities/ab-lambda.json": quAbility("ab-lambda", `"at_will"`, "", "0 - 2"),
 	"abilities/ab-mu.json":     quAbility("ab-mu", `"at_will"`, "", "0 - 3"),
@@ -85,8 +78,10 @@ func quAbility(id, usage, item, amount string) string {
 		itemField = `"item": ` + item + `,`
 	}
 	return fmt.Sprintf(`{ "id": %q, "name": %q, "usage": %s, %s
-  "compose": [ { "atom": "qa-reach", "bind": { "reach": 0 } },
-    { "atom": "qa-drain", "bind": { "amount": %q } } ] }`, id, id, usage, itemField, amount)
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [ { "each": "target", "steps": [
+    { "effect": "resource_change", "resource": "pool", "by": %q, "on": "target" } ] } ] }`,
+		id, id, usage, itemField, amount)
 }
 
 func quRuleset(t *testing.T) *rules.Ruleset {

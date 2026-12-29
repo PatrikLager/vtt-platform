@@ -1,0 +1,8 @@
+{
+  "id": "clash-damage",
+  "params": { "power": "expr" },
+  "steps": [
+    { "effect": "resource_change", "resource": "focus",
+      "by": "0 - (@caster.vigor + {power})", "on": "target" }
+  ]
+}

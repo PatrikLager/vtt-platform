@@ -1,0 +1,17 @@
+{
+  "id": "poke",
+  "name": "Poke",
+  "usage": { "limited": { "resource": "pool", "cost": 1 } },
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "strike-roll", "with": { "attack_stat": "str" }, "as": "strike" },
+      { "branch": "strike", "arms": {
+        "hit": [
+          { "effect": "resource_change", "resource": "pool", "by": "1", "on": "target" }
+        ],
+        "miss": []
+      } }
+    ] }
+  ]
+}

@@ -14,7 +14,7 @@ import (
 )
 
 const byRefManifest = `{
-  "id": "by-reference", "name": "By Reference", "format_version": "3", "version": "1",
+  "id": "by-reference", "name": "By Reference", "format_version": "4", "version": "1",
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},
@@ -36,26 +36,24 @@ const byRefManifest = `{
 
 var byRefFiles = map[string]string{
 	"ruleset.json": byRefManifest,
-	"atoms/delivery.json": `{"id": "delivery", "params": [{"name": "reach", "kind": "int"}],
-  "provides": ["delivery"], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": "{reach}", "max_targets": 1}]}`,
-	"atoms/item-roll.json": `{"id": "item-roll", "params": [], "provides": ["strike"], "consumes": ["delivery"],
-  "contributes": [{"kind": "resolution", "key": "strike", "roll": "1d20 + @item.quebec", "vs": "@target.sierra",
-    "branches": ["hit", "miss"]}]}`,
-	"atoms/item-damage.json": `{"id": "item-damage", "params": [], "provides": [], "consumes": ["strike"],
-  "contributes": [{"kind": "outcome", "key": "strike", "branch": "hit",
-    "effects": [{"resource_change": {"resource": "tango", "delta_expr": "(@item.quebec)d(@item.romeo)"}}]}]}`,
-	"atoms/nudge.json": `{"id": "nudge", "params": [{"name": "amount", "kind": "expr"}], "provides": [], "consumes": [],
-  "contributes": [{"kind": "outcome", "key": null, "branch": "always",
-    "effects": [{"resource_change": {"resource": "tango", "delta_expr": "{amount}"}}]}]}`,
 	"abilities/golf.json": `{"id": "golf", "name": "Golf", "usage": "at_will", "item": {"place": "mike", "form": "zulu"},
-  "compose": [{"atom": "delivery", "bind": {"reach": 1}}, {"atom": "item-roll", "bind": {}},
-    {"atom": "item-damage", "bind": {}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"roll": "1d20 + @item.quebec", "as": "kilo"},
+    {"compare": "kilo", "is": "at_least", "against": "@target.sierra", "then": "hit", "else": "miss", "as": "lima"},
+    {"outcome": "lima", "from": "kilo"},
+    {"branch": "lima", "arms": {"hit": [
+      {"roll": "(@item.quebec)d(@item.romeo)", "as": "papa"},
+      {"effect": "resource_change", "resource": "tango", "by": "$papa", "on": "target"}], "miss": []}}]}]}`,
 	"abilities/hotel.json": `{"id": "hotel", "name": "Hotel", "usage": "at_will",
-  "compose": [{"atom": "delivery", "bind": {"reach": 1}}, {"atom": "nudge", "bind": {"amount": "1"}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "1", "on": "target"}]}]}`,
 	"abilities/india.json": `{"id": "india", "name": "India", "usage": {"limited": {"resource": "tango", "cost": 1}},
   "item": {"place": "kilo", "form": "yankee"},
-  "compose": [{"atom": "delivery", "bind": {"reach": 1}}, {"atom": "nudge", "bind": {"amount": "@item.romeo"}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "@item.romeo", "on": "target"}]}]}`,
 	"catalogue/echo.json": `{"id": "echo", "name": "Echo", "description": "A zulu.", "form": "zulu",
   "values": {"quebec": 2, "romeo": 6}}`,
 	"catalogue/foxtrot.json": `{"id": "foxtrot", "name": "Foxtrot", "description": "A zulu extending echo.",

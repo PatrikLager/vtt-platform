@@ -551,20 +551,23 @@ message AbilityUsed {
     // to a player or spectator (SPEC-016).
     repeated Operand operands = 6;
   }
+  // One per roll a step of the ability made, in the order the steps ran. A
+  // change of a resource made with no die is in none: ResourceChanged.delta
+  // holds it.
   repeated Roll rolls = 4;
   string outcome_summary = 5;
-  // One per target of an ability with a resolution: the branch it resolved
-  // and the resolution roll's total, and nothing of what that total was
-  // compared with.
+  // One per outcome a step of the ability stated, in the order the steps
+  // ran: the target it was stated for, its label and the number it was
+  // stated from, and nothing of what that number was compared with.
   message Outcome {
     string target_id = 1;
     string result = 2;
     int32 total = 3;
   }
   repeated Outcome outcomes = 6;
-  // One per target of an ability with a resolution: what that target's
-  // resolution roll was compared with. Never forward it to a player or
-  // spectator (SPEC-016).
+  // One per number a let step bound and one per number a compare step
+  // compared against, in the order the steps ran: no entry holds a die.
+  // Never forward it to a player or spectator (SPEC-016).
   repeated Roll compared = 7;
   // The reference a use drew and the catalogue entry it named, both empty
   // for an ability that draws none. Never forward either to a player or

@@ -1,0 +1,7 @@
+{
+  "id": "soak",
+  "params": { "amount": "expr" },
+  "steps": [
+    { "effect": "resource_change", "resource": "pool", "by": "{amount}", "on": "target" }
+  ]
+}

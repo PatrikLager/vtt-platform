@@ -65,23 +65,18 @@ func qaRuleWriteJSON(t *testing.T, p string, doc any) {
 	}
 }
 
-func qaRuleAbilityDoc(id string, usage any, atoms ...string) map[string]any {
-	compose := make([]map[string]any, 0, len(atoms))
-	for _, a := range atoms {
-		compose = append(compose, map[string]any{"atom": a, "bind": map[string]any{}})
-	}
-	return map[string]any{"id": id, "name": "QA", "usage": usage, "compose": compose}
-}
-
-func qaRuleAlways(effect map[string]any) []map[string]any {
-	return []map[string]any{{"kind": "outcome", "key": nil, "branch": "always", "effects": []map[string]any{effect}}}
+func qaRuleAbilityDoc(id string, usage any, effect map[string]any) map[string]any {
+	effect["on"] = "target"
+	return map[string]any{"id": id, "name": "QA", "usage": usage,
+		"targeting": map[string]any{"range": 0, "max_targets": 1},
+		"procedure": []map[string]any{{"each": "target", "steps": []map[string]any{effect}}}}
 }
 
 func qaRuleRulesetOnDisk(t *testing.T, res string, thresholds []map[string]any) *rules.Ruleset {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "ruleset")
 	qaRuleWriteJSON(t, filepath.Join(dir, "ruleset.json"), map[string]any{
-		"id": "qa-rules", "name": "QA Rules", "format_version": "3", "version": "1",
+		"id": "qa-rules", "name": "QA Rules", "format_version": "4", "version": "1",
 		"properties": []map[string]any{
 			{"key": "qa_attr", "type": "number", "name": "QA Number", "description": "A QA number."},
 			{"key": res, "type": "resource", "name": "QA Resource", "description": "A QA resource.", "thresholds": thresholds},
@@ -91,20 +86,14 @@ func qaRuleRulesetOnDisk(t *testing.T, res string, thresholds []map[string]any) 
 		},
 	})
 	qaRuleWriteJSON(t, filepath.Join(dir, "conditions", "qa-mark.json"), map[string]any{"id": qaRuleMark, "name": "QA Mark"})
-	atoms := map[string][]map[string]any{
-		"qa-self":       {{"kind": "targeting", "range": 0, "max_targets": 1}},
-		"qa-apply-mark": qaRuleAlways(map[string]any{"apply_condition": map[string]any{"id": qaRuleMark}}),
-		"qa-drain":      qaRuleAlways(map[string]any{"resource_change": map[string]any{"resource": res, "delta_expr": "0 - 1"}}),
+	applyMark := func() map[string]any {
+		return map[string]any{"effect": "apply_condition", "condition": qaRuleMark}
 	}
-	for id, contributes := range atoms {
-		qaRuleWriteJSON(t, filepath.Join(dir, "atoms", id+".json"), map[string]any{
-			"id": id, "params": []any{}, "provides": []string{}, "consumes": []string{}, "contributes": contributes,
-		})
-	}
+	drain := map[string]any{"effect": "resource_change", "resource": res, "by": "0 - 1"}
 	limited := map[string]any{"limited": map[string]any{"resource": res, "cost": 1}}
-	qaRuleWriteJSON(t, filepath.Join(dir, "abilities", "qa-mark.json"), qaRuleAbilityDoc("qa-mark-ability", "at_will", "qa-self", "qa-apply-mark"))
-	qaRuleWriteJSON(t, filepath.Join(dir, "abilities", "qa-drain.json"), qaRuleAbilityDoc("qa-drain", "at_will", "qa-self", "qa-drain"))
-	qaRuleWriteJSON(t, filepath.Join(dir, "abilities", "qa-spend.json"), qaRuleAbilityDoc("qa-spend", limited, "qa-self", "qa-apply-mark"))
+	qaRuleWriteJSON(t, filepath.Join(dir, "abilities", "qa-mark.json"), qaRuleAbilityDoc("qa-mark-ability", "at_will", applyMark()))
+	qaRuleWriteJSON(t, filepath.Join(dir, "abilities", "qa-drain.json"), qaRuleAbilityDoc("qa-drain", "at_will", drain))
+	qaRuleWriteJSON(t, filepath.Join(dir, "abilities", "qa-spend.json"), qaRuleAbilityDoc("qa-spend", limited, applyMark()))
 	if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("# QA\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -386,10 +375,11 @@ func qaRuleWithAbilityID(rs *rules.Ruleset, id string) {
 
 func qaRuleWithConditionID(t *testing.T, rs *rules.Ruleset, id string) {
 	t.Helper()
-	p := rs.Compiled["qa-mark-ability"]
-	for i := range p.Effects {
-		if p.Effects[i].Kind == rules.OutcomeApplyCondition {
-			p.Effects[i].ApplyCondition = &rules.ApplyConditionOutcome{ID: id}
+	lap, _ := rs.Compiled["qa-mark-ability"].Procedure[0].(rules.EachStep)
+	for i, step := range lap.Steps {
+		if effect, ok := step.(rules.EffectStep); ok && effect.Effect == rules.EffectApplyCondition {
+			effect.Condition = id
+			lap.Steps[i] = effect
 			rs.Conditions[id] = &rules.Condition{ID: id, Name: "QA Held"}
 			return
 		}

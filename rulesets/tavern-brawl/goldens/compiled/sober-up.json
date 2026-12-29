@@ -12,15 +12,17 @@
       "allied"
     ]
   },
-  "branch_outcomes": [
-    null,
-    null
-  ],
-  "effects": [
+  "procedure": [
     {
-      "kind": "resource_change",
-      "resource": "drink",
-      "delta_expr": "0 - #target.drink"
+      "each": "target",
+      "steps": [
+        {
+          "effect": "resource_change",
+          "resource": "drink",
+          "by": "0 - #target.drink",
+          "on": "target"
+        }
+      ]
     }
   ]
 }

@@ -14,14 +14,16 @@
       "enemy"
     ]
   },
-  "branch_outcomes": [
-    null,
-    null
-  ],
-  "effects": [
+  "procedure": [
     {
-      "kind": "remove_condition",
-      "condition_id": "dazed-by-ale"
+      "each": "target",
+      "steps": [
+        {
+          "effect": "remove_condition",
+          "condition": "dazed-by-ale",
+          "on": "target"
+        }
+      ]
     }
   ]
 }

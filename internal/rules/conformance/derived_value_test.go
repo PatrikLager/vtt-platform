@@ -3,19 +3,15 @@ package conformance
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"testing"
-
-	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
-	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
 // derivedAs is the item fixture's manifest with uniform derived from parts.
 func derivedAs(t *testing.T, parts ...string) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "minimal-v2-item", "ruleset.json"))
+	raw, err := os.ReadFile(filepath.Join("testdata", "minimal-item", "ruleset.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,14 +32,17 @@ func derivedAs(t *testing.T, parts ...string) string {
 	return string(out)
 }
 
-func itemRoll(roll, vs string) string {
-	return fmt.Sprintf(`{"id": "item-roll", "params": [], "provides": ["strike"], "consumes": ["delivery"],
-  "contributes": [{"kind": "resolution", "key": "strike", "roll": %q, "vs": %q, "branches": ["hit", "miss"]}]}`, roll, vs)
+func itemRoll(roll, against string) string {
+	return fmt.Sprintf(`{"id": "item-roll", "params": {}, "steps": [
+  {"roll": %q, "as": "attack"},
+  {"compare": "attack", "is": "at_least", "against": %q, "then": "hit", "else": "miss", "as": "struck"},
+  {"outcome": "struck", "from": "attack"}], "result": "struck"}`, roll, against)
 }
 
 func hotelSoaking(amount string) string {
-	return fmt.Sprintf(`{"id": "hotel", "name": "Hotel", "usage": "at_will", "compose": [
-  {"atom": "melee-delivery", "bind": {"reach": 1}}, {"atom": "soak", "bind": {"amount": %q}}]}`, amount)
+	return fmt.Sprintf(`{"id": "hotel", "name": "Hotel", "usage": "at_will",
+  "targeting": {"range": 1, "max_targets": 1}, "procedure": [{"each": "target", "steps": [
+  {"call": "soak", "with": {"amount": %q}}]}]}`, amount)
 }
 
 // VTT-1216
@@ -53,9 +52,9 @@ func TestTheSmokePassResolvesAnAbilityReadingADerivedValue(t *testing.T) {
 		files map[string]string
 	}{
 		{"in the roll", map[string]string{
-			"atoms/item-roll.json": itemRoll("1d20 + @item.quebec + @caster.uniform", "@target.def")}},
-		{"in the vs", map[string]string{
-			"atoms/item-roll.json": itemRoll("1d20 + @item.quebec + @caster.str", "@target.uniform")}},
+			"procedures/item-roll.json": itemRoll("1d20 + @item.quebec + @caster.uniform", "@target.def")}},
+		{"in the compare", map[string]string{
+			"procedures/item-roll.json": itemRoll("1d20 + @item.quebec + @caster.str", "@target.uniform")}},
 		{"in an effect", map[string]string{"abilities/hotel.json": hotelSoaking("@caster.uniform - @target.uniform")}},
 		{"in a branch's outcome", grazing(`"at_will"`, "@caster.uniform + @target.uniform")},
 		{"in a branch's outcome that reads the item", grazing(`"at_will"`, "@item.romeo + @caster.uniform + @target.uniform")},
@@ -81,13 +80,12 @@ func TestTheSmokePassWalksABranchWithTheDerivedValuesAfterTheCost(t *testing.T) 
 		t.Fatalf("smokeTest = %v, want nil: uniform is one after the cost", err)
 	}
 	err := walk("#tango", "@item.romeo / (@caster.uniform - 1)")
-	want := `ability "golf" fails through entry "echo": the miss outcome cannot be evaluated: rules: expr: division by zero`
+	want := golfThroughEcho + `: rules: expr: division by zero`
 	if err == nil || err.Error() != want {
 		t.Fatalf("smokeTest = %v, want %q: uniform is one after the cost", err, want)
 	}
 	err = walk("10 / (#tango - 1)", "@item.romeo + @caster.uniform")
-	want = `ability "golf" fails through entry "echo": the miss outcome cannot be evaluated: ` +
-		`derived property "uniform" has no value on the generated fixture caster after the cost of ability "golf": ` +
+	want = golfThroughEcho + `: actor "conformance-caster" has no value for derived property "uniform": ` +
 		`part "part 0" of "uniform": rules: expr: division by zero`
 	if err == nil || err.Error() != want {
 		t.Fatalf("smokeTest = %v, want %q: the cost leaves uniform absent", err, want)
@@ -106,9 +104,8 @@ func TestTheSmokePassNamesAnAbsentDerivedValueAnUntakenBranchReads(t *testing.T)
 			files := grazing(c.usage, c.amount)
 			files["ruleset.json"] = derivedAs(t, c.part)
 			err := smokeWith(t, files)
-			want := `ability "golf" fails through entry "echo": the miss outcome cannot be evaluated: ` +
-				`derived property "uniform" has no value on the generated fixture ` + c.role +
-				`: part "part 0" of "uniform": rules: expr: division by zero`
+			want := golfThroughEcho + `: actor "conformance-` + c.role +
+				`" has no value for derived property "uniform": part "part 0" of "uniform": rules: expr: division by zero`
 			if err == nil || err.Error() != want {
 				t.Fatalf("smokeTest = %v, want %q", err, want)
 			}
@@ -117,15 +114,14 @@ func TestTheSmokePassNamesAnAbsentDerivedValueAnUntakenBranchReads(t *testing.T)
 }
 
 // VTT-1216
-func TestTheSmokePassWordsAValueAbsentBeforeTheCostFromItsFaultThen(t *testing.T) {
+func TestTheSmokePassWordsAnAbsentValueFromItsFaultWhenTheStepReadsIt(t *testing.T) {
 	files := grazing(`{"limited": {"resource": "tango", "cost": 1}}`, "@item.romeo + @caster.uniform")
 	files["ruleset.json"] = derivedAs(t, "10 / (#tango - 1)", "10 / (#tango - 2)")
 	err := smokeWith(t, files)
-	want := `ability "golf" fails through entry "echo": the miss outcome cannot be evaluated: ` +
-		`derived property "uniform" has no value on the generated fixture caster: ` +
-		`part "part 1" of "uniform": rules: expr: division by zero`
+	want := golfThroughEcho + `: actor "conformance-caster" has no value for derived property "uniform": ` +
+		`part "part 0" of "uniform": rules: expr: division by zero`
 	if err == nil || err.Error() != want {
-		t.Fatalf("smokeTest = %v, want %q: with two tango, part 1 is the one at fault", err, want)
+		t.Fatalf("smokeTest = %v, want %q: with one tango after the cost, part 0 is the one at fault", err, want)
 	}
 }
 
@@ -136,7 +132,7 @@ func TestTheSmokePassNamesAnAbilityThatFailsBeforeAnAbsentDerivedValue(t *testin
 		"abilities/hotel.json": hotelSoaking("@caster.quebec"),
 	})
 	want := `ability "hotel" failed to resolve against the generated fixture actor: ` +
-		`the effect reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`
+		`the resource_change on "pool" reads attribute "quebec" from the caster, which form "zulu" lists: no sheet holds it`
 	if err == nil || err.Error() != want {
 		t.Fatalf("smokeTest = %v, want %q", err, want)
 	}
@@ -163,7 +159,7 @@ func TestTheSmokePassFailsARulesetWhoseDerivedValueIsAbsentOnTheFixture(t *testi
 func TestRunFailsOnlyARulesetWhoseDerivedValueIsAbsentOnTheFixture(t *testing.T) {
 	dirWith := func(parts ...string) string {
 		dir := t.TempDir()
-		if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "minimal-v2-item"))); err != nil {
+		if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "minimal-item"))); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, "ruleset.json"), []byte(derivedAs(t, parts...)), 0o644); err != nil {
@@ -197,21 +193,10 @@ func TestTheSmokePassEvaluatesABranchsOutcomeThatReadsAMaximum(t *testing.T) {
 	for _, amount := range []string{"@item.romeo / (^caster.pool - 5)", "@item.romeo / (^target.tango - 2)"} {
 		t.Run(amount, func(t *testing.T) {
 			err := smokeWith(t, grazing(`"at_will"`, amount))
-			want := `ability "golf" fails through entry "echo": the miss outcome cannot be evaluated: rules: expr: division by zero`
+			want := golfThroughEcho + `: rules: expr: division by zero`
 			if err == nil || err.Error() != want {
 				t.Fatalf("smokeTest = %v, want %q", err, want)
 			}
 		})
-	}
-}
-
-func TestEvalContextOfHandsNoMaximumForAResourceHeldWithNone(t *testing.T) {
-	actor := &vttv1.Actor{Resources: map[string]*vttv1.Resource{
-		"tango":  {Current: 3},
-		"sierra": {Current: 3, Max: 5},
-	}}
-	got := evalContextOf(&rules.Ruleset{}, actor).Maxima
-	if want := map[string]int{"sierra": 5}; !maps.Equal(got, want) {
-		t.Errorf("Maxima = %v, want %v", got, want)
 	}
 }

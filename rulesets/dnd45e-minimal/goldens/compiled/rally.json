@@ -12,15 +12,21 @@
       "allied"
     ]
   },
-  "branch_outcomes": [
-    null,
-    null
-  ],
-  "effects": [
+  "procedure": [
     {
-      "kind": "resource_change",
-      "resource": "hp",
-      "delta_expr": "(1d6 + @target.con)"
+      "each": "target",
+      "steps": [
+        {
+          "roll": "1d6 + @target.con",
+          "as": "mend"
+        },
+        {
+          "effect": "resource_change",
+          "resource": "hp",
+          "by": "$mend",
+          "on": "target"
+        }
+      ]
     }
   ]
 }

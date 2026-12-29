@@ -13,7 +13,7 @@ import (
 )
 
 const qaurManifest = `{
-  "id": "qaur", "name": "QA use record", "format_version": "3", "version": "1",
+  "id": "qaur", "name": "QA use record", "format_version": "4", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "x"},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "x"},
@@ -52,90 +52,62 @@ var qaurFiles = map[string]string{
 	"catalogue/uniform.json": `{"id": "uniform", "name": "Uniform",
   "description": "x", "form": "gear",
   "values": {"golf": 2, "hotel": 12, "india": 9}}`,
-	"atoms/near.json": `{"id": "near",
-  "params": [{"name": "targets", "kind": "int"}],
-  "provides": ["near"], "consumes": [],
-  "contributes": [
-    {"kind": "targeting", "range": 9, "max_targets": "{targets}"}]}`,
-	"atoms/two-sizes.json": `{"id": "two-sizes", "params": [],
-  "provides": [], "consumes": [],
-  "contributes": [{"kind": "outcome", "key": null, "branch": "always",
-    "effects": [{"resource_change": {"resource": "echo",
-      "delta_expr": "0 - 1d8 - 2d4"}}]}]}`,
-	"atoms/plain.json": `{"id": "plain", "params": [],
-  "provides": [], "consumes": [],
-  "contributes": [{"kind": "outcome", "key": null, "branch": "always",
-    "effects": [{"resource_change": {"resource": "echo",
-      "delta_expr": "@caster.alfa"}}]}]}`,
-	"atoms/reads.json": `{"id": "reads", "params": [],
-  "provides": ["try"], "consumes": [],
-  "contributes": [{"kind": "resolution", "key": "try",
-    "roll": "1d20 + @caster.alfa + #caster.echo + ^caster.foxtrot + ` +
-		`@target.bravo + @item.golf + @caster.alfa",
-    "vs": "56", "branches": ["yes", "no"]}]}`,
-	"atoms/item-dice.json": `{"id": "item-dice", "params": [],
-  "provides": [], "consumes": ["try"],
-  "contributes": [{"kind": "outcome", "key": "try", "branch": "yes",
-    "effects": [
-      {"resource_change": {"resource": "echo",
-        "delta_expr": "0 - (@item.golf)d(@item.hotel)"}},
-      {"resource_change": {"resource": "echo", "delta_expr": "0 - 1d6"}}
-    ]}]}`,
-	"atoms/against.json": `{"id": "against", "params": [],
-  "provides": ["try"], "consumes": [],
-  "contributes": [{"kind": "resolution", "key": "try",
-    "roll": "1d20 + @caster.alfa",
-    "vs": "@target.bravo + 1d4", "branches": ["yes", "no"]}]}`,
-	"atoms/against-flat.json": `{"id": "against-flat", "params": [],
-  "provides": ["try"], "consumes": [],
-  "contributes": [{"kind": "resolution", "key": "try",
-    "roll": "1d20 + @caster.alfa",
-    "vs": "@target.bravo", "branches": ["yes", "no"]}]}`,
-	"atoms/on-yes.json": `{"id": "on-yes", "params": [],
-  "provides": [], "consumes": ["try"],
-  "contributes": [{"kind": "outcome", "key": "try", "branch": "yes",
-    "effects": [{"resource_change": {"resource": "echo",
-      "delta_expr": "0 - 1d6"}}]}]}`,
-	"atoms/derived.json": `{"id": "derived", "params": [],
-  "provides": ["try"], "consumes": [],
-  "contributes": [{"kind": "resolution", "key": "try",
-    "roll": "1d20 + @caster.delta + @caster.alfa",
-    "vs": "@target.delta", "branches": ["yes", "no"]}]}`,
-	"atoms/moved.json": `{"id": "moved", "params": [],
-  "provides": [], "consumes": ["try"],
-  "contributes": [{"kind": "outcome", "key": "try", "branch": "yes",
-    "effects": [
-      {"resource_change": {"resource": "echo", "delta_expr": "0 - 2"}},
-      {"resource_change": {"resource": "foxtrot",
-        "delta_expr": "@target.delta"}}
-    ]}]}`,
-	"abilities/papa.json": `{"id": "papa", "name": "Papa", "usage": "at_will",
-  "compose": [{"atom": "near", "bind": {"targets": 2}},
-              {"atom": "two-sizes", "bind": {}}]}`,
-	"abilities/quebec.json": `{"id": "quebec", "name": "Quebec",
-  "usage": "at_will",
-  "compose": [{"atom": "near", "bind": {"targets": 2}},
-              {"atom": "plain", "bind": {}}]}`,
-	"abilities/romeo.json": `{"id": "romeo", "name": "Romeo",
-  "usage": "at_will", "item": {"place": "held", "form": "gear"},
-  "compose": [{"atom": "near", "bind": {"targets": 2}},
-              {"atom": "reads", "bind": {}},
-              {"atom": "item-dice", "bind": {}}]}`,
-	"abilities/sierra.json": `{"id": "sierra", "name": "Sierra",
-  "usage": "at_will",
-  "compose": [{"atom": "near", "bind": {"targets": 2}},
-              {"atom": "against", "bind": {}},
-              {"atom": "on-yes", "bind": {}}]}`,
-	"abilities/victor.json": `{"id": "victor", "name": "Victor",
-  "usage": "at_will",
-  "compose": [{"atom": "near", "bind": {"targets": 2}},
-              {"atom": "against-flat", "bind": {}},
-              {"atom": "on-yes", "bind": {}}]}`,
-	"abilities/whiskey.json": `{"id": "whiskey", "name": "Whiskey",
-  "usage": "at_will",
-  "compose": [{"atom": "near", "bind": {"targets": 2}},
-              {"atom": "derived", "bind": {}},
-              {"atom": "moved", "bind": {}}]}`,
+	"procedures/fall.json": `{"id": "fall", "params": {},
+  "steps": [
+    {"roll": "0 - 1d6", "as": "fall"},
+    {"effect": "resource_change", "resource": "echo", "by": "$fall",
+     "on": "target"}]}`,
+	"abilities/papa.json": qaurAbility("papa", "Papa", "", `
+    {"roll": "0 - 1d8 - 2d4", "as": "fall"},
+    {"effect": "resource_change", "resource": "echo", "by": "$fall",
+     "on": "target"}`),
+	"abilities/quebec.json": qaurAbility("quebec", "Quebec", "", `
+    {"effect": "resource_change", "resource": "echo", "by": "@caster.alfa",
+     "on": "target"}`),
+	"abilities/romeo.json": qaurAbility("romeo", "Romeo",
+		`"item": {"place": "held", "form": "gear"},`, `
+    {"roll": "1d20 + @caster.alfa + #caster.echo + ^caster.foxtrot + `+
+			`@target.bravo + @item.golf + @caster.alfa", "as": "try"},`+
+			qaurAgainst("56")+`
+    {"branch": "went", "arms": {"no": [], "yes": [
+      {"roll": "0 - (@item.golf)d(@item.hotel)", "as": "dice"},
+      {"effect": "resource_change", "resource": "echo", "by": "$dice",
+       "on": "target"},
+      {"call": "fall", "with": {}}]}}`),
+	"abilities/sierra.json": qaurAbility("sierra", "Sierra", "", `
+    {"roll": "1d20 + @caster.alfa", "as": "try"},
+    {"let": "$try - @target.bravo", "as": "margin"},`+
+		qaurAgainst("@target.bravo + 2")+`
+    {"branch": "went", "arms": {"no": [], "yes": [
+      {"call": "fall", "with": {}}]}}`),
+	"abilities/victor.json": qaurAbility("victor", "Victor", "", `
+    {"roll": "1d20 + @caster.alfa", "as": "try"},`+
+		qaurAgainst("@target.bravo")+`
+    {"branch": "went", "arms": {"no": [], "yes": [
+      {"call": "fall", "with": {}}]}}`),
+	"abilities/whiskey.json": qaurAbility("whiskey", "Whiskey", "", `
+    {"roll": "1d20 + @caster.delta + @caster.alfa", "as": "try"},`+
+		qaurAgainst("@target.delta")+`
+    {"branch": "went", "arms": {"no": [], "yes": [
+      {"effect": "resource_change", "resource": "echo", "by": "0 - 2",
+       "on": "target"},
+      {"let": "0 + @target.delta", "as": "after"},
+      {"effect": "resource_change", "resource": "foxtrot", "by": "$after",
+       "on": "target"}]}}`),
+}
+
+func qaurAbility(id, name, head, steps string) string {
+	return `{"id": "` + id + `", "name": "` + name + `", "usage": "at_will", ` +
+		head + `
+  "targeting": {"range": 9, "max_targets": 2},
+  "procedure": [{"each": "target", "steps": [` + steps + `]}]}`
+}
+
+func qaurAgainst(against string) string {
+	return `
+    {"compare": "try", "is": "at_least", "against": "` + against + `",
+     "then": "yes", "else": "no", "as": "went"},
+    {"outcome": "went", "from": "try"},`
 }
 
 func qaurRuleset(t *testing.T) *rules.Ruleset {
@@ -343,7 +315,7 @@ const (
 	qaurMaximum = vttv1.AbilityUsed_Operand_KIND_MAXIMUM
 )
 
-// VTT-1237 VTT-1238 VTT-1239
+// VTT-1237 VTT-1340 VTT-1239
 func TestQAURAChangeOfTwoDieSizesNamesItsTargetAndEachDiesSize(t *testing.T) {
 	used := qaurUse(t, "papa", "", []string{"zulu", "oscar"}, map[int][]int{
 		8: {7, 5}, 4: {3, 1, 2, 2},
@@ -378,7 +350,7 @@ func TestQAURAChangeOfTwoDieSizesNamesItsTargetAndEachDiesSize(t *testing.T) {
 	}
 }
 
-// VTT-1242
+// VTT-1342
 func TestQAURAnAbilityWithNoResolutionRecordsNoCompared(t *testing.T) {
 	used := qaurUse(t, "papa", "", []string{"zulu", "oscar"}, map[int][]int{
 		8: {7, 5}, 4: {3, 1, 2, 2},
@@ -388,24 +360,32 @@ func TestQAURAnAbilityWithNoResolutionRecordsNoCompared(t *testing.T) {
 	}
 }
 
-// VTT-1238 VTT-1240 VTT-1237
-func TestQAURAChangeThatRollsNoDiceRecordsARollWithNoDie(t *testing.T) {
+// VTT-1355
+func TestQAURAChangeThatRollsNoDiceRecordsNoRollAndStandsInItsDelta(
+	t *testing.T,
+) {
 	used := qaurUse(t, "quebec", "", []string{"zulu", "oscar"}, nil)
-	if len(used.GetRolls()) != 2 {
-		t.Fatalf("want one roll for each target's change, got %v", used.GetRolls())
+	if len(used.GetRolls()) != 0 || len(used.GetCompared()) != 0 {
+		t.Errorf("a change that rolls nothing records rolls %v, compared %v",
+			used.GetRolls(), used.GetCompared())
 	}
-	for _, target := range []string{"zulu", "oscar"} {
-		r := qaurOne(t, used.GetRolls(), target, "@caster.alfa")
-		if r.GetTotal() != 3 {
-			t.Errorf("%s: total %d, want 3", target, r.GetTotal())
+	cmd := &vttv1.UseAbility{
+		ActorId: "yankee", AbilityId: "quebec", TargetIds: []string{"zulu", "oscar"},
+	}
+	batch, err := rules.Resolve(qaurRuleset(t), qaurState(), cmd,
+		&qaurDice{t: t, bySize: map[int][]int{}})
+	if err != nil {
+		t.Fatalf("the use is refused: %v", err)
+	}
+	var deltas []int32
+	for _, env := range batch {
+		if rc := env.GetResourceChanged(); rc != nil {
+			deltas = append(deltas, rc.GetDelta())
 		}
-		if len(r.GetResults()) != 0 || len(r.GetSides()) != 0 {
-			t.Errorf("%s: a roll of no dice holds results %v, sides %v",
-				target, r.GetResults(), r.GetSides())
-		}
-		qaurSameOperands(t, target, qaurOperands(r), []qaurOperand{
-			{scope: qaurCaster, kind: qaurNumber, key: "alfa", value: 3},
-		})
+	}
+	if !slices.Equal(deltas, []int32{3, 3}) {
+		t.Errorf("the changes are %v, want the user's alfa, 3, for each target",
+			deltas)
 	}
 }
 
@@ -440,7 +420,7 @@ func TestQAURARollListsEachValueItsExpressionReadInOrder(t *testing.T) {
 	}
 }
 
-// VTT-1238 VTT-1239 VTT-1240
+// VTT-1340 VTT-1239 VTT-1240
 func TestQAURDiceCountedAndSizedByTheItemRecordBothReads(t *testing.T) {
 	used := qaurUse(t, "romeo", "r-one", []string{"zulu", "oscar"},
 		map[int][]int{20: {15, 2}, 6: {5, 3, 6, 2, 4}})
@@ -474,50 +454,49 @@ func TestQAURDiceCountedAndSizedByTheItemRecordBothReads(t *testing.T) {
 	}
 }
 
-// VTT-1242 VTT-1243 VTT-1238
-func TestQAURComparedHoldsOneRollForEachTargetAndRollsHoldsNone(t *testing.T) {
+// VTT-1342
+func TestQAURALetReadingARolledNameIsComparedWithAnOperandOfNoScope(
+	t *testing.T,
+) {
 	used := qaurUse(t, "sierra", "", []string{"zulu", "oscar"},
-		map[int][]int{20: {15, 9}, 4: {2, 3}, 6: {5}})
-	const vs = "@target.bravo + 1d4"
-	if len(used.GetCompared()) != 2 {
-		t.Fatalf("want one compared roll for each target, got %v",
+		map[int][]int{20: {15, 9}, 6: {5}})
+	if len(used.GetCompared()) != 4 {
+		t.Fatalf("want a let and an against for each target, got %v",
 			used.GetCompared())
 	}
 	for _, want := range []struct {
 		target string
-		die    int32
+		try    int32
 		bravo  int32
-	}{{"zulu", 2, 14}, {"oscar", 3, 25}} {
-		c := qaurOne(t, used.GetCompared(), want.target, vs)
-		if c.GetTotal() != want.bravo+want.die {
-			t.Errorf("%s: compared total %d, want %d", want.target, c.GetTotal(),
-				want.bravo+want.die)
+	}{{"zulu", 18, 14}, {"oscar", 12, 25}} {
+		let := qaurOne(t, used.GetCompared(), want.target, "$try - @target.bravo")
+		if let.GetTotal() != want.try-want.bravo {
+			t.Errorf("%s: the let's total %d, want %d", want.target,
+				let.GetTotal(), want.try-want.bravo)
 		}
-		if !slices.Equal(c.GetResults(), []int32{want.die}) ||
-			!slices.Equal(c.GetSides(), []int32{4}) {
-			t.Errorf("%s: compared results %v sides %v", want.target,
-				c.GetResults(), c.GetSides())
-		}
-		qaurSameOperands(t, want.target, qaurOperands(c), []qaurOperand{
+		qaurSameOperands(t, want.target, qaurOperands(let), []qaurOperand{
+			{key: "try", value: want.try},
 			{scope: qaurTarget, kind: qaurNumber, key: "bravo", value: want.bravo},
 		})
-	}
-	for _, r := range used.GetRolls() {
-		if r.GetExpression() == vs {
-			t.Errorf("rolls holds the compared expression: %v", r)
+		against := qaurOne(t, used.GetCompared(), want.target, "@target.bravo + 2")
+		if against.GetTotal() != want.bravo+2 {
+			t.Errorf("%s: compared against %d, want %d", want.target,
+				against.GetTotal(), want.bravo+2)
+		}
+		for _, c := range []*vttv1.AbilityUsed_Roll{let, against} {
+			if len(c.GetResults()) != 0 || len(c.GetSides()) != 0 {
+				t.Errorf("%s: a compared number holds dice %v of sizes %v",
+					want.target, c.GetResults(), c.GetSides())
+			}
 		}
 	}
-	// zulu: 18 against 16 is a yes, one change; oscar: 12 against 28 is a no.
 	if len(used.GetRolls()) != 3 {
-		t.Errorf("want two resolution rolls and one change, got %v",
+		t.Errorf("want one roll for each target and one change, got %v",
 			used.GetRolls())
 	}
-	qaurOne(t, used.GetRolls(), "zulu", "1d20 + @caster.alfa")
-	qaurOne(t, used.GetRolls(), "oscar", "1d20 + @caster.alfa")
-	qaurOne(t, used.GetRolls(), "zulu", "0 - 1d6")
 }
 
-// VTT-1242 VTT-1243
+// VTT-1342
 func TestQAURAComparedExpressionWithNoDiceIsRecordedToo(t *testing.T) {
 	used := qaurUse(t, "victor", "", []string{"zulu", "oscar"},
 		map[int][]int{20: {15, 9}, 6: {5}})
@@ -544,7 +523,7 @@ func TestQAURAComparedExpressionWithNoDiceIsRecordedToo(t *testing.T) {
 		}
 	}
 	if len(used.GetRolls()) != 3 {
-		t.Errorf("want two resolution rolls and one change, got %v",
+		t.Errorf("want one roll for each target and one change, got %v",
 			used.GetRolls())
 	}
 }
@@ -573,7 +552,7 @@ func TestQAURADerivedReadCarriesItsPartsAsTheChangesSoFarLeftThem(t *testing.T) 
 				parts: []qaurPart{{"Kilo", 2}, {"Lima", 29}, {"Mike", 4}}},
 		})
 	// 37 against 35 is a yes: echo falls by 2 before the second change reads.
-	moved := qaurOne(t, used.GetRolls(), "zulu", "@target.delta")
+	moved := qaurOne(t, used.GetCompared(), "zulu", "0 + @target.delta")
 	qaurSameOperands(t, "the target's derived value after the first change",
 		qaurOperands(moved), []qaurOperand{
 			{scope: qaurTarget, kind: qaurNumber, key: "delta", value: 33,
@@ -584,12 +563,12 @@ func TestQAURADerivedReadCarriesItsPartsAsTheChangesSoFarLeftThem(t *testing.T) 
 	}
 }
 
-// VTT-1244
+// VTT-1357
 func TestQAURTheSummaryNamesAbilityTargetBranchAndRollAndNoComparedTotal(
 	t *testing.T,
 ) {
 	used := qaurUse(t, "sierra", "", []string{"zulu", "oscar"},
-		map[int][]int{20: {15, 9}, 4: {2, 3}, 6: {5}})
+		map[int][]int{20: {15, 9}, 6: {5}})
 	summary := used.GetOutcomeSummary()
 	for _, target := range []string{"zulu", "oscar"} {
 		if !strings.Contains(summary, target) {
@@ -604,8 +583,8 @@ func TestQAURTheSummaryNamesAbilityTargetBranchAndRollAndNoComparedTotal(
 			t.Errorf("the summary %q lacks %q", summary, part)
 		}
 	}
-	// The compared totals are 16 and 28; bravo is 14 and 25; the dice 2 and 3.
-	for _, compared := range []string{"16", "28", "14", "25", "vs"} {
+	// The compared totals are 16 and 27; bravo is 14 and 25.
+	for _, compared := range []string{"16", "27", "14", "25", "vs"} {
 		if strings.Contains(summary, compared) {
 			t.Errorf("the summary %q holds %q of what was compared", summary,
 				compared)
@@ -613,7 +592,7 @@ func TestQAURTheSummaryNamesAbilityTargetBranchAndRollAndNoComparedTotal(
 	}
 }
 
-// VTT-1244
+// VTT-1357
 func TestQAURTheSummaryOfOneTargetIsTheRuledLine(t *testing.T) {
 	used := qaurUse(t, "victor", "", []string{"oscar"},
 		map[int][]int{20: {9}})
@@ -649,7 +628,7 @@ func TestQAURAUseThroughAnItemNamesTheReferenceAndItsEntry(t *testing.T) {
 // VTT-1245
 func TestQAURAUseThatDrawsNoItemNamesNeitherReferenceNorEntry(t *testing.T) {
 	used := qaurUse(t, "sierra", "", []string{"zulu"},
-		map[int][]int{20: {15}, 4: {2}, 6: {5}})
+		map[int][]int{20: {15}, 6: {5}})
 	if used.GetReferenceId() != "" || used.GetEntryId() != "" {
 		t.Errorf("reference %q entry %q, want neither", used.GetReferenceId(),
 			used.GetEntryId())

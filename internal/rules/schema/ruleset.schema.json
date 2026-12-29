@@ -25,9 +25,9 @@
     "format_version": {
       "type": "string",
       "enum": [
-        "3"
+        "4"
       ],
-      "description": "Only \"3\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"3\" declares (docs/adr/012-the-rules-contract.md). See atom.schema.json for the atoms/*.json this format composes abilities from."
+      "description": "Only \"4\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"4\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
     },
     "version": {
       "type": "string",

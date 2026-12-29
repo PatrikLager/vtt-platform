@@ -15,9 +15,7 @@
       "actor_id": "brawler",
       "ability_id": "sober-up",
       "target_ids": ["brawler"],
-      "rolls": [
-        { "expression": "0 - #target.drink", "results": [], "total": -2 }
-      ],
+      "rolls": [],
       "outcome_summary": "Sober Up on brawler"
     },
     { "type": "ResourceChanged", "actor_id": "brawler", "resource": "drink", "delta": -2, "new_value": 0, "reason": "ability:sober-up:effect" },

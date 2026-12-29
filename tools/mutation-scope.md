@@ -330,9 +330,9 @@ the value only `default_max_expr` can produce.
 Two needed new fixtures, both recording behaviour that had never been
 exercised:
 
-- `minimal-v2-zero-default-max` — a `default_max_expr` evaluating to exactly 0,
+- `minimal-zero-default-max` — a `default_max_expr` evaluating to exactly 0,
   which must fall back rather than build an actor that can afford nothing.
-- `minimal-v2-rolls-exhausted` — a golden recording NO rolls, so the roller
+- `minimal-rolls-exhausted` — a golden recording NO rolls, so the roller
   exhausts at exactly `i == len(steps)`. Off by one the other way it indexes an
   empty slice and panics, blaming the platform for an authoring mistake.
 

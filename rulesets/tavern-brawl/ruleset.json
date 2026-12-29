@@ -1,8 +1,8 @@
 {
   "id": "tavern-brawl",
   "name": "Tavern Brawl",
-  "format_version": "3",
-  "version": "2",
+  "format_version": "4",
+  "version": "3",
   "aim_by_team": true,
   "properties": [
     {

@@ -19,7 +19,7 @@ import (
 )
 
 const itemRouteManifest = `{
-  "id": "item-route", "name": "Item Route", "format_version": "3", "version": "1",
+  "id": "item-route", "name": "Item Route", "format_version": "4", "version": "1",
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},
@@ -38,21 +38,20 @@ const itemRouteManifest = `{
 }`
 
 var itemRouteFiles = map[string]string{
-	"atoms/reach.json": `{"id": "reach", "params": [{"name": "reach", "kind": "int"}],
-  "provides": ["reach"], "consumes": [],
-  "contributes": [{"kind": "targeting", "range": "{reach}", "max_targets": 1}]}`,
-	"atoms/nudge.json": `{"id": "nudge", "params": [{"name": "amount", "kind": "expr"}],
-  "provides": [], "consumes": [],
-  "contributes": [{"kind": "outcome", "key": null, "branch": "always",
-    "effects": [{"resource_change": {"resource": "tango", "delta_expr": "{amount}"}}]}]}`,
 	"abilities/golf.json": `{"id": "golf", "name": "Golf", "usage": "at_will",
   "item": {"place": "mike", "form": "zulu"},
-  "compose": [{"atom": "reach", "bind": {"reach": 1}}, {"atom": "nudge", "bind": {"amount": "@item.quebec"}}]}`,
+  "targeting": {"range": 1, "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "@item.quebec", "on": "target"}]}]}`,
 	"abilities/hotel.json": `{"id": "hotel", "name": "Hotel", "usage": "at_will",
-  "compose": [{"atom": "reach", "bind": {"reach": 0}}, {"atom": "nudge", "bind": {"amount": "1"}}]}`,
+  "targeting": {"range": 0, "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "1", "on": "target"}]}]}`,
 	"abilities/juliet.json": `{"id": "juliet", "name": "Juliet", "usage": "at_will",
   "item": {"place": "mike", "form": "zulu"},
-  "compose": [{"atom": "reach", "bind": {"reach": "@item.romeo"}}, {"atom": "nudge", "bind": {"amount": "1"}}]}`,
+  "targeting": {"range": "@item.romeo", "max_targets": 1},
+  "procedure": [{"each": "target", "steps": [
+    {"effect": "resource_change", "resource": "tango", "by": "1", "on": "target"}]}]}`,
 	"catalogue/echo.json": `{"id": "echo", "name": "Echo", "description": "A zulu.", "form": "zulu",
   "values": {"quebec": 2, "romeo": 6}}`,
 	"catalogue/foxtrot.json": `{"id": "foxtrot", "name": "Foxtrot", "description": "A zulu extending echo.",

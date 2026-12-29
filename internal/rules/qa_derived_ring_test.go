@@ -60,7 +60,7 @@ func qadrWrite(t *testing.T, props []qadrProp) string {
 	manifest := map[string]any{
 		"id":             "qadr",
 		"name":           "QADR",
-		"format_version": "3",
+		"format_version": "4",
 		"version":        "1",
 		"properties":     list,
 	}
@@ -712,7 +712,7 @@ func TestQADRTheOrderIsTheSameOnEveryLoad(t *testing.T) {
 
 // The committed rulesets that declare no ring still load.
 func TestQADRCommittedRulesetsStillLoad(t *testing.T) {
-	dirs := []string{filepath.Join("testdata", "valid-v2")}
+	dirs := []string{filepath.Join("testdata", "proving-grounds")}
 	shipped, err := filepath.Glob(filepath.Join("..", "..", "rulesets", "*"))
 	if err != nil || len(shipped) == 0 {
 		t.Fatalf("no shipped ruleset found: %v", err)

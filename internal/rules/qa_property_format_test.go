@@ -12,7 +12,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-const qaPFTail = `this loader reads format_version "3", which declares every property under "properties" with its key, type, name and description (docs/adr/012-the-rules-contract.md)`
+const qaPFTail = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
 
 type qaPFDoc = map[string]any
 
@@ -34,7 +34,7 @@ func qaPFDefaultNames() qaPFNames {
 
 func qaPFBuild(n qaPFNames) qaPFSet {
 	manifest := qaPFDoc{
-		"id": "qa-pf", "name": "QA Property Format", "format_version": "3", "version": "1",
+		"id": "qa-pf", "name": "QA Property Format", "format_version": "4", "version": "1",
 		"properties": []any{
 			qaPFDoc{"key": n.guard, "type": "number", "name": "Parry", "description": "How well one turns a blow aside."},
 			qaPFDoc{"key": n.brawn, "type": "number", "name": "Might", "description": "How hard one pushes."},
@@ -48,41 +48,39 @@ func qaPFBuild(n qaPFNames) qaPFSet {
 	docs := map[string]qaPFDoc{
 		"ruleset.json":           manifest,
 		"conditions/braced.json": {"id": n.braced, "name": "Braced", "description": "Set against the next push."},
-		"atoms/reach-atom.json": {"id": "reach-atom", "params": []any{qaPFDoc{"name": "reach", "kind": "int"}},
-			"provides": []any{"delivery"}, "consumes": []any{},
-			"contributes": []any{qaPFDoc{"kind": "targeting", "range": "{reach}", "max_targets": 1}}},
-		"atoms/self-atom.json": {"id": "self-atom", "params": []any{}, "provides": []any{"delivery"}, "consumes": []any{},
-			"contributes": []any{qaPFDoc{"kind": "targeting", "range": 0, "max_targets": 1}}},
-		"atoms/roll-atom.json": {"id": "roll-atom",
-			"params": []any{qaPFDoc{"name": "attack_stat", "kind": "number"}, qaPFDoc{"name": "edge", "kind": "expr"},
-				qaPFDoc{"name": "bar", "kind": "expr"}},
-			"provides": []any{"clash"}, "consumes": []any{"delivery"},
-			"contributes": []any{qaPFDoc{"kind": "resolution", "key": "clash",
-				"roll": "1d20 + @caster.{attack_stat} + {edge}", "vs": "@target." + n.guard + " + {bar}",
-				"branches": []any{"hit", "miss"}}}},
-		"atoms/drain-atom.json": {"id": "drain-atom",
-			"params":   []any{qaPFDoc{"name": "pool", "kind": "resource"}, qaPFDoc{"name": "amount", "kind": "expr"}},
-			"provides": []any{}, "consumes": []any{"clash"},
-			"contributes": []any{qaPFDoc{"kind": "outcome", "key": "clash", "branch": "hit", "effects": []any{
-				qaPFDoc{"resource_change": qaPFDoc{"resource": "{pool}", "delta_expr": "0 - {amount}"}},
-				qaPFDoc{"resource_change": qaPFDoc{"resource": n.vim, "delta_expr": "0 - @caster." + n.grit}},
-			}}}},
-		"atoms/mark-atom.json": {"id": "mark-atom", "params": []any{qaPFDoc{"name": "cond", "kind": "condition"}},
-			"provides": []any{}, "consumes": []any{},
-			"contributes": []any{qaPFDoc{"kind": "outcome", "key": nil, "branch": "always",
-				"effects": []any{qaPFDoc{"apply_condition": qaPFDoc{"id": "{cond}"}}}}}},
+		"procedures/roll-proc.json": {"id": "roll-proc", "result": "clash",
+			"params": qaPFDoc{"attack_stat": "number", "edge": "expr", "bar": "expr"},
+			"steps": []any{
+				qaPFDoc{"roll": "1d20 + @caster.{attack_stat} + {edge}", "as": "clash_roll"},
+				qaPFDoc{"compare": "clash_roll", "is": "at_least", "against": "@target." + n.guard + " + {bar}",
+					"then": "hit", "else": "miss", "as": "clash"},
+				qaPFDoc{"outcome": "clash", "from": "clash_roll"},
+			}},
+		"procedures/drain-proc.json": {"id": "drain-proc",
+			"params": qaPFDoc{"pool": "resource", "amount": "expr"},
+			"steps": []any{
+				qaPFDoc{"effect": "resource_change", "resource": "{pool}", "by": "0 - {amount}", "on": "target"},
+				qaPFDoc{"effect": "resource_change", "resource": n.vim, "by": "0 - @caster." + n.grit, "on": "target"},
+			}},
+		"procedures/mark-proc.json": {"id": "mark-proc", "params": qaPFDoc{"cond": "condition"},
+			"steps": []any{qaPFDoc{"effect": "apply_condition", "condition": "{cond}", "on": "target"}}},
 		"abilities/swing.json": {"id": n.swing, "name": "Swing",
-			"usage": qaPFDoc{"limited": qaPFDoc{"resource": n.vim, "cost": 1}},
-			"compose": []any{
-				qaPFDoc{"atom": "reach-atom", "bind": qaPFDoc{"reach": 1}},
-				qaPFDoc{"atom": "roll-atom", "bind": qaPFDoc{"attack_stat": n.brawn, "edge": "0", "bar": "0"}},
-				qaPFDoc{"atom": "drain-atom", "bind": qaPFDoc{"pool": n.poolA, "amount": "1 + @caster." + n.grit}},
-			}},
+			"usage":     qaPFDoc{"limited": qaPFDoc{"resource": n.vim, "cost": 1}},
+			"targeting": qaPFDoc{"range": 1, "max_targets": 1},
+			"procedure": []any{qaPFDoc{"each": "target", "steps": []any{
+				qaPFDoc{"call": "roll-proc", "as": "clash",
+					"with": qaPFDoc{"attack_stat": n.brawn, "edge": "0", "bar": "0"}},
+				qaPFDoc{"branch": "clash", "arms": qaPFDoc{
+					"hit": []any{qaPFDoc{"call": "drain-proc",
+						"with": qaPFDoc{"pool": n.poolA, "amount": "1 + @caster." + n.grit}}},
+					"miss": []any{},
+				}},
+			}}}},
 		"abilities/steady.json": {"id": n.steady, "name": "Steady", "usage": "at_will",
-			"compose": []any{
-				qaPFDoc{"atom": "self-atom", "bind": qaPFDoc{}},
-				qaPFDoc{"atom": "mark-atom", "bind": qaPFDoc{"cond": n.braced}},
-			}},
+			"targeting": qaPFDoc{"range": 0, "max_targets": 1},
+			"procedure": []any{qaPFDoc{"each": "target", "steps": []any{
+				qaPFDoc{"call": "mark-proc", "with": qaPFDoc{"cond": n.braced}},
+			}}}},
 	}
 	return qaPFSet{docs: docs, raw: map[string]string{}}
 }
@@ -90,10 +88,9 @@ func qaPFBuild(n qaPFNames) qaPFSet {
 func qaPFBase() qaPFSet { return qaPFBuild(qaPFDefaultNames()) }
 
 func (s qaPFSet) literalMark(id string) qaPFSet {
-	atom := s.docs["atoms/mark-atom.json"]
-	atom["params"] = []any{}
-	atom["contributes"].([]any)[0].(qaPFDoc)["effects"] = []any{qaPFDoc{"apply_condition": qaPFDoc{"id": id}}}
-	delete(s.bind("steady", 1), "cond")
+	s.docs["procedures/mark-proc.json"]["params"] = qaPFDoc{}
+	s.step("mark-proc", 0)["condition"] = id
+	delete(s.with("steady", "mark-proc"), "cond")
 	return s
 }
 
@@ -112,16 +109,35 @@ func (s qaPFSet) addProp(p qaPFDoc) {
 	s.manifest()["properties"] = append(s.manifest()["properties"].([]any), p)
 }
 
-func (s qaPFSet) bind(ability string, i int) qaPFDoc {
-	return s.docs["abilities/"+ability+".json"]["compose"].([]any)[i].(qaPFDoc)["bind"].(qaPFDoc)
+func qaPFCalls(node any) []qaPFDoc {
+	var out []qaPFDoc
+	switch v := node.(type) {
+	case qaPFDoc:
+		if _, ok := v["call"]; ok {
+			out = append(out, v)
+		}
+		for _, k := range []string{"steps", "arms", "hit", "miss"} {
+			out = append(out, qaPFCalls(v[k])...)
+		}
+	case []any:
+		for _, e := range v {
+			out = append(out, qaPFCalls(e)...)
+		}
+	}
+	return out
 }
 
-func (s qaPFSet) contrib(atom string, i int) qaPFDoc {
-	return s.docs["atoms/"+atom+".json"]["contributes"].([]any)[i].(qaPFDoc)
+func (s qaPFSet) with(ability, procedure string) qaPFDoc {
+	for _, call := range qaPFCalls(s.docs["abilities/"+ability+".json"]["procedure"]) {
+		if call["call"] == procedure {
+			return call["with"].(qaPFDoc)
+		}
+	}
+	panic("qaPF fixture ability " + ability + " does not call " + procedure)
 }
 
-func (s qaPFSet) change(atom string, ci, ei int) qaPFDoc {
-	return s.contrib(atom, ci)["effects"].([]any)[ei].(qaPFDoc)["resource_change"].(qaPFDoc)
+func (s qaPFSet) step(procedure string, i int) qaPFDoc {
+	return s.docs["procedures/"+procedure+".json"]["steps"].([]any)[i].(qaPFDoc)
 }
 
 func qaPFRender(t *testing.T, s qaPFSet) map[string]string {
@@ -336,7 +352,7 @@ type qaPFPlace struct {
 
 func qaPFPlaces() map[string]qaPFPlace {
 	rs, swing := []string{"ruleset.json"}, []string{"abilities/swing.json"}
-	both := func(atom string) []string { return []string{"atoms/" + atom + ".json", "abilities/swing.json"} }
+	both := func(p string) []string { return []string{"procedures/" + p + ".json", "abilities/swing.json"} }
 	return map[string]qaPFPlace{
 		"default_max_expr": {"default_max_expr", rs, []string{"default_max_expr"},
 			func(s qaPFSet, ref string) { s.prop("pool_a")["default_max_expr"] = "10 + " + ref }},
@@ -346,30 +362,30 @@ func qaPFPlaces() map[string]qaPFPlace {
 		"cost": {"cost", swing, []string{"usage.limited.resource"}, func(s qaPFSet, name string) {
 			s.docs["abilities/swing.json"]["usage"].(qaPFDoc)["limited"].(qaPFDoc)["resource"] = name
 		}},
-		"number-bind": {"number binding", swing, []string{"bind"},
-			func(s qaPFSet, name string) { s.bind("swing", 1)["attack_stat"] = name }},
-		"resource-bind": {"resource binding", swing, []string{"bind"},
-			func(s qaPFSet, name string) { s.bind("swing", 2)["pool"] = name }},
-		"roll": {"roll", both("roll-atom"), []string{"roll"}, func(s qaPFSet, ref string) {
-			s.contrib("roll-atom", 0)["roll"] = "1d20 + @caster.{attack_stat} + {edge} + " + ref
+		"number-bind": {"number binding", swing, []string{".with.attack_stat"},
+			func(s qaPFSet, name string) { s.with("swing", "roll-proc")["attack_stat"] = name }},
+		"resource-bind": {"resource binding", swing, []string{".with.pool"},
+			func(s qaPFSet, name string) { s.with("swing", "drain-proc")["pool"] = name }},
+		"roll": {"roll", both("roll-proc"), []string{".roll"}, func(s qaPFSet, ref string) {
+			s.step("roll-proc", 0)["roll"] = "1d20 + @caster.{attack_stat} + {edge} + " + ref
 		}},
-		"roll-bound": {"roll as bound", both("roll-atom"), []string{"roll", "edge"},
-			func(s qaPFSet, ref string) { s.bind("swing", 1)["edge"] = ref }},
-		"vs": {"vs", both("roll-atom"), []string{"vs"}, func(s qaPFSet, ref string) {
-			s.contrib("roll-atom", 0)["vs"] = "@target.guard + {bar} + " + ref
+		"roll-bound": {"roll as bound", both("roll-proc"), []string{".roll", ".with.edge"},
+			func(s qaPFSet, ref string) { s.with("swing", "roll-proc")["edge"] = ref }},
+		"vs": {"against", both("roll-proc"), []string{".against"}, func(s qaPFSet, ref string) {
+			s.step("roll-proc", 1)["against"] = "@target.guard + {bar} + " + ref
 		}},
-		"vs-bound": {"vs as bound", both("roll-atom"), []string{"vs", "bar"},
-			func(s qaPFSet, ref string) { s.bind("swing", 1)["bar"] = ref }},
-		"change": {"resource_change.resource", both("drain-atom"), []string{"resource_change.resource"},
-			func(s qaPFSet, name string) { s.change("drain-atom", 0, 1)["resource"] = name }},
-		"delta": {"delta_expr", both("drain-atom"), []string{"delta_expr"},
-			func(s qaPFSet, ref string) { s.change("drain-atom", 0, 1)["delta_expr"] = "0 - " + ref }},
-		"delta-bound": {"delta_expr as bound", both("drain-atom"), []string{"delta_expr", "amount"},
-			func(s qaPFSet, ref string) { s.bind("swing", 2)["amount"] = "1 + " + ref }},
+		"vs-bound": {"against as bound", both("roll-proc"), []string{".against", ".with.bar"},
+			func(s qaPFSet, ref string) { s.with("swing", "roll-proc")["bar"] = ref }},
+		"change": {"resource_change's resource", both("drain-proc"), []string{".resource"},
+			func(s qaPFSet, name string) { s.step("drain-proc", 1)["resource"] = name }},
+		"delta": {"by", both("drain-proc"), []string{".by"},
+			func(s qaPFSet, ref string) { s.step("drain-proc", 1)["by"] = "0 - " + ref }},
+		"delta-bound": {"by as bound", both("drain-proc"), []string{".by", ".with.amount"},
+			func(s qaPFSet, ref string) { s.with("swing", "drain-proc")["amount"] = "1 + " + ref }},
 	}
 }
 
-// VTT-613
+// VTT-1345
 func TestQAPFUndeclaredKeyIsRefusedAtEveryPlace(t *testing.T) {
 	refs := map[string]string{
 		"default_max_expr": "@quux", "when": "#quux", "cost": "quux", "number-bind": "quux",
@@ -388,7 +404,7 @@ func TestQAPFUndeclaredKeyIsRefusedAtEveryPlace(t *testing.T) {
 	}
 }
 
-// VTT-614
+// VTT-1346
 func TestQAPFWrongTypeIsRefusedAtEveryPlace(t *testing.T) {
 	cases := []struct{ place, ref, key, typ string }{
 		{"default_max_expr", "#grit", "grit", "number"},
@@ -425,7 +441,7 @@ func TestQAPFWrongTypeIsRefusedAtEveryPlace(t *testing.T) {
 	}
 }
 
-// VTT-613
+// VTT-1345
 func TestQAPFEveryPlaceLoadsWithADeclaredKeyOfTheRightType(t *testing.T) {
 	refs := map[string]string{
 		"default_max_expr": "@grit", "when": "#vim", "cost": "pool_a", "number-bind": "grit",
@@ -442,12 +458,13 @@ func TestQAPFEveryPlaceLoadsWithADeclaredKeyOfTheRightType(t *testing.T) {
 	}
 }
 
-// VTT-629
+// VTT-1373
 func TestQAPFConditionBindingAndThresholdNameADeclaredCondition(t *testing.T) {
 	s := qaPFBase()
-	s.bind("steady", 1)["cond"] = "nowhere"
+	s.with("steady", "mark-proc")["cond"] = "nowhere"
 	dir, _, err := qaPFLoad(t, s)
-	qaPFExpect(t, dir, err, []string{"abilities/steady.json", "atoms/mark-atom.json"}, []string{"bind", "cond", "id"}, "nowhere")
+	qaPFExpect(t, dir, err, []string{"abilities/steady.json", "procedures/mark-proc.json"},
+		[]string{".with.cond", ".condition"}, "nowhere")
 	s = qaPFBase()
 	s.prop("pool_a")["thresholds"].([]any)[0].(qaPFDoc)["apply_condition"] = "nowhere"
 	dir, _, err = qaPFLoad(t, s)
@@ -532,7 +549,7 @@ func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
   "format_version": "2"
 }`
 	bodies := map[string]string{
-		"format 3 shape":            qaPFManifestWith(t, `"2"`),
+		"format 4 shape":            qaPFManifestWith(t, `"2"`),
 		"retired shape, no id last": strings.Replace(retiredShape, `"id": "qa-pf",`, "", 1),
 		"retired shape":             retiredShape,
 	}
@@ -553,9 +570,9 @@ func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
 // VTT-616
 func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 	cases := []struct{ token, named, notNamed string }{
-		{`"1"`, `"1"`, ""}, {`1`, `1`, `"1"`}, {`2`, `2`, `"2"`}, {`3`, `3`, `"3"`},
-		{`""`, `""`, ""}, {`"3.0"`, `"3.0"`, ""}, {`" 3"`, `" 3"`, ""}, {`"v3"`, `"v3"`, ""},
-		{`"03"`, `"03"`, ""}, {`null`, `null`, ""}, {`"4"`, `"4"`, ""},
+		{`"1"`, `"1"`, ""}, {`1`, `1`, `"1"`}, {`2`, `2`, `"2"`}, {`4`, `4`, `"4"`},
+		{`""`, `""`, ""}, {`"4.0"`, `"4.0"`, ""}, {`" 4"`, `" 4"`, ""}, {`"v4"`, `"v4"`, ""},
+		{`"04"`, `"04"`, ""}, {`null`, `null`, ""}, {`"3"`, `"3"`, ""}, {`"5"`, `"5"`, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.token, func(t *testing.T) {
@@ -566,7 +583,7 @@ func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 			}
 			head, found := strings.CutSuffix(r.msg, qaPFTail)
 			if !found {
-				t.Fatalf("message %q does not end with the format 3 text", r.msg)
+				t.Fatalf("message %q does not end with the format 4 text", r.msg)
 			}
 			if !strings.Contains(head, c.named) {
 				t.Errorf("message head %q does not name the value as written, %s", head, c.named)
@@ -577,15 +594,15 @@ func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 		})
 	}
 	t.Run("control", func(t *testing.T) {
-		if _, err := qaPFLoadManifest(t, qaPFManifestWith(t, `"3"`)); err != nil {
-			t.Fatalf("format_version \"3\" refused: %v", err)
+		if _, err := qaPFLoadManifest(t, qaPFManifestWith(t, `"4"`)); err != nil {
+			t.Fatalf("format_version \"4\" refused: %v", err)
 		}
 	})
 	t.Run("absent", func(t *testing.T) {
 		dir, err := qaPFLoadManifest(t, qaPFManifestWith(t, ""))
 		r := qaPFExpect(t, dir, err, []string{"ruleset.json"}, []string{"format_version"})
 		if !strings.HasSuffix(r.msg, qaPFTail) {
-			t.Errorf("message %q does not end with the format 3 text", r.msg)
+			t.Errorf("message %q does not end with the format 4 text", r.msg)
 		}
 	})
 }
@@ -634,19 +651,19 @@ func TestQAPFKeyShapeIsChecked(t *testing.T) {
 	qaPFMustLoad(t, s)
 }
 
-// VTT-630
+// VTT-1347
 func TestQAPFReferenceScopeFollowsThePosition(t *testing.T) {
 	s := qaPFBase()
 	s.prop("pool_a")["default_max_expr"] = "10 + @caster.brawn"
 	dir, _, err := qaPFLoad(t, s)
 	qaPFExpect(t, dir, err, []string{"ruleset.json"}, []string{"default_max_expr"})
 	s = qaPFBase()
-	s.contrib("roll-atom", 0)["roll"] = "1d20 + @brawn"
+	s.step("roll-proc", 0)["roll"] = "1d20 + @brawn"
 	dir, _, err = qaPFLoad(t, s)
-	qaPFExpect(t, dir, err, []string{"atoms/roll-atom.json", "abilities/swing.json"}, []string{"roll"})
+	qaPFExpect(t, dir, err, []string{"procedures/roll-proc.json", "abilities/swing.json"}, []string{".roll"})
 }
 
-// VTT-613
+// VTT-1345
 func TestQAPFKeyIsCaseSensitive(t *testing.T) {
 	s := qaPFBase()
 	s.prop("pool_a")["default_max_expr"] = "10 + @Brawn"
@@ -859,14 +876,11 @@ func TestQAPFSchemasStateTheBoundsLoadEnforces(t *testing.T) {
 			"ability.schema.json", []string{"properties", "id"}, true},
 		{"condition id", qaPFNamed(func(n *qaPFNames, v string) { n.braced = v }, "braced", "_"),
 			"condition.schema.json", []string{"properties", "id"}, true},
-		{"branch label", qaPFReplaced(`"hit"`, "x"),
-			"atom.schema.json", []string{"$defs", "resolutionContribution", "properties", "branches"}, true},
-		{"atom id", qaPFReplaced(`"roll-atom"`, "x"), "atom.schema.json", []string{"properties", "id"}, true},
+		{"label", qaPFReplaced(`"hit"`, "x"), "procedure.schema.json", []string{"$defs", "label"}, true},
+		{"procedure id", qaPFReplaced(`"roll-proc"`, "x"), "procedure.schema.json", []string{"properties", "id"}, true},
 		{"ruleset id", qaPFReplaced(`"qa-pf"`, "x"), "ruleset.schema.json", []string{"properties", "id"}, true},
-		{"resolution key", qaPFReplaced(`"clash"`, "x"),
-			"atom.schema.json", []string{"$defs", "resolutionContribution", "properties", "key"}, false},
 		{"param name", qaPFReplaced(`attack_stat`, "x"),
-			"atom.schema.json", []string{"$defs", "param", "properties", "name"}, false},
+			"procedure.schema.json", []string{"properties", "params"}, false},
 		{"ability name", qaPFReplaced(`"Swing"`, "x"), "ability.schema.json", []string{"properties", "name"}, false},
 		{"condition name", qaPFReplaced(`"Braced"`, "x"), "condition.schema.json", []string{"properties", "name"}, false},
 		{"ruleset name", qaPFReplaced(`"QA Property Format"`, "x"), "ruleset.schema.json", []string{"properties", "name"}, false},

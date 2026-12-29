@@ -27,8 +27,8 @@
       "ability_id": "longsword-strike",
       "target_ids": ["guard"],
       "rolls": [
-        { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [9], "total": 16 },
-        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [5], "total": -9 }
+        { "expression": "1d20 + @caster.str + @item.proficiency", "results": [9], "total": 16 },
+        { "expression": "((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [5], "total": 9 }
       ],
       "outcome_summary": "Longsword Strike on guard: hit, rolled 16",
       "compared": [{ "target_id": "guard", "total": 11 }]

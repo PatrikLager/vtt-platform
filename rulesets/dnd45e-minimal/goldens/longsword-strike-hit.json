@@ -23,8 +23,8 @@
       "ability_id": "longsword-strike",
       "target_ids": ["goblin"],
       "rolls": [
-        { "expression": "1d20 + @caster.str + (@item.proficiency)", "results": [10], "total": 17 },
-        { "expression": "0 - ((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [4], "total": -8 }
+        { "expression": "1d20 + @caster.str + @item.proficiency", "results": [10], "total": 17 },
+        { "expression": "((@item.damage_dice)d(@item.damage_die) + @caster.str)", "results": [4], "total": 8 }
       ],
       "outcome_summary": "Longsword Strike on goblin: hit, rolled 17",
       "compared": [{ "target_id": "goblin", "total": 15 }]

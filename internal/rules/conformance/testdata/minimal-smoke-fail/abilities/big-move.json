@@ -2,7 +2,8 @@
   "id": "big-move",
   "name": "Big Move",
   "usage": { "limited": { "resource": "focus", "cost": 5 } },
-  "compose": [
-    { "atom": "noop-targeting", "bind": {} }
+  "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [
+    { "effect": "resource_change", "resource": "focus", "by": "0", "on": "caster" }
   ]
 }

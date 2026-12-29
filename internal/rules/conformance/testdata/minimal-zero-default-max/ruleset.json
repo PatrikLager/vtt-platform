@@ -1,0 +1,34 @@
+{
+  "id": "minimal-zero-default-max",
+  "name": "Minimal",
+  "format_version": "4",
+  "version": "1",
+  "properties": [
+    {
+      "key": "str",
+      "type": "number",
+      "name": "Str",
+      "description": "The fixture's str."
+    },
+    {
+      "key": "def",
+      "type": "number",
+      "name": "Def",
+      "description": "The fixture's def."
+    },
+    {
+      "key": "pool",
+      "type": "resource",
+      "name": "Pool",
+      "description": "The fixture's pool.",
+      "default_max_expr": "0",
+      "thresholds": [
+        {
+          "when": "#pool",
+          "apply_condition": "marked",
+          "remove_when_false": true
+        }
+      ]
+    }
+  ]
+}

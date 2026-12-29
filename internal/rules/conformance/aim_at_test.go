@@ -26,7 +26,7 @@ func dumpedTargeting(t *testing.T, cp *rules.CompiledPower) map[string]any {
 
 // VTT-1316
 func TestTheDumpOfACompiledAbilityWritesTheRelationsItMayBeAimedAt(t *testing.T) {
-	rs, err := rules.Load(fixture("minimal-v2"))
+	rs, err := rules.Load(fixture("minimal"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,10 +5,17 @@
   "usage": "at_will",
   "item": { "place": "wielded", "form": "melee_weapon" },
   "aim_at": ["neutral", "enemy"],
-  "compose": [
-    { "atom": "melee-delivery", "bind": { "reach": "@item.reach" } },
-    { "atom": "weapon-attack-roll", "bind": { "attack_stat": "str", "prof": "@item.proficiency", "defense": "fort" } },
-    { "atom": "weapon-damage", "bind": { "damage_expr": "(@item.damage_dice)d(@item.damage_die) + @caster.str" } },
-    { "atom": "condition-rider", "bind": { "condition": "dazed" } }
+  "targeting": { "range": "@item.reach", "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "weapon-attack", "with": { "attack_stat": "str", "defense": "fort" }, "as": "strike" },
+      { "branch": "strike", "arms": {
+        "hit": [
+          { "call": "weapon-damage", "with": { "amount": "(@item.damage_dice)d(@item.damage_die) + @caster.str" } },
+          { "effect": "apply_condition", "condition": "dazed", "on": "target" }
+        ],
+        "miss": []
+      } }
+    ] }
   ]
 }

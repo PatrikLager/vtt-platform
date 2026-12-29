@@ -31,9 +31,9 @@ const (
 	qaRuleFieldAbility   = "ability id"
 	qaRuleFieldCondition = "condition id"
 	qaRuleFieldAttribute = "number key"
-	qaRuleFieldDefense   = "number key a vs reads"
+	qaRuleFieldDefense   = "number key a compare step reads"
 	qaRuleFieldResource  = "resource key"
-	qaRuleFieldBranch    = "branch label"
+	qaRuleFieldBranch    = "label"
 )
 
 var qaRuleFields = []string{
@@ -93,18 +93,36 @@ func qaRuleWrite(t *testing.T, p string, doc any) {
 	}
 }
 
-func qaRuleComposition(id, usageRes string) map[string]any {
+func qaRuleEffect(effect string, rest map[string]any) map[string]any {
+	step := map[string]any{"effect": effect, "on": "target"}
+	for k, v := range rest {
+		step[k] = v
+	}
+	return step
+}
+
+func qaRuleLap(steps ...map[string]any) []map[string]any {
+	return []map[string]any{{"each": "target", "steps": steps}}
+}
+
+func (s qaRuleSet) ability(id, usageRes string) map[string]any {
 	var usage any = "at_will"
 	if usageRes != "" {
 		usage = map[string]any{"limited": map[string]any{"resource": usageRes, "cost": 1}}
 	}
 	return map[string]any{
 		"id": id, "name": "QA Ability", "usage": usage,
-		"compose": []map[string]any{
-			{"atom": "qa-reach", "bind": map[string]any{}},
-			{"atom": "qa-roll", "bind": map[string]any{}},
-			{"atom": "qa-on-hit", "bind": map[string]any{}},
-		},
+		"targeting": map[string]any{"range": 1, "max_targets": 1},
+		"procedure": qaRuleLap(
+			map[string]any{"call": "qa-roll", "with": map[string]any{}, "as": "qa_key"},
+			map[string]any{"branch": "qa_key", "arms": map[string]any{
+				s.n.ge: []map[string]any{
+					qaRuleEffect("resource_change", map[string]any{"resource": s.n.res, "by": "0 - 1"}),
+					qaRuleEffect("apply_condition", map[string]any{"condition": s.n.cond}),
+				},
+				s.n.lt: []map[string]any{},
+			}},
+		),
 	}
 }
 
@@ -120,7 +138,7 @@ func qaRuleManifest(nums []string, res []map[string]any) map[string]any {
 		}
 		props = append(props, e)
 	}
-	return map[string]any{"id": "qa-rules", "name": "QA Rules", "format_version": "3", "version": "1", "properties": props}
+	return map[string]any{"id": "qa-rules", "name": "QA Rules", "format_version": "4", "version": "1", "properties": props}
 }
 
 func (s qaRuleSet) write(t *testing.T) string {
@@ -151,31 +169,18 @@ func (s qaRuleSet) write(t *testing.T) string {
 			"id": s.extraCond, "name": "QA Extra Condition",
 		})
 	}
-	qaRuleWrite(t, filepath.Join(dir, "atoms", "qa-reach.json"), map[string]any{
-		"id": "qa-reach", "params": []any{}, "provides": []string{"delivery"}, "consumes": []string{},
-		"contributes": []map[string]any{{"kind": "targeting", "range": 1, "max_targets": 1}},
+	qaRuleWrite(t, filepath.Join(dir, "procedures", qaRuleRollFile), map[string]any{
+		"id": "qa-roll", "params": map[string]any{}, "result": "qa_key",
+		"steps": []map[string]any{
+			{"roll": "1d20 + @caster." + s.n.attr, "as": "qa_roll"},
+			{"compare": "qa_roll", "is": "at_least", "against": "@target." + s.n.def,
+				"then": s.n.ge, "else": s.n.lt, "as": "qa_key"},
+			{"outcome": "qa_key", "from": "qa_roll"},
+		},
 	})
-	qaRuleWrite(t, filepath.Join(dir, "atoms", qaRuleRollFile), map[string]any{
-		"id": "qa-roll", "params": []any{}, "provides": []string{"qa-key"}, "consumes": []string{"delivery"},
-		"contributes": []map[string]any{{
-			"kind": "resolution", "key": "qa-key",
-			"roll": "1d20 + @caster." + s.n.attr, "vs": "@target." + s.n.def,
-			"branches": []string{s.n.ge, s.n.lt},
-		}},
-	})
-	qaRuleWrite(t, filepath.Join(dir, "atoms", "qa-on-hit.json"), map[string]any{
-		"id": "qa-on-hit", "params": []any{}, "provides": []string{}, "consumes": []string{"qa-key"},
-		"contributes": []map[string]any{{
-			"kind": "outcome", "key": "qa-key", "branch": s.n.ge,
-			"effects": []map[string]any{
-				{"resource_change": map[string]any{"resource": s.n.res, "delta_expr": "0 - 1"}},
-				{"apply_condition": map[string]any{"id": s.n.cond}},
-			},
-		}},
-	})
-	qaRuleWrite(t, filepath.Join(dir, "abilities", qaRuleAbilityFile), qaRuleComposition(s.n.ability, s.n.res))
+	qaRuleWrite(t, filepath.Join(dir, "abilities", qaRuleAbilityFile), s.ability(s.n.ability, s.n.res))
 	if s.extraAbility != "" {
-		qaRuleWrite(t, filepath.Join(dir, "abilities", qaRuleExtraAbilityFile), qaRuleComposition(s.extraAbility, ""))
+		qaRuleWrite(t, filepath.Join(dir, "abilities", qaRuleExtraAbilityFile), s.ability(s.extraAbility, ""))
 	}
 	if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("# QA\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -220,7 +225,7 @@ var qaRuleFieldName = map[string][]*regexp.Regexp{
 	qaRuleFieldAttribute: {regexp.MustCompile(`properties\[\d+\]\.key`)},
 	qaRuleFieldDefense:   {regexp.MustCompile(`properties\[\d+\]\.key`)},
 	qaRuleFieldResource:  {regexp.MustCompile(`properties\[\d+\]\.key`)},
-	qaRuleFieldBranch:    {regexp.MustCompile(`(?i)branch`)},
+	qaRuleFieldBranch:    {regexp.MustCompile(`steps\[1\]\.(then|else)`)},
 }
 
 func qaRuleUsed(field, v string) (qaRuleSet, string) {
@@ -274,7 +279,7 @@ func qaRuleLoadRefusal(t *testing.T, dir, value string) string {
 	return strings.ReplaceAll(msg, value, "<s>")
 }
 
-// VTT-624 VTT-284
+// VTT-624 VTT-1343
 func TestQARuleLoadRefusesANameOverTheBoundNamingTheFileAndTheField(t *testing.T) {
 	builds := map[string]func(string, string) (qaRuleSet, string){"used": qaRuleUsed, "alone": qaRuleAlone}
 	for _, field := range qaRuleFields {
@@ -320,13 +325,13 @@ func qaRuleLoaded(t *testing.T, n qaRuleNames, dir string) *rules.Ruleset {
 	if r := rs.Property(n.res); r == nil || r.Resource == nil {
 		t.Fatalf("the loaded ruleset does not hold the %d-byte resource key whole", len(n.res))
 	}
-	if p.Resolution == nil || p.Resolution.Branches != [2]string{n.ge, n.lt} {
+	if c := firstStep[rules.CompareStep](t, p); c.Then != n.ge || c.Else != n.lt {
 		t.Fatalf("the loaded ability does not carry its branch labels whole")
 	}
 	return rs
 }
 
-// VTT-624 VTT-284
+// VTT-624 VTT-1343
 func TestQARuleARulesetWhoseNamesAreAllAtTheBoundLoads(t *testing.T) {
 	n := qaRuleAtBound()
 	for _, s := range []string{n.ability, n.cond, n.attr, n.def, n.res, n.ge, n.lt} {
@@ -479,7 +484,7 @@ func TestQARuleTheSchemasStateTheBoundLoadEnforces(t *testing.T) {
 		{qaRuleFieldCondition, "condition.schema.json", []string{"properties", "id"}},
 		{qaRuleFieldAttribute, "ruleset.schema.json", []string{"properties", "properties", "items", "properties", "key"}},
 		{qaRuleFieldResource, "ruleset.schema.json", []string{"properties", "properties", "items", "properties", "key"}},
-		{qaRuleFieldBranch, "atom.schema.json", []string{"$defs", "resolutionContribution", "properties", "branches"}},
+		{qaRuleFieldBranch, "procedure.schema.json", []string{"$defs", "label"}},
 	}
 	for _, c := range cases {
 		t.Run(c.field, func(t *testing.T) {
@@ -533,23 +538,11 @@ func qaRuleThresholdSet(t *testing.T, failing string, position int) string {
 	qaRuleWrite(t, filepath.Join(dir, qaRuleManifestFile),
 		qaRuleManifest([]string{"qa_attr"}, []map[string]any{{"key": qaRulePool, "thresholds": thresholds}}))
 	qaRuleWrite(t, filepath.Join(dir, "conditions", "qa-mark.json"), map[string]any{"id": "qa-mark", "name": "QA Mark"})
-	qaRuleWrite(t, filepath.Join(dir, "atoms", "qa-self.json"), map[string]any{
-		"id": "qa-self", "params": []any{}, "provides": []string{}, "consumes": []string{},
-		"contributes": []map[string]any{{"kind": "targeting", "range": 0, "max_targets": 1}},
-	})
-	qaRuleWrite(t, filepath.Join(dir, "atoms", "qa-drain.json"), map[string]any{
-		"id": "qa-drain", "params": []any{}, "provides": []string{}, "consumes": []string{},
-		"contributes": []map[string]any{{
-			"kind": "outcome", "key": nil, "branch": "always",
-			"effects": []map[string]any{{"resource_change": map[string]any{"resource": qaRulePool, "delta_expr": "0 - 1"}}},
-		}},
-	})
 	qaRuleWrite(t, filepath.Join(dir, "abilities", "qa-drain.json"), map[string]any{
 		"id": "qa-drain", "name": "QA Drain", "usage": "at_will",
-		"compose": []map[string]any{
-			{"atom": "qa-self", "bind": map[string]any{}},
-			{"atom": "qa-drain", "bind": map[string]any{}},
-		},
+		"targeting": map[string]any{"range": 0, "max_targets": 1},
+		"procedure": qaRuleLap(
+			qaRuleEffect("resource_change", map[string]any{"resource": qaRulePool, "by": "0 - 1"})),
 	})
 	if err := os.WriteFile(filepath.Join(dir, "guide.md"), []byte("# QA\n"), 0o600); err != nil {
 		t.Fatal(err)

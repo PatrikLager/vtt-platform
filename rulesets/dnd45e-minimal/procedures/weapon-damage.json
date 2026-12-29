@@ -1,0 +1,8 @@
+{
+  "id": "weapon-damage",
+  "params": { "amount": "expr" },
+  "steps": [
+    { "roll": "{amount}", "as": "damage" },
+    { "effect": "resource_change", "resource": "hp", "by": "0 - $damage", "on": "target" }
+  ]
+}

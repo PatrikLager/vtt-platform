@@ -4,10 +4,18 @@
   "description": "Swing a chair at a patron within reach, rolling Brawn against their Footing; a hit spills Drink on them and leaves them Dazed by Ale.",
   "usage": { "limited": { "resource": "stamina", "cost": 1 } },
   "aim_at": ["own_team", "allied", "neutral", "enemy"],
-  "compose": [
-    { "atom": "brawl-reach", "bind": { "reach": 1 } },
-    { "atom": "footing-contest", "bind": { "attack_stat": "brawn" } },
-    { "atom": "drink-soak", "bind": { "amount": "1 + 1d4" } },
-    { "atom": "stagger-from-drink", "bind": {} }
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "footing-contest", "with": { "attack_stat": "brawn" }, "as": "swing" },
+      { "branch": "swing", "arms": {
+        "hit": [
+          { "roll": "1 + 1d4", "as": "spill" },
+          { "effect": "resource_change", "resource": "drink", "by": "$spill", "on": "target" },
+          { "effect": "apply_condition", "condition": "dazed-by-ale", "on": "target" }
+        ],
+        "miss": []
+      } }
+    ] }
   ]
 }

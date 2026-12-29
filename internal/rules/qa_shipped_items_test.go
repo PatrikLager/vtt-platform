@@ -585,8 +585,8 @@ func TestQASIEveryResolvingAbilityNamesItsItemDrawnFromOnePlaceOfEveryDrawnForm(
 	place := ""
 	for _, id := range qasiSorted(rs.Compiled) {
 		cp := rs.Compiled[id]
-		if (cp.Resolution != nil) != (cp.Item != nil) {
-			t.Errorf("%s: a resolution %t, an item %t", id, cp.Resolution != nil, cp.Item != nil)
+		if compares := len(stepsOf[rules.CompareStep](cp)) > 0; compares != (cp.Item != nil) {
+			t.Errorf("%s: a compare step %t, an item %t", id, compares, cp.Item != nil)
 		}
 		if cp.Item == nil {
 			continue
@@ -623,15 +623,15 @@ func TestQASIEveryResolvingAbilityNamesItsItemDrawnFromOnePlaceOfEveryDrawnForm(
 	if len(abilities) != 1 || abilities[0].Copies || len(abilities[0].Forms) != 0 {
 		t.Errorf("places holding abilities %+v; D14 has one, each ability once", abilities)
 	}
-	if rs.Version != "4" {
-		t.Errorf("version %q, want 4", rs.Version)
+	if rs.Version != "5" {
+		t.Errorf("version %q, want 5", rs.Version)
 	}
 	other, err := rules.Load(qasiNoForms)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(other.Places) != 1 || !other.Places[0].Abilities || other.Version != "2" {
-		t.Errorf("%s: places %+v, version %q; D14 gives one place of abilities, and the version is 2",
+	if len(other.Places) != 1 || !other.Places[0].Abilities || other.Version != "3" {
+		t.Errorf("%s: places %+v, version %q; D14 gives one place of abilities, and the version is 3",
 			other.ID, other.Places, other.Version)
 	}
 }
