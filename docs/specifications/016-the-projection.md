@@ -125,25 +125,27 @@ for a player's `use_ability` the second (SPEC-013).
 **What a log may hold of an actor.** `shownAs` gives a party member whole and
 any other actor as its id, module id, kind, `controller_id` and
 `controller_ids` alone (`shownWith`), so a character log holds a creature
-without its name, attributes, resources, module data or references
-(VTT-465, VTT-1033, by the owner's rulings A-6 of
-2026-10-22 and "Inget hp" of 2026-10-24). `unseenAs` gives a party member as
-`shownWith` gives a creature, with its name: its id, name, module id, kind,
-`controller_id` and `controller_ids`. `introduce` sends an actor the look
-`sees` as `shownAs` gives it, and one the look does not see as `unseenAs`
-gives it, with no condition behind it. So a party member is introduced whole,
-its references included, when the log's eyes see it, and otherwise without
-its sheet: its attributes, resources, module data, references and conditions
-(VTT-658, VTT-1033), by the
+without its name, attributes, categories, numbers per value of a category,
+resources, module data or references (VTT-465, VTT-1033, by the owner's
+rulings A-6 of 2026-10-22 and "Inget hp" of 2026-10-24). `unseenAs` gives a
+party member as `shownWith` gives a creature, with its name: its id, name,
+module id, kind, `controller_id` and `controller_ids`. `introduce` sends an
+actor the look `sees` as `shownAs` gives it, and one the look does not see as
+`unseenAs` gives it, with no condition behind it. So a party member is
+introduced whole, its references included, when the log's eyes see it, and
+otherwise without its sheet: its attributes, categories, numbers per value,
+resources, module data, references and conditions (VTT-658, VTT-1033), by the
 owner's ruling of 2026-11-06 that a player whose character does not see a
 companion cannot see its character sheet; its name is not part of its sheet,
-by the owner's sign-off "ok, kör" of the same day. `look` writes an actor to
-`actors` as an eye or a visible token's actor, each also written to `sees`, or
-as a party member. So an actor that is not a party member is in `actors` only
-when it is in `sees`, and `introduce` gives `unseenAs`'s form to party members
-alone. In the frames of the event at which a log's eyes see a party member,
-the log comes to hold it at its name, attributes, resources and module data,
-by an introduction or by a correction (VTT-793), and at its references
+by the owner's sign-off "ok, kör" of the same day. A log is so sent an
+actor's `categories` and `per_value` exactly when it is sent that actor's
+`attributes` (VTT-1423). `look` writes an actor to `actors` as an eye or a visible
+token's actor, each also written to `sees`, or as a party member. So an actor
+that is not a party member is in `actors` only when it is in `sees`, and
+`introduce` gives `unseenAs`'s form to party members alone. In the frames of
+the event at which a log's eyes see a party member, the log comes to hold it
+at its name, attributes, categories, numbers per value, resources and module
+data, by an introduction or by a correction (VTT-793), and at its references
 (VTT-1164).
 
 **An actor's team.** The team in a form above is never sent: `teamShown`
@@ -189,42 +191,40 @@ and `belief`, per actor, `beliefOf`'s `actorBelief`: the current value and the
 max of each resource (`heldResource`), the entry, place and state of each
 reference, by its id (`heldReference`, `heldAs`), its condition ids and its
 controllers in the order the fold holds them, its kind and its team: what an
-event
-can change of an actor, since `ActorAdded` alone writes its name, module id,
-attributes and module data. `recall` marks `gone` each
-actor the fold holds
-that `st` holds as another: one that differs, in a field only `ActorAdded`
-writes, both from `st`'s actor shown under the held actor's own kind
-(`shownWith`) and from `unseenAs` of it; the viewer never saw it removed.
-`sameIncarnation` is that comparison: name, module id, module data, and
-attribute keys and values; it compares no resources, which a `ResourceAdded`
-and a `ResourceRemoved` change, and no references, which a `ReferenceAdded`,
-a `ReferenceRemoved` and a `ReferenceChanged` change (VTT-1151, VTT-781,
-VTT-1069). `recall` marks `reshaped` each other held actor that
-`sameIncarnation` does not match with `shownAs` of `st`'s, or whose kind
+event can change of an actor, since `ActorAdded` alone writes its name, module
+id, attributes, categories, numbers per value and module data. `recall` marks
+`gone` each actor the fold holds that `st` holds as another: one that differs,
+in a field only `ActorAdded` writes, both from `st`'s actor shown under the
+held actor's own kind (`shownWith`) and from `unseenAs` of it; the viewer
+never saw it removed. `sameIncarnation` is that comparison: name, module id,
+module data, attribute keys and values, categories and their values, and the
+numbers held per value of a category; it compares no resources, which a
+`ResourceAdded` and a `ResourceRemoved` change, and no references, which a
+`ReferenceAdded`, a `ReferenceRemoved` and a `ReferenceChanged` change
+(VTT-1422, VTT-781, VTT-1069). `recall` marks `reshaped` each other held actor
+that `sameIncarnation` does not match with `shownAs` of `st`'s, or whose kind
 differs from `st`'s while it or `shownAs` of `st`'s holds a resource or a
-reference (`kindMovesList`): a kind
-change altered what the log may hold of it (VTT-468), or the fold holds a
-party member with no attributes or module data while `st`'s has some, as
-`introduce` leaves one its eyes did not see (VTT-1152). A reshaped actor is
-withdrawn and introduced afresh only in sight (`transitions`), so a party
-member held so stays reshaped until the first event since the world last added
-it at which the log's eyes see it, and that event's frames bring it to what
-`shownAs` gives of the world's: its sheet while it is a party member (VTT-664,
+reference (`kindMovesList`): a kind change altered what the log may hold of it
+(VTT-468), or the fold holds a party member with no attributes, categories,
+numbers per value or module data while `st`'s has some, as `introduce` leaves
+one its eyes did not see (VTT-1152). A reshaped actor is withdrawn and
+introduced afresh only in sight (`transitions`), so a party member held so
+stays reshaped until the first event since the world last added it at which
+the log's eyes see it, and that event's frames bring it to what `shownAs`
+gives of the world's: its sheet while it is a party member (VTT-664,
 VTT-1152), a creature's form once it has been made one (VTT-481). A party
-member held with no attributes or module data whose world's sheet has none
-either is the same incarnation and is not reshaped, whatever resources and
-references either holds: at its first sight `correct` brings it its
-resources as `ResourceAdded` frames and its references as `ReferenceAdded`
-frames (VTT-1152, VTT-780, VTT-1164). Within one call, `transitions`
-forgets an actor
-the fold holds and `st` does not when `sighted` holds it, since `classify`
-forwarded its `ActorRemoved`, and marks every other such actor gone;
-`withdraw` takes an actor out of `actors`, `belief` and `gone`, and
-`introduce` puts one into `actors`, as each sends. So an actor no eye sees
-keeps, in the fold, the status it had when the viewer last saw it, or, never
-seen, the one it was introduced with (VTT-660), and an actor removed while the
-viewer did not see it stays there until `withdraw` sends its bare
+member held with no attributes, categories, numbers per value or module data
+whose world's sheet has none either is the same incarnation and is not
+reshaped, whatever resources and references either holds: at its first sight
+`correct` brings it its resources as `ResourceAdded` frames and its references
+as `ReferenceAdded` frames (VTT-1152, VTT-780, VTT-1164). Within one call,
+`transitions` forgets an actor the fold holds and `st` does not when `sighted`
+holds it, since `classify` forwarded its `ActorRemoved`, and marks every other
+such actor gone; `withdraw` takes an actor out of `actors`, `belief` and
+`gone`, and `introduce` puts one into `actors`, as each sends. So an actor no
+eye sees keeps, in the fold, the status it had when the viewer last saw it,
+or, never seen, the one it was introduced with (VTT-660), and an actor removed
+while the viewer did not see it stays there until `withdraw` sends its bare
 `ActorRemoved`, which happens only before its id is introduced again; when
 `st` adds it again as the same actor, it is not gone, and when it comes into
 sight it is corrected, or, reshaped, withdrawn and introduced afresh.
@@ -238,17 +238,15 @@ and true, and empty otherwise, so a fold that holds each party member in sight
 at the resource names, maxima and currents the world's sheet holds, and with
 the references it holds, each at its entry, place and state, resumes, and one
 that differs in any of those resources or references starts empty (VTT-782,
-VTT-1035): a fold
-that lags the world for an
-actor in sight is then corrected, or, reshaped, withdrawn and introduced
-afresh, rather than forwarded what it would refuse, which a character log
-relies on after a dropped frame set, a failed write and a reopen (SPEC-021).
-So what a projection sends is a function of the viewer's fold, the world, the
-eyes and the last look's `sees`, and a `Projection` built by `New` from the
-world at any prefix of the log, and handed the fold of the frames sent to that
-point, sends from then on what one fed from the first event sends (VTT-312).
-When a character log's decision starts with `New` and when with `Resume` is
-SPEC-021's.
+VTT-1035): a fold that lags the world for an actor in sight is then corrected,
+or, reshaped, withdrawn and introduced afresh, rather than forwarded what it
+would refuse, which a character log relies on after a dropped frame set, a
+failed write and a reopen (SPEC-021). So what a projection sends is a function
+of the viewer's fold, the world, the eyes and the last look's `sees`, and a
+`Projection` built by `New` from the world at any prefix of the log, and
+handed the fold of the frames sent to that point, sends from then on what one
+fed from the first event sends (VTT-312). When a character log's decision
+starts with `New` and when with `Resume` is SPEC-021's.
 
 **When a log's frames do not fold.** `perceive` folds nothing it returns;
 what its caller writes when they do not fold is SPEC-021's (VTT-320).
@@ -436,19 +434,29 @@ and fails on a payload `classify` answers `unrecognised`.
 made of an `AbilityUsed`, and the look's `party`. `cutUse` empties `compared`,
 so no log is written what a roll was compared with (VTT-1246). It clears
 `reference_id` and `entry_id` unless the party holds the event's actor
-(VTT-1248). From each roll it removes an operand of the caster's or the item's
-scope unless the party holds the event's actor, one of the target's scope
-unless the party holds the roll's `target_id`, and one of no scope always
-(VTT-1402). From each roll it removes a reading any operand of which it would
-so remove, judging an operand of the target's scope by the reading's own
-`target_id` and not the roll's (`operandWithheld`, VTT-1398); a reading that
-read dice and literals alone is sent with its roll, and a roll is not
-otherwise changed by its readings. A roll that lost an operand of its own
-loses its `sides` too, since a die's size can be a value read from the sheet
-withheld (VTT-1251), and is removed whole when it rolled no dice, since its
-total then states that value (VTT-1250). A roll that lost neither an operand
-nor a reading is sent as recorded. `cutUse` changes nothing else of the copy
-and nothing of the event it was copied from
+(VTT-1248). `operandWithheld` judges an operand by its `scope` and, when it
+carries one, by its `word_scope` as well, and withholds it when
+`scopeWithheld` withholds either: the caster's or the item's scope unless the
+party holds the event's actor, the target's scope unless the party holds the
+`target_id` the operand is judged by, and no scope always. So an operand
+holding a number read for a word a category gave is withheld whenever an
+operand of the scope that category was read from would be (VTT-1430). From
+each roll `cutUse` removes each operand so withheld, judged by the roll's
+`target_id` (VTT-1402). From each roll it removes a reading any operand of
+which is so withheld, judged by the reading's own `target_id` and not the
+roll's (VTT-1398); a reading that read dice and literals alone is sent with
+its roll, and a roll is not otherwise changed by its readings. A roll that
+lost an operand of its own loses its `sides` too, since a die's size can be a
+value read from the sheet withheld (VTT-1251), and is removed whole when it
+rolled no dice, since its total then states that value (VTT-1250). A roll that
+lost neither an operand nor a reading is sent as recorded. It removes from
+`lookups` each `Lookup` any operand of any key of which is so withheld, judged
+by the lookup's own `target_id`, and sends every other as recorded (VTT-1424);
+a key given by a number an earlier step bound, and a key given by a label,
+each hold an operand of no scope, so a lookup with such a key reaches no
+player and no spectator. What a `Lookup` holds is SPEC-007's and what writes
+it SPEC-034's. `cutUse` changes nothing else of the copy and nothing of the
+event it was copied from
 (`TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom`). The world log
 holds the whole record, and a DM and an agent are sent it
 (`TestTheDMAndTheAgentAreSentAUsesWholeRecord`, SPEC-015).
@@ -459,28 +467,26 @@ with no causing event against a fresh look of the state. So what the new eyes
 see that the viewer's fold lacks is introduced, a held actor they see that
 `sighted` does not hold, the new shoulder itself included, is corrected, or,
 reshaped, withdrawn and introduced afresh, a token they do not see leaves the
-board as a `TokenHidden`, a scene no eye
-stands in any more is reported dark, and no terrain is withdrawn, since no
-frame withdraws it. What the fold never held is served in full whenever it
-comes into sight. Its one production caller is `Opening` (`grep
--rn '\.Perch(' --include='*.go' internal cmd | grep -v _test.go` prints only
-`projection.go`), which the fan-out's `opening` calls with the world before
-the event and the team the log's actor is on after it. `Opening` perches a
-fresh projection through no eyes onto an empty fold at sequence 0 and so
-introduces exactly the party, each party member as `unseenAs` gives it, on
-that team when it is the member's own and on no team otherwise, with its
-controllers behind it and no condition (VTT-658, VTT-981, VTT-1288;
-SPEC-021). So a log that opens for an actor already a
-party member before its event holds its own character, until that event's
-frames, as it holds a party member its eyes do not see, and those frames,
-through the log's own eyes, bring it whole: by a withdrawal and an
-introduction when it has attributes or module data, and by a correction
+board as a `TokenHidden`, a scene no eye stands in any more is reported dark,
+and no terrain is withdrawn, since no frame withdraws it. What the fold never
+held is served in full whenever it comes into sight. Its one production caller
+is `Opening` (`grep -rn '\.Perch(' --include='*.go' internal cmd | grep -v
+_test.go` prints only `projection.go`), which the fan-out's `opening` calls
+with the world before the event and the team the log's actor is on after it.
+`Opening` perches a fresh projection through no eyes onto an empty fold at
+sequence 0 and so introduces exactly the party, each party member as
+`unseenAs` gives it, on that team when it is the member's own and on no team
+otherwise, with its controllers behind it and no condition (VTT-658, VTT-981,
+VTT-1288; SPEC-021). So a log that opens for an actor already a party member
+before its event holds its own character, until that event's frames, as it
+holds a party member its eyes do not see, and those frames, through the log's
+own eyes, bring it whole: by a withdrawal and an introduction when it has
+attributes, categories, numbers per value or module data, and by a correction
 otherwise, which brings its resources as `ResourceAdded` frames and its
-references as `ReferenceAdded` frames.
-When a log opens so is SPEC-021's. In every other opening (SPEC-021) the actor
-becomes a party member at that event, whose frames introduce it whole as its
-own eye. A connection's switch calls no `Perch`: it is sent the new log from
-its first entry (SPEC-015).
+references as `ReferenceAdded` frames. When a log opens so is SPEC-021's. In
+every other opening (SPEC-021) the actor becomes a party member at that event,
+whose frames introduce it whole as its own eye. A connection's switch calls no
+`Perch`: it is sent the new log from its first entry (SPEC-015).
 
 **The sequence every frame carries.** `Event` hands `transitions` the
 event's sequence, and every frame it builds carries it, as the forwarded event
@@ -519,7 +525,13 @@ A client author, and whoever changes the code, are bound by these:
   number of rolls made in such a lap does.
 - What a `compare` step compared a number against is in `compared` and in
   no entry of `rolls`: its `against` holds no die and reads no bound name
-  (SPEC-032, VTT-1322, VTT-1356).
+  (SPEC-032, VTT-1322, VTT-1356). The category a `compare` step read is in
+  `compared` too, and in no log but the world's.
+- A lookup a log is sent that stands in an arm of a `branch` shows by its
+  presence which arm ran, as a roll made in an arm does.
+- A log is written an outcome's label whether or not it is sent the lookup
+  whose word that label is: an `outcome` may state a lookup's word although
+  the lookup is withheld, as it states a label a `compare` step bound.
 - A character log folds in the order it is written, and one event can write
   several of its entries.
 - A viewer learns of a scene, an actor or a token only from the projection's
@@ -528,22 +540,23 @@ A client author, and whoever changes the code, are bound by these:
 - An actor the world adds again is introduced afresh when the viewer no longer
   holds its id, or holds one that differs from what it may be sent of the new
   actor in a field only `ActorAdded` writes: of a party member its name,
-  module id, attributes or module data, and not its resource names, maxima
-  or references, which are corrected, of any other actor its module id
-  alone, and, against a party member the viewer holds with no attributes or
-  module data, whatever resources and references it holds, its name and
-  module id alone (VTT-1152). It is corrected otherwise (VTT-1151), save a
-  party member held so while the world's is a party member with attributes
-  or module data, which is withdrawn and introduced whole at its first sight
-  (VTT-664). An id the world adds again as another is an actor the
-  viewer never saw: a party member so added is introduced at once, without its
-  sheet while no eye sees it, whatever the viewer saw of the actor that held
-  the id before (VTT-658). A new party member is introduced at once, seen or
-  not, since it is on every roster, without its sheet while no eye sees it,
-  and a new creature when the viewer sees it. An id added again under the
-  other kind with the same module id differs only as a kind change does, in
-  either direction, so a new party member over a creature the viewer holds
-  under that module id waits for sight like one (VTT-481).
+  module id, attributes, categories, numbers per value or module data, and not
+  its resource names, maxima or references, which are corrected, of any other
+  actor its module id alone, and, against a party member the viewer holds with
+  no attributes, categories, numbers per value or module data, whatever
+  resources and references it holds, its name and module id alone (VTT-1152).
+  It is corrected otherwise (VTT-1422), save a party member held so while the
+  world's is a party member with attributes, categories, numbers per value or
+  module data, which is withdrawn and introduced whole at its first sight
+  (VTT-664). An id the world adds again as another is an actor the viewer
+  never saw: a party member so added is introduced at once, without its sheet
+  while no eye sees it, whatever the viewer saw of the actor that held the id
+  before (VTT-658). A new party member is introduced at once, seen or not,
+  since it is on every roster, without its sheet while no eye sees it, and a
+  new creature when the viewer sees it. An id added again under the other kind
+  with the same module id differs only as a kind change does, in either
+  direction, so a new party member over a creature the viewer holds under that
+  module id waits for sight like one (VTT-481).
 - A character log holds a creature it has seen as one as its id, module id
   and kind, its controllers and its conditions, and is written no
   `ResourceChanged`, `ResourceAdded`, `ResourceRemoved`, `ReferenceAdded`,
@@ -561,26 +574,26 @@ A client author, and whoever changes the code, are bound by these:
   status it had when the viewer last saw it, or, when the viewer never saw
   it, as it was introduced: without its sheet, at the controllers and kind it
   had then (VTT-660).
-- A kind change that alters what a log may hold of an actor, a creature made
-  a party member or the reverse, re-introduces the actor at that event while
-  it is in the log's sight: its tokens on the board are hidden, a bare
+- A kind change that alters what a log may hold of an actor, a creature made a
+  party member or the reverse, re-introduces the actor at that event while it
+  is in the log's sight: its tokens on the board are hidden, a bare
   `ActorRemoved` and the introduction follow, the tokens are placed again, and
   the forwarded grant comes last. Out of sight the log holds the actor as it
   last saw it, or as it was introduced when it never saw it, and the
   re-introduction waits until it next comes into sight (VTT-468, VTT-481, by
   the owner's ruling B-1 of 2026-10-22: event data follows sight strictly).
-  What a log may hold of a party member includes its resources and
-  references, which a creature's form lacks, so a kind change re-introduces
-  an actor whose held form, or whose form at its new kind, holds a resource
-  or a reference (`kindMovesList`); a log that saw, before the event, an
-  actor with no name, attributes, resources, module data or references is
-  sent no withdrawal or introduction of it when the event changes its kind,
-  and holds it at its new kind by the forwarded grant alone (VTT-1153).
-  Any other kind change is status like the rest, corrected on sight, while an
-  actor that becomes a party member is introduced to every viewer that does
-  not hold it: with its present status and controllers when the viewer's eyes
-  see it, and otherwise without its sheet, with its present controllers
-  (VTT-658). Two viewers' rosters can therefore differ; whom a
+  What a log may hold of a party member includes its resources and references,
+  which a creature's form lacks, so a kind change re-introduces an actor whose
+  held form, or whose form at its new kind, holds a resource or a reference
+  (`kindMovesList`); a log that saw, before the event, an actor with no name,
+  attributes, categories, numbers per value, resources, module data or
+  references is sent no withdrawal or introduction of it when the event
+  changes its kind, and holds it at its new kind by the forwarded grant alone
+  (VTT-1153). Any other kind change is status like the rest, corrected on
+  sight, while an actor that becomes a party member is introduced to every
+  viewer that does not hold it: with its present status and controllers when
+  the viewer's eyes see it, and otherwise without its sheet, with its present
+  controllers (VTT-658). Two viewers' rosters can therefore differ; whom a
   connection may watch is not a roster's but `WatchableChanged`'s (SPEC-015).
 - A condition an introduction carries bears the introduction's sequence.
 - A viewer hears of a resource, a condition, a control change, an attack, an
@@ -591,20 +604,20 @@ A client author, and whoever changes the code, are bound by these:
   changed meanwhile arrives as one correction when the actor comes into sight,
   or in its re-introduction when it is reshaped.
 - No character log is sent an `ActorRemoved` or an `ActorAdded` of an actor
-  because its resource names or maxima differ from the world's while its
-  kind does not change (VTT-781): a `ResourceAdded` and a `ResourceRemoved`,
-  those an ability's addition and removal carry included, reach a log
-  forwarded, or as a correction's resource
-  frames at sight, and a party member a log holds without its sheet, whose
-  world's sheet has no attributes or module data, is brought to its
-  resources by a correction.
+  because its resource names or maxima differ from the world's while its kind
+  does not change (VTT-781): a `ResourceAdded` and a `ResourceRemoved`, those
+  an ability's addition and removal carry included, reach a log forwarded, or
+  as a correction's resource frames at sight, and a party member a log holds
+  without its sheet, whose world's sheet has no attributes, categories,
+  numbers per value or module data, is brought to its resources by a
+  correction.
 - No character log is sent an `ActorRemoved` or an `ActorAdded` of an actor
   because its references differ from the world's while its kind does not
   change (VTT-1069): a reference event reaches a log forwarded, or as a
-  correction's reference frames at sight, or in the references an
-  introduction made for another cause carries, and a party member a log
-  holds without its sheet, whose world's sheet has no attributes or module
-  data, is brought to its references by a correction.
+  correction's reference frames at sight, or in the references an introduction
+  made for another cause carries, and a party member a log holds without its
+  sheet, whose world's sheet has no attributes, categories, numbers per value
+  or module data, is brought to its references by a correction.
 - In a character log, an entry with no event id is the projection's own (an
   introduction and the bare `ActorRemoved` before one, a correction, a
   token's departure or arrival, a door's correction, a `SceneSeen` or a
@@ -630,10 +643,11 @@ A client author, and whoever changes the code, are bound by these:
   introduced afresh. A bare `ActorRemoved` is sent only before that
   introduction, before a correction's re-introduction and before a reshaped
   actor's re-introduction (`withdraw`'s callers are `transitions`' actor walk
-  and `correct`), which is also how a party member held with no attributes
-  or module data while the world's has some is brought at its first sight to
-  the world's as `shownAs` gives it (VTT-1152); each time a
-  `TokenHidden` for each of the actor's tokens on the board precedes it.
+  and `correct`), which is also how a party member held with no attributes,
+  categories, numbers per value or module data while the world's has some is
+  brought at its first sight to the world's as `shownAs` gives it (VTT-1152);
+  each time a `TokenHidden` for each of the actor's tokens on the board
+  precedes it.
 - A viewer's fold need not hold an actor's conditions and controllers, nor
   so its `controller_id`, in the server's order, and a
   corrected condition carries no source.
@@ -681,7 +695,7 @@ VTT-262, VTT-272, VTT-273, VTT-311, VTT-312, VTT-361, VTT-362, VTT-363,
 VTT-364, VTT-365, VTT-462, VTT-465, VTT-466, VTT-467, VTT-468, VTT-469,
 VTT-478, VTT-481, VTT-486, VTT-488, VTT-582, VTT-583, VTT-584, VTT-658,
 VTT-660, VTT-664, VTT-779, VTT-780, VTT-781, VTT-782, VTT-793, VTT-796,
-VTT-869, VTT-870, VTT-980, VTT-1032, VTT-1033, VTT-1035, VTT-1069,
-VTT-1151, VTT-1152, VTT-1153, VTT-1164, VTT-1246, VTT-1248,
-VTT-1250, VTT-1251, VTT-1286, VTT-1287, VTT-1288, VTT-1289, VTT-1290,
-VTT-1291, VTT-1292, VTT-1398, VTT-1402.
+VTT-869, VTT-870, VTT-980, VTT-1032, VTT-1033, VTT-1035, VTT-1069, VTT-1152,
+VTT-1153, VTT-1164, VTT-1246, VTT-1248, VTT-1250, VTT-1251, VTT-1286,
+VTT-1287, VTT-1288, VTT-1289, VTT-1290, VTT-1291, VTT-1292, VTT-1398,
+VTT-1402, VTT-1422, VTT-1423, VTT-1424, VTT-1430.

@@ -123,8 +123,8 @@ of the caller itself. The HTTP role maps are not cells of `commandRoles` in
 
 **Empty is not an error, and a missing guide is.** `handleRuleset` builds its
 answer with every slice non-nil (`Abilities`, `Conditions`, `Resources`,
-`Properties`, `Sheet`, `Forms`, `Catalogue` and `Places` start as empty
-slices), and `handleAdventures` and `handleMaps` start from an empty slice, so
+`Properties`, `Sheet`, `Forms`, `Catalogue`, `Places` and `Charts` start as
+empty slices), and `handleAdventures` and `handleMaps` start from an empty slice, so
 a server with nothing loaded answers `/api/ruleset`, `/api/adventures` and
 `/api/maps` with status 200 and `[]` where a client expects an array, never
 `null`. A guide is different. Each guide route asks the role right after
@@ -166,7 +166,11 @@ the ruleset's resource properties (VTT-631), and `properties` as
 (VTT-619, SPEC-024), and, for a derived property, `parts`, each part's
 `name` and its `expression` as the ruleset writes it, in the order it
 writes them, a property that is not derived answering no `parts`
-(VTT-1190, SPEC-029), and `sheet` as `sheetPageJSON`, the ruleset's declared
+(VTT-1190, SPEC-029), for a category property, `ordered`, true or false, and
+`values`, each value's `key` and `name` in the order the ruleset lists them,
+a property of another type answering neither, and, for a number written per
+value of a category, `per`, that category's key, any other property answering
+no `per` (VTT-1425, SPEC-024), and `sheet` as `sheetPageJSON`, the ruleset's declared
 pages in their order, each with its `name` and its `sections` in order, each
 section `sheetSectionJSON` with its `name`, its `kind` and the one list its
 kind names: `values`, the property keys, in order, for `kind` `values`; none
@@ -181,16 +185,24 @@ as `formJSON`, in declared order, each with its `key`, `name`, `description`
 and `properties`, the property keys it lists, in order, `[]` when it lists
 none (VTT-1004); `catalogue` is its entries as `entryJSON`, each with its
 `id`, `name`, `description`, `form` and `values`, an object from each property
-key the entry holds a value under, after what it extends, to that value, and
-`{}` when it holds none, since `rules.Load` gives every entry a non-nil
-`Values` (VTT-1005, SPEC-027); no entry's `extends` is served. `places` is its
+key the entry holds a plain number under, after what it extends, to that
+number, and `{}` when it holds none, since `rules.Load` gives every entry a
+non-nil `Values` (VTT-1005, SPEC-027), and with `categories`, an object from
+each category property the entry holds to its value's key, and `perValue`, an
+object from each number written per value to an object from each value's key
+to its number, both after what the entry extends and each `{}` when the entry
+holds none (VTT-1425); no entry's `extends` is served. `charts` is the
+ruleset's charts as `chartJSON`, each with its `id`, `name` and `description`
+and nothing of its keys, rows or answers (VTT-1425, SPEC-034). `places` is its
 places as `placeJSON`, in declared order, each with its `key`, `name`,
 `description`, `forms`, the form keys it lists, in order, `[]` for a place
 that holds abilities and never null, `abilities`, true for a place that
 holds abilities and false for any other, on every place, `copies` and
 `states`, in order, `[]` when it names none (VTT-1052, VTT-1099, SPEC-028).
-Each of the
-three is `[]` when no ruleset is loaded or the loaded one declares none. A
+Each of
+`forms`, `catalogue`, `charts` and `places` is `[]` when no ruleset is loaded
+or the loaded one declares none, which
+`TestNoChartsAreAnEmptyListForEveryRole` holds of `charts`. A
 resource's `default_max_expr` and thresholds are not served. Which abilities
 it writes is decided on every request by `abilitiesReadBy`, from the
 participant `authed` returned: for the DM and the agent, every ability
@@ -211,15 +223,17 @@ revocation is
 (`TestAPlayersReadFollowsAReferenceToAnAbilityAddedAndRemoved`). An id a
 reference names that `Compiled` does not hold is not written.
 `conditions`, `resources`,
-`properties`, `sheet`, `freeUsageName`, `forms`, `catalogue` and `places` are
-every role's (VTT-710, VTT-619, VTT-631, VTT-831, VTT-859, VTT-1004, VTT-1005,
-VTT-1052): the sheet names property keys, usages and places, never an ability,
-and a form, an entry and a place name no ability, so none of them holds
+`properties`, `sheet`, `freeUsageName`, `forms`, `catalogue`, `charts` and
+`places` are every role's (VTT-710, VTT-619, VTT-631, VTT-831, VTT-859,
+VTT-1004, VTT-1005, VTT-1052, VTT-1425): the sheet names property keys, usages
+and places, never an ability, and a form, an entry, a chart as it is served
+and a place name no ability, so none of them holds
 anything `abilitiesReadBy` would filter, and an ability's description is
 written with its ability, so it reaches whoever that ability reaches. The
 abilities are filtered as they are read from `Compiled`, and then they, the
-conditions and the catalogue are sorted by id with `slices.SortFunc`, because
-`rules.Ruleset.Compiled`, `Conditions` and `Catalogue` are maps and Go
+conditions, the catalogue and the charts are sorted by id with
+`slices.SortFunc`, because `rules.Ruleset.Compiled`, `Conditions`,
+`Catalogue` and `Charts` are maps and Go
 randomises map iteration; `resources` and `properties` are built from
 `rules.Ruleset.Properties`, `sheet` from `rules.Ruleset.Sheet`, `forms` from
 `rules.Ruleset.Forms` and `places` from `rules.Ruleset.Places`, slices, and
@@ -289,8 +303,10 @@ resource, to every role, absent when it gives none (VTT-860) or none is
 loaded; and that it answers, to every role, as `forms`, each form in the
 ruleset's order with its key, name, description and `properties`, and, as
 `catalogue`, every entry sorted by id with its id, name, description,
-`form` and `values`, its numbers keyed by property after what it extends,
-each `[]` when the ruleset declares none (VTT-1006); that it answers, to
+`form`, `values`, `categories` and `perValue`, its numbers, its categories'
+values and its numbers per value, each keyed by property after what it
+extends, `forms` and `catalogue` each `[]` when the ruleset declares none
+(VTT-1006); that it answers, to
 every role, as `places`, each place in the ruleset's order with its key,
 name, description, `abilities`, true for a place that holds abilities,
 `forms`, `[]` in such a place, `copies` and `states`, `states` `[]` when the
@@ -300,7 +316,12 @@ that a section of the kind `places` shows the references in the places it
 lists, each by its key (VTT-1054); and that a key a catalogue form lists
 names a value of the form's entries and is refused on a sheet, `add_actor`
 refusing an actor that holds one under `attributes` (VTT-1014, SPEC-025);
-that a property's type is number, resource or derived; and that a derived
+that a property's type is number, resource, derived or category; that a
+category answers `ordered` and its `values`, each a key and a name, and a
+number written per value of a category `per`, that category's key; that it
+answers `charts`, each chart's id, its name and what it is for; where an
+actor holds a category's value and a number written per value; and that a
+derived
 property also answers `parts`, each a `name` and the `expression` it
 adds, in the ruleset's order; that its value is computed from its parts
 and is never set on a sheet (VTT-1206); that `add_actor` refuses an actor
@@ -523,4 +544,5 @@ VTT-633, VTT-682, VTT-692, VTT-693, VTT-702, VTT-709, VTT-710, VTT-711,
 VTT-831, VTT-832, VTT-833, VTT-851, VTT-852, VTT-853, VTT-859, VTT-860,
 VTT-889, VTT-975, VTT-976, VTT-1004, VTT-1005, VTT-1006, VTT-1052,
 VTT-1053, VTT-1054, VTT-1098, VTT-1099, VTT-1100, VTT-1101, VTT-1105,
-VTT-1109, VTT-1190, VTT-1191, VTT-1192, VTT-1193, VTT-1205, VTT-1206.
+VTT-1109, VTT-1190, VTT-1191, VTT-1192, VTT-1193, VTT-1205, VTT-1206,
+VTT-1425.

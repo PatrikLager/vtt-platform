@@ -10,10 +10,11 @@ Accepted. Implemented by `internal/rules/format.go` (`Place`,
 `Load`), `internal/rules/procedure.go` (`abilityJSON`, `loadAbility`,
 `compiler.ability`, `compiler.targeting`, `compiler.ref`,
 `itemScope.reach`), `internal/rules/compile.go` (`itemScopeOf`,
-`itemScope`, `itemScope.read`, `checkItemEntries`),
-`internal/rules/expr.go` (`ScopeItem`, `scopedResolver`),
+`itemScope`, `itemScope.read`, `checkItemEntries`, `itemScope.fits`),
+`internal/rules/expr.go` (`ScopeItem`, `scopedReads`, `scopedOf`),
 `internal/rules/resolve.go` (`Resolve`, `actorSheet`,
-`resolveState.sheetOf`, `absentRead`, `resolveState.evalScoped`) and the
+`resolveState.sheetOf`, `absentRead`, `resolveState.evalScoped`,
+`stepRead`, `wordOperand`) and the
 schemas `internal/rules/schema/ruleset.schema.json` and
 `ability.schema.json`; `internal/rules/sheet.go`
 (`SheetFault`, `Ruleset.ReferenceFault`, `stateFault`,
@@ -101,9 +102,12 @@ Pinned by `internal/rules/places_test.go`, `internal/rules/qa_places_test.go`,
 `TestQADataGuideStatblocksNameReferences` and
 `TestQADataGuideStatblocksHoldAbilitiesByReference`,
 `cmd/vtt/campaign_reference_fit_test.go` and `tools/toolgen/main_test.go`.
-What a use records is held by `internal/rules/use_record_test.go` and
-`internal/rules/qa_use_record_test.go`, and is written by `Resolve` through
-`resolveState.evalScoped`, `evaluation` and `recordingRoller`.
+What a use records is held by `internal/rules/use_record_test.go`,
+`internal/rules/qa_use_record_test.go` and, for a word an operand holds,
+`internal/rules/lookup_run_test.go` and
+`internal/rules/qa_charts_edges_test.go`, and is written by `Resolve`
+through `resolveState.evalScoped`, `stepRead`, `evaluation` and
+`recordingRoller`.
 
 ## Principles served
 
@@ -199,9 +203,10 @@ refusals come within the manifest's, after the forms', so before any
 condition, procedure, ability, sheet or catalogue refusal. Nothing else is
 checked of a key or a state: their characters are free, keys and states
 are compared byte for byte, and a place key may equal a property's or a
-form's key or an entry's, an ability's or a condition's id, since no
-expression reads it and `checkOneNamespace` reads entries, abilities and
-conditions alone (SPEC-027). The strict decode refuses a field a place
+form's key or an entry's, an ability's, a condition's or a chart's id,
+since no expression reads it and `checkOneNamespace` reads entries,
+abilities, conditions and charts alone (SPEC-027). The strict decode
+refuses a field a place
 does not define (VTT-1018, SPEC-024). `Place` has no field bounding how
 many references a place holds, and no refusal below bounds how many a
 sheet or a place holds: the copies rule refuses a second reference to one
@@ -323,16 +328,25 @@ place "<place>" does not hold`. `CompiledPower.Item` keeps the item as a
 its item from one place, and of one form.
 
 **What an ability reads of its item.** An ability that names an item reads
-its values as `@item.<key>`, the `item` scope of SPEC-024's grammar, in a
+its numbers as `@item.<key>` and its categories as `~item.<key>`, the
+`item` scope of SPEC-024's grammar, in a
 two-actor position: an expression of a step of its procedure, its own or
-one of a procedure it calls, after the call's values are spliced in
-(SPEC-032). `compiler.ref` hands each item reference to the ability's
-`itemScope`, which refuses, naming the ability's file and the field: any
-`@item`, `#item` or `^item` in an ability that names no item, as `reads
-<ref>, and the ability names no item`; `#item.<key>` and `^item.<key>`, as
-`reads <ref>, and an item holds number values only`; and a key the item's
-form does not list, as `reads @item.<key>, which form "<form>" does not
-list` (VTT-1083, VTT-1084, and VTT-1200 for `^item`). An item reference
+one of a procedure it calls, after the call's values are spliced in, and,
+for a category, a `compare` step's `compare` and a key of a `lookup` step
+(SPEC-032, SPEC-034). `compiler.ref` hands each item reference to the
+ability's `itemScope`, which refuses, naming the ability's file and the
+field, in this order: any `@item`, `#item`, `^item` or `~item` in an
+ability that names no item, as `reads <ref>, and the ability names no
+item`; `#item.<key>` and `^item.<key>`, as `reads <ref>, and an item holds
+no resource`; a key the item's form does not list, as `reads <ref>, which
+form "<form>" does not list` (VTT-1083, VTT-1084, and VTT-1200 for
+`^item`); then, through `checkPropertyRef`, an `@item.<key>` whose
+property is a category, as `reads category property "<key>" as a number`,
+and a `~item.<key>` whose property is a number, as `reads number property
+"<key>" as a category`. A number the form lists that states `per` is read
+with a word in brackets, `@item.<key>[<word>]` or
+`@item.<key>[~<scope>.<category>]`, and no other number is; that rule is
+one for every scope and is SPEC-024's (VTT-1411). An item reference
 in a step of a called procedure, one handed in through an `expr` parameter
 among them, is named on the field of that step, written through the call,
 while a sum in a value a call hands in is named on the `with` value's own
@@ -349,10 +363,15 @@ loaded, after `checkOneNamespace`, `checkItemEntries` reads the abilities
 that name an item in byte order of their ids, and for each the entries of
 its item's form in byte order of theirs, and refuses, naming the ability's
 file: a form no entry has, under `item.form`, as `names form "<form>",
-which no catalogue entry has` (VTT-1087); then an entry that holds, after
+which no catalogue entry has` (VTT-1087); then, through `itemScope.fits`,
+an entry that holds, after
 what it extends, no value for a key the ability reads, under the field that
 reads it, as `reads @item.<key>, and entry "<entry>" of form "<form>" holds
-no value for it` (VTT-1088). These are the last refusals `rules.Load`
+no value for it`, the read written `~item.<key>` for a category
+(VTT-1088). It looks for a category's value in `Entry.Categories`, for a
+number that states `per` in `Entry.PerValue`, where an entry that holds
+the key holds a number for every value (SPEC-027), and for any other
+number in `Entry.Values`. These are the last refusals `rules.Load`
 makes, so a ruleset meets every other refusal first.
 
 **A reach taken from the item.** An ability's `targeting` holds `range`
@@ -361,8 +380,13 @@ may be the string `"@item.<key>"` in place of a number.
 `compiler.targeting` hands the key of such a range to the scope's `reach`,
 which refuses, naming the ability's file and the field `targeting.range`
 (VTT-1348): such a range in an ability that names no item, as `binds
-@item.<key>, and the ability names no item`; and a key the item's form does
-not list, as `binds @item.<key>, which form "<form>" does not list`. It
+@item.<key>, and the ability names no item`; a key the item's form does
+not list, as `binds @item.<key>, which form "<form>" does not list`; and a
+key whose property is a category or a number that states `per`, as `binds
+@item.<key> as the reach, and property "<key>" is a category: a reach is
+one plain number`, or `is a number written per value of category
+"<category>"` in the category's place
+(`TestAnEntryWritesANumberPerValueOfACategory`). It
 then keeps the key as `Targeting.RangeFrom`, with `Range` 0, and reads no
 number for it; any other targeting keeps its `Range` and no `RangeFrom`. A
 string that is not `@item.` and an identifier after it, and a value that is
@@ -429,10 +453,12 @@ a `when` that is zero removes it, for a threshold with `remove_when_false`,
 when the actor holds it (`TestResolveThresholdAppliesConditionOnCross`,
 `TestResolveThresholdRemovesConditionWhenFalse`,
 `TestResolveThresholdHoldsWithoutRemoveWhenFalse`). What each of those
-expressions reads of an actor's sheet is below. Every `@item.<key>` of a
-step's expression reads, through `scopedResolver`, by which
-`resolveState.evalScoped` reads every reference, the values of the entry
-the use's reference names, `Entry.Values`, which holds what the entry
+expressions reads of an actor's sheet is below. Every `@item.<key>` and
+`~item.<key>` of a step reads, through the `scopedReads` that `scopedOf`
+answers, by which `resolveState.evalScoped` and `resolveState.evalWord`
+read every reference, what the entry the use's reference names holds:
+`Entry.Values` for a number, `Entry.PerValue` for a number read with a
+word, and `Entry.Categories` for a category, each holding what the entry
 extends (VTT-1089); an ability that names no item reads none. A condition a
 threshold applies that the actor holds, or removes that it does not,
 appends nothing. The batch opens with the `AbilityUsed`, then the cost's
@@ -445,7 +471,16 @@ nothing, and neither does the cost's change. Each entry of `rolls` and of
 `compared` carries in `sides` the size of each die in the order and number
 of its `results` (VTT-1239), and one `Operand` for each place its
 expression reads a value, in the expression's order: the scope, the kind,
-the key and the value read (VTT-1240). An operand that
+the key and the value read (VTT-1240). An operand of a number read with a
+word in brackets also holds that word in `word`, and, when a category read
+gave the word, the scope that category was read from in `word_scope`
+(VTT-1430, `evaluation.note`); the category read in the brackets is an
+operand of its own, of the kind `KIND_CATEGORY`, holding the value read in
+`word` and no number, and stands after the number's
+(`stepRead.perValue`, `wordOperand`). A category read that gives a key of
+a `lookup(...)` in the expression is such an operand too
+(`stepRead.word`); what a `compare` of a category and a `lookup` step
+record is SPEC-032's and SPEC-034's. An operand that
 read a derived value carries that value's parts, each by name and value in
 declared order, as the use's changes so far left them, and no other operand
 carries any (VTT-1241); an operand's or a part's value outside the 32-bit
@@ -475,8 +510,10 @@ from that sheet as SPEC-029 states. It hands the evaluator an `EvalContext`
 derived property's key, the computed total, and no key for one that is
 absent, so a value the sheet itself holds under a derived key is not read
 (`TestAUseReadsTheComputedValueNotASheetsOwnUnderADerivedKey`); whose
-`Resources` are those current values; and whose `Maxima` are the maxima
-`st` holds that are above zero. So a derived value is computed again at
+`Resources` are those current values; whose `Maxima` are the maxima
+`st` holds that are above zero; and whose `Categories` and `PerValue` are
+the sheet's categories and its numbers per value (`holdingOf`, SPEC-029).
+So a derived value is computed again at
 each point of a use: one roll is decided against a total that sums over a
 place by where the target's reference sits when the use is made
 (VTT-1184); a step reads a derived value as the resources stand after the
@@ -487,8 +524,10 @@ a step's expression
 (`TestAMaximumIsReadInAThresholdAndATwoActorExpression`).
 
 Before each evaluation, `absentRead` walks the expression's references in the
-order `Expr.ScopedRefs` answers them and makes one refusal, for the first it
-meets that the actor under its scope cannot answer: an `@` reference to a
+order `Expr.ScopedRefs` answers them, a word in brackets and the keys of a
+`lookup(...)` among them, and makes one refusal, for the first it
+meets that the actor under its scope cannot answer (`actorSheet.lacks`): an
+`@` reference to a
 derived value that actor cannot compute, as `actor "<actor>" has no value for
 derived property "<key>": <why>`, or a `^` reference to a maximum that actor
 does not have, as `actor "<actor>" holds resource "<key>" with no maximum` for
@@ -500,8 +539,9 @@ or a threshold reads a derived value its actor cannot compute is refused,
 appending nothing, naming the actor, by id, the derived property and why it
 has no value, in `DerivedValue.Why`'s words (SPEC-029): the key the sheet
 lacks, the resource it holds with no maximum, or the part that could not be
-evaluated (VTT-1354). The refusal of a number property a sheet does not hold,
-which `absentRead` makes in the same walk, is SPEC-032's. An item reference
+evaluated (VTT-1354). The refusal of a number property, a category or a
+number per value a sheet does not hold, which `absentRead` makes in the
+same walk, is SPEC-032's (VTT-1410). An item reference
 has no `actorSheet` and is left to the evaluator. The refusal is the same
 whether the value is absent when the use opens or becomes absent as the use
 spends and changes resources
@@ -854,4 +894,5 @@ VTT-1113, VTT-1115, VTT-1116, VTT-1126, VTT-1127, VTT-1128, VTT-1129,
 VTT-1130, VTT-1131, VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1136,
 VTT-1143, VTT-1144, VTT-1147, VTT-1148, VTT-1149, VTT-1150, VTT-1155,
 VTT-1184, VTT-1185, VTT-1200, VTT-1216, VTT-1375, VTT-1239, VTT-1240,
-VTT-1241, VTT-1245, VTT-1348, VTT-1349, VTT-1353, VTT-1354.
+VTT-1241, VTT-1245, VTT-1348, VTT-1349, VTT-1353, VTT-1354, VTT-1411,
+VTT-1430.

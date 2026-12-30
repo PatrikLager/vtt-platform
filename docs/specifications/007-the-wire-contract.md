@@ -224,17 +224,28 @@ as the ruleset wrote it with a call's values spliced in, its `value`, the
 `target_id` of the lap it was made in, empty outside an `each` over targets,
 and the `operands` its condition read. An `Operand` is one value an expression
 read: its `scope` (the caster's sheet, the target's or the item's, or none of
-them for a number an earlier step of the use bound), its `kind` (a number, a
-resource's current value or its maximum, or none for such a bound number), its
-`key`, its `value` and, for a derived value alone, its `parts`, each a `name`
-and a `value`. `compared` (field 7) holds a `Roll` for each number a `let`
-step bound and for each number a `compare` step compared against, none of them
-with a die. `reference_id` (field 8) and `entry_id` (field 9) name the
-reference a use drew and the catalogue entry it named, both empty for an
-ability that draws none. Which step of a use writes what in `rolls`,
-`outcomes` and `compared` is SPEC-032's, what `Resolve` writes of the
-reference is SPEC-028's, and what a player or a spectator is sent of them is
-SPEC-016's.
+them for a number an earlier step of the use bound and for the label a
+lookup's key was given by), its `kind` (a number, a resource's current value
+or its maximum, a category, or none for such a bound number and such a
+label), its `key`, its `value` and, for a derived value alone, its `parts`,
+each a `name` and a `value`. Its `word` (field 6) is the value a category
+held, the value a number written per value of a category was read for, or the
+label a lookup's key was given by, and its `word_scope` (field 7) is the
+scope that word was read from when a category read gave it, and none
+otherwise. `compared` (field 7) holds a `Roll` for each number a `let` step
+bound, for each number a `compare` step compared against and for each
+category a `compare` step read, none of them with a die. `reference_id`
+(field 8) and `entry_id` (field 9) name the reference a use drew and the
+catalogue entry it named, both empty for an ability that draws none.
+`lookups` (field 10) holds one `Lookup` for each `lookup` step a use ran, in
+the order run (VTT-1419): its `chart`, its `keys`, its `word`, its `numbers`,
+each a `name` and a `value`, every number of the answer in the chart's order,
+and its `target_id`, the lap's target, empty outside a lap. A `Key` carries
+its `name`, its `number` for a number key and its `word` for any other, and
+the `operands` it read, in the order read. Which step of a use writes what in
+`rolls`, `outcomes` and `compared` is SPEC-032's, what a `lookup` step writes
+SPEC-034's, what `Resolve` writes of the reference is SPEC-028's, and what a
+player or a spectator is sent of them is SPEC-016's.
 
 ### The abilities a sheet holds
 
@@ -324,6 +335,21 @@ ruleset served, and that an empty reference id refuses it with a ruleset
 served or none (VTT-1136). Its `attributes` says that, with a
 ruleset served, a key a catalogue form lists refuses the whole command
 (VTT-1014).
+
+### A sheet's categories
+
+`Actor` carries `categories` (field 13), a `map<string, string>` from a
+category property's key to the key of one of its values, and `per_value`
+(field 14), a `map<string, PerValue>` keyed by the key of a number property
+written per value of a category; a `PerValue` carries `numbers` (field 1), a
+`map<string, int32>` from a value's key to its number. What a sheet may hold
+in them is SPEC-025's, the bound on their keys and words SPEC-018's, and what
+a player or a spectator is sent of them SPEC-016's. `add_actor`'s tool
+documents `categories` and `perValue` as optional and says what each holds
+and what of each refuses the whole command with a ruleset served
+(`TestAddActorSaysHowASheetHoldsACategory` in `tools/toolgen/main_test.go`),
+and its `attributes` says that a key the ruleset declares as a number written
+per value of a category refuses the whole command, `perValue` holding those.
 
 The `add_reference`, `change_reference` and `remove_reference` tools each
 say what changes and that nothing else does, what each refuses with a
@@ -702,4 +728,5 @@ VTT-561, VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-877, VTT-878,
 VTT-894, VTT-895, VTT-896, VTT-897, VTT-898, VTT-899, VTT-900, VTT-913,
 VTT-926, VTT-1014, VTT-1027, VTT-1091, VTT-1092, VTT-1102, VTT-1106,
 VTT-1108, VTT-1119, VTT-1132, VTT-1133, VTT-1136, VTT-1137, VTT-1138,
-VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1344, VTT-1357.
+VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1344, VTT-1357,
+VTT-1419.

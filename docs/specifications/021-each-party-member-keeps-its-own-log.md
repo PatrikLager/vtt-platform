@@ -116,7 +116,7 @@ resuming
 event place what it sees on its present square and correct each held actor in
 sight, or withdraw and introduce afresh one that is reshaped (SPEC-016). A
 new actor added under an old id continues that id's log, and is withdrawn and
-introduced afresh, or corrected, by the comparison SPEC-016 states (VTT-1151,
+introduced afresh, or corrected, by the comparison SPEC-016 states (VTT-1422,
 VTT-1152).
 
 **A creature a player runs.** By the owner's rulings, of 2026-08-23 for a

@@ -655,7 +655,16 @@ refusals included (VTT-774).
 Its `actorAdded` arm refuses, after its other checks, an actor holding a
 reference whose id is empty, and otherwise keeps the actor's references
 whole, in a new map of new references, empty for an actor added with none
-(`copyActor`). Its `referenceAdded` arm refuses an empty reference id, then
+(`copyActor`). It keeps the actor's `categories` and `per_value` the same
+way, as `Actor.categories`, a word under each key, and `Actor.perValue`, a
+new map of numbers under each key, both empty for an actor added with
+neither, after refusing a key or a word of either that is out of its bound
+(SPEC-018, VTT-1421); `foldToDumpJSON` writes them as `categories` and
+`per_value`, after the actor's `team_id`, each number map under `numbers`,
+and writes neither for an actor holding none, as `vtt state dump` does
+(`client/test/fold-dump.test.ts`'s "an actor's categories and numbers per
+value are dumped after its team, and omitted when it holds none"). Its
+`referenceAdded` arm refuses an empty reference id, then
 an event with no reference, then an actor the fold does not hold, then a
 reference id the actor's sheet holds already, and otherwise sets the
 actor's references to a new map holding the reference at the event's
@@ -679,9 +688,10 @@ included (VTT-1028).
 
 `foldToDumpJSON` writes every map of the state, its actors,
 conditions, notes, scenes and tokens, a scene's tiles, open doors and
-explored and visible squares, and an actor's attributes, resources and
-references, in the byte order of its keys' UTF-8, as `encoding/json` writes
-a map (`git grep -n 'sortedMap(' -- client/src/fold.ts` finds each):
+explored and visible squares, and an actor's attributes, resources,
+references, categories, numbers per value and the numbers under each of
+those, in the byte order of its keys' UTF-8, as `encoding/json` writes a
+map (`git grep -n 'sortedMap(' -- client/src/fold.ts` finds each):
 `sortedMap` sorts a map's keys with `byUTF8`, which compares them by code
 point, and hands `encode` a `Sorted` of its entries in that order
 (VTT-1028). `encode` writes what `JSON.stringify(v, null, 2)` writes, a
@@ -1157,9 +1167,20 @@ without it read as none (VTT-855).
   by its description, else by its key with no title; a key held both as
   an attribute and as a resource draws both, the attribute first, and it
   draws no number and no resource for a key the sheet does not hold as
-  that type (VTT-1217). For a key the window's properties declare as
-  derived it draws, after any number or resource under that key, the value
-  the window's derived values hold for the key, when that value has a
+  that type (VTT-1217). For a key the character's `categories` hold it
+  draws, after those, a `.value` reading the name of the property declaring
+  that key, else the key, a space and the name that property's `values`
+  give the word held, else the word; and for a key its `perValue` holds, a
+  `.value.derived` whose `.total` reads the property's name alone, else
+  its key, and after it a `.part` for each word the character holds a
+  number under, reading the name the values of the property's `per`
+  category give the word, else the word, a space and the number, the
+  words in that category's order and then every other in key order; each
+  is titled by its property's description when that is not empty
+  (`categoryValue`, `perValueNumber`; VTT-1426). For a key the window's
+  properties declare as derived it draws, after anything else under that
+  key, the value the window's derived values hold for the key, when that
+  value has a
   total: a `.value.derived` holding a `.total` that reads the property's
   name, else its key, a space and the total, a total of zero as `0`, and
   after it a `.part` for each part, in the answer's order, reading the
@@ -1192,8 +1213,11 @@ without it read as none (VTT-855).
   that order, its values the numbers and the resources of the window's
   properties in their order, then every key no property declares as that
   type, in key order, an attribute before a resource of one key, then each
-  derived property whose value is not absent, in the order of the window's
-  properties, and after the three a section for each
+  category the character holds and after them each number it holds per
+  value, both in the order of the window's properties and then every other
+  key in key order (VTT-1426), then each derived property whose value is
+  not absent, in the order of the window's properties, and after the three
+  a section for each
   place that holds one of the character's references and that the window's
   places do not mark as holding abilities, the window's places in their
   order and then each other place by key, named by the place's name in the
@@ -1222,9 +1246,10 @@ Every `paint` that draws a board runs `readDerivedIfStale` with
 `drawnActor`, the actor the panel draws, the selected one, else the first
 the panel lists, and with none for a window that draws no panel, so a
 spectator's window issues no read. The read's key is the drawn actor's
-id, attributes, resources and references as the folded state holds them,
-whole, and the empty key when no actor is drawn or the state holds no such
-actor. When the key differs from the one held, the window drops the answer
+id, attributes, resources, references, categories and numbers per value as
+the folded state holds them, whole, and the empty key when no actor is
+drawn or the state holds no such actor. When the key differs from the one
+held, the window drops the answer
 it holds, so the panel draws no derived row until an answer for the sheet
 as it stands arrives, renews `derivedSheet`, and, when the
 key is not empty and no read is in flight, issues one read, `fetchDerived`
@@ -1261,13 +1286,13 @@ So a 401 to this read forgets no credential.
 shows, except where the paragraph after the list below says, and a resource
 as below. `renderSpectator` builds one per paint, from the fold, the log,
 `ViewExtras.dm`, `ViewExtras.abilities`, `ViewExtras.properties`,
-`ViewExtras.conditions`, `ViewExtras.catalogue` and `ViewExtras.places`,
-for a disc's initial, its native `title`, its
+`ViewExtras.conditions`, `ViewExtras.catalogue`, `ViewExtras.places` and
+`ViewExtras.charts`, for a disc's initial, its native `title`, its
 resource chips and its condition dots, its card, and the Story and the
 Events panel; `paint` in `startSession` sets `dm` to `isDM`, `properties`
 to the list the newest `/api/ruleset` read answered, `conditions` to that
-answer's condition list (VTT-865), `catalogue` and `places` to that
-answer's catalogue and places, and `abilities` to every ability
+answer's condition list (VTT-865), `catalogue`, `places` and `charts` to
+that answer's catalogue, places and charts, and `abilities` to every ability
 `everRead` holds, those every answer since the page loaded gave (above),
 for every role. Every role's answer carries every condition the ruleset
 declares (SPEC-012) and a server keeps one ruleset for its life, so no
@@ -1331,7 +1356,9 @@ last gave (VTT-475, VTT-484, by the owner's rulings A-6 and K-1 of
 - **A catalogue entry and a place.** `Namer.entry` names an entry with
   `nameIn`, by the name the window's catalogue gives it, else by its id, and
   `Namer.place` names a place by the name the window's places give it, else
-  by its key; for both an empty name is none (VTT-1030). `Namer.held`
+  by its key; for both an empty name is none (VTT-1030). `Namer.chart`
+  names a chart (SPEC-034) with `nameIn`, by the name the window's charts
+  give it, else by its id (VTT-1427). `Namer.held`
   answers, for a `referenceRemoved` or a `referenceChanged` of the log the
   namer walked, the entry and the place its reference held just before it:
   the namer walks the log from its first entry, taking each `actorAdded`'s
@@ -1385,8 +1412,8 @@ an ability no list the window has read since it loaded holds, `abilityLine`
 writes "an ability" in place of the ability, in both shapes, and the line
 holds that ability's id nowhere (VTT-1230; the owner's ruling of 2026-12-26).
 One a list holds with an empty name is written by its id (VTT-1231). It never
-reads `outcome_summary`, `rolls` or `compared`, so it shows what was rolled
-and never the total that roll was compared with (VTT-1232, by the owner's
+reads `outcome_summary`, `rolls`, `lookups` or `compared`, so it shows what
+was rolled and never the total that roll was compared with (VTT-1232, by the owner's
 ruling of 2026-10-24 on the ability's line). On the Events panel alone, which
 a DM's and an agent's window draw, `useBreakdown` writes after that line, each
 led by " | ": "through <entry>" when the use names an entry, the entry as
@@ -1394,14 +1421,24 @@ led by " | ": "through <entry>" when the use names an entry, the entry as
 <total>", the target as the window names an actor, and, when the roll holds a
 die or an operand, " [" and "]" around them joined by "; ", a die as "d<size>
 <result>" and an operand as its sigil ("#" for a current value, "^" for a
-maximum, else "@"), its scope ("caster.", "target." or "item."), its key and
-its value, with a derived value's parts after it as " (<name> <value>, …)",
+maximum, "~" for a category, else "@"), its scope ("caster.", "target." or
+"item."), its key, then, for an operand that is no category and holds a
+word, "[<word>]", then a space and its value, a category's being the word
+it holds, with a derived value's parts after it as " (<name> <value>, …)",
 and an operand with no scope and no kind, which a read of a bound name is
-(SPEC-032), as "@", its key and its value; then, when the roll holds a
+(SPEC-032), as "@", its key and its value (`operandText`); then, when the
+roll holds a
 reading, " {" and "}" around its readings joined by "; ", each as its
 expression, " = " and its value, with its operands after it, " (" and ")"
-around them, joined by ", " (`rollLine`, VTT-1400); then each of `compared`
-the same way after "vs " (VTT-1249). The Story writes none of it. On the
+around them, joined by ", " (`rollLine`, VTT-1400); then each of `lookups`
+as "<chart>: <keys> = <answer>", the chart as `Namer.chart` names it, the
+keys joined by ", ", each its name, a space and the word it was given, else,
+when that is empty, its number, and the answer its word, when it has one,
+then each of its numbers as its name, a space and its value, joined by ", ",
+the whole led by "<target>: " when the lookup names a target, the target as
+the window names an actor (`lookupLine`, VTT-1427), and it writes none of a
+key's operands; then each of `compared` the same way as a roll after "vs "
+(VTT-1249). The Story writes none of it. On the
 Events panel alone, a resource added reads "<actor> now has <resource> at
 <current>" and a resource removed "<actor> no longer has <resource>", the
 resource as `Namer.resource` names it (VTT-814), and a reference added reads
@@ -1772,13 +1809,15 @@ each entry it is sent, and no switch.
 - A correction's grants and applied conditions of a run's actor, written
   directly behind the run at a later event with nothing between, are left out
   with it, as when the world adds an id again as another, out of sight, as a
-  party member with no attributes, resources or module data, which
-  `add_actor`'s description tells the agent never to do (VTT-390). A
+  party member with no attributes, categories, numbers per value, resources
+  or module data; `add_actor`'s description tells the agent never to add an
+  actor under an id the campaign has had (VTT-390). A
   `resourceAdded`, a `resourceRemoved`, a `referenceAdded`, a
   `referenceRemoved` or a `referenceChanged` is no part of a run, so where
   such a correction sends some, they end it:
   the conditions behind them are drawn, and they and the grants are not.
-- A party member whose sheet holds no attributes or module data, corrected at
+- A party member whose sheet holds no attributes, categories, numbers per
+  value or module data, corrected at
   its first sight in a log that held it unseen, or in its own log when that
   log opens for it already a party member (SPEC-021, SPEC-016), draws no line
   of its resources, its references, the abilities among them, or its
@@ -1903,4 +1942,4 @@ VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
 VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223,
 VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
 VTT-1234, VTT-1249, VTT-1295, VTT-1296, VTT-1309, VTT-1310, VTT-1311,
-VTT-1312, VTT-1313, VTT-1314, VTT-1400.
+VTT-1312, VTT-1313, VTT-1314, VTT-1400, VTT-1421, VTT-1426, VTT-1427.

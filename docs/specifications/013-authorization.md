@@ -26,8 +26,9 @@ sheet does not hold by reference, and `rulesetNamed`),
 `handleSetViewpoint`, `handleCommand`, `handleSheetChange`, `validateForm`,
 `describeBlockage`, `doorSquare`, `reannounceControlChange`),
 with `perceive.SeesActor` and `rules.UnknownTarget` for the sight gate,
-`rules.Ruleset.SheetKeyFault`, `rules.Ruleset.SheetReferenceFault` and
-`rules.Ruleset.SheetSpendFault` for `add_actor`'s sheet,
+`rules.Ruleset.SheetKeyFault`, `rules.Ruleset.SheetCategoryFault`,
+`rules.Ruleset.SheetReferenceFault` and `rules.Ruleset.SheetSpendFault` for
+`add_actor`'s sheet,
 `rules.Ruleset.ReferenceFault`, `rules.Ruleset.CopyFault`,
 `rules.Ruleset.AbilitiesOf` and `rules.Ruleset.Spends` for an addition, a
 change and a removal of a reference,
@@ -301,7 +302,8 @@ runs, in this order, and stops at the first refusal:
    `validateGrantActorControl` for a `grant_actor_control`;
    `validateAddActorWith` for an `add_actor`, which runs `validateAddActor`
    and then, in `validateAddActorSheet`, the actor's keys against the served
-   ruleset, an empty reference id with a ruleset served or none, its
+   ruleset, its categories and its numbers per value of a category against
+   it, an empty reference id with a ruleset served or none, its
    references against the served ruleset, and the abilities they hold
    against the resources it holds; `validateAddReference` for an
    `add_reference`, its reference id, and with a ruleset served its
@@ -467,8 +469,11 @@ controller, and one wrong in both the kind and the team about the kind.
 and then `validateAddActorSheet`, which reads an actor with an id: with a
 ruleset served, it refuses the sheet's first key that does not fit, naming
 the actor, the map and the key (VTT-677), in the order and the words
-SPEC-025 states; then, with
-a ruleset served or none, a reference whose id is empty (VTT-1111); then,
+SPEC-025 states; then, with a ruleset served, `SheetCategoryFault`'s fault,
+the first of its categories and then of its numbers per value of a category
+that does not fit, naming the actor, the map and what is wrong with the key
+or the word (VTT-1406, VTT-1412), in the order and the words SPEC-025 states;
+then, with a ruleset served or none, a reference whose id is empty (VTT-1111); then,
 with a ruleset served, each reference against the served ruleset and the
 copies rule (VTT-1112, VTT-1113), in the order and the words SPEC-028
 states; then, with a ruleset served, `SheetSpendFault`'s fault: a reference
@@ -477,8 +482,9 @@ sheet does not hold, under `references`, or a resource it holds that some
 ability of the ruleset spends and no ability it holds by reference spends,
 under `resources`, naming the actor, the field and the reference or the
 key, references before resources, each in byte order (VTT-1114, SPEC-025).
-With none served it reads no key, reads no reference against a ruleset and
-reads no ability against a resource (VTT-675, VTT-1041, VTT-1163).
+With none served it reads no key, no category and no number per value, reads
+no reference against a ruleset and reads no ability against a resource
+(VTT-675, VTT-1041, VTT-1163).
 `engine.Apply` refuses an `ActorAdded` that names a controller as well, and
 accepts one with no kind, which on a recorded event reads as not a party
 member; the kind refusal exists at the command boundary alone.
@@ -698,4 +704,4 @@ VTT-899, VTT-900, VTT-906, VTT-913, VTT-915, VTT-924, VTT-925, VTT-926,
 VTT-927, VTT-928, VTT-1049, VTT-1090, VTT-1103, VTT-1110, VTT-1111,
 VTT-1112, VTT-1113, VTT-1114, VTT-1127, VTT-1128, VTT-1129, VTT-1130,
 VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1147, VTT-1148, VTT-1150,
-VTT-1163, VTT-1273, VTT-1274, VTT-1275.
+VTT-1163, VTT-1273, VTT-1274, VTT-1275, VTT-1406, VTT-1412.

@@ -6,8 +6,9 @@ Accepted. Implemented by `internal/rules/format.go` (`Form`, `Entry`,
 `Ruleset.Forms`, `Ruleset.Catalogue`), `internal/rules/load.go`
 (`manifestJSON.Forms`, `formJSON`, `loadManifest`, `loadForms`,
 `checkManifestBounds`, `Load`, `loadConditions`, `entryJSON`,
-`loadCatalogue`, `entryValues`, `resolveExtends`, `cycleErr`,
-`checkOneNamespace`) and the schemas
+`loadCatalogue`, `entryValues`, `entryInt`, `entryPerValue`,
+`perValueObject`, `perValueBands`, `valueBand`, `resolveExtends`, `inherit`,
+`cycleErr`, `checkOneNamespace`) and the schemas
 `internal/rules/schema/ruleset.schema.json` and `entry.schema.json`; served
 by `handleRuleset` (SPEC-012) and typed for the browser client by
 `client/src/metadata.ts` (`FormDef`, `CatalogueEntry`);
@@ -15,6 +16,8 @@ by `handleRuleset` (SPEC-012) and typed for the browser client by
 under its `catalogue/`. Pinned by `internal/rules/forms_test.go`,
 `internal/rules/qa_forms_test.go`, `internal/rules/catalogue_test.go`,
 `internal/rules/qa_catalogue_test.go`, `internal/rules/qa_extends_test.go`,
+`internal/rules/category_test.go`,
+`internal/rules/qa_charts_category_test.go`,
 `internal/rules/schema_test.go`'s `TestSchemaPropertiesCoverFixtureFields`
 over the top level of `internal/rules/testdata/valid/ruleset.json` and its
 `catalogue/plain-crate.json`, and
@@ -32,17 +35,21 @@ Principles 13, 23, 24, 25, 27 and 35 of `docs/blueprint.md`:
 - **13.** Every form and every entry has a display name and a description,
   so whoever is shown one can be told it in the table's words.
 - **23.** Forms and entries are the ruleset's: `internal/rules` knows a
-  form only as a key listing `number` properties and an entry only as
-  integers under those keys, so `melee_weapon`, `ranged_weapon` and `armor`
+  form only as a key listing `number` and `category` properties and an
+  entry only as integers, and values of the categories its ruleset
+  declares, under those keys, so `melee_weapon`, `ranged_weapon` and `armor`
   are `rulesets/dnd45e-minimal`'s words, and no non-test Go under
   `internal/` or `cmd/` holds any of them (`git grep -n -i -E
   'weapon|armou?r' -- internal cmd ':!*_test.go'` prints nothing).
-- **24.** An entry holds integers under keys its form lists and nothing a
+- **24.** An entry holds integers and a category's values under keys its
+  form lists and nothing a
   ruleset runs, and `extends` is resolved when the ruleset loads, a cycle
   refused, so no chain of entries makes the loader loop.
 - **25.** A form or an entry that names what its ruleset does not declare,
-  a value out of its bounds, an `extends` that names nothing or closes a
-  cycle, and an id two of an entry, an ability and a condition declare, are
+  a value out of its bounds, a word that is no value of its category, a
+  number per value that leaves a value of its category without a number,
+  an `extends` that names nothing or closes a cycle, and an id two of an
+  entry, an ability, a condition and a chart declare, are
   refused when the ruleset loads, with the file and the field named.
 - **27.** An entry is declared once, in the ruleset, and one that extends
   another names it, its values resolved at each load, so a correction to an
@@ -65,7 +72,10 @@ is absent or `null` lists none. Naming `ruleset.json` and the field as
 `description` that is empty, absent and `null` read as empty, in that
 order; a key an earlier form declares (VTT-994); then, key by key, as
 `forms[<i>].properties[<j>]`, a key no property declares, one the form
-lists already, and one whose property is not a `number` (VTT-995). Before
+lists already, and one whose property is neither a `number` nor a
+`category`, as `names <type> property "<key>"; a form lists number and
+category properties only` (VTT-1407). A `number` a form lists may state
+`per` (SPEC-024). Before
 any property is read, and after the property keys' bound,
 `checkManifestBounds` refuses a form key longer than `maxIDBytes` (VTT-994,
 SPEC-018). `loadForms` and `checkManifestBounds` check nothing else of a
@@ -78,7 +88,8 @@ entry. `loadCatalogue` reads them through `jsonFilesIn`, in byte order of
 their paths, so a subdirectory or a file of another extension is no entry,
 and decodes each with `decodeStrict`: `id`, `name`, `description` and
 `form`, its form's key, and, optionally, `extends`, another entry's id, and
-`values`, an object from a property key to an integer. `rules.Load` keeps
+`values`, an object from a property key to what the entry holds for that
+property (below). `rules.Load` keeps
 them as `Ruleset.Catalogue`, a map from id to `*rules.Entry`, empty and
 never nil for a ruleset with no `catalogue/` (VTT-997). Naming the entry's
 file and the field, file by file, it refuses: a field the entry format does
@@ -89,18 +100,60 @@ empty, absent and `null` read as empty, in that order; an `id` longer than
 "<id>", declared by <path>`; a `form` no form declares (VTT-998); then,
 through `entryValues`, the values in byte order of their keys, under
 `values.<key>`: a key the entry's form does not list, a value written
-`null`, and a value that is not an integer within `int32`, the type of
-`Actor.attributes`' values, `1.0`, `1e2` and a quoted number among them
-(VTT-999). `"values": null` holds none. `loadCatalogue` checks nothing else
-of an id, and `checkOneNamespace` only that no ability or condition holds it
-(below).
+`null`, and a value that is not what its property takes (below)
+(VTT-1408). `"values": null` holds none. `loadCatalogue` checks nothing else
+of an id, and `checkOneNamespace` only that no ability, condition or chart
+holds it (below).
+
+**A value by its property.** `entryValues` reads each value as the
+property under its key is declared (SPEC-024), and keeps it in one of
+three maps of `rules.Entry`, each keyed by the property's key.
+- A `number` that states no `per` takes an integer within `int32`, the
+  type of `Actor.attributes`' values, kept in `Entry.Values`; `entryInt`
+  refuses any other, `1.0`, `1e2` and a quoted number among them, as `must
+  be an integer from <lowest> to <highest>, got <the value>`.
+- A `category` takes the key of one of its values, kept in
+  `Entry.Categories`: a value that is no string is refused as `must be one
+  of the values of category property "<key>", got <the value>`, and a word
+  the category does not list as `"<word>" is no value of category property
+  "<key>"`.
+- A `number` that states `per` takes one number for each value of that
+  category, kept in `Entry.PerValue` as a map from each value's key to its
+  number, and is written in one of two ways; `entryPerValue` refuses a
+  value that is neither an object nor a list as `must hold one number for
+  each value of category "<category>", or bands of them, got <the value>`.
+  An object, through `perValueObject`, holds a number under each value's
+  key: a word written twice is refused under `values.<key>.<word>` (`is
+  written twice: a value holds one number`), then, the words in byte
+  order, a word that is no value of the category and a number `entryInt`
+  refuses, then, the category's values in their order, the first the
+  object gives no number (`holds no number for value "<value>" of category
+  "<category>"`). A list, through `perValueBands`, holds bands over an
+  ordered category, each an object of `value`, its number, and `up_to`,
+  the last value it reaches: each band gives its number to every value
+  after those the band before it reached, up to and including its `up_to`,
+  and the last band, which writes no `up_to`, to every value left, none
+  when the band before it reached the category's last value. It refuses a
+  list for a category that is not ordered (`writes bands, and category
+  "<category>" is not ordered`) and a list of no band, then, band by band
+  under `values.<key>[<i>]`: through `valueBand`, a band that is no
+  object, a field written twice, a field that is neither `up_to` nor
+  `value`, and an `up_to` that is no string, `null` among them; an `up_to`
+  on the last band and its absence on any other; a `value` that is absent
+  or that `entryInt` refuses; then an `up_to` that is no value of the
+  category, and one that is not after the value the band before reached.
 
 **What an entry holds.** An entry need not hold a value for every property
 its form lists, and holds no key for one that neither it nor an entry along
 its `extends` sets (VTT-1000); `Entry.Values` is empty, never nil, for an
-entry that holds none. An entry that names another in `extends` holds every
+entry that holds no plain number, and `Entry.Categories` and
+`Entry.PerValue` are nil for one that holds none of theirs. An entry that
+names another in `extends` holds every
 value that entry holds, after its own `extends`, that it does not set
 itself, so along a chain the nearest value is the one held (VTT-1002);
+`inherit` gives each of the three maps so, key by key, and a key whole:
+an entry that sets a number per value holds its own number for every
+value and none of the extended entry's for that key (VTT-1408).
 `"extends": null` is no `extends`. `resolveExtends` reads each chain from
 the values its entries set themselves, so what an entry holds does not
 depend on the order of the files or their names, and `Entry` keeps no
@@ -114,14 +167,15 @@ cycle of entries extending each other: ` and every id in the cycle in byte
 order, naming no entry that reaches the cycle from outside it (VTT-1003).
 
 **One id namespace.** Once the catalogue has loaded, `checkOneNamespace`
-refuses an id two of an entry, an ability and a condition declare: the
+refuses an id two of an entry, an ability, a condition and a chart
+(SPEC-034) declare: the
 first such id in byte order, on the field `id` of the second file that
 declares it in byte order of their paths, naming the first, as `"<id>" is
-declared by <the first file's path> too; an entry, an ability and a
-condition never share an id`
-(VTT-1001). It runs whether or not the ruleset has a catalogue, so an
-ability and a condition share no id either. Form keys and property keys are
-not in it.
+declared by <the first file's path> too; an entry, an ability, a condition
+and a chart never share an id`
+(VTT-1001, VTT-1413). It runs whether or not the ruleset has a catalogue,
+so an ability, a condition and a chart share no id among them either. Form
+keys, property keys and the keys of a category's values are not in it.
 
 **Case.** Ids, form keys and property keys are compared byte for byte, each as
 a map's key: an entry's `form`, its `extends` and its value keys name a form,
@@ -131,7 +185,8 @@ entries, and `crate` and `Crate` two forms.
 **The order of the refusals.** `rules.Load` stops at the first. The forms'
 come within the manifest's, before any condition, procedure or ability is
 read: a form key's bound in `checkManifestBounds`, the rest in `loadForms`
-after the properties' (SPEC-024). The catalogue is read last in `Load`, after
+after the properties' (SPEC-024) and the charts' (SPEC-034). The catalogue
+is read last in `Load`, after
 `checkSheet`, so a ruleset without one meets every other refusal in its
 order; within the catalogue, each file's refusals come in the order of the
 files, then the links' of `extends`, then a cycle's, then the namespace's.
@@ -147,14 +202,21 @@ a form, and `entry.schema.json` every field of an entry, each with its
 required fields, and the descriptions of a form's key and an entry's id
 state their bound (VTT-1008, SPEC-018). Each types an optional field by
 what it holds, so neither admits the `null` the loader reads as absent for
-`forms`, a form's `properties`, `extends` and `values`.
+`forms`, a form's `properties`, `extends` and `values`. `entry.schema.json`
+types a value as one of an integer, a string, an object of integers and a
+list of bands, and does not hold one to its property's type or a word to
+its category's values, which the loader does.
 
 **The shipped rulesets.** `rulesets/dnd45e-minimal` declares the forms
 `melee_weapon`, `ranged_weapon` and `armor`, each over `number` properties it
 declares for them, a melee weapon's listing its `reach` and a ranged
 weapon's its `range`, and a catalogue of its weapons and armor, no entry
 extending another (`git grep -n extends -- rulesets/` prints nothing);
-`rulesets/tavern-brawl` declares no form and has no `catalogue/`. The places
+`rulesets/tavern-brawl` declares no form and has no `catalogue/`. No
+shipped entry holds a category's value or a number per value:
+`rulesets/dnd45e-minimal` declares no `category` property and no `per`
+(`git grep -n -E '"(category|per)"' --
+rulesets/dnd45e-minimal/ruleset.json` prints nothing). The places
 `rulesets/dnd45e-minimal` declares for its weapons and armor, the references
 the actors of `adventures/goblin-ambush` hold to its entries, and the
 abilities that read the weapon they are made with, are SPEC-028's.
@@ -193,20 +255,23 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
   it extends; an entry corrected to drop one refuses the ruleset at its
   next load (SPEC-028).
 - A property a form lists is a key no sheet holds: a sheet holding one
-  under `attributes` is refused where it enters (SPEC-025). A derived
-  property's part does not read it with `@`, and reads it as a sum over a
-  place that holds its form (SPEC-024, SPEC-029).
+  under `attributes`, `categories` or `per_value` is refused where it
+  enters (SPEC-025). A derived
+  property's part does not read it with `@` or `~`, and reads a number of
+  it that states no `per` as a sum over a place that holds its form
+  (SPEC-024, SPEC-029).
 - The format gives a form no visibility, so every participant is served
   every form and every entry (SPEC-012); ADR-012 gives a visibility per
   property or per form.
-- An entry carries `number` values alone, so what is not one integer is
-  written as several, a damage of dice among them: dnd45e-minimal's
+- An entry carries integers, values of categories and numbers per value
+  of a category alone, so what is none of them is written as several, a
+  damage of dice among them: dnd45e-minimal's
   `damage_dice` and `damage_die`. A value of another type needs a change to
   `loadForms`, `entryValues`, `rules.Entry`, both schemas, the route's
   `entryJSON`, `getRulesetDescription` and `client/src/metadata.ts`'s
   `CatalogueEntry`.
-- An ability or a condition a ruleset adds takes an id no entry holds, and
-  an entry an id no ability or condition holds.
+- An ability, a condition or a chart a ruleset adds takes an id no entry
+  holds, and an entry an id none of them holds.
 - `extends` is resolved when the ruleset loads and not kept, so no reader
   can tell a value an entry sets from one it inherits, and a correction to
   an entry reaches the entries that extend it at the ruleset's next load.
@@ -228,5 +293,5 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 
 ## Requirements
 
-VTT-993, VTT-994, VTT-995, VTT-997, VTT-998, VTT-999, VTT-1000, VTT-1001,
-VTT-1002, VTT-1003, VTT-1007, VTT-1008.
+VTT-993, VTT-994, VTT-997, VTT-998, VTT-1000, VTT-1001, VTT-1002,
+VTT-1003, VTT-1007, VTT-1008, VTT-1407, VTT-1408, VTT-1413.

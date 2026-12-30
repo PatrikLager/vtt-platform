@@ -9,12 +9,14 @@ Accepted. Implemented by `internal/engine/apply.go` (the const block with
 `NarrationAdded`, `WhisperAdded`, `NoteUpserted`, `AdventureLoaded`,
 `RulesetNamed`, `AbilityUsed`, `ConditionApplied`, `ResourceAdded`,
 `ActorControlGranted` and `ActorControlRevoked` arms, the last two through
-`controlTarget`, `keyLength` for an actor's keys, and the `ReferenceAdded`,
-`ReferenceRemoved` and `ReferenceChanged` arms, which bound no field of a
-reference) and its TypeScript mirror `client/src/fold.ts` (`checkLen`,
-`checkKeys` for an actor's keys, the same arms, the control arms through
-`requireControlTarget`, and the `referenceAdded`, `referenceRemoved` and
-`referenceChanged` arms); mirrored
+`controlTarget`, `keyLength` for an actor's keys and, through `categoryWords`
+and `perValueWords`, for the words its categories and its numbers per value
+hold, and the `ReferenceAdded`, `ReferenceRemoved` and `ReferenceChanged`
+arms, which bound no field of a reference) and its TypeScript mirror
+`client/src/fold.ts` (`checkLen`, `checkKeys` for an actor's keys and
+`checkWords` for the words its categories and its numbers per value hold, the
+same arms, the control arms through `requireControlTarget`, and the
+`referenceAdded`, `referenceRemoved` and `referenceChanged` arms); mirrored
 for an adventure's notes, opening narration, names and ids by
 `internal/adventure/load.go`'s constants and for a map's name and ids by
 `internal/mapdef/load.go`'s `maxNameBytes` and `maxIDBytes`, for a map's and
@@ -23,13 +25,14 @@ which both loaders call, and for a ruleset's ability, condition and catalogue
 entry ids, property keys, form keys, place keys and places' states by
 `internal/rules/load.go`'s `maxIDBytes`, and for its procedure ids and its
 steps' labels by the same constant in `internal/rules/procedure.go`
-(`loadProcedure`, `checkLabel`), which the ruleset schemas
-in `internal/rules/schema/` state, and for a ruleset's manifest id, version
-and name by its `checkManifestBounds`, with `maxIDBytes` and `maxNameBytes`;
+(`loadProcedure`, `checkLabel`), which the ruleset schemas in
+`internal/rules/schema/` state, and for a ruleset's manifest id, version and
+name by its `checkManifestBounds`, with `maxIDBytes` and `maxNameBytes`;
 stated to an agent by `tools/toolgen/main.go`'s `manifest` for `move_token`'s
-`reason`, `add_actor`'s actor `name`, `actorId`, `moduleId`, `attributes` and
-`resources`, `start_session`'s `name`, `place_token`'s `tokenId` and
-`add_whisper`'s `text`. `internal/engine/qa_reference_fold_test.go`'s
+`reason`, `add_actor`'s actor `name`, `actorId`, `moduleId`, `attributes`,
+`categories`, `perValue` and `resources`, `start_session`'s `name`,
+`place_token`'s `tokenId` and `add_whisper`'s `text`.
+`internal/engine/qa_reference_fold_test.go`'s
 `TestQARFReferenceAddedBoundsNoLength` holds that the server's fold keeps a
 reference whose id, entry, place and state are each longer than `maxIDBytes`,
 and `internal/gateway/qa_reference_commands_test.go`'s
@@ -44,13 +47,12 @@ state past it; no test holds the client fold's half. Pinned by
 `internal/gateway/server_test.go`, `qa_move_reason_bound_test.go`,
 `qa_name_bound_test.go`, `qa_id_bound_test.go`,
 `client/test/fold-rejections.test.ts`, `fold-resources.test.ts`,
-`qa-resource-change.test.ts`,
-`qa-move-reason-bound.test.ts`, `qa-name-bound.test.ts`,
-`qa-id-bound.test.ts`, `internal/adventure/format_test.go`, `load_test.go`,
-`qa_name_bound_test.go`, `qa_id_bound_test.go`,
-`internal/mapdef/load_test.go`, `installed_test.go`, `qa_name_bound_test.go`,
-`qa_id_bound_test.go`, `internal/rules/load_test.go`, `resolve_test.go`,
-`id_bound_internal_test.go`, `qa_ruleset_bound_test.go`,
+`qa-resource-change.test.ts`, `qa-move-reason-bound.test.ts`,
+`qa-name-bound.test.ts`, `qa-id-bound.test.ts`,
+`internal/adventure/format_test.go`, `load_test.go`, `qa_name_bound_test.go`,
+`qa_id_bound_test.go`, `internal/mapdef/load_test.go`, `installed_test.go`,
+`qa_name_bound_test.go`, `qa_id_bound_test.go`, `internal/rules/load_test.go`,
+`resolve_test.go`, `id_bound_internal_test.go`, `qa_ruleset_bound_test.go`,
 `qa_property_format_test.go`, `forms_test.go`, `qa_forms_test.go`,
 `catalogue_test.go`, `qa_catalogue_test.go`, `places_test.go`,
 `qa_places_test.go`, `internal/engine/qa_ruleset_bound_test.go`,
@@ -117,6 +119,10 @@ same bound.
 | `ActorAdded`'s `Actor.module_id` | 128 (`maxIDBytes`) | yes |
 | `ActorAdded`'s `Actor.resources` keys | 128 (`maxIDBytes`) | no |
 | `ActorAdded`'s `Actor.attributes` keys | 128 (`maxIDBytes`) | no |
+| `ActorAdded`'s `Actor.categories` keys | 128 (`maxIDBytes`) | no |
+| `ActorAdded`'s `Actor.categories` values | 128 (`maxIDBytes`) | no |
+| `ActorAdded`'s `Actor.per_value` keys | 128 (`maxIDBytes`) | no |
+| `ActorAdded`'s `PerValue.numbers` keys | 128 (`maxIDBytes`) | no |
 | `ResourceAdded.resource` | 128 (`maxIDBytes`) | no |
 | `SceneCreated`'s `SceneObject.object_id` | 128 (`maxIDBytes`) | no |
 | `SessionStarted`'s `Envelope.session_id` | 128 (`maxIDBytes`) | no |
@@ -129,38 +135,39 @@ bytes, got 257`; `engine: note key must be 1-128 bytes, got 0`), except an
 `ActorAdded` whose actor id is empty, which is refused as `engine: actor_added
 requires an actor with an id`, a control event whose participant id is empty,
 refused as `engine: actor_control_granted requires a participant id` or its
-`actor_control_revoked` twin, and a key of an actor's `resources` or
-`attributes`, whose refusal names the longest key's length, or 0 when any key
-is empty, however long the others are. A `TokenMoved` is checked for a known
-token, then for a destination at all, then its reason, then its scene id. A
-`SceneCreated` is checked for its id, then a duplicate, then its name, then
-each object in turn, its id's length and then whether an earlier object has
-the same id, a repeat refused as `engine: object "<id>" appears twice in scene
-"<scene>"`; an `ActorAdded` for an actor with an id, then the id's length, a
-duplicate and a declared controller, then its name, then its module id, its
-resource names and its attribute names, and then whether a reference's id
-is empty (SPEC-028); a `TokenPlaced` for its id, then a
+`actor_control_revoked` twin, and a key of an actor's `resources`,
+`attributes`, `categories` or `per_value`, a value its `categories` hold and a
+key of a `PerValue`'s `numbers`, each of whose refusals names the longest such
+key's or word's length, or 0 when any is empty, however long the others are. A
+`TokenMoved` is checked for a known token, then for a destination at all, then
+its reason, then its scene id. A `SceneCreated` is checked for its id, then a
+duplicate, then its name, then each object in turn, its id's length and then
+whether an earlier object has the same id, a repeat refused as `engine: object
+"<id>" appears twice in scene "<scene>"`; an `ActorAdded` for an actor with an
+id, then the id's length, a duplicate and a declared controller, then its
+name, then its module id, its resource names, its attribute names, its
+category names, the values its categories hold, the names of its numbers per
+value and the words those numbers stand under (VTT-1421), and then whether a
+reference's id is empty (SPEC-028); a `TokenPlaced` for its id, then a
 duplicate, a known scene, a known actor and a position; an `AdventureLoaded`
 for its id, then its name; a `RulesetNamed` for its ruleset id, then its
-version, then its name, each refused empty as it is past its bound
-(`engine: ruleset name must be 1-256 bytes, got 0`); a `ConditionApplied`
-for its condition id, then a
-known actor, then a duplicate; a `ResourceAdded` for its resource name,
-refused as `engine: resource name must be 1-128 bytes, got <n>`, then a
-value, then a known actor, then a resource the actor already holds; an
-`AbilityUsed` for its ability id alone; a
-`WhisperAdded` for its text, then each of its `to_actor_ids` and then its
-`from_actor_id`, when it has one, for a known actor, refused as `engine:
-whisper names unknown actor "<id>"`; a
-`SessionStarted` for an open session, then its name, then its session id; a
-control event for a participant id, then its length, then a known actor.
-`ResourceAdded.resource` becomes a key of the actor's `resources`, so it has
-the bound `ActorAdded`'s resource keys have. The fields of the table are the
-only texts `apply.go` bounds above; beyond them it
+version, then its name, each refused empty as it is past its bound (`engine:
+ruleset name must be 1-256 bytes, got 0`); a `ConditionApplied` for its
+condition id, then a known actor, then a duplicate; a `ResourceAdded` for its
+resource name, refused as `engine: resource name must be 1-128 bytes, got
+<n>`, then a value, then a known actor, then a resource the actor already
+holds; an `AbilityUsed` for its ability id alone; a `WhisperAdded` for its
+text, then each of its `to_actor_ids` and then its `from_actor_id`, when it
+has one, for a known actor, refused as `engine: whisper names unknown actor
+"<id>"`; a `SessionStarted` for an open session, then its name, then its
+session id; a control event for a participant id, then its length, then a
+known actor. `ResourceAdded.resource` becomes a key of the actor's
+`resources`, so it has the bound `ActorAdded`'s resource keys have. The fields
+of the table are the only texts `apply.go` bounds above; beyond them it
 requires a scene's object ids to be distinct and a reference's id to be
 non-empty in an `ActorAdded`'s actor and in a `ReferenceAdded` (SPEC-028),
-each with no bound on its length. Every other
-text has no bound of its own in the fold, and what holds each is below.
+each with no bound on its length. Every other text has no bound of its own in
+the fold, and what holds each is below.
 
 **A text outside the table has no bound of its own, by decision.** A field
 joins the table when one of two things is shown. The first is that a role
@@ -201,6 +208,8 @@ into another field of `AbilityUsed` or a reason, and the spectator's one cell,
 | `AbilityUsed.outcome_summary`, `AbilityUsed.Roll.expression`, `AbilityUsed.Reading.expression` | `Resolve` writes the first from an ability's display name, each target's id and, for each outcome stated for that target, its label and its number, and the second from the expressions of the ruleset's compiled steps, in `rolls` and in `compared`, and the third from a reading as a compiled step holds it; no loader bounds a display name or an expression |
 | `AbilityUsed.Roll.target_id`, `AbilityUsed.Reading.target_id` | `Resolve` writes the id of a target it has found among the folded actors, or none |
 | `AbilityUsed.Operand.key`, `AbilityUsed.Operand.Part.name` | `Resolve` writes the first from a key a compiled expression reads, or from a name a step bound, and the second from a derived property's part name, all the ruleset's; `internal/rules/load.go` bounds a property's key at `maxIDBytes`, and no loader bounds a bound name or a part's name |
+| `AbilityUsed.Operand.word` | `Resolve` writes a category's value as a sheet or a catalogue entry holds it, the value a number written per value was read for, or the label a lookup's key was given by; both folds bound a sheet's category values and per-value words at `maxIDBytes`, `internal/rules/load.go` bounds a category's value keys there, and `checkLabel` a label |
+| `AbilityUsed.Lookup.chart`, `AbilityUsed.Lookup.Key.name`, `AbilityUsed.Lookup.Key.word`, `AbilityUsed.Lookup.word`, `AbilityUsed.Lookup.Number.name`, `AbilityUsed.Lookup.target_id` | `Resolve` writes the chart's id, each key's name and each number's name as the chart declares them, which `writtenName` in `internal/rules/chart.go` bounds at `maxIDBytes`; a key's word as the first row says of an operand's, or as one of the chart's own words, which `writtenName` bounds; the answer's word, which `checkLabel` bounds; and the lap's target, the id of a folded actor, or none |
 | `AbilityUsed.reference_id`, `AbilityUsed.entry_id` | `Resolve` writes the first only when the acting actor's sheet holds a reference of that id, and the second from that reference's entry, which it requires the catalogue to hold; so the first has the bounds of the `Actor.references` keys' row, and `internal/rules/load.go` bounds the second at `maxIDBytes` |
 | `TileRef.kind`, `TileRef.material` | `BuildSceneCreated` writes them from `StandardTile`'s vocabulary |
 | `TileRef.art`, `SceneObject.art` | `BuildSceneCreated` writes an art id only when `internal/artlib` resolves it, and `isArtID` refuses one longer than `maxArtIDLen` |
@@ -284,11 +293,13 @@ event does not fold, so `campaign.Open` refuses it.
 
 **The client's fold mirrors every bound.** `fold.ts` calls `checkLen(what, s,
 min, max)` for each field of the first table, an actor's resource and
-attribute names one by one, with the same numbers as literals, in the same
-order within each arm; `checkLen` counts UTF-8 bytes with `TextEncoder`, as
-Go's `len` does, and throws `FoldError` reading `<field> exceeds <max> bytes`
-or `<field> is shorter than <min> bytes`. Nothing ties a literal to its Go
-constant but each side's tests.
+attribute names one by one and, through `checkKeys` and `checkWords`, its
+category names, the values its categories hold, the names of its numbers per
+value and the words those stand under (VTT-1421), with the same numbers as
+literals, in the same order within each arm; `checkLen` counts UTF-8 bytes
+with `TextEncoder`, as Go's `len` does, and throws `FoldError` reading
+`<field> exceeds <max> bytes` or `<field> is shorter than <min> bytes`.
+Nothing ties a literal to its Go constant but each side's tests.
 
 **Other mirrors.** `internal/adventure/load.go` holds its own copies of
 `maxNoteKeyBytes`, `maxNoteTitleBytes` and `maxTextBytes`, which
@@ -305,29 +316,26 @@ held by the `object-id-too-long` rows, `TestAnObjectIDOfExactlyTheBoundLoads`
 and `TestLoadAcceptsValuesExactlyOnEveryLimit`; `internal/rules/load.go` holds
 its own `maxIDBytes`, for a ruleset's ability, condition, procedure and
 catalogue entry ids, its property keys, its form keys, its place keys, its
-places' states and its steps' labels (VTT-1343),
-which `TestTheIDBoundMirrorsEngine` pins to 128, and the ruleset schemas state
-it, which `TestTheSchemasStateTheIDBound` requires; a form key, an entry id,
-a place key and a state past it are refused, and one exactly at it loads
-(VTT-994, VTT-998, VTT-1016, VTT-1077);
-with it and its own
-`maxNameBytes`, `checkManifestBounds` holds a manifest's id and version to
-128 bytes and its name to 256, which
-`TestARulesetWhoseIDVersionOrNameIsPastItsBoundIsRefused` and
-`TestARulesetWhoseIDVersionAndNameAreAtTheirBoundsLoads` pin, and
+places' states and its steps' labels (VTT-1343), which
+`TestTheIDBoundMirrorsEngine` pins to 128, and the ruleset schemas state it,
+which `TestTheSchemasStateTheIDBound` requires; a form key, an entry id, a
+place key and a state past it are refused, and one exactly at it loads
+(VTT-994, VTT-998, VTT-1016, VTT-1077); with it and its own `maxNameBytes`,
+`checkManifestBounds` holds a manifest's id and version to 128 bytes and its
+name to 256, which `TestARulesetWhoseIDVersionOrNameIsPastItsBoundIsRefused`
+and `TestARulesetWhoseIDVersionAndNameAreAtTheirBoundsLoads` pin, and
 `ruleset.schema.json`'s descriptions state the three, the id's required by
 `TestQAPFSchemasStateTheBoundsLoadEnforces`, the version's by
 `TestTheRulesetSchemaDescribesARequiredVersion` and the name's by no test;
 `internal/gateway/team.go` holds its own `maxTeamIDBytes` and
 `maxTeamNameBytes`, by which `addTeamFault` refuses an `add_team` in plain
 words before the fold would, held by
-`TestAnAddTeamThatWouldLeaveAPairWithoutAStanceIsRefusedInPlainWords`, and
-the `add_team` tool describes its id and name with the same numbers;
-nothing compares any copy
-with the engine's constants. A map, an adventure or a ruleset over one of them
-is refused at load rather than at the fold, by an error naming the file and
-the field. The MCP `move_token` tool describes its `reason` field as at most
-256 bytes of UTF-8 (`manifest`'s `fieldDocs`), and
+`TestAnAddTeamThatWouldLeaveAPairWithoutAStanceIsRefusedInPlainWords`, and the
+`add_team` tool describes its id and name with the same numbers; nothing
+compares any copy with the engine's constants. A map, an adventure or a
+ruleset over one of them is refused at load rather than at the fold, by an
+error naming the file and the field. The MCP `move_token` tool describes its
+`reason` field as at most 256 bytes of UTF-8 (`manifest`'s `fieldDocs`), and
 `TestTheMoveToolStatesTheFoldsReasonBound` requires the generated
 `contract/gen/tools/tools.json` to state `maxMoveReasonBytes`; the `add_actor`
 and `start_session` tools describe their name the same way, and
@@ -336,8 +344,10 @@ and `start_session` tools describe their name the same way, and
 way, and `TestTheToolsStateTheFoldsIDBound` requires them to state
 `maxIDBytes`; `add_actor` describes its module id, attributes and resources
 the same way, and `TestTheToolsStateTheFoldsBoundOnAnActorsModuleAndKeys`
-requires them to state it too. The `add_whisper` tool describes its `text` as
-1 to 8192 bytes, and no test requires it.
+requires them to state it too; its `categories` and `perValue` state the bound
+per key and per value's key, and `TestAddActorSaysHowASheetHoldsACategory`
+requires it. The `add_whisper` tool describes its `text` as 1 to 8192 bytes,
+and no test requires it.
 
 ## Consequences
 
@@ -345,13 +355,13 @@ requires them to state it too. The `add_whisper` tool describes its `text` as
   bound would stop folding.
 - Changing a bound changes its mirrors in the same change: `fold.ts`'s
   literal, `internal/adventure`'s, `internal/mapdef`'s and `internal/rules`'
-  copy where there is one, the ruleset schemas' statement of the id bound
-  and `ruleset.schema.json`'s of the manifest's version and name, for
-  a move's reason the tool's description, for a name the `add_actor` and
+  copy where there is one, the ruleset schemas' statement of the id bound and
+  `ruleset.schema.json`'s of the manifest's version and name, for a move's
+  reason the tool's description, for a name the `add_actor` and
   `start_session` descriptions, and for an id the `add_actor` and
-  `place_token` descriptions and `add_actor`'s module id, attribute and
-  resource descriptions, and for a whisper's text the `add_whisper`
-  description.
+  `place_token` descriptions and `add_actor`'s module id, attribute, category,
+  per-value and resource descriptions, and for a whisper's text the
+  `add_whisper` description.
 - A field added to an event without a bound here is bounded by no fold: by the
   WebSocket frame when a command carries it, by nothing when a map, adventure
   or ruleset file does. It goes into the second table above, with what holds
@@ -374,6 +384,6 @@ requires them to state it too. The `add_whisper` tool describes its `text` as
 ## Requirements
 
 VTT-264, VTT-265, VTT-266, VTT-274, VTT-275, VTT-276, VTT-277, VTT-278,
-VTT-279, VTT-281, VTT-282, VTT-285, VTT-286, VTT-289, VTT-290,
-VTT-291, VTT-292, VTT-293, VTT-294, VTT-296, VTT-297, VTT-585, VTT-586,
-VTT-624, VTT-770, VTT-866, VTT-972, VTT-974, VTT-1022, VTT-1343.
+VTT-279, VTT-281, VTT-282, VTT-285, VTT-286, VTT-289, VTT-290, VTT-291,
+VTT-292, VTT-293, VTT-294, VTT-296, VTT-297, VTT-585, VTT-586, VTT-624,
+VTT-770, VTT-866, VTT-972, VTT-974, VTT-1022, VTT-1343, VTT-1421.
