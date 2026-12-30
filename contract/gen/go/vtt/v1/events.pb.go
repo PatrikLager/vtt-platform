@@ -284,7 +284,7 @@ func (x AbilityUsed_Operand_Scope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AbilityUsed_Operand_Scope.Descriptor instead.
 func (AbilityUsed_Operand_Scope) EnumDescriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0, 0}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 0, 0}
 }
 
 type AbilityUsed_Operand_Kind int32
@@ -294,6 +294,7 @@ const (
 	AbilityUsed_Operand_KIND_NUMBER      AbilityUsed_Operand_Kind = 1
 	AbilityUsed_Operand_KIND_CURRENT     AbilityUsed_Operand_Kind = 2
 	AbilityUsed_Operand_KIND_MAXIMUM     AbilityUsed_Operand_Kind = 3
+	AbilityUsed_Operand_KIND_CATEGORY    AbilityUsed_Operand_Kind = 4
 )
 
 // Enum value maps for AbilityUsed_Operand_Kind.
@@ -303,12 +304,14 @@ var (
 		1: "KIND_NUMBER",
 		2: "KIND_CURRENT",
 		3: "KIND_MAXIMUM",
+		4: "KIND_CATEGORY",
 	}
 	AbilityUsed_Operand_Kind_value = map[string]int32{
 		"KIND_UNSPECIFIED": 0,
 		"KIND_NUMBER":      1,
 		"KIND_CURRENT":     2,
 		"KIND_MAXIMUM":     3,
+		"KIND_CATEGORY":    4,
 	}
 )
 
@@ -336,7 +339,7 @@ func (x AbilityUsed_Operand_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AbilityUsed_Operand_Kind.Descriptor instead.
 func (AbilityUsed_Operand_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0, 1}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 0, 1}
 }
 
 type GridPosition struct {
@@ -780,7 +783,11 @@ type Actor struct {
 	References map[string]*Reference `protobuf:"bytes,11,rep,name=references,proto3" json:"references,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The team this actor is on (SPEC-030). Never forward it to a player or
 	// spectator unless it is the team of the log's own actor (SPEC-016).
-	TeamId        string `protobuf:"bytes,12,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	TeamId string `protobuf:"bytes,12,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// A category property's key and the key of one of its values (SPEC-024).
+	Categories map[string]string `protobuf:"bytes,13,rep,name=categories,proto3" json:"categories,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// A property written per value of a category, by the property's key.
+	PerValue      map[string]*PerValue `protobuf:"bytes,14,rep,name=per_value,json=perValue,proto3" json:"per_value,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -892,6 +899,65 @@ func (x *Actor) GetTeamId() string {
 	return ""
 }
 
+func (x *Actor) GetCategories() map[string]string {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *Actor) GetPerValue() map[string]*PerValue {
+	if x != nil {
+		return x.PerValue
+	}
+	return nil
+}
+
+// PerValue holds one number under each value's key of a category.
+type PerValue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Numbers       map[string]int32       `protobuf:"bytes,1,rep,name=numbers,proto3" json:"numbers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PerValue) Reset() {
+	*x = PerValue{}
+	mi := &file_vtt_v1_events_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PerValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PerValue) ProtoMessage() {}
+
+func (x *PerValue) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PerValue.ProtoReflect.Descriptor instead.
+func (*PerValue) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PerValue) GetNumbers() map[string]int32 {
+	if x != nil {
+		return x.Numbers
+	}
+	return nil
+}
+
 // Reference names a catalogue entry, or an ability in a place that holds
 // abilities, the place on the sheet that holds it and its state there
 // (SPEC-028).
@@ -907,7 +973,7 @@ type Reference struct {
 
 func (x *Reference) Reset() {
 	*x = Reference{}
-	mi := &file_vtt_v1_events_proto_msgTypes[7]
+	mi := &file_vtt_v1_events_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +985,7 @@ func (x *Reference) String() string {
 func (*Reference) ProtoMessage() {}
 
 func (x *Reference) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[7]
+	mi := &file_vtt_v1_events_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +998,7 @@ func (x *Reference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reference.ProtoReflect.Descriptor instead.
 func (*Reference) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{7}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Reference) GetEntryId() string {
@@ -1009,7 +1075,7 @@ type ActorControlGranted struct {
 
 func (x *ActorControlGranted) Reset() {
 	*x = ActorControlGranted{}
-	mi := &file_vtt_v1_events_proto_msgTypes[8]
+	mi := &file_vtt_v1_events_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1021,7 +1087,7 @@ func (x *ActorControlGranted) String() string {
 func (*ActorControlGranted) ProtoMessage() {}
 
 func (x *ActorControlGranted) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[8]
+	mi := &file_vtt_v1_events_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1034,7 +1100,7 @@ func (x *ActorControlGranted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActorControlGranted.ProtoReflect.Descriptor instead.
 func (*ActorControlGranted) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{8}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ActorControlGranted) GetActorId() string {
@@ -1073,7 +1139,7 @@ type ActorControlRevoked struct {
 
 func (x *ActorControlRevoked) Reset() {
 	*x = ActorControlRevoked{}
-	mi := &file_vtt_v1_events_proto_msgTypes[9]
+	mi := &file_vtt_v1_events_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +1151,7 @@ func (x *ActorControlRevoked) String() string {
 func (*ActorControlRevoked) ProtoMessage() {}
 
 func (x *ActorControlRevoked) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[9]
+	mi := &file_vtt_v1_events_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,7 +1164,7 @@ func (x *ActorControlRevoked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActorControlRevoked.ProtoReflect.Descriptor instead.
 func (*ActorControlRevoked) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{9}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ActorControlRevoked) GetActorId() string {
@@ -1135,7 +1201,7 @@ type TileRef struct {
 
 func (x *TileRef) Reset() {
 	*x = TileRef{}
-	mi := &file_vtt_v1_events_proto_msgTypes[10]
+	mi := &file_vtt_v1_events_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1147,7 +1213,7 @@ func (x *TileRef) String() string {
 func (*TileRef) ProtoMessage() {}
 
 func (x *TileRef) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[10]
+	mi := &file_vtt_v1_events_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1160,7 +1226,7 @@ func (x *TileRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TileRef.ProtoReflect.Descriptor instead.
 func (*TileRef) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{10}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TileRef) GetKind() string {
@@ -1209,7 +1275,7 @@ type SceneObject struct {
 
 func (x *SceneObject) Reset() {
 	*x = SceneObject{}
-	mi := &file_vtt_v1_events_proto_msgTypes[11]
+	mi := &file_vtt_v1_events_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1221,7 +1287,7 @@ func (x *SceneObject) String() string {
 func (*SceneObject) ProtoMessage() {}
 
 func (x *SceneObject) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[11]
+	mi := &file_vtt_v1_events_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1234,7 +1300,7 @@ func (x *SceneObject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SceneObject.ProtoReflect.Descriptor instead.
 func (*SceneObject) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{11}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SceneObject) GetObjectId() string {
@@ -1378,7 +1444,7 @@ type SceneCreated struct {
 
 func (x *SceneCreated) Reset() {
 	*x = SceneCreated{}
-	mi := &file_vtt_v1_events_proto_msgTypes[12]
+	mi := &file_vtt_v1_events_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1390,7 +1456,7 @@ func (x *SceneCreated) String() string {
 func (*SceneCreated) ProtoMessage() {}
 
 func (x *SceneCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[12]
+	mi := &file_vtt_v1_events_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1403,7 +1469,7 @@ func (x *SceneCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SceneCreated.ProtoReflect.Descriptor instead.
 func (*SceneCreated) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{12}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SceneCreated) GetSceneId() string {
@@ -1462,7 +1528,7 @@ type TokenHidden struct {
 
 func (x *TokenHidden) Reset() {
 	*x = TokenHidden{}
-	mi := &file_vtt_v1_events_proto_msgTypes[13]
+	mi := &file_vtt_v1_events_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1540,7 @@ func (x *TokenHidden) String() string {
 func (*TokenHidden) ProtoMessage() {}
 
 func (x *TokenHidden) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[13]
+	mi := &file_vtt_v1_events_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1553,7 @@ func (x *TokenHidden) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenHidden.ProtoReflect.Descriptor instead.
 func (*TokenHidden) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{13}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TokenHidden) GetTokenId() string {
@@ -1560,7 +1626,7 @@ type SceneSeen struct {
 
 func (x *SceneSeen) Reset() {
 	*x = SceneSeen{}
-	mi := &file_vtt_v1_events_proto_msgTypes[14]
+	mi := &file_vtt_v1_events_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1572,7 +1638,7 @@ func (x *SceneSeen) String() string {
 func (*SceneSeen) ProtoMessage() {}
 
 func (x *SceneSeen) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[14]
+	mi := &file_vtt_v1_events_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1585,7 +1651,7 @@ func (x *SceneSeen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SceneSeen.ProtoReflect.Descriptor instead.
 func (*SceneSeen) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{14}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SceneSeen) GetSceneId() string {
@@ -1632,7 +1698,7 @@ type DoorOpened struct {
 
 func (x *DoorOpened) Reset() {
 	*x = DoorOpened{}
-	mi := &file_vtt_v1_events_proto_msgTypes[15]
+	mi := &file_vtt_v1_events_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1644,7 +1710,7 @@ func (x *DoorOpened) String() string {
 func (*DoorOpened) ProtoMessage() {}
 
 func (x *DoorOpened) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[15]
+	mi := &file_vtt_v1_events_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1657,7 +1723,7 @@ func (x *DoorOpened) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoorOpened.ProtoReflect.Descriptor instead.
 func (*DoorOpened) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{15}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DoorOpened) GetSceneId() string {
@@ -1695,7 +1761,7 @@ type DoorClosed struct {
 
 func (x *DoorClosed) Reset() {
 	*x = DoorClosed{}
-	mi := &file_vtt_v1_events_proto_msgTypes[16]
+	mi := &file_vtt_v1_events_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1707,7 +1773,7 @@ func (x *DoorClosed) String() string {
 func (*DoorClosed) ProtoMessage() {}
 
 func (x *DoorClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[16]
+	mi := &file_vtt_v1_events_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1720,7 +1786,7 @@ func (x *DoorClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoorClosed.ProtoReflect.Descriptor instead.
 func (*DoorClosed) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{16}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DoorClosed) GetSceneId() string {
@@ -1753,7 +1819,7 @@ type ActorAdded struct {
 
 func (x *ActorAdded) Reset() {
 	*x = ActorAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[17]
+	mi := &file_vtt_v1_events_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1765,7 +1831,7 @@ func (x *ActorAdded) String() string {
 func (*ActorAdded) ProtoMessage() {}
 
 func (x *ActorAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[17]
+	mi := &file_vtt_v1_events_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1778,7 +1844,7 @@ func (x *ActorAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActorAdded.ProtoReflect.Descriptor instead.
 func (*ActorAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{17}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ActorAdded) GetActor() *Actor {
@@ -1808,7 +1874,7 @@ type TokenPlaced struct {
 
 func (x *TokenPlaced) Reset() {
 	*x = TokenPlaced{}
-	mi := &file_vtt_v1_events_proto_msgTypes[18]
+	mi := &file_vtt_v1_events_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1820,7 +1886,7 @@ func (x *TokenPlaced) String() string {
 func (*TokenPlaced) ProtoMessage() {}
 
 func (x *TokenPlaced) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[18]
+	mi := &file_vtt_v1_events_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1833,7 +1899,7 @@ func (x *TokenPlaced) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenPlaced.ProtoReflect.Descriptor instead.
 func (*TokenPlaced) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{18}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TokenPlaced) GetTokenId() string {
@@ -1912,7 +1978,7 @@ type TokenDescribed struct {
 
 func (x *TokenDescribed) Reset() {
 	*x = TokenDescribed{}
-	mi := &file_vtt_v1_events_proto_msgTypes[19]
+	mi := &file_vtt_v1_events_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1924,7 +1990,7 @@ func (x *TokenDescribed) String() string {
 func (*TokenDescribed) ProtoMessage() {}
 
 func (x *TokenDescribed) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[19]
+	mi := &file_vtt_v1_events_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1937,7 +2003,7 @@ func (x *TokenDescribed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenDescribed.ProtoReflect.Descriptor instead.
 func (*TokenDescribed) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{19}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *TokenDescribed) GetTokenId() string {
@@ -1997,7 +2063,7 @@ type TokenRemoved struct {
 
 func (x *TokenRemoved) Reset() {
 	*x = TokenRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[20]
+	mi := &file_vtt_v1_events_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2009,7 +2075,7 @@ func (x *TokenRemoved) String() string {
 func (*TokenRemoved) ProtoMessage() {}
 
 func (x *TokenRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[20]
+	mi := &file_vtt_v1_events_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2022,7 +2088,7 @@ func (x *TokenRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenRemoved.ProtoReflect.Descriptor instead.
 func (*TokenRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{20}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TokenRemoved) GetTokenId() string {
@@ -2055,7 +2121,7 @@ type ActorRemoved struct {
 
 func (x *ActorRemoved) Reset() {
 	*x = ActorRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[21]
+	mi := &file_vtt_v1_events_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2067,7 +2133,7 @@ func (x *ActorRemoved) String() string {
 func (*ActorRemoved) ProtoMessage() {}
 
 func (x *ActorRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[21]
+	mi := &file_vtt_v1_events_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2080,7 +2146,7 @@ func (x *ActorRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActorRemoved.ProtoReflect.Descriptor instead.
 func (*ActorRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{21}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ActorRemoved) GetActorId() string {
@@ -2099,7 +2165,7 @@ type SessionStarted struct {
 
 func (x *SessionStarted) Reset() {
 	*x = SessionStarted{}
-	mi := &file_vtt_v1_events_proto_msgTypes[22]
+	mi := &file_vtt_v1_events_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2111,7 +2177,7 @@ func (x *SessionStarted) String() string {
 func (*SessionStarted) ProtoMessage() {}
 
 func (x *SessionStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[22]
+	mi := &file_vtt_v1_events_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2124,7 +2190,7 @@ func (x *SessionStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionStarted.ProtoReflect.Descriptor instead.
 func (*SessionStarted) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{22}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SessionStarted) GetName() string {
@@ -2142,7 +2208,7 @@ type SessionEnded struct {
 
 func (x *SessionEnded) Reset() {
 	*x = SessionEnded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[23]
+	mi := &file_vtt_v1_events_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2154,7 +2220,7 @@ func (x *SessionEnded) String() string {
 func (*SessionEnded) ProtoMessage() {}
 
 func (x *SessionEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[23]
+	mi := &file_vtt_v1_events_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2167,7 +2233,7 @@ func (x *SessionEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionEnded.ProtoReflect.Descriptor instead.
 func (*SessionEnded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{23}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24}
 }
 
 type AbilityUsed struct {
@@ -2190,15 +2256,17 @@ type AbilityUsed struct {
 	// The reference a use drew and the catalogue entry it named, both empty
 	// for an ability that draws none. Never forward either to a player or
 	// spectator unless the user is a party member (SPEC-016).
-	ReferenceId   string `protobuf:"bytes,8,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
-	EntryId       string `protobuf:"bytes,9,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	ReferenceId string `protobuf:"bytes,8,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
+	EntryId     string `protobuf:"bytes,9,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	// One per lookup step the ability ran, in the order the steps ran.
+	Lookups       []*AbilityUsed_Lookup `protobuf:"bytes,10,rep,name=lookups,proto3" json:"lookups,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AbilityUsed) Reset() {
 	*x = AbilityUsed{}
-	mi := &file_vtt_v1_events_proto_msgTypes[24]
+	mi := &file_vtt_v1_events_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2278,7 @@ func (x *AbilityUsed) String() string {
 func (*AbilityUsed) ProtoMessage() {}
 
 func (x *AbilityUsed) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[24]
+	mi := &file_vtt_v1_events_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,7 +2291,7 @@ func (x *AbilityUsed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed.ProtoReflect.Descriptor instead.
 func (*AbilityUsed) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AbilityUsed) GetActorId() string {
@@ -2289,6 +2357,13 @@ func (x *AbilityUsed) GetEntryId() string {
 	return ""
 }
 
+func (x *AbilityUsed) GetLookups() []*AbilityUsed_Lookup {
+	if x != nil {
+		return x.Lookups
+	}
+	return nil
+}
+
 type ResourceChanged struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ActorId  string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
@@ -2304,7 +2379,7 @@ type ResourceChanged struct {
 
 func (x *ResourceChanged) Reset() {
 	*x = ResourceChanged{}
-	mi := &file_vtt_v1_events_proto_msgTypes[25]
+	mi := &file_vtt_v1_events_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2316,7 +2391,7 @@ func (x *ResourceChanged) String() string {
 func (*ResourceChanged) ProtoMessage() {}
 
 func (x *ResourceChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[25]
+	mi := &file_vtt_v1_events_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2329,7 +2404,7 @@ func (x *ResourceChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceChanged.ProtoReflect.Descriptor instead.
 func (*ResourceChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ResourceChanged) GetActorId() string {
@@ -2380,7 +2455,7 @@ type ConditionApplied struct {
 
 func (x *ConditionApplied) Reset() {
 	*x = ConditionApplied{}
-	mi := &file_vtt_v1_events_proto_msgTypes[26]
+	mi := &file_vtt_v1_events_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2392,7 +2467,7 @@ func (x *ConditionApplied) String() string {
 func (*ConditionApplied) ProtoMessage() {}
 
 func (x *ConditionApplied) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[26]
+	mi := &file_vtt_v1_events_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2405,7 +2480,7 @@ func (x *ConditionApplied) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConditionApplied.ProtoReflect.Descriptor instead.
 func (*ConditionApplied) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{26}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ConditionApplied) GetActorId() string {
@@ -2442,7 +2517,7 @@ type ConditionRemoved struct {
 
 func (x *ConditionRemoved) Reset() {
 	*x = ConditionRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[27]
+	mi := &file_vtt_v1_events_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +2529,7 @@ func (x *ConditionRemoved) String() string {
 func (*ConditionRemoved) ProtoMessage() {}
 
 func (x *ConditionRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[27]
+	mi := &file_vtt_v1_events_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +2542,7 @@ func (x *ConditionRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConditionRemoved.ProtoReflect.Descriptor instead.
 func (*ConditionRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{27}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ConditionRemoved) GetActorId() string {
@@ -2507,7 +2582,7 @@ type NarrationAdded struct {
 
 func (x *NarrationAdded) Reset() {
 	*x = NarrationAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[28]
+	mi := &file_vtt_v1_events_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2519,7 +2594,7 @@ func (x *NarrationAdded) String() string {
 func (*NarrationAdded) ProtoMessage() {}
 
 func (x *NarrationAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[28]
+	mi := &file_vtt_v1_events_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2532,7 +2607,7 @@ func (x *NarrationAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NarrationAdded.ProtoReflect.Descriptor instead.
 func (*NarrationAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{28}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *NarrationAdded) GetText() string {
@@ -2583,7 +2658,7 @@ type WhisperAdded struct {
 
 func (x *WhisperAdded) Reset() {
 	*x = WhisperAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[29]
+	mi := &file_vtt_v1_events_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2595,7 +2670,7 @@ func (x *WhisperAdded) String() string {
 func (*WhisperAdded) ProtoMessage() {}
 
 func (x *WhisperAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[29]
+	mi := &file_vtt_v1_events_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2608,7 +2683,7 @@ func (x *WhisperAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhisperAdded.ProtoReflect.Descriptor instead.
 func (*WhisperAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{29}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WhisperAdded) GetText() string {
@@ -2644,7 +2719,7 @@ type ResourceAdded struct {
 
 func (x *ResourceAdded) Reset() {
 	*x = ResourceAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[30]
+	mi := &file_vtt_v1_events_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2656,7 +2731,7 @@ func (x *ResourceAdded) String() string {
 func (*ResourceAdded) ProtoMessage() {}
 
 func (x *ResourceAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[30]
+	mi := &file_vtt_v1_events_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2669,7 +2744,7 @@ func (x *ResourceAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceAdded.ProtoReflect.Descriptor instead.
 func (*ResourceAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{30}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ResourceAdded) GetActorId() string {
@@ -2704,7 +2779,7 @@ type ResourceRemoved struct {
 
 func (x *ResourceRemoved) Reset() {
 	*x = ResourceRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[31]
+	mi := &file_vtt_v1_events_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2716,7 +2791,7 @@ func (x *ResourceRemoved) String() string {
 func (*ResourceRemoved) ProtoMessage() {}
 
 func (x *ResourceRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[31]
+	mi := &file_vtt_v1_events_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2729,7 +2804,7 @@ func (x *ResourceRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceRemoved.ProtoReflect.Descriptor instead.
 func (*ResourceRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{31}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ResourceRemoved) GetActorId() string {
@@ -2758,7 +2833,7 @@ type ReferenceAdded struct {
 
 func (x *ReferenceAdded) Reset() {
 	*x = ReferenceAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[32]
+	mi := &file_vtt_v1_events_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +2845,7 @@ func (x *ReferenceAdded) String() string {
 func (*ReferenceAdded) ProtoMessage() {}
 
 func (x *ReferenceAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[32]
+	mi := &file_vtt_v1_events_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +2858,7 @@ func (x *ReferenceAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferenceAdded.ProtoReflect.Descriptor instead.
 func (*ReferenceAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{32}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ReferenceAdded) GetActorId() string {
@@ -2818,7 +2893,7 @@ type ReferenceRemoved struct {
 
 func (x *ReferenceRemoved) Reset() {
 	*x = ReferenceRemoved{}
-	mi := &file_vtt_v1_events_proto_msgTypes[33]
+	mi := &file_vtt_v1_events_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2830,7 +2905,7 @@ func (x *ReferenceRemoved) String() string {
 func (*ReferenceRemoved) ProtoMessage() {}
 
 func (x *ReferenceRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[33]
+	mi := &file_vtt_v1_events_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2843,7 +2918,7 @@ func (x *ReferenceRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferenceRemoved.ProtoReflect.Descriptor instead.
 func (*ReferenceRemoved) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{33}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReferenceRemoved) GetActorId() string {
@@ -2874,7 +2949,7 @@ type ReferenceChanged struct {
 
 func (x *ReferenceChanged) Reset() {
 	*x = ReferenceChanged{}
-	mi := &file_vtt_v1_events_proto_msgTypes[34]
+	mi := &file_vtt_v1_events_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2886,7 +2961,7 @@ func (x *ReferenceChanged) String() string {
 func (*ReferenceChanged) ProtoMessage() {}
 
 func (x *ReferenceChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[34]
+	mi := &file_vtt_v1_events_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2899,7 +2974,7 @@ func (x *ReferenceChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferenceChanged.ProtoReflect.Descriptor instead.
 func (*ReferenceChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{34}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ReferenceChanged) GetActorId() string {
@@ -2941,7 +3016,7 @@ type TeamStance struct {
 
 func (x *TeamStance) Reset() {
 	*x = TeamStance{}
-	mi := &file_vtt_v1_events_proto_msgTypes[35]
+	mi := &file_vtt_v1_events_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2953,7 +3028,7 @@ func (x *TeamStance) String() string {
 func (*TeamStance) ProtoMessage() {}
 
 func (x *TeamStance) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[35]
+	mi := &file_vtt_v1_events_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2966,7 +3041,7 @@ func (x *TeamStance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamStance.ProtoReflect.Descriptor instead.
 func (*TeamStance) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{35}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *TeamStance) GetTeamId() string {
@@ -2996,7 +3071,7 @@ type TeamAdded struct {
 
 func (x *TeamAdded) Reset() {
 	*x = TeamAdded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[36]
+	mi := &file_vtt_v1_events_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3008,7 +3083,7 @@ func (x *TeamAdded) String() string {
 func (*TeamAdded) ProtoMessage() {}
 
 func (x *TeamAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[36]
+	mi := &file_vtt_v1_events_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3021,7 +3096,7 @@ func (x *TeamAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamAdded.ProtoReflect.Descriptor instead.
 func (*TeamAdded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{36}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *TeamAdded) GetTeamId() string {
@@ -3058,7 +3133,7 @@ type StanceChanged struct {
 
 func (x *StanceChanged) Reset() {
 	*x = StanceChanged{}
-	mi := &file_vtt_v1_events_proto_msgTypes[37]
+	mi := &file_vtt_v1_events_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +3145,7 @@ func (x *StanceChanged) String() string {
 func (*StanceChanged) ProtoMessage() {}
 
 func (x *StanceChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[37]
+	mi := &file_vtt_v1_events_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +3158,7 @@ func (x *StanceChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StanceChanged.ProtoReflect.Descriptor instead.
 func (*StanceChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{37}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *StanceChanged) GetTeamA() string {
@@ -3120,7 +3195,7 @@ type ActorTeamChanged struct {
 
 func (x *ActorTeamChanged) Reset() {
 	*x = ActorTeamChanged{}
-	mi := &file_vtt_v1_events_proto_msgTypes[38]
+	mi := &file_vtt_v1_events_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3132,7 +3207,7 @@ func (x *ActorTeamChanged) String() string {
 func (*ActorTeamChanged) ProtoMessage() {}
 
 func (x *ActorTeamChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[38]
+	mi := &file_vtt_v1_events_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3145,7 +3220,7 @@ func (x *ActorTeamChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActorTeamChanged.ProtoReflect.Descriptor instead.
 func (*ActorTeamChanged) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{38}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ActorTeamChanged) GetActorId() string {
@@ -3175,7 +3250,7 @@ type RulesetNamed struct {
 
 func (x *RulesetNamed) Reset() {
 	*x = RulesetNamed{}
-	mi := &file_vtt_v1_events_proto_msgTypes[39]
+	mi := &file_vtt_v1_events_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3187,7 +3262,7 @@ func (x *RulesetNamed) String() string {
 func (*RulesetNamed) ProtoMessage() {}
 
 func (x *RulesetNamed) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[39]
+	mi := &file_vtt_v1_events_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3200,7 +3275,7 @@ func (x *RulesetNamed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RulesetNamed.ProtoReflect.Descriptor instead.
 func (*RulesetNamed) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{39}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RulesetNamed) GetRulesetId() string {
@@ -3236,7 +3311,7 @@ type NoteUpserted struct {
 
 func (x *NoteUpserted) Reset() {
 	*x = NoteUpserted{}
-	mi := &file_vtt_v1_events_proto_msgTypes[40]
+	mi := &file_vtt_v1_events_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3248,7 +3323,7 @@ func (x *NoteUpserted) String() string {
 func (*NoteUpserted) ProtoMessage() {}
 
 func (x *NoteUpserted) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[40]
+	mi := &file_vtt_v1_events_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3261,7 +3336,7 @@ func (x *NoteUpserted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteUpserted.ProtoReflect.Descriptor instead.
 func (*NoteUpserted) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{40}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *NoteUpserted) GetKey() string {
@@ -3301,7 +3376,7 @@ type NoteDeleted struct {
 
 func (x *NoteDeleted) Reset() {
 	*x = NoteDeleted{}
-	mi := &file_vtt_v1_events_proto_msgTypes[41]
+	mi := &file_vtt_v1_events_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3313,7 +3388,7 @@ func (x *NoteDeleted) String() string {
 func (*NoteDeleted) ProtoMessage() {}
 
 func (x *NoteDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[41]
+	mi := &file_vtt_v1_events_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3326,7 +3401,7 @@ func (x *NoteDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteDeleted.ProtoReflect.Descriptor instead.
 func (*NoteDeleted) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{41}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *NoteDeleted) GetKey() string {
@@ -3350,7 +3425,7 @@ type AdventureLoaded struct {
 
 func (x *AdventureLoaded) Reset() {
 	*x = AdventureLoaded{}
-	mi := &file_vtt_v1_events_proto_msgTypes[42]
+	mi := &file_vtt_v1_events_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3362,7 +3437,7 @@ func (x *AdventureLoaded) String() string {
 func (*AdventureLoaded) ProtoMessage() {}
 
 func (x *AdventureLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[42]
+	mi := &file_vtt_v1_events_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3375,7 +3450,7 @@ func (x *AdventureLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdventureLoaded.ProtoReflect.Descriptor instead.
 func (*AdventureLoaded) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{42}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *AdventureLoaded) GetAdventureId() string {
@@ -3448,7 +3523,7 @@ type Envelope struct {
 
 func (x *Envelope) Reset() {
 	*x = Envelope{}
-	mi := &file_vtt_v1_events_proto_msgTypes[43]
+	mi := &file_vtt_v1_events_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3460,7 +3535,7 @@ func (x *Envelope) String() string {
 func (*Envelope) ProtoMessage() {}
 
 func (x *Envelope) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[43]
+	mi := &file_vtt_v1_events_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3473,7 +3548,7 @@ func (x *Envelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Envelope.ProtoReflect.Descriptor instead.
 func (*Envelope) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{43}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *Envelope) GetEventId() string {
@@ -4060,14 +4135,21 @@ type AbilityUsed_Operand struct {
 	Key   string                    `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
 	Value int32                     `protobuf:"varint,4,opt,name=value,proto3" json:"value,omitempty"`
 	// Set only for a derived value, in the order its ruleset declares them.
-	Parts         []*AbilityUsed_Operand_Part `protobuf:"bytes,5,rep,name=parts,proto3" json:"parts,omitempty"`
+	Parts []*AbilityUsed_Operand_Part `protobuf:"bytes,5,rep,name=parts,proto3" json:"parts,omitempty"`
+	// The value held for KIND_CATEGORY, the value a number written per value
+	// of a category was read for, and the label a lookup's key was given by.
+	Word string `protobuf:"bytes,6,opt,name=word,proto3" json:"word,omitempty"`
+	// The scope word was read from when a category read gave it. Never
+	// forward an operand to a player or spectator that would not be sent
+	// one of this scope (SPEC-016).
+	WordScope     AbilityUsed_Operand_Scope `protobuf:"varint,7,opt,name=word_scope,json=wordScope,proto3,enum=vtt.v1.AbilityUsed_Operand_Scope" json:"word_scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AbilityUsed_Operand) Reset() {
 	*x = AbilityUsed_Operand{}
-	mi := &file_vtt_v1_events_proto_msgTypes[49]
+	mi := &file_vtt_v1_events_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4079,7 +4161,7 @@ func (x *AbilityUsed_Operand) String() string {
 func (*AbilityUsed_Operand) ProtoMessage() {}
 
 func (x *AbilityUsed_Operand) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[49]
+	mi := &file_vtt_v1_events_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4092,7 +4174,7 @@ func (x *AbilityUsed_Operand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Operand.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Operand) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 0}
 }
 
 func (x *AbilityUsed_Operand) GetScope() AbilityUsed_Operand_Scope {
@@ -4130,6 +4212,20 @@ func (x *AbilityUsed_Operand) GetParts() []*AbilityUsed_Operand_Part {
 	return nil
 }
 
+func (x *AbilityUsed_Operand) GetWord() string {
+	if x != nil {
+		return x.Word
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Operand) GetWordScope() AbilityUsed_Operand_Scope {
+	if x != nil {
+		return x.WordScope
+	}
+	return AbilityUsed_Operand_SCOPE_UNSPECIFIED
+}
+
 // One reading a step made of a roll's dice.
 type AbilityUsed_Reading struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -4146,7 +4242,7 @@ type AbilityUsed_Reading struct {
 
 func (x *AbilityUsed_Reading) Reset() {
 	*x = AbilityUsed_Reading{}
-	mi := &file_vtt_v1_events_proto_msgTypes[50]
+	mi := &file_vtt_v1_events_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4158,7 +4254,7 @@ func (x *AbilityUsed_Reading) String() string {
 func (*AbilityUsed_Reading) ProtoMessage() {}
 
 func (x *AbilityUsed_Reading) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[50]
+	mi := &file_vtt_v1_events_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4171,7 +4267,7 @@ func (x *AbilityUsed_Reading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Reading.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Reading) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 1}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 1}
 }
 
 func (x *AbilityUsed_Reading) GetExpression() string {
@@ -4223,7 +4319,7 @@ type AbilityUsed_Roll struct {
 
 func (x *AbilityUsed_Roll) Reset() {
 	*x = AbilityUsed_Roll{}
-	mi := &file_vtt_v1_events_proto_msgTypes[51]
+	mi := &file_vtt_v1_events_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4235,7 +4331,7 @@ func (x *AbilityUsed_Roll) String() string {
 func (*AbilityUsed_Roll) ProtoMessage() {}
 
 func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[51]
+	mi := &file_vtt_v1_events_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4248,7 +4344,7 @@ func (x *AbilityUsed_Roll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Roll.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Roll) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 2}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 2}
 }
 
 func (x *AbilityUsed_Roll) GetExpression() string {
@@ -4314,7 +4410,7 @@ type AbilityUsed_Outcome struct {
 
 func (x *AbilityUsed_Outcome) Reset() {
 	*x = AbilityUsed_Outcome{}
-	mi := &file_vtt_v1_events_proto_msgTypes[52]
+	mi := &file_vtt_v1_events_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4326,7 +4422,7 @@ func (x *AbilityUsed_Outcome) String() string {
 func (*AbilityUsed_Outcome) ProtoMessage() {}
 
 func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[52]
+	mi := &file_vtt_v1_events_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4339,7 +4435,7 @@ func (x *AbilityUsed_Outcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Outcome.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Outcome) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 3}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 3}
 }
 
 func (x *AbilityUsed_Outcome) GetTargetId() string {
@@ -4363,6 +4459,85 @@ func (x *AbilityUsed_Outcome) GetTotal() int32 {
 	return 0
 }
 
+// One lookup a step made of a chart of the ruleset.
+type AbilityUsed_Lookup struct {
+	state protoimpl.MessageState    `protogen:"open.v1"`
+	Chart string                    `protobuf:"bytes,1,opt,name=chart,proto3" json:"chart,omitempty"`
+	Keys  []*AbilityUsed_Lookup_Key `protobuf:"bytes,2,rep,name=keys,proto3" json:"keys,omitempty"`
+	Word  string                    `protobuf:"bytes,3,opt,name=word,proto3" json:"word,omitempty"`
+	// Every number of the answer, in the chart's order.
+	Numbers []*AbilityUsed_Lookup_Number `protobuf:"bytes,4,rep,name=numbers,proto3" json:"numbers,omitempty"`
+	// The lap's target, empty outside a lap.
+	TargetId      string `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbilityUsed_Lookup) Reset() {
+	*x = AbilityUsed_Lookup{}
+	mi := &file_vtt_v1_events_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbilityUsed_Lookup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbilityUsed_Lookup) ProtoMessage() {}
+
+func (x *AbilityUsed_Lookup) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbilityUsed_Lookup.ProtoReflect.Descriptor instead.
+func (*AbilityUsed_Lookup) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 4}
+}
+
+func (x *AbilityUsed_Lookup) GetChart() string {
+	if x != nil {
+		return x.Chart
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Lookup) GetKeys() []*AbilityUsed_Lookup_Key {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+func (x *AbilityUsed_Lookup) GetWord() string {
+	if x != nil {
+		return x.Word
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Lookup) GetNumbers() []*AbilityUsed_Lookup_Number {
+	if x != nil {
+		return x.Numbers
+	}
+	return nil
+}
+
+func (x *AbilityUsed_Lookup) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
 type AbilityUsed_Operand_Part struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -4373,7 +4548,7 @@ type AbilityUsed_Operand_Part struct {
 
 func (x *AbilityUsed_Operand_Part) Reset() {
 	*x = AbilityUsed_Operand_Part{}
-	mi := &file_vtt_v1_events_proto_msgTypes[53]
+	mi := &file_vtt_v1_events_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4385,7 +4560,7 @@ func (x *AbilityUsed_Operand_Part) String() string {
 func (*AbilityUsed_Operand_Part) ProtoMessage() {}
 
 func (x *AbilityUsed_Operand_Part) ProtoReflect() protoreflect.Message {
-	mi := &file_vtt_v1_events_proto_msgTypes[53]
+	mi := &file_vtt_v1_events_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4398,7 +4573,7 @@ func (x *AbilityUsed_Operand_Part) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityUsed_Operand_Part.ProtoReflect.Descriptor instead.
 func (*AbilityUsed_Operand_Part) Descriptor() ([]byte, []int) {
-	return file_vtt_v1_events_proto_rawDescGZIP(), []int{24, 0, 0}
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 0, 0}
 }
 
 func (x *AbilityUsed_Operand_Part) GetName() string {
@@ -4409,6 +4584,129 @@ func (x *AbilityUsed_Operand_Part) GetName() string {
 }
 
 func (x *AbilityUsed_Operand_Part) GetValue() int32 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+type AbilityUsed_Lookup_Key struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Set for a number key, word for any other.
+	Number int32  `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	Word   string `protobuf:"bytes,3,opt,name=word,proto3" json:"word,omitempty"`
+	// In the order read. Never forward a lookup to a player or spectator
+	// that would not be sent each of these (SPEC-016).
+	Operands      []*AbilityUsed_Operand `protobuf:"bytes,4,rep,name=operands,proto3" json:"operands,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbilityUsed_Lookup_Key) Reset() {
+	*x = AbilityUsed_Lookup_Key{}
+	mi := &file_vtt_v1_events_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbilityUsed_Lookup_Key) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbilityUsed_Lookup_Key) ProtoMessage() {}
+
+func (x *AbilityUsed_Lookup_Key) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbilityUsed_Lookup_Key.ProtoReflect.Descriptor instead.
+func (*AbilityUsed_Lookup_Key) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 4, 0}
+}
+
+func (x *AbilityUsed_Lookup_Key) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Lookup_Key) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *AbilityUsed_Lookup_Key) GetWord() string {
+	if x != nil {
+		return x.Word
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Lookup_Key) GetOperands() []*AbilityUsed_Operand {
+	if x != nil {
+		return x.Operands
+	}
+	return nil
+}
+
+type AbilityUsed_Lookup_Number struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         int32                  `protobuf:"varint,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbilityUsed_Lookup_Number) Reset() {
+	*x = AbilityUsed_Lookup_Number{}
+	mi := &file_vtt_v1_events_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbilityUsed_Lookup_Number) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbilityUsed_Lookup_Number) ProtoMessage() {}
+
+func (x *AbilityUsed_Lookup_Number) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbilityUsed_Lookup_Number.ProtoReflect.Descriptor instead.
+func (*AbilityUsed_Lookup_Number) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{25, 4, 1}
+}
+
+func (x *AbilityUsed_Lookup_Number) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AbilityUsed_Lookup_Number) GetValue() int32 {
 	if x != nil {
 		return x.Value
 	}
@@ -4450,7 +4748,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\aoutcome\x18\b \x01(\tR\aoutcome\"6\n" +
 	"\bResource\x12\x18\n" +
 	"\acurrent\x18\x01 \x01(\x05R\acurrent\x12\x10\n" +
-	"\x03max\x18\x02 \x01(\x05R\x03max\"\xba\x05\n" +
+	"\x03max\x18\x02 \x01(\x05R\x03max\"\xc1\a\n" +
 	"\x05Actor\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -4467,7 +4765,11 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"references\x18\v \x03(\v2\x1d.vtt.v1.Actor.ReferencesEntryR\n" +
 	"references\x12\x17\n" +
-	"\ateam_id\x18\f \x01(\tR\x06teamId\x1a=\n" +
+	"\ateam_id\x18\f \x01(\tR\x06teamId\x12=\n" +
+	"\n" +
+	"categories\x18\r \x03(\v2\x1d.vtt.v1.Actor.CategoriesEntryR\n" +
+	"categories\x128\n" +
+	"\tper_value\x18\x0e \x03(\v2\x1b.vtt.v1.Actor.PerValueEntryR\bperValue\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\x1aN\n" +
@@ -4476,8 +4778,19 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x10.vtt.v1.ResourceR\x05value:\x028\x01\x1aP\n" +
 	"\x0fReferencesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12'\n" +
-	"\x05value\x18\x02 \x01(\v2\x11.vtt.v1.ReferenceR\x05value:\x028\x01J\x04\b\n" +
-	"\x10\v\"R\n" +
+	"\x05value\x18\x02 \x01(\v2\x11.vtt.v1.ReferenceR\x05value:\x028\x01\x1a=\n" +
+	"\x0fCategoriesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aM\n" +
+	"\rPerValueEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12&\n" +
+	"\x05value\x18\x02 \x01(\v2\x10.vtt.v1.PerValueR\x05value:\x028\x01J\x04\b\n" +
+	"\x10\v\"\x7f\n" +
+	"\bPerValue\x127\n" +
+	"\anumbers\x18\x01 \x03(\v2\x1d.vtt.v1.PerValue.NumbersEntryR\anumbers\x1a:\n" +
+	"\fNumbersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"R\n" +
 	"\tReference\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\tR\x05place\x12\x14\n" +
@@ -4562,8 +4875,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\"$\n" +
 	"\x0eSessionStarted\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x0e\n" +
-	"\fSessionEnded\"\x8c\n" +
-	"\n" +
+	"\fSessionEnded\"\xa2\x0e\n" +
 	"\vAbilityUsed\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
@@ -4575,13 +4887,18 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\boutcomes\x18\x06 \x03(\v2\x1b.vtt.v1.AbilityUsed.OutcomeR\boutcomes\x124\n" +
 	"\bcompared\x18\a \x03(\v2\x18.vtt.v1.AbilityUsed.RollR\bcompared\x12!\n" +
 	"\freference_id\x18\b \x01(\tR\vreferenceId\x12\x19\n" +
-	"\bentry_id\x18\t \x01(\tR\aentryId\x1a\xb1\x03\n" +
+	"\bentry_id\x18\t \x01(\tR\aentryId\x124\n" +
+	"\alookups\x18\n" +
+	" \x03(\v2\x1a.vtt.v1.AbilityUsed.LookupR\alookups\x1a\x9a\x04\n" +
 	"\aOperand\x127\n" +
 	"\x05scope\x18\x01 \x01(\x0e2!.vtt.v1.AbilityUsed.Operand.ScopeR\x05scope\x124\n" +
 	"\x04kind\x18\x02 \x01(\x0e2 .vtt.v1.AbilityUsed.Operand.KindR\x04kind\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x04 \x01(\x05R\x05value\x126\n" +
-	"\x05parts\x18\x05 \x03(\v2 .vtt.v1.AbilityUsed.Operand.PartR\x05parts\x1a0\n" +
+	"\x05parts\x18\x05 \x03(\v2 .vtt.v1.AbilityUsed.Operand.PartR\x05parts\x12\x12\n" +
+	"\x04word\x18\x06 \x01(\tR\x04word\x12@\n" +
+	"\n" +
+	"word_scope\x18\a \x01(\x0e2!.vtt.v1.AbilityUsed.Operand.ScopeR\twordScope\x1a0\n" +
 	"\x04Part\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value\"R\n" +
@@ -4590,12 +4907,13 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\fSCOPE_CASTER\x10\x01\x12\x10\n" +
 	"\fSCOPE_TARGET\x10\x02\x12\x0e\n" +
 	"\n" +
-	"SCOPE_ITEM\x10\x03\"Q\n" +
+	"SCOPE_ITEM\x10\x03\"d\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vKIND_NUMBER\x10\x01\x12\x10\n" +
 	"\fKIND_CURRENT\x10\x02\x12\x10\n" +
-	"\fKIND_MAXIMUM\x10\x03\x1a\x95\x01\n" +
+	"\fKIND_MAXIMUM\x10\x03\x12\x11\n" +
+	"\rKIND_CATEGORY\x10\x04\x1a\x95\x01\n" +
 	"\aReading\x12\x1e\n" +
 	"\n" +
 	"expression\x18\x01 \x01(\tR\n" +
@@ -4616,7 +4934,21 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\aOutcome\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\x12\x14\n" +
-	"\x05total\x18\x03 \x01(\x05R\x05total\"\x93\x01\n" +
+	"\x05total\x18\x03 \x01(\x05R\x05total\x1a\xf4\x02\n" +
+	"\x06Lookup\x12\x14\n" +
+	"\x05chart\x18\x01 \x01(\tR\x05chart\x122\n" +
+	"\x04keys\x18\x02 \x03(\v2\x1e.vtt.v1.AbilityUsed.Lookup.KeyR\x04keys\x12\x12\n" +
+	"\x04word\x18\x03 \x01(\tR\x04word\x12;\n" +
+	"\anumbers\x18\x04 \x03(\v2!.vtt.v1.AbilityUsed.Lookup.NumberR\anumbers\x12\x1b\n" +
+	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x1a~\n" +
+	"\x03Key\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x12\n" +
+	"\x04word\x18\x03 \x01(\tR\x04word\x127\n" +
+	"\boperands\x18\x04 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1a2\n" +
+	"\x06Number\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value\"\x93\x01\n" +
 	"\x0fResourceChanged\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1a\n" +
 	"\bresource\x18\x02 \x01(\tR\bresource\x12\x14\n" +
@@ -4772,149 +5104,165 @@ func file_vtt_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_vtt_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
 var file_vtt_v1_events_proto_goTypes = []any{
-	(ActorKind)(0),                   // 0: vtt.v1.ActorKind
-	(Stance)(0),                      // 1: vtt.v1.Stance
-	(NoteVisibility)(0),              // 2: vtt.v1.NoteVisibility
-	(AbilityUsed_Operand_Scope)(0),   // 3: vtt.v1.AbilityUsed.Operand.Scope
-	(AbilityUsed_Operand_Kind)(0),    // 4: vtt.v1.AbilityUsed.Operand.Kind
-	(*GridPosition)(nil),             // 5: vtt.v1.GridPosition
-	(*TokenMoved)(nil),               // 6: vtt.v1.TokenMoved
-	(*DieRoll)(nil),                  // 7: vtt.v1.DieRoll
-	(*Modifier)(nil),                 // 8: vtt.v1.Modifier
-	(*AttackRolled)(nil),             // 9: vtt.v1.AttackRolled
-	(*Resource)(nil),                 // 10: vtt.v1.Resource
-	(*Actor)(nil),                    // 11: vtt.v1.Actor
-	(*Reference)(nil),                // 12: vtt.v1.Reference
-	(*ActorControlGranted)(nil),      // 13: vtt.v1.ActorControlGranted
-	(*ActorControlRevoked)(nil),      // 14: vtt.v1.ActorControlRevoked
-	(*TileRef)(nil),                  // 15: vtt.v1.TileRef
-	(*SceneObject)(nil),              // 16: vtt.v1.SceneObject
-	(*SceneCreated)(nil),             // 17: vtt.v1.SceneCreated
-	(*TokenHidden)(nil),              // 18: vtt.v1.TokenHidden
-	(*SceneSeen)(nil),                // 19: vtt.v1.SceneSeen
-	(*DoorOpened)(nil),               // 20: vtt.v1.DoorOpened
-	(*DoorClosed)(nil),               // 21: vtt.v1.DoorClosed
-	(*ActorAdded)(nil),               // 22: vtt.v1.ActorAdded
-	(*TokenPlaced)(nil),              // 23: vtt.v1.TokenPlaced
-	(*TokenDescribed)(nil),           // 24: vtt.v1.TokenDescribed
-	(*TokenRemoved)(nil),             // 25: vtt.v1.TokenRemoved
-	(*ActorRemoved)(nil),             // 26: vtt.v1.ActorRemoved
-	(*SessionStarted)(nil),           // 27: vtt.v1.SessionStarted
-	(*SessionEnded)(nil),             // 28: vtt.v1.SessionEnded
-	(*AbilityUsed)(nil),              // 29: vtt.v1.AbilityUsed
-	(*ResourceChanged)(nil),          // 30: vtt.v1.ResourceChanged
-	(*ConditionApplied)(nil),         // 31: vtt.v1.ConditionApplied
-	(*ConditionRemoved)(nil),         // 32: vtt.v1.ConditionRemoved
-	(*NarrationAdded)(nil),           // 33: vtt.v1.NarrationAdded
-	(*WhisperAdded)(nil),             // 34: vtt.v1.WhisperAdded
-	(*ResourceAdded)(nil),            // 35: vtt.v1.ResourceAdded
-	(*ResourceRemoved)(nil),          // 36: vtt.v1.ResourceRemoved
-	(*ReferenceAdded)(nil),           // 37: vtt.v1.ReferenceAdded
-	(*ReferenceRemoved)(nil),         // 38: vtt.v1.ReferenceRemoved
-	(*ReferenceChanged)(nil),         // 39: vtt.v1.ReferenceChanged
-	(*TeamStance)(nil),               // 40: vtt.v1.TeamStance
-	(*TeamAdded)(nil),                // 41: vtt.v1.TeamAdded
-	(*StanceChanged)(nil),            // 42: vtt.v1.StanceChanged
-	(*ActorTeamChanged)(nil),         // 43: vtt.v1.ActorTeamChanged
-	(*RulesetNamed)(nil),             // 44: vtt.v1.RulesetNamed
-	(*NoteUpserted)(nil),             // 45: vtt.v1.NoteUpserted
-	(*NoteDeleted)(nil),              // 46: vtt.v1.NoteDeleted
-	(*AdventureLoaded)(nil),          // 47: vtt.v1.AdventureLoaded
-	(*Envelope)(nil),                 // 48: vtt.v1.Envelope
-	nil,                              // 49: vtt.v1.Actor.AttributesEntry
-	nil,                              // 50: vtt.v1.Actor.ResourcesEntry
-	nil,                              // 51: vtt.v1.Actor.ReferencesEntry
-	nil,                              // 52: vtt.v1.SceneCreated.TilesEntry
-	nil,                              // 53: vtt.v1.SceneSeen.TilesEntry
-	(*AbilityUsed_Operand)(nil),      // 54: vtt.v1.AbilityUsed.Operand
-	(*AbilityUsed_Reading)(nil),      // 55: vtt.v1.AbilityUsed.Reading
-	(*AbilityUsed_Roll)(nil),         // 56: vtt.v1.AbilityUsed.Roll
-	(*AbilityUsed_Outcome)(nil),      // 57: vtt.v1.AbilityUsed.Outcome
-	(*AbilityUsed_Operand_Part)(nil), // 58: vtt.v1.AbilityUsed.Operand.Part
-	(*structpb.Struct)(nil),          // 59: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),    // 60: google.protobuf.Timestamp
+	(ActorKind)(0),                    // 0: vtt.v1.ActorKind
+	(Stance)(0),                       // 1: vtt.v1.Stance
+	(NoteVisibility)(0),               // 2: vtt.v1.NoteVisibility
+	(AbilityUsed_Operand_Scope)(0),    // 3: vtt.v1.AbilityUsed.Operand.Scope
+	(AbilityUsed_Operand_Kind)(0),     // 4: vtt.v1.AbilityUsed.Operand.Kind
+	(*GridPosition)(nil),              // 5: vtt.v1.GridPosition
+	(*TokenMoved)(nil),                // 6: vtt.v1.TokenMoved
+	(*DieRoll)(nil),                   // 7: vtt.v1.DieRoll
+	(*Modifier)(nil),                  // 8: vtt.v1.Modifier
+	(*AttackRolled)(nil),              // 9: vtt.v1.AttackRolled
+	(*Resource)(nil),                  // 10: vtt.v1.Resource
+	(*Actor)(nil),                     // 11: vtt.v1.Actor
+	(*PerValue)(nil),                  // 12: vtt.v1.PerValue
+	(*Reference)(nil),                 // 13: vtt.v1.Reference
+	(*ActorControlGranted)(nil),       // 14: vtt.v1.ActorControlGranted
+	(*ActorControlRevoked)(nil),       // 15: vtt.v1.ActorControlRevoked
+	(*TileRef)(nil),                   // 16: vtt.v1.TileRef
+	(*SceneObject)(nil),               // 17: vtt.v1.SceneObject
+	(*SceneCreated)(nil),              // 18: vtt.v1.SceneCreated
+	(*TokenHidden)(nil),               // 19: vtt.v1.TokenHidden
+	(*SceneSeen)(nil),                 // 20: vtt.v1.SceneSeen
+	(*DoorOpened)(nil),                // 21: vtt.v1.DoorOpened
+	(*DoorClosed)(nil),                // 22: vtt.v1.DoorClosed
+	(*ActorAdded)(nil),                // 23: vtt.v1.ActorAdded
+	(*TokenPlaced)(nil),               // 24: vtt.v1.TokenPlaced
+	(*TokenDescribed)(nil),            // 25: vtt.v1.TokenDescribed
+	(*TokenRemoved)(nil),              // 26: vtt.v1.TokenRemoved
+	(*ActorRemoved)(nil),              // 27: vtt.v1.ActorRemoved
+	(*SessionStarted)(nil),            // 28: vtt.v1.SessionStarted
+	(*SessionEnded)(nil),              // 29: vtt.v1.SessionEnded
+	(*AbilityUsed)(nil),               // 30: vtt.v1.AbilityUsed
+	(*ResourceChanged)(nil),           // 31: vtt.v1.ResourceChanged
+	(*ConditionApplied)(nil),          // 32: vtt.v1.ConditionApplied
+	(*ConditionRemoved)(nil),          // 33: vtt.v1.ConditionRemoved
+	(*NarrationAdded)(nil),            // 34: vtt.v1.NarrationAdded
+	(*WhisperAdded)(nil),              // 35: vtt.v1.WhisperAdded
+	(*ResourceAdded)(nil),             // 36: vtt.v1.ResourceAdded
+	(*ResourceRemoved)(nil),           // 37: vtt.v1.ResourceRemoved
+	(*ReferenceAdded)(nil),            // 38: vtt.v1.ReferenceAdded
+	(*ReferenceRemoved)(nil),          // 39: vtt.v1.ReferenceRemoved
+	(*ReferenceChanged)(nil),          // 40: vtt.v1.ReferenceChanged
+	(*TeamStance)(nil),                // 41: vtt.v1.TeamStance
+	(*TeamAdded)(nil),                 // 42: vtt.v1.TeamAdded
+	(*StanceChanged)(nil),             // 43: vtt.v1.StanceChanged
+	(*ActorTeamChanged)(nil),          // 44: vtt.v1.ActorTeamChanged
+	(*RulesetNamed)(nil),              // 45: vtt.v1.RulesetNamed
+	(*NoteUpserted)(nil),              // 46: vtt.v1.NoteUpserted
+	(*NoteDeleted)(nil),               // 47: vtt.v1.NoteDeleted
+	(*AdventureLoaded)(nil),           // 48: vtt.v1.AdventureLoaded
+	(*Envelope)(nil),                  // 49: vtt.v1.Envelope
+	nil,                               // 50: vtt.v1.Actor.AttributesEntry
+	nil,                               // 51: vtt.v1.Actor.ResourcesEntry
+	nil,                               // 52: vtt.v1.Actor.ReferencesEntry
+	nil,                               // 53: vtt.v1.Actor.CategoriesEntry
+	nil,                               // 54: vtt.v1.Actor.PerValueEntry
+	nil,                               // 55: vtt.v1.PerValue.NumbersEntry
+	nil,                               // 56: vtt.v1.SceneCreated.TilesEntry
+	nil,                               // 57: vtt.v1.SceneSeen.TilesEntry
+	(*AbilityUsed_Operand)(nil),       // 58: vtt.v1.AbilityUsed.Operand
+	(*AbilityUsed_Reading)(nil),       // 59: vtt.v1.AbilityUsed.Reading
+	(*AbilityUsed_Roll)(nil),          // 60: vtt.v1.AbilityUsed.Roll
+	(*AbilityUsed_Outcome)(nil),       // 61: vtt.v1.AbilityUsed.Outcome
+	(*AbilityUsed_Lookup)(nil),        // 62: vtt.v1.AbilityUsed.Lookup
+	(*AbilityUsed_Operand_Part)(nil),  // 63: vtt.v1.AbilityUsed.Operand.Part
+	(*AbilityUsed_Lookup_Key)(nil),    // 64: vtt.v1.AbilityUsed.Lookup.Key
+	(*AbilityUsed_Lookup_Number)(nil), // 65: vtt.v1.AbilityUsed.Lookup.Number
+	(*structpb.Struct)(nil),           // 66: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),     // 67: google.protobuf.Timestamp
 }
 var file_vtt_v1_events_proto_depIdxs = []int32{
 	5,  // 0: vtt.v1.TokenMoved.from:type_name -> vtt.v1.GridPosition
 	5,  // 1: vtt.v1.TokenMoved.to:type_name -> vtt.v1.GridPosition
 	7,  // 2: vtt.v1.AttackRolled.rolls:type_name -> vtt.v1.DieRoll
 	8,  // 3: vtt.v1.AttackRolled.modifiers:type_name -> vtt.v1.Modifier
-	49, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
-	50, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
-	59, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
+	50, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
+	51, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
+	66, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
 	0,  // 7: vtt.v1.Actor.kind:type_name -> vtt.v1.ActorKind
-	51, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
-	0,  // 9: vtt.v1.ActorControlGranted.kind:type_name -> vtt.v1.ActorKind
-	5,  // 10: vtt.v1.SceneObject.at:type_name -> vtt.v1.GridPosition
-	52, // 11: vtt.v1.SceneCreated.tiles:type_name -> vtt.v1.SceneCreated.TilesEntry
-	16, // 12: vtt.v1.SceneCreated.objects:type_name -> vtt.v1.SceneObject
-	53, // 13: vtt.v1.SceneSeen.tiles:type_name -> vtt.v1.SceneSeen.TilesEntry
-	16, // 14: vtt.v1.SceneSeen.objects:type_name -> vtt.v1.SceneObject
-	5,  // 15: vtt.v1.DoorOpened.at:type_name -> vtt.v1.GridPosition
-	5,  // 16: vtt.v1.DoorClosed.at:type_name -> vtt.v1.GridPosition
-	11, // 17: vtt.v1.ActorAdded.actor:type_name -> vtt.v1.Actor
-	5,  // 18: vtt.v1.TokenPlaced.position:type_name -> vtt.v1.GridPosition
-	56, // 19: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
-	57, // 20: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
-	56, // 21: vtt.v1.AbilityUsed.compared:type_name -> vtt.v1.AbilityUsed.Roll
-	10, // 22: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
-	12, // 23: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
-	1,  // 24: vtt.v1.TeamStance.stance:type_name -> vtt.v1.Stance
-	40, // 25: vtt.v1.TeamAdded.stances:type_name -> vtt.v1.TeamStance
-	1,  // 26: vtt.v1.StanceChanged.stance:type_name -> vtt.v1.Stance
-	2,  // 27: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
-	60, // 28: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
-	6,  // 29: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
-	9,  // 30: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
-	17, // 31: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
-	22, // 32: vtt.v1.Envelope.actor_added:type_name -> vtt.v1.ActorAdded
-	23, // 33: vtt.v1.Envelope.token_placed:type_name -> vtt.v1.TokenPlaced
-	27, // 34: vtt.v1.Envelope.session_started:type_name -> vtt.v1.SessionStarted
-	28, // 35: vtt.v1.Envelope.session_ended:type_name -> vtt.v1.SessionEnded
-	29, // 36: vtt.v1.Envelope.ability_used:type_name -> vtt.v1.AbilityUsed
-	30, // 37: vtt.v1.Envelope.resource_changed:type_name -> vtt.v1.ResourceChanged
-	31, // 38: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
-	32, // 39: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
-	33, // 40: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
-	45, // 41: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
-	46, // 42: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
-	47, // 43: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
-	13, // 44: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
-	14, // 45: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
-	20, // 46: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
-	21, // 47: vtt.v1.Envelope.door_closed:type_name -> vtt.v1.DoorClosed
-	18, // 48: vtt.v1.Envelope.token_hidden:type_name -> vtt.v1.TokenHidden
-	19, // 49: vtt.v1.Envelope.scene_seen:type_name -> vtt.v1.SceneSeen
-	25, // 50: vtt.v1.Envelope.token_removed:type_name -> vtt.v1.TokenRemoved
-	26, // 51: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
-	24, // 52: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
-	34, // 53: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
-	35, // 54: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
-	36, // 55: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
-	44, // 56: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
-	37, // 57: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
-	38, // 58: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
-	39, // 59: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
-	41, // 60: vtt.v1.Envelope.team_added:type_name -> vtt.v1.TeamAdded
-	42, // 61: vtt.v1.Envelope.stance_changed:type_name -> vtt.v1.StanceChanged
-	43, // 62: vtt.v1.Envelope.actor_team_changed:type_name -> vtt.v1.ActorTeamChanged
-	10, // 63: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
-	12, // 64: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
-	15, // 65: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
-	15, // 66: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
-	3,  // 67: vtt.v1.AbilityUsed.Operand.scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
-	4,  // 68: vtt.v1.AbilityUsed.Operand.kind:type_name -> vtt.v1.AbilityUsed.Operand.Kind
-	58, // 69: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
-	54, // 70: vtt.v1.AbilityUsed.Reading.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	54, // 71: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	55, // 72: vtt.v1.AbilityUsed.Roll.readings:type_name -> vtt.v1.AbilityUsed.Reading
-	73, // [73:73] is the sub-list for method output_type
-	73, // [73:73] is the sub-list for method input_type
-	73, // [73:73] is the sub-list for extension type_name
-	73, // [73:73] is the sub-list for extension extendee
-	0,  // [0:73] is the sub-list for field type_name
+	52, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
+	53, // 9: vtt.v1.Actor.categories:type_name -> vtt.v1.Actor.CategoriesEntry
+	54, // 10: vtt.v1.Actor.per_value:type_name -> vtt.v1.Actor.PerValueEntry
+	55, // 11: vtt.v1.PerValue.numbers:type_name -> vtt.v1.PerValue.NumbersEntry
+	0,  // 12: vtt.v1.ActorControlGranted.kind:type_name -> vtt.v1.ActorKind
+	5,  // 13: vtt.v1.SceneObject.at:type_name -> vtt.v1.GridPosition
+	56, // 14: vtt.v1.SceneCreated.tiles:type_name -> vtt.v1.SceneCreated.TilesEntry
+	17, // 15: vtt.v1.SceneCreated.objects:type_name -> vtt.v1.SceneObject
+	57, // 16: vtt.v1.SceneSeen.tiles:type_name -> vtt.v1.SceneSeen.TilesEntry
+	17, // 17: vtt.v1.SceneSeen.objects:type_name -> vtt.v1.SceneObject
+	5,  // 18: vtt.v1.DoorOpened.at:type_name -> vtt.v1.GridPosition
+	5,  // 19: vtt.v1.DoorClosed.at:type_name -> vtt.v1.GridPosition
+	11, // 20: vtt.v1.ActorAdded.actor:type_name -> vtt.v1.Actor
+	5,  // 21: vtt.v1.TokenPlaced.position:type_name -> vtt.v1.GridPosition
+	60, // 22: vtt.v1.AbilityUsed.rolls:type_name -> vtt.v1.AbilityUsed.Roll
+	61, // 23: vtt.v1.AbilityUsed.outcomes:type_name -> vtt.v1.AbilityUsed.Outcome
+	60, // 24: vtt.v1.AbilityUsed.compared:type_name -> vtt.v1.AbilityUsed.Roll
+	62, // 25: vtt.v1.AbilityUsed.lookups:type_name -> vtt.v1.AbilityUsed.Lookup
+	10, // 26: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
+	13, // 27: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
+	1,  // 28: vtt.v1.TeamStance.stance:type_name -> vtt.v1.Stance
+	41, // 29: vtt.v1.TeamAdded.stances:type_name -> vtt.v1.TeamStance
+	1,  // 30: vtt.v1.StanceChanged.stance:type_name -> vtt.v1.Stance
+	2,  // 31: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
+	67, // 32: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
+	6,  // 33: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
+	9,  // 34: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
+	18, // 35: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
+	23, // 36: vtt.v1.Envelope.actor_added:type_name -> vtt.v1.ActorAdded
+	24, // 37: vtt.v1.Envelope.token_placed:type_name -> vtt.v1.TokenPlaced
+	28, // 38: vtt.v1.Envelope.session_started:type_name -> vtt.v1.SessionStarted
+	29, // 39: vtt.v1.Envelope.session_ended:type_name -> vtt.v1.SessionEnded
+	30, // 40: vtt.v1.Envelope.ability_used:type_name -> vtt.v1.AbilityUsed
+	31, // 41: vtt.v1.Envelope.resource_changed:type_name -> vtt.v1.ResourceChanged
+	32, // 42: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
+	33, // 43: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
+	34, // 44: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
+	46, // 45: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
+	47, // 46: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
+	48, // 47: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
+	14, // 48: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
+	15, // 49: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
+	21, // 50: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
+	22, // 51: vtt.v1.Envelope.door_closed:type_name -> vtt.v1.DoorClosed
+	19, // 52: vtt.v1.Envelope.token_hidden:type_name -> vtt.v1.TokenHidden
+	20, // 53: vtt.v1.Envelope.scene_seen:type_name -> vtt.v1.SceneSeen
+	26, // 54: vtt.v1.Envelope.token_removed:type_name -> vtt.v1.TokenRemoved
+	27, // 55: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
+	25, // 56: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
+	35, // 57: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
+	36, // 58: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
+	37, // 59: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
+	45, // 60: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
+	38, // 61: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
+	39, // 62: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
+	40, // 63: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
+	42, // 64: vtt.v1.Envelope.team_added:type_name -> vtt.v1.TeamAdded
+	43, // 65: vtt.v1.Envelope.stance_changed:type_name -> vtt.v1.StanceChanged
+	44, // 66: vtt.v1.Envelope.actor_team_changed:type_name -> vtt.v1.ActorTeamChanged
+	10, // 67: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
+	13, // 68: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
+	12, // 69: vtt.v1.Actor.PerValueEntry.value:type_name -> vtt.v1.PerValue
+	16, // 70: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
+	16, // 71: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
+	3,  // 72: vtt.v1.AbilityUsed.Operand.scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
+	4,  // 73: vtt.v1.AbilityUsed.Operand.kind:type_name -> vtt.v1.AbilityUsed.Operand.Kind
+	63, // 74: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
+	3,  // 75: vtt.v1.AbilityUsed.Operand.word_scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
+	58, // 76: vtt.v1.AbilityUsed.Reading.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	58, // 77: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	59, // 78: vtt.v1.AbilityUsed.Roll.readings:type_name -> vtt.v1.AbilityUsed.Reading
+	64, // 79: vtt.v1.AbilityUsed.Lookup.keys:type_name -> vtt.v1.AbilityUsed.Lookup.Key
+	65, // 80: vtt.v1.AbilityUsed.Lookup.numbers:type_name -> vtt.v1.AbilityUsed.Lookup.Number
+	58, // 81: vtt.v1.AbilityUsed.Lookup.Key.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	82, // [82:82] is the sub-list for method output_type
+	82, // [82:82] is the sub-list for method input_type
+	82, // [82:82] is the sub-list for extension type_name
+	82, // [82:82] is the sub-list for extension extendee
+	0,  // [0:82] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_events_proto_init() }
@@ -4922,7 +5270,7 @@ func file_vtt_v1_events_proto_init() {
 	if File_vtt_v1_events_proto != nil {
 		return
 	}
-	file_vtt_v1_events_proto_msgTypes[43].OneofWrappers = []any{
+	file_vtt_v1_events_proto_msgTypes[44].OneofWrappers = []any{
 		(*Envelope_TokenMoved)(nil),
 		(*Envelope_AttackRolled)(nil),
 		(*Envelope_SceneCreated)(nil),
@@ -4964,7 +5312,7 @@ func file_vtt_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_events_proto_rawDesc), len(file_vtt_v1_events_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   54,
+			NumMessages:   61,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

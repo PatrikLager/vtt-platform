@@ -31,7 +31,7 @@ func writeProperties(t *testing.T, dir string, edit func(props []map[string]any)
 	props := baseProperties()
 	edit(props)
 	raw, err := json.MarshalIndent(map[string]any{
-		"id": "test-ruleset", "name": "Test Ruleset", "format_version": "4", "version": "1", "properties": props,
+		"id": "test-ruleset", "name": "Test Ruleset", "format_version": "5", "version": "1", "properties": props,
 	}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func assertRefused(t *testing.T, err error, subs ...string) {
 
 func noEdit([]map[string]any) {}
 
-// VTT-610 VTT-1207
+// VTT-610 VTT-1404
 func TestAPropertyIsRefusedWithoutANameADescriptionOrARunType(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -75,7 +75,7 @@ func TestAPropertyIsRefusedWithoutANameADescriptionOrARunType(t *testing.T) {
 		{"an empty name", func(p map[string]any) { p["name"] = "" }, "properties[1].name", "must not be empty"},
 		{"no description", func(p map[string]any) { delete(p, "description") }, "properties[1].description", "must not be empty"},
 		{"an empty description", func(p map[string]any) { p["description"] = "" }, "properties[1].description", "must not be empty"},
-		{"a type the engine does not run", func(p map[string]any) { p["type"] = "category" }, "properties[1].type", `unknown type "category"`},
+		{"a type the engine does not run", func(p map[string]any) { p["type"] = "tags" }, "properties[1].type", `unknown type "tags"`},
 		{"an empty type", func(p map[string]any) { p["type"] = "" }, "properties[1].type", `unknown type ""`},
 		{"no type", func(p map[string]any) { delete(p, "type") }, "properties[1].type", `unknown type ""`},
 	}
@@ -267,16 +267,16 @@ const replacedManifest = `{
   ]
 }`
 
-// VTT-1374
+// VTT-1428
 func TestARulesetInTheReplacedFormatIsRefusedWithWhatToDo(t *testing.T) {
-	const what = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
+	const what = `this loader reads format_version "5", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, and keeps its charts under "charts" (docs/adr/012-the-rules-contract.md)`
 	cases := []struct {
 		name, written, want string
 	}{
 		{"format v2", `"format_version": "2"`, `unsupported value "2": ` + what},
 		{"format v1", `"format_version": "1"`, `unsupported value "1": ` + what},
 		{"an empty version", `"format_version": ""`, `unsupported value "": ` + what},
-		{"a number", `"format_version": 4`, `unsupported value 4: ` + what},
+		{"a number", `"format_version": 5`, `unsupported value 5: ` + what},
 		{"no version", `"no_version": "2"`, `is absent: ` + what},
 	}
 	for _, c := range cases {

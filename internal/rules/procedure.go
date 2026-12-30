@@ -11,11 +11,11 @@ import (
 )
 
 // stepWords are the steps this loader runs, in the order a refusal lists them
-// (VTT-1318).
-var stepWords = []string{"roll", "let", "compare", "bands", "outcome", "effect", "branch", "each", "call"}
+// (VTT-1415).
+var stepWords = []string{"roll", "let", "compare", "bands", "outcome", "effect", "branch", "each", "call", "lookup"}
 
 // laterStepWords are the steps the rules contract names and no loader runs.
-var laterStepWords = []string{"input", "opposed", "lookup", "emit", "delayed", "commit", "area"}
+var laterStepWords = []string{"input", "opposed", "emit", "delayed", "commit", "area"}
 
 // fieldSet is the fields a step holds beside its word, and of what a refusal
 // says they are the fields.
@@ -33,6 +33,7 @@ var stepFields = map[string]fieldSet{
 	"outcome": {required: []string{"from"}},
 	"branch":  {required: []string{"arms"}},
 	"call":    {required: []string{"with"}, optional: []string{"as"}},
+	"lookup":  {required: []string{"keys", "numbers"}, optional: []string{"word"}},
 }
 
 // kindFields is, for a step whose word names a kind, the fields of each kind.
@@ -79,6 +80,8 @@ type stepDef struct {
 	last       string
 	ceiling    int
 	with       map[string]string
+	keys       map[string]string
+	numbers    map[string]string
 }
 
 // decodeSteps reads the list of steps under field, which may hold none.
@@ -148,7 +151,7 @@ func decodeStep(path, field string, raw json.RawMessage) (stepDef, error) {
 	return step, nil
 }
 
-// stepWord answers the one step word fields holds (VTT-1318).
+// stepWord answers the one step word fields holds (VTT-1415).
 func stepWord(path, field string, fields map[string]json.RawMessage) (string, error) {
 	var held []string
 	for _, word := range stepWords {
@@ -216,18 +219,29 @@ func (s *stepDef) decodeField(path, field, key string, raw json.RawMessage) erro
 		return s.decodeCeiling(path, field, raw)
 	}
 	if key == "with" {
-		if json.Unmarshal(raw, &s.with) != nil || s.with == nil {
-			return fieldErr(path, field, "must be an object holding a string for each parameter")
-		}
-		if name, twice := duplicateKey(raw); twice {
-			return fieldErr(path, field+"."+name, "is written twice: a call binds a parameter once")
-		}
-		return nil
+		return stringsField(path, field, raw, &s.with, "must be an object holding a string for each parameter", "a call binds a parameter once")
+	}
+	if key == "keys" {
+		return stringsField(path, field, raw, &s.keys, "must be an object holding a string for each key of the chart", "a lookup gives a key once")
+	}
+	if key == "numbers" {
+		return stringsField(path, field, raw, &s.numbers, "must be an object holding a name for each number the step takes", "a lookup takes a number once")
 	}
 	if s.text[key], err = textField(path, field, raw); err != nil {
 		return err
 	}
 	return s.checkWord(path, field, key)
+}
+
+// stringsField reads into an object of strings that writes no key twice.
+func stringsField(path, field string, raw json.RawMessage, into *map[string]string, shape, once string) error {
+	if json.Unmarshal(raw, into) != nil || *into == nil {
+		return fieldErr(path, field, shape)
+	}
+	if name, twice := duplicateKey(raw); twice {
+		return fieldErr(path, field+"."+name, "is written twice: "+once)
+	}
+	return nil
 }
 
 // checkWord holds a field that takes one of a few words to them, and a label
@@ -384,9 +398,14 @@ func eachText(field string, steps []stepDef, visit func(field, text string) erro
 				return err
 			}
 		}
-		for _, key := range slices.Sorted(maps.Keys(s.with)) {
-			if err := visit(at+".with."+key, s.with[key]); err != nil {
-				return err
+		for _, held := range []struct {
+			field string
+			texts map[string]string
+		}{{".with.", s.with}, {".keys.", s.keys}, {".numbers.", s.numbers}} {
+			for _, key := range slices.Sorted(maps.Keys(held.texts)) {
+				if err := visit(at+held.field+key, held.texts[key]); err != nil {
+					return err
+				}
 			}
 		}
 		if err := eachText(at+".steps", s.steps, visit); err != nil {
@@ -806,6 +825,16 @@ func (s *itemScope) reach(path, field, key string) error {
 	if !slices.Contains(s.keys, key) {
 		return fieldErr(path, field, fmt.Sprintf("binds %s, which form %q does not list", shown, s.item.Form))
 	}
+	// Keep these ifs, never a switch (tools/mutation-scope.md).
+	kind := ""
+	if p := s.rs.Property(key); p.Type == PropertyCategory {
+		kind = "a category"
+	} else if p.Per != "" {
+		kind = fmt.Sprintf("a number written per value of category %q", p.Per)
+	}
+	if kind != "" {
+		return fieldErr(path, field, fmt.Sprintf("binds %s as the reach, and property %q is %s: a reach is one plain number", shown, key, kind))
+	}
 	s.reads = append(s.reads, itemRead{field: field, key: key, reach: true})
 	return nil
 }
@@ -827,7 +856,7 @@ func (c *compiler) step(at string, def stepDef) (Step, error) {
 	forms := map[string]func(string, stepDef) (Step, error){
 		"roll": c.roll, "let": c.let, "compare": c.compare, "bands": c.bands,
 		"outcome": c.outcome, "effect": c.effect, "branch": c.branch,
-		"each": c.each, "call": c.call,
+		"each": c.each, "call": c.call, "lookup": c.lookup,
 	}
 	return forms[def.word](at, def)
 }
@@ -905,6 +934,9 @@ func (c *compiler) expr(field, src string, may holds) (*Expr, error) {
 			return nil, err
 		}
 	}
+	if err := declaredBy(c.rs).wordReads(c.path, field, e); err != nil {
+		return nil, err
+	}
 	for _, name := range e.Names() {
 		if _, err := c.read(field, name, aNumber); err != nil {
 			return nil, err
@@ -932,7 +964,24 @@ func (c *compiler) ref(field string, r ScopedRef) error {
 	if r.Sigil == '@' {
 		want = PropertyNumber
 	}
+	if r.Sigil == '~' {
+		want = PropertyCategory
+	}
 	return checkPropertyRef(c.path, field, r.Name, want, c.types)
+}
+
+// category parses src, one '~' read, and answers it with the category
+// property it reads.
+func (c *compiler) category(field, src string) (*Expr, *Property, error) {
+	e, err := parseCategory(substTemplate(src, c.bindings))
+	if err != nil {
+		return nil, nil, fieldErr(c.path, field, err.Error())
+	}
+	r := e.ScopedRefs()[0]
+	if err := c.ref(field, r); err != nil {
+		return nil, nil, err
+	}
+	return e, c.rs.Property(r.Name), nil
 }
 
 func (c *compiler) roll(at string, def stepDef) (Step, error) {
@@ -955,6 +1004,9 @@ func (c *compiler) let(at string, def stepDef) (Step, error) {
 // Refuse a bound name in against: a player is sent rolls (VTT-1356).
 func (c *compiler) compare(at string, def stepDef) (Step, error) {
 	text := def.text
+	if strings.HasPrefix(text["compare"], "~") {
+		return c.compareCategory(at, def)
+	}
 	if _, err := c.read(at+".compare", text["compare"], aNumber); err != nil {
 		return nil, err
 	}
@@ -967,6 +1019,117 @@ func (c *compiler) compare(at string, def stepDef) (Step, error) {
 	}
 	step := CompareStep{Compare: text["compare"], Is: text["is"], Against: against, Then: text["then"], Else: text["else"], As: text["as"]}
 	return step, c.bind(at+".as", step.As, boundName{kind: aLabel, labels: []string{step.Then, step.Else}})
+}
+
+// VTT-1409.
+func (c *compiler) compareCategory(at string, def stepDef) (Step, error) {
+	text := def.text
+	read, category, err := c.category(at+".compare", text["compare"])
+	if err != nil {
+		return nil, err
+	}
+	if text["is"] != Equal && !category.Ordered {
+		return nil, fieldErr(c.path, at+".is", fmt.Sprintf("compares category %q by order, and the ruleset does not state it ordered", category.Key))
+	}
+	if category.place(text["against"]) < 0 {
+		return nil, fieldErr(c.path, at+".against", fmt.Sprintf("%q is no value of category %q", text["against"], category.Key))
+	}
+	step := CompareStep{
+		Compare: read.String(), Is: text["is"], Then: text["then"], Else: text["else"], As: text["as"],
+		Scope: read.ScopedRefs()[0].Scope, Category: category.Key, Value: text["against"],
+	}
+	return step, c.bind(at+".as", step.As, boundName{kind: aLabel, labels: []string{step.Then, step.Else}})
+}
+
+// lookup holds the step to its chart and binds what it takes of the answer:
+// the word as a label of every word an answer holds, a number as a let's
+// (VTT-1416).
+func (c *compiler) lookup(at string, def stepDef) (Step, error) {
+	chart := c.rs.Charts[def.text["lookup"]]
+	if chart == nil {
+		return nil, fieldErr(c.path, at+".lookup", noSuchChart(def.text["lookup"]))
+	}
+	for _, name := range slices.Sorted(maps.Keys(def.keys)) {
+		if !slices.ContainsFunc(chart.Keys, func(k ChartKey) bool { return k.Name == name }) {
+			return nil, fieldErr(c.path, at+".keys."+name, fmt.Sprintf("chart %q has no key %q", chart.ID, name))
+		}
+	}
+	step := LookupStep{Chart: chart.ID, Word: def.text["word"], Numbers: def.numbers}
+	for _, key := range chart.Keys {
+		field := at + ".keys." + key.Name
+		written, given := def.keys[key.Name]
+		if !given {
+			return nil, fieldErr(c.path, field, fmt.Sprintf("must be set: chart %q is looked up by key %q", chart.ID, key.Name))
+		}
+		held, err := c.lookupKey(field, chart, key, written)
+		if err != nil {
+			return nil, err
+		}
+		step.Keys = append(step.Keys, held)
+	}
+	return step, c.bindAnswer(at, chart, step)
+}
+
+// lookupKey reads written as the kind of key says. Keep these ifs, never a
+// switch (tools/mutation-scope.md).
+func (c *compiler) lookupKey(field string, chart *Chart, key ChartKey, written string) (LookupKey, error) {
+	out := LookupKey{Name: key.Name}
+	var err error
+	if key.Number {
+		out.Number, err = c.expr(field, written, holdsNeither)
+		return out, err
+	}
+	if key.Category != "" {
+		var category *Property
+		if out.Category, category, err = c.category(field, written); err != nil {
+			return out, err
+		}
+		if category.Key != key.Category {
+			return out, fieldErr(c.path, field, fmt.Sprintf("reads category %q, and key %q of chart %q is of category %q", category.Key, key.Name, chart.ID, key.Category))
+		}
+		return out, nil
+	}
+	if !isValidIdentName(written) {
+		return out, fieldErr(c.path, field, fmt.Sprintf("gives %q, and a key of the chart's own words is given by the bare name of a label an earlier step bound", written))
+	}
+	held, err := c.read(field, written, aLabel)
+	if err != nil {
+		return out, err
+	}
+	for _, label := range held.labels {
+		if !slices.Contains(key.Words, label) {
+			return out, fieldErr(c.path, field, fmt.Sprintf("reads %q, which can hold %q, and key %q of chart %q lists no such word", written, label, key.Name, chart.ID))
+		}
+	}
+	out.Label = written
+	return out, nil
+}
+
+// bindAnswer binds the word and the numbers step takes of chart's answer.
+func (c *compiler) bindAnswer(at string, chart *Chart, step LookupStep) error {
+	if chart.Word && step.Word == "" {
+		return fieldErr(c.path, at+".word", fmt.Sprintf("must be set: chart %q answers a word", chart.ID))
+	}
+	if !chart.Word && step.Word != "" {
+		return fieldErr(c.path, at+".word", fmt.Sprintf("chart %q answers no word", chart.ID))
+	}
+	names := slices.Sorted(maps.Keys(step.Numbers))
+	for _, name := range names {
+		if !slices.Contains(chart.Numbers, name) {
+			return fieldErr(c.path, at+".numbers."+name, fmt.Sprintf("chart %q answers no number %q", chart.ID, name))
+		}
+	}
+	if chart.Word {
+		if err := c.bind(at+".word", step.Word, boundName{kind: aLabel, labels: chart.Labels}); err != nil {
+			return err
+		}
+	}
+	for _, name := range names {
+		if err := c.bind(at+".numbers."+name, step.Numbers[name], boundName{kind: aNumber}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *compiler) bands(at string, def stepDef) (Step, error) {

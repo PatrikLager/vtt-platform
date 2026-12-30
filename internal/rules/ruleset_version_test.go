@@ -149,3 +149,24 @@ func TestTheRulesetSchemaDescribesARequiredVersion(t *testing.T) {
 		t.Error("testdata/valid/ruleset.json declares no version for the schema's tests to read")
 	}
 }
+
+// VTT-1428
+func TestLoadReadsFormatVersionFive(t *testing.T) {
+	rs, err := rules.Load(versionedRuleset(t, map[string]any{"format_version": "5"}))
+	if err != nil {
+		t.Fatalf("format_version \"5\" refused: %v", err)
+	}
+	if rs.FormatVersion != "5" {
+		t.Errorf("FormatVersion = %q, want %q", rs.FormatVersion, "5")
+	}
+	const replaced = "4"
+	dir := versionedRuleset(t, map[string]any{"format_version": replaced})
+	_, err = rules.Load(dir)
+	want := fmt.Sprintf(`rules: %s: field "format_version": unsupported value "4": this loader reads `+
+		`format_version "5", which declares every property under "properties", a "category" among `+
+		`their types, writes every ability as a "targeting" and a "procedure" of steps, and keeps `+
+		`its charts under "charts" (docs/adr/012-the-rules-contract.md)`, filepath.Join(dir, "ruleset.json"))
+	if err == nil || err.Error() != want {
+		t.Errorf("Load:\n got %v\nwant %s", err, want)
+	}
+}

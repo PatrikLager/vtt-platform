@@ -36,7 +36,8 @@
 //	{"type": "actor_added", "actor_added": {"actor_id": "...", "name": "...",
 //	  "kind": "ACTOR_KIND_PARTY_MEMBER|ACTOR_KIND_NON_PARTY", "team_id": "...",
 //	  "attributes": {"...": 0}, "resources": {"...": {"current": 0, "max": 0}},
-//	  "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}}}}
+//	  "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}},
+//	  "categories": {"...": "..."}, "per_value": {"...": {"...": 0}}}}
 //	{"type": "token_placed", "token_placed": {"token_id": "...", "scene_id": "...", "actor_id": "...", "x": 0, "y": 0}}
 //	{"type": "note_upserted", "note_upserted": {"key": "...", "title": "...",
 //	  "text": "...", "visibility": "NOTE_VISIBILITY_PUBLIC"}}
@@ -52,6 +53,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -326,6 +328,9 @@ type actorAddedDump struct {
 	Attributes map[string]int32         `json:"attributes,omitempty"`
 	Resources  map[string]resourceDump  `json:"resources,omitempty"`
 	References map[string]referenceDump `json:"references,omitempty"`
+	Categories map[string]string        `json:"categories,omitempty"`
+	// PerValue holds, under a property's key, one number under each value's key.
+	PerValue map[string]map[string]int32 `json:"per_value,omitempty"`
 }
 
 type resourceDump struct {
@@ -465,6 +470,16 @@ func toActorAddedDump(a *vttv1.Actor) *actorAddedDump {
 		d.References = make(map[string]referenceDump, len(a.GetReferences()))
 		for id, r := range a.GetReferences() {
 			d.References[id] = referenceDump{EntryID: r.GetEntryId(), Place: r.GetPlace(), State: r.GetState()}
+		}
+	}
+	// Write neither field for an actor holding none, as for its references.
+	if len(a.GetCategories()) > 0 {
+		d.Categories = maps.Clone(a.GetCategories())
+	}
+	if len(a.GetPerValue()) > 0 {
+		d.PerValue = make(map[string]map[string]int32, len(a.GetPerValue()))
+		for key, held := range a.GetPerValue() {
+			d.PerValue[key] = maps.Clone(held.GetNumbers())
 		}
 	}
 	return d

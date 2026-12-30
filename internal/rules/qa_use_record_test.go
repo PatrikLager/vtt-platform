@@ -13,7 +13,7 @@ import (
 )
 
 const qaurManifest = `{
-  "id": "qaur", "name": "QA use record", "format_version": "4", "version": "1",
+  "id": "qaur", "name": "QA use record", "format_version": "5", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "x"},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "x"},

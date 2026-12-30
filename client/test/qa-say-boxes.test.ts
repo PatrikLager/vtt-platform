@@ -27,9 +27,10 @@ type Said = { text: string; as: string };
 function party(...ids: string[]) {
   const st = newState();
   for (const id of ids) {
-    st.Actors[id] = create(ActorSchema, {
-      actorId: id, name: id.toUpperCase(), controllerId: "p1", controllerIds: ["p1"],
-    });
+    st.Actors[id] = {
+      ...create(ActorSchema, { actorId: id, name: id.toUpperCase(), controllerId: "p1", controllerIds: ["p1"] }),
+      perValue: {},
+    };
   }
   return st;
 }

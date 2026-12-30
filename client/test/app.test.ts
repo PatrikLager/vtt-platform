@@ -4253,6 +4253,37 @@ test("the DM's and the agent's Events panel names a reference's entry and place 
   }
 });
 
+// VTT-1427
+test("the DM's and the agent's Events panel names a lookup's chart as the ruleset's answer names it", async () => {
+  for (const role of ["dm", "agent"]) {
+    localStorage.setItem("vtt.token", "tok");
+    stubMetadata({
+      "/api/me": { participantId: "p", name: "Watcher", role },
+      "/api/ruleset": {
+        id: "r", name: "R", abilities: [{ id: "volley", name: "Volley", range: 3, maxTargets: 1, usage: { kind: "atWill" } }],
+        conditions: [], resources: [],
+        charts: [{ id: "tiering", name: "Tiering", description: "" }],
+      },
+      "/api/adventures": { adventures: [] },
+    });
+    useFakeSocket();
+    const r = root();
+    const s = boot(r);
+    const sock = FakeSocket.instances[0]!;
+    sock.open();
+    await settle();
+    sock.deliver(envelope(1, { actorAdded: { actor: { actorId: "a1", name: "Lera", kind: "ACTOR_KIND_PARTY_MEMBER" } } }));
+    sock.deliver(envelope(2, { abilityUsed: {
+      actorId: "a1", abilityId: "volley", targetIds: ["a1"],
+      lookups: [{ chart: "tiering", keys: [{ name: "mark", number: 12 }], word: "high" }],
+    } }));
+    await settle();
+    expect([role, r.querySelector(".ticker .tick")?.textContent]).toEqual([role,
+      "Lera used Volley on Lera | Tiering: mark 12 = high"]);
+    s?.close();
+  }
+});
+
 // VTT-474
 test("a right-click pins a disc's card across an event's repaint, and a second right-click unpins it", async () => {
   const { r, s, sock } = await tableAs("player");

@@ -204,6 +204,10 @@
         }
       },
       "references": {
+        "barge": {
+          "entry_id": "barge",
+          "place": "moves"
+        },
         "chair-swing": {
           "entry_id": "chair-swing",
           "place": "moves"
@@ -220,6 +224,9 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
+      },
+      "categories": {
+        "build": "hulking"
       }
     }
   },
@@ -246,6 +253,10 @@
         }
       },
       "references": {
+        "barge": {
+          "entry_id": "barge",
+          "place": "moves"
+        },
         "chair-swing": {
           "entry_id": "chair-swing",
           "place": "moves"
@@ -262,6 +273,9 @@
           "entry_id": "splash-of-water",
           "place": "moves"
         }
+      },
+      "categories": {
+        "build": "sturdy"
       }
     }
   },

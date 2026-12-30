@@ -8,6 +8,9 @@
     "grit": 2,
     "footing": 12
   },
+  "categories": {
+    "build": "hulking"
+  },
   "resources": {
     "drink": {
       "current": 0,
@@ -19,6 +22,10 @@
     }
   },
   "references": {
+    "barge": {
+      "entry_id": "barge",
+      "place": "moves"
+    },
     "chair-swing": {
       "entry_id": "chair-swing",
       "place": "moves"

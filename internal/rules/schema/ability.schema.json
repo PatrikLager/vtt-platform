@@ -45,7 +45,7 @@
     },
     "item": {
       "type": "object",
-      "description": "Optional. The item the ability is used with: a place of the ruleset's that holds entries, not abilities, and a form that place holds. A use names a reference on the caster's sheet in that place to an entry of that form, and the ability's steps read that entry's values, after what it extends, as @item.<key>, each key one the form lists (#item is refused: an item holds number values only). The ruleset is refused when no catalogue entry has the form, or when an entry of the form holds no value for a key the ability reads.",
+      "description": "Optional. The item the ability is used with: a place of the ruleset's that holds entries, not abilities, and a form that place holds. A use names a reference on the caster's sheet in that place to an entry of that form, and the ability's steps read that entry's values, after what it extends, as @item.<key>, each key one the form lists (#item and ^item are refused: an item holds no resource): a number the form lists, a number written per value of a category with its word in brackets, as @item.<key>[~target.<category>], and, where a category is read, a category the form lists as ~item.<key>. The ruleset is refused when no catalogue entry has the form, or when an entry of the form holds no value for a key the ability reads.",
       "required": ["place", "form"],
       "additionalProperties": false,
       "properties": {
@@ -60,7 +60,7 @@
       "additionalProperties": false,
       "properties": {
         "range": {
-          "description": "A whole number of squares, zero or more, or, in an ability that names an item, \"@item.<key>\" for a key the item's form lists: the reach is then the value the use's entry holds for that key, which no entry of the form may hold negative.",
+          "description": "A whole number of squares, zero or more, or, in an ability that names an item, \"@item.<key>\" for a key the item's form lists, one plain number and neither a category nor a number written per value of one: the reach is then the value the use's entry holds for that key, which no entry of the form may hold negative.",
           "oneOf": [
             { "type": "integer", "minimum": 0 },
             { "type": "string", "pattern": "^@item\\.[A-Za-z_][A-Za-z0-9_]*$" }

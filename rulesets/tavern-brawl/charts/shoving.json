@@ -1,0 +1,23 @@
+{
+  "id": "shoving",
+  "name": "Shoving",
+  "description": "What a shove does, by how hard it lands and how much patron it lands on.",
+  "keys": [
+    { "name": "push", "number": true },
+    { "name": "build", "category": "build" }
+  ],
+  "answer": { "word": true, "numbers": ["spilled"] },
+  "rows": [
+    { "up_to": 9, "answers": [
+      { "word": "held", "spilled": "0" }
+    ] },
+    { "up_to": 15, "answers": [
+      { "up_to": "slight", "word": "sprawled", "spilled": "2" },
+      { "word": "held", "spilled": "0" }
+    ] },
+    { "answers": [
+      { "up_to": "sturdy", "word": "sprawled", "spilled": "$push - 14" },
+      { "word": "staggered", "spilled": "1" }
+    ] }
+  ]
+}

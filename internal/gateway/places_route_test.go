@@ -15,7 +15,7 @@ import (
 // section's places out of the declared order, or a sort passes for either
 // order (VTT-1052, VTT-1053).
 const placesRouteManifest = `{
-  "id": "places-route", "name": "Places Route", "format_version": "4", "version": "1",
+  "id": "places-route", "name": "Places Route", "format_version": "5", "version": "1",
   "properties": [
     {"key": "sierra", "type": "number", "name": "Sierra", "description": "A number no form lists."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "A number both forms list."},

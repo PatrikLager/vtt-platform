@@ -65,7 +65,7 @@ const entry = (
   id: string,
   form: string,
   values: Record<string, number>,
-): CatalogueEntry => ({ id, name: id, description: "", form, values });
+): CatalogueEntry => ({ id, name: id, description: "", categories: {}, perValue: {}, form, values });
 
 const CATALOGUE: CatalogueEntry[] = [
   entry("sword", "weapon", { reach: 1 }),
@@ -112,7 +112,7 @@ function world(role: Role): State {
       moduleId: "m",
       attributes: {},
       resources: {},
-      controllerId: who[0] ?? "",
+      categories: {}, perValue: {}, controllerId: who[0] ?? "",
       controllerIds: who,
       teamId: "", kind,
       references: {},

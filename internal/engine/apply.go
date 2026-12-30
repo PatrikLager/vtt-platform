@@ -161,6 +161,19 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		if n, ok := keyLength(a.GetAttributes()); ok && (n == 0 || n > maxIDBytes) {
 			return fmt.Errorf("engine: attribute name must be 1-%d bytes, got %d", maxIDBytes, n)
 		}
+		// VTT-1421
+		if n, ok := keyLength(a.GetCategories()); ok && (n == 0 || n > maxIDBytes) {
+			return fmt.Errorf("engine: category name must be 1-%d bytes, got %d", maxIDBytes, n)
+		}
+		if n, ok := keyLength(categoryWords(a)); ok && (n == 0 || n > maxIDBytes) {
+			return fmt.Errorf("engine: category value must be 1-%d bytes, got %d", maxIDBytes, n)
+		}
+		if n, ok := keyLength(a.GetPerValue()); ok && (n == 0 || n > maxIDBytes) {
+			return fmt.Errorf("engine: per-value name must be 1-%d bytes, got %d", maxIDBytes, n)
+		}
+		if n, ok := keyLength(perValueWords(a)); ok && (n == 0 || n > maxIDBytes) {
+			return fmt.Errorf("engine: per-value word must be 1-%d bytes, got %d", maxIDBytes, n)
+		}
 		if _, empty := a.GetReferences()[""]; empty {
 			return fmt.Errorf("engine: actor_added: actor %q holds a reference with an empty id", a.ActorId)
 		}
@@ -871,6 +884,27 @@ func keyLength[V any](m map[string]V) (n int, ok bool) {
 		n = max(n, len(k))
 	}
 	return n, true
+}
+
+// categoryWords answers the values a's categories hold, as keys for keyLength.
+func categoryWords(a *vttv1.Actor) map[string]bool {
+	words := map[string]bool{}
+	for _, word := range a.GetCategories() {
+		words[word] = true
+	}
+	return words
+}
+
+// perValueWords answers every word a's numbers per value stand under, as keys
+// for keyLength.
+func perValueWords(a *vttv1.Actor) map[string]bool {
+	words := map[string]bool{}
+	for _, held := range a.GetPerValue() {
+		for word := range held.GetNumbers() {
+			words[word] = true
+		}
+	}
+	return words
 }
 
 // IsStance reports whether s is one of the stances two teams can have.

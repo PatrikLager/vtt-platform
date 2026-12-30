@@ -16,7 +16,7 @@ const LIST = [FISTS, SOBER, SPLASH];
 function sheet(controller: string, holds: string[]): Actor {
   return {
     actorId: "act-mara", name: "Mara", moduleId: "", attributes: {}, resources: {},
-    controllerId: controller, controllerIds: [controller], teamId: "", kind: ActorKind.PARTY_MEMBER,
+    categories: {}, perValue: {}, controllerId: controller, controllerIds: [controller], teamId: "", kind: ActorKind.PARTY_MEMBER,
     references: abilityRefs(...holds),
   };
 }

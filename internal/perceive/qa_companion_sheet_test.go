@@ -870,7 +870,7 @@ func TestQASheetTheSheetArrivesWithTheFirstSightHoweverItComes(t *testing.T) {
 	}
 }
 
-// VTT-660 VTT-1151 VTT-312
+// VTT-660 VTT-1422 VTT-312
 func TestQASheetASeenCompanionReAddedUnseenIsIntroducedAfreshOnSight(t *testing.T) {
 	base := qaSheetMainLog(t)[:17]
 	reborn := qaSheetActor(t, qaSheetA, "Aster", qaSheetPartyK, 20, 30, 30)
@@ -888,7 +888,7 @@ func TestQASheetASeenCompanionReAddedUnseenIsIntroducedAfreshOnSight(t *testing.
 			t.Errorf("VTT-660: event %d sends the re-added A's values unseen: %v", seq, got)
 		}
 	}
-	// VTT-1151
+	// VTT-1422
 	i := run.at(22)
-	qaSheetAssertWhole(t, "VTT-1151 after the re-added A comes into sight", run.folds[i], run.worlds[i], qaSheetA)
+	qaSheetAssertWhole(t, "VTT-1422 after the re-added A comes into sight", run.folds[i], run.worlds[i], qaSheetA)
 }

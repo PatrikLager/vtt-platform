@@ -364,13 +364,17 @@ func composeServer(campaignPath, addr, rulesetDir, adventuresDir string) (*http.
 	return srv, closeFn, nil
 }
 
-// sheetsFit names each misfit's first fault (VTT-1065, VTT-681, VTT-1044, VTT-1118).
+// sheetsFit names each misfit's first fault (VTT-1065, VTT-681, VTT-1044,
+// VTT-1118, VTT-1406).
 func sheetsFit(actors map[string]*vttv1.Actor, rs *rules.Ruleset) error {
 	var misfits []string
 	for _, id := range slices.Sorted(maps.Keys(actors)) {
 		a := actors[id]
 		resources := slices.Collect(maps.Keys(a.GetResources()))
 		f := rs.SheetKeyFault(slices.Collect(maps.Keys(a.GetAttributes())), resources)
+		if f == nil {
+			f = rs.SheetCategoryFault(a.GetCategories(), a.GetPerValue())
+		}
 		if f == nil {
 			f = rs.SheetReferenceFault(a.GetReferences())
 		}

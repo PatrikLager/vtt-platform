@@ -15,7 +15,7 @@ const ABILITIES: Ability[] = [
   { id: "echo", name: "Echo", range: 1, maxTargets: 2, usage: { kind: "atWill" } },
 ];
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "kilo-blade", name: "Kilo Blade", description: "", form: "zulu", values: {} },
+  { id: "kilo-blade", name: "Kilo Blade", description: "", categories: {}, perValue: {}, form: "zulu", values: {} },
 ];
 
 function table(): State {
@@ -23,7 +23,7 @@ function table(): State {
   const actor = (id: string, name: string, kind: ActorKind) => {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: "", controllerIds: [], teamId: "", kind, references: {},
+      categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind, references: {},
     };
   };
   actor("act-lera", "Lera", ActorKind.PARTY_MEMBER);

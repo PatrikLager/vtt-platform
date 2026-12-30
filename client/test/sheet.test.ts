@@ -11,6 +11,8 @@ const actor = (over: Partial<Actor> = {}): Actor => ({
   resources: { vigor: { current: 3, max: 10 }, sparks: { current: 1, max: 2 } },
   references: abilityRefs("jab", "flare", "rally"),
   teamId: "",
+  categories: {},
+  perValue: {},
   ...over,
 });
 
@@ -173,8 +175,8 @@ test("an ability used at will stands in no section of a resource, whatever its u
 });
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo Blade", description: "Rings when drawn.", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "Rings when drawn.", categories: {}, perValue: {}, form: "zulu", values: {} },
+  { id: "delta", name: "Delta Mail", description: "", categories: {}, perValue: {}, form: "yankee", values: {} },
 ];
 
 // Mike before kilo, so the window's order is not the keys' order.

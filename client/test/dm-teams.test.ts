@@ -157,7 +157,7 @@ test("Set on a pair sends its two teams and the stance chosen", async () => {
 function withActors(st: State, on: Record<string, [name: string, teamId: string]>): State {
   for (const [actorId, [name, teamId]] of Object.entries(on)) {
     st.Actors[actorId] = {
-      actorId, name, moduleId: "", attributes: {}, resources: {}, controllerId: "", controllerIds: [],
+      actorId, name, moduleId: "", attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [],
       kind: ActorKind.NON_PARTY, references: {}, teamId,
     };
   }

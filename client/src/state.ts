@@ -202,6 +202,10 @@ export interface Actor {
   references: Record<string, Reference>;
   /** The id of the actor's team, or "" for none the log names; SPEC-030. */
   teamId: string;
+  /** The value held of each category property, by the property's key (VTT-1421). */
+  categories: Record<string, string>;
+  /** Each number written per value of a category, by property, then by value (VTT-1421). */
+  perValue: Record<string, Record<string, number>>;
 }
 
 export interface State {

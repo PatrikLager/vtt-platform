@@ -61,6 +61,7 @@ func qaAimRuleset(t *testing.T, sorted bool) *rules.Ruleset {
 		"chair-swing":     {"own_team", "allied"},
 		"splash-of-water": {"own_team", "allied", "neutral", "enemy"},
 		"mug-volley":      {"enemy"},
+		"barge":           {"enemy"},
 	}
 	qaAimRewrite(t, filepath.Join(dst, "ruleset.json"), func(doc map[string]any) {
 		if sorted {

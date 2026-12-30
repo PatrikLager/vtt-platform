@@ -263,6 +263,9 @@ type actorJSON struct {
 	Resources  map[string]*resourceValJSON `json:"resources"`
 	// Keep this a pointer: a reference written as null must be seen (VTT-1073).
 	References map[string]*referenceJSON `json:"references"`
+	Categories map[string]string         `json:"categories"`
+	// Keep the numbers pointers: one written as null must be seen (VTT-1412).
+	PerValue map[string]map[string]*int32 `json:"per_value"`
 }
 
 // actorKinds is the authored vocabulary for an actor's kind, and the whole of
@@ -301,7 +304,8 @@ type referenceJSON struct {
 }
 
 // loadActors decodes every actors/*.json file in file-name order, which Compile
-// keeps, checking its KIND, team, keys (SheetKeyFault), values (actorValues), then
+// keeps, checking its KIND, team, keys (SheetKeyFault), categories and numbers
+// per value (SheetCategoryFault; VTT-1406, VTT-1412), values (actorValues), then
 // references (VTT-1115, VTT-1116) and the spend rule over them (VTT-1117).
 func loadActors(dir string, rs *rules.Ruleset, teams []Team) ([]AdventureActor, map[string]bool, error) {
 	paths, err := jsonFilesIn(dir)
@@ -377,7 +381,14 @@ func loadActors(dir string, rs *rules.Ruleset, teams []Team) ([]AdventureActor, 
 		if f := rs.SheetKeyFault(slices.Collect(maps.Keys(raw.Attributes)), slices.Collect(maps.Keys(raw.Resources))); f != nil {
 			return nil, nil, fieldErr(path, f.Field, f.Reason)
 		}
+		if f := rs.SheetCategoryFault(raw.Categories, wirePerValue(raw.PerValue)); f != nil {
+			return nil, nil, fieldErr(path, f.Field, f.Reason)
+		}
 		attributes, resources, err := actorValues(path, raw)
+		if err != nil {
+			return nil, nil, err
+		}
+		perValue, err := actorPerValue(path, raw.PerValue)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -398,9 +409,44 @@ func loadActors(dir string, rs *rules.Ruleset, teams []Team) ([]AdventureActor, 
 			Attributes: attributes,
 			Resources:  resources,
 			References: references,
+			Categories: raw.Categories,
+			PerValue:   perValue,
 		})
 	}
 	return out, actorIDs, nil
+}
+
+// wirePerValue answers raw's words for SheetCategoryFault: every number is 0.
+func wirePerValue(raw map[string]map[string]*int32) map[string]*vttv1.PerValue {
+	out := make(map[string]*vttv1.PerValue, len(raw))
+	for key, numbers := range raw {
+		held := &vttv1.PerValue{Numbers: make(map[string]int32, len(numbers))}
+		for word := range numbers {
+			held.Numbers[word] = 0
+		}
+		out[key] = held
+	}
+	return out
+}
+
+// actorPerValue refuses a number written as null (VTT-1412).
+func actorPerValue(path string, raw map[string]map[string]*int32) (map[string]map[string]int32, error) {
+	var out map[string]map[string]int32
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
+		numbers := make(map[string]int32, len(raw[key]))
+		for _, word := range slices.Sorted(maps.Keys(raw[key])) {
+			v := raw[key][word]
+			if v == nil {
+				return nil, fieldErr(path, "per_value."+key+"."+word, "must be a number, 0 included, not null")
+			}
+			numbers[word] = *v
+		}
+		if out == nil {
+			out = map[string]map[string]int32{}
+		}
+		out[key] = numbers
+	}
+	return out, nil
 }
 
 // actorTeamFault is why team is not one of the manifest's teams, or "" (VTT-1276,

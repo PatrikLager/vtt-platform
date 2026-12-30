@@ -11,7 +11,8 @@ import (
 // SheetFault names a sheet's first entry that does not fit its ruleset, and why
 // (SPEC-025, VTT-1010).
 type SheetFault struct {
-	// Field holds Key: "attributes", "resources" or "references".
+	// Field holds Key: "attributes", "resources", "references", "categories"
+	// or "per_value".
 	Field  string
 	Key    string
 	Reason string
@@ -22,8 +23,9 @@ type SheetFault struct {
 // SheetKeyFault answers, each in byte order, the first key of attributes, then
 // of resources, that rs does not declare or declares as the other of number and
 // resource, then the first of attributes that a form lists, then the first of
+// attributes that rs writes per value of a category, then the first of
 // attributes, then of resources, that rs declares as derived, or nil (VTT-617,
-// VTT-618, VTT-677, VTT-1010, VTT-1062 to VTT-1065, VTT-1215).
+// VTT-618, VTT-677, VTT-1010, VTT-1062 to VTT-1065, VTT-1215, VTT-1412).
 func (rs *Ruleset) SheetKeyFault(attributes, resources []string) *SheetFault {
 	if f := rs.keyFault("attributes", attributes, PropertyNumber); f != nil {
 		return f
@@ -31,7 +33,10 @@ func (rs *Ruleset) SheetKeyFault(attributes, resources []string) *SheetFault {
 	if f := rs.keyFault("resources", resources, PropertyResource); f != nil {
 		return f
 	}
-	if f := rs.formKeyFault(attributes); f != nil {
+	if f := rs.formKeyFault("attributes", attributes); f != nil {
+		return f
+	}
+	if f := rs.perKeyFault(attributes); f != nil {
 		return f
 	}
 	if f := rs.derivedKeyFault("attributes", attributes); f != nil {
@@ -51,11 +56,22 @@ func (rs *Ruleset) derivedKeyFault(field string, keys []string) *SheetFault {
 	return nil
 }
 
-func (rs *Ruleset) formKeyFault(attributes []string) *SheetFault {
+// Pass only keys keyFault passes: each is one rs declares.
+func (rs *Ruleset) perKeyFault(attributes []string) *SheetFault {
 	for _, key := range slices.Sorted(slices.Values(attributes)) {
+		if per := rs.Property(key).Per; per != "" {
+			return &SheetFault{Field: "attributes", Key: key,
+				Reason: fmt.Sprintf("holds property %q as one number, and it is written per value of category %q", key, per)}
+		}
+	}
+	return nil
+}
+
+func (rs *Ruleset) formKeyFault(field string, keys []string) *SheetFault {
+	for _, key := range slices.Sorted(slices.Values(keys)) {
 		for _, form := range rs.Forms {
 			if slices.Contains(form.Properties, key) {
-				return &SheetFault{Field: "attributes", Key: key, Form: form.Key,
+				return &SheetFault{Field: field, Key: key, Form: form.Key,
 					Reason: fmt.Sprintf("holds property %q, which form %q lists for its entries", key, form.Key)}
 			}
 		}
@@ -276,6 +292,57 @@ func (rs *Ruleset) keyFault(field string, keys []string, want string) *SheetFaul
 		}
 		if p.Type != want && p.Type != PropertyDerived {
 			return &SheetFault{Field: field, Key: key, Reason: fmt.Sprintf("gives %s property %q a %s's value", p.Type, key, want)}
+		}
+	}
+	return nil
+}
+
+// SheetCategoryFault answers the first fault of categories, then of perValue,
+// each in byte order of keys, or nil: a key rs does not declare, one it
+// declares as no category or as no number per value of one, one a form lists,
+// a word that is no value of the category, then a value of it perValue gives
+// no number (VTT-1406, VTT-1412).
+func (rs *Ruleset) SheetCategoryFault(categories map[string]string, perValue map[string]*vttv1.PerValue) *SheetFault {
+	for _, key := range slices.Sorted(maps.Keys(categories)) {
+		p := rs.Property(key)
+		if p == nil {
+			return &SheetFault{Field: "categories", Key: key, Reason: fmt.Sprintf("references undeclared property %q", key)}
+		}
+		if p.Type != PropertyCategory {
+			return &SheetFault{Field: "categories", Key: key, Reason: fmt.Sprintf("gives %s property %q a category's value", p.Type, key)}
+		}
+		if f := rs.formKeyFault("categories", []string{key}); f != nil {
+			return f
+		}
+		if word := categories[key]; p.place(word) < 0 {
+			return &SheetFault{Field: "categories", Key: key,
+				Reason: fmt.Sprintf("gives category property %q the value %q, which is none of its values", key, word)}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(perValue)) {
+		p := rs.Property(key)
+		if p == nil {
+			return &SheetFault{Field: "per_value", Key: key, Reason: fmt.Sprintf("references undeclared property %q", key)}
+		}
+		if p.Per == "" {
+			return &SheetFault{Field: "per_value", Key: key,
+				Reason: fmt.Sprintf("holds %s property %q per value of a category, and it states none", p.Type, key)}
+		}
+		if f := rs.formKeyFault("per_value", []string{key}); f != nil {
+			return f
+		}
+		category, numbers := rs.Property(p.Per), perValue[key].GetNumbers()
+		for _, word := range slices.Sorted(maps.Keys(numbers)) {
+			if category.place(word) < 0 {
+				return &SheetFault{Field: "per_value", Key: key,
+					Reason: fmt.Sprintf("gives property %q a number for %q, which is no value of category %q", key, word, p.Per)}
+			}
+		}
+		for _, value := range category.Values {
+			if _, held := numbers[value.Key]; !held {
+				return &SheetFault{Field: "per_value", Key: key,
+					Reason: fmt.Sprintf("gives property %q no number for value %q of category %q", key, value.Key, p.Per)}
+			}
 		}
 	}
 	return nil

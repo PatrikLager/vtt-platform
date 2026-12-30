@@ -96,6 +96,7 @@ function sceneWithToken(
   st.Actors["a1"] = {
     actorId: "a1", name: "Hero", moduleId: "", attributes: {}, resources: {},
     controllerId, controllerIds: [controllerId], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
+    categories: {}, perValue: {},
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: opts.sceneId ?? "scn", ActorID: "a1", X: x, Y: y };
   return st;

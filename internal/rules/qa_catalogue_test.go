@@ -508,7 +508,7 @@ func TestQACTACaseVariantOfADefinedFieldIsReadAsIt(t *testing.T) {
 	})
 }
 
-// VTT-999
+// VTT-1408
 func TestQACTAValueForAPropertyItsFormDoesNotListIsRefused(t *testing.T) {
 	cases := map[string]struct{ form, values, key string }{
 		"another form's property": {"kit", `{"brawn": 1, "footing": 2}`, "footing"},
@@ -526,7 +526,7 @@ func TestQACTAValueForAPropertyItsFormDoesNotListIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-999
+// VTT-1408
 func TestQACTAValueThatIsNotAThirtyTwoBitIntegerIsRefused(t *testing.T) {
 	cases := map[string]string{
 		"null":           `null`,
@@ -548,7 +548,7 @@ func TestQACTAValueThatIsNotAThirtyTwoBitIntegerIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-999
+// VTT-1408
 func TestQACTEachEndOfAThirtyTwoBitIntegerLoads(t *testing.T) {
 	f := qactValid("entry-x").
 		with("values", `{"brawn": -2147483648, "grit": 2147483647}`)
@@ -620,7 +620,11 @@ func TestQACTTheEntrySchemaDescribesEveryFieldARequiredFieldAndValues(t *testing
 		t.Errorf("required = %v; want %v", required, want)
 	}
 	values, _ := props["values"].(map[string]any)
-	item, _ := values["additionalProperties"].(map[string]any)
+	shapes, _ := values["additionalProperties"].(map[string]any)["oneOf"].([]any)
+	if len(shapes) == 0 {
+		t.Fatalf("values' items = %v; want the shapes a value takes", values["additionalProperties"])
+	}
+	item, _ := shapes[0].(map[string]any)
 	if item["type"] != "integer" || item["minimum"] != float64(-2147483648) ||
 		item["maximum"] != float64(2147483647) {
 		t.Errorf("values' items = %v; want an integer in the int32 range", item)

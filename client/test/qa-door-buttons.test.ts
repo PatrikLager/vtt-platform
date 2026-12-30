@@ -23,7 +23,7 @@ const wall = (): Tile => ({ Kind: "wall", Material: "stone", Art: "" });
 function actor(st: State, id: string, name: string, controllers: string[], kind: ActorKind): void {
   st.Actors[id] = {
     actorId: id, name, moduleId: "", attributes: {}, resources: {},
-    controllerId: controllers[0] ?? "", controllerIds: controllers, teamId: "", kind, references: {},
+    categories: {}, perValue: {}, controllerId: controllers[0] ?? "", controllerIds: controllers, teamId: "", kind, references: {},
   };
 }
 

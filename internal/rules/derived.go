@@ -61,13 +61,23 @@ type holding struct {
 	current map[string]int
 	// maxima has no key for a resource held with no maximum.
 	maxima map[string]int
-	// references is the state's own map: replace it, never write into it.
+	// references and categories are the state's own maps: replace one, never
+	// write into it.
 	references map[string]*vttv1.Reference
+	categories map[string]string
+	perValue   map[string]map[string]int
 }
 
 // holdingOf is a's sheet as the state holds it.
 func holdingOf(a *vttv1.Actor) holding {
-	h := holding{numbers: map[string]int{}, current: map[string]int{}, maxima: map[string]int{}, references: a.GetReferences()}
+	h := holding{numbers: map[string]int{}, current: map[string]int{}, maxima: map[string]int{},
+		references: a.GetReferences(), categories: a.GetCategories(), perValue: map[string]map[string]int{}}
+	for key, held := range a.GetPerValue() {
+		h.perValue[key] = map[string]int{}
+		for word, v := range held.GetNumbers() {
+			h.perValue[key][word] = int(v)
+		}
+	}
 	for key, v := range a.GetAttributes() {
 		h.numbers[key] = int(v)
 	}
@@ -150,6 +160,12 @@ func (r *reader) resolve(n *Node) (int, error) {
 	if n.kind == nodeSum {
 		return r.sum(n.place, n.ident), nil
 	}
+	if n.kind == nodeLookup {
+		return lookedUp(r.rs.Charts, n, r.resolve, r.word, nil)
+	}
+	if n.worded() {
+		return r.perValue(n)
+	}
 	if n.kind == nodeResourceRef {
 		return heldUnder(r.held.current, n.ident)
 	}
@@ -160,6 +176,33 @@ func (r *reader) resolve(n *Node) (int, error) {
 		return d.Total, d.absence()
 	}
 	return heldUnder(r.held.numbers, n.ident)
+}
+
+// word is the value the holder has for n, a category read, or a missingError
+// naming its key (VTT-1417).
+func (r *reader) word(n *Node) (string, error) {
+	word, held := r.held.categories[n.ident]
+	if !held {
+		return "", &missingError{key: n.ident}
+	}
+	return word, nil
+}
+
+// perValue is the number the holder has for the word n is read with, or a
+// missingError naming n's key.
+func (r *reader) perValue(n *Node) (int, error) {
+	word := n.word
+	if n.index != nil {
+		var err error
+		if word, err = r.word(n.index); err != nil {
+			return 0, err
+		}
+	}
+	v, held := r.held.perValue[n.ident][word]
+	if !held {
+		return 0, &missingError{key: n.ident}
+	}
+	return v, nil
 }
 
 // heldUnder is the value values holds under key, or a missingError naming key.

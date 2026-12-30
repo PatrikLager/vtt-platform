@@ -267,7 +267,7 @@ function panelState(): State {
   for (const [id, name] of [["act-lera", "Lera"], ["act-bren", "Bren"]] as const) {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: PLAYER.participantId, controllerIds: [PLAYER.participantId],
+      categories: {}, perValue: {}, controllerId: PLAYER.participantId, controllerIds: [PLAYER.participantId],
       teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
     };
   }

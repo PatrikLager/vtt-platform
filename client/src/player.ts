@@ -83,7 +83,7 @@ export function reachOf(o: Offer): number | undefined {
   return typeof v === "number" ? v : undefined;
 }
 
-/** ShownValue is one value as the sheet shows it: named, written and titled, a derived one with its parts (VTT-1194). */
+/** ShownValue is one value as the sheet shows it: named, written and titled, with its parts when it has them (VTT-1194, VTT-1426). */
 export interface ShownValue {
   key: string;
   name: string;
@@ -139,12 +139,40 @@ function derivedValue(p: Property, derived: readonly DerivedValue[] | undefined)
   return { key: p.key, name: p.name || p.key, text: String(v.total), title: p.description, parts };
 }
 
+function inOrder(listed: readonly string[], held: Record<string, unknown>): string[] {
+  const keys = Object.keys(held);
+  return [...listed.filter((k) => keys.includes(k)), ...keys.filter((k) => !listed.includes(k)).sort()];
+}
+
+// VTT-1426
+function categoryValue(actor: Actor, key: string, properties: readonly Property[]): ShownValue | undefined {
+  const word = actor.categories[key];
+  if (word === undefined) return undefined;
+  const p = properties.find((x) => x.key === key);
+  const text = p?.values?.find((v) => v.key === word)?.name || word;
+  return { key, name: p?.name || key, text, title: p?.description ?? "" };
+}
+
+// VTT-1426
+function perValueNumber(actor: Actor, key: string, properties: readonly Property[]): ShownValue | undefined {
+  const held = actor.perValue[key];
+  if (held === undefined) return undefined;
+  const p = properties.find((x) => x.key === key);
+  const values = properties.find((x) => x.key === p?.per)?.values ?? [];
+  const parts = inOrder(values.map((v) => v.key), held).map((word) => ({
+    name: values.find((v) => v.key === word)?.name || word, text: String(held[word]),
+  }));
+  return { key, name: p?.name || key, text: "", title: p?.description ?? "", parts };
+}
+
 function namedValues(
   actor: Actor, key: string, properties: readonly Property[], derived: readonly DerivedValue[] | undefined,
 ): ShownValue[] {
   const computed = properties.filter((p) => p.key === key).map((p) => derivedValue(p, derived));
-  return [shownValue(actor, key, "number", properties), shownValue(actor, key, "resource", properties), ...computed]
-    .filter((v): v is ShownValue => v !== undefined);
+  return [
+    shownValue(actor, key, "number", properties), shownValue(actor, key, "resource", properties),
+    categoryValue(actor, key, properties), perValueNumber(actor, key, properties), ...computed,
+  ].filter((v): v is ShownValue => v !== undefined);
 }
 
 function usageShows(u: SheetUsage, a: Ability): boolean {
@@ -204,7 +232,7 @@ export function sheetFor(
   if (!sheet || sheet.length === 0) {
     const values: ShownValue[] = [];
     for (const p of props) {
-      const v = p.type === "derived" ? undefined : shownValue(actor, p.key, p.type, props);
+      const v = p.type === "number" || p.type === "resource" ? shownValue(actor, p.key, p.type, props) : undefined;
       if (v) values.push(v);
     }
     for (const key of [...new Set([...Object.keys(actor.attributes), ...Object.keys(actor.resources)])].sort()) {
@@ -214,6 +242,9 @@ export function sheetFor(
         if (v) values.push(v);
       }
     }
+    const keys = props.map((p) => p.key);
+    for (const key of inOrder(keys, actor.categories)) values.push(categoryValue(actor, key, props)!);
+    for (const key of inOrder(keys, actor.perValue)) values.push(perValueNumber(actor, key, props)!);
     for (const p of props) {
       const v = derivedValue(p, derived);
       if (v) values.push(v);

@@ -30,7 +30,7 @@ function table(role: Me["role"], answer: Send): Table {
   const st = newState();
   st.Actors["a1"] = {
     actorId: "a1", name: "Brakka", moduleId: "", attributes: {},
-    resources: {}, controllerId: "p1", controllerIds: ["p1"],
+    resources: {}, categories: {}, perValue: {}, controllerId: "p1", controllerIds: ["p1"],
     teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   const send: Send = (c) => {

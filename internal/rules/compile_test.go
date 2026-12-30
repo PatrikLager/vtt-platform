@@ -36,8 +36,8 @@ func TestLoadCompilesEachProvingGroundsAbilityIntoItsSteps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(proving-grounds): unexpected error: %v", err)
 	}
-	if rs.FormatVersion != "4" {
-		t.Fatalf("FormatVersion = %q, want %q", rs.FormatVersion, "4")
+	if rs.FormatVersion != "5" {
+		t.Fatalf("FormatVersion = %q, want %q", rs.FormatVersion, "5")
 	}
 	steadiedOff := marking(rules.EffectRemoveCondition, "steadied")
 	want := map[string]*rules.CompiledPower{
@@ -193,7 +193,7 @@ func writeSpliceFixture(t *testing.T, dir, pExprSrc string) {
 	writeFile(t, dir+"/ruleset.json", `{
   "id": "splice-check",
   "name": "Splice Check",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {

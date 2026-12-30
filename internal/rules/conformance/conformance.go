@@ -23,7 +23,8 @@
 //	  "actors": [
 //	    {"id": "brawler", "x": 0, "y": 0, "attributes": {"brawn": 3},
 //	     "resources": {"drink": {"current": 0, "max": 3}},
-//	     "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}}}  // optional
+//	     "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}},  // optional
+//	     "categories": {"...": "..."}, "per_value": {"...": {"...": 0}}}  // optional
 //	  ],
 //	  "conditions": [{"actor_id": "...", "condition_id": "..."}],  // optional pre-existing conditions
 //	  "actor_id": "brawler",
@@ -39,7 +40,8 @@
 //	  "want_events": [
 //	    {"type": "AbilityUsed", "actor_id": "...", "ability_id": "...",
 //	     "target_ids": ["..."], "rolls": [...], "outcome_summary": "...",
-//	     "compared": [{"target_id": "...", "total": 0}]},
+//	     "compared": [{"target_id": "...", "total": 0}],
+//	     "lookups": [{"chart": "...", "word": "...", "numbers": {"...": 0}}]},
 //	    {"type": "ResourceChanged", "actor_id": "...", "resource": "...",
 //	     "delta": 0, "new_value": 0, "reason": "..."},
 //	    {"type": "ConditionApplied", "actor_id": "...",
@@ -59,6 +61,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -220,38 +223,129 @@ func absentError(v rules.DerivedValue, role string) error {
 	return fmt.Errorf("derived property %q has no value on the generated fixture %s: %s", v.Key, role, v.Why())
 }
 
-func unheldRead(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
+// sheetRead is one read of a sheet's number or category, and the step it is in.
+type sheetRead struct {
+	where string
+	ref   rules.ScopedRef
+}
+
+// sheetReads is every '@' and '~' read of steps, arms and called steps
+// included: a compare of a category is no Read, so its read is the step's own.
+func sheetReads(cp *rules.CompiledPower) []sheetRead {
+	var out []sheetRead
 	for _, rd := range cp.Reads() {
 		for _, ref := range rd.Expr.ScopedRefs() {
-			// Skip an item's key: VTT-1088 holds every entry to the keys an ability reads.
-			if ref.Sigil != '@' || ref.Scope == rules.ScopeItem {
-				continue
-			}
-			role, holder := "caster", st.Actors[fixtureCasterID]
-			if ref.Scope == rules.ScopeTarget {
-				role, holder = "target", st.Actors[fixtureTargetID]
-			}
-			if _, held := holder.GetAttributes()[ref.Name]; held {
-				continue
-			}
-			// Skip a derived key: no fixture sheet holds one, and Resolve or
-			// smokeTest's last check refuses one the fixture cannot compute.
-			if _, derived := derivedOf(rs, holder)[ref.Name]; derived {
-				continue
-			}
-			return fmt.Errorf("the %s reads attribute %q from the %s, which form %q lists: no sheet holds it",
-				rd.Where, ref.Name, role, unheld[ref.Name].Form)
+			out = append(out, sheetRead{where: rd.Where, ref: ref})
 		}
+	}
+	return append(out, comparedCategories(cp.Procedure)...)
+}
+
+// Keep these ifs, never a type switch (tools/mutation-scope.md).
+func comparedCategories(steps []rules.Step) []sheetRead {
+	var out []sheetRead
+	for _, step := range steps {
+		if s, ok := step.(rules.CompareStep); ok && s.Category != "" {
+			out = append(out, sheetRead{where: fmt.Sprintf("compare %q", s.As),
+				ref: rules.ScopedRef{Sigil: '~', Scope: s.Scope, Name: s.Category}})
+		}
+		if s, ok := step.(rules.BranchStep); ok {
+			for _, arm := range s.Arms {
+				out = append(out, comparedCategories(arm.Steps)...)
+			}
+		}
+		if s, ok := step.(rules.EachStep); ok {
+			out = append(out, comparedCategories(s.Steps)...)
+		}
+		if s, ok := step.(rules.CallStep); ok {
+			out = append(out, comparedCategories(s.Steps)...)
+		}
+	}
+	return out
+}
+
+// heldBy reports whether a's sheet holds what ref reads, and what a refusal
+// calls it: a number, plain or per value, or a category.
+func heldBy(a *vttv1.Actor, ref rules.ScopedRef) (bool, string) {
+	if ref.Sigil == '~' {
+		_, held := a.GetCategories()[ref.Name]
+		return held, "category"
+	}
+	_, plain := a.GetAttributes()[ref.Name]
+	_, worded := a.GetPerValue()[ref.Name]
+	return plain || worded, "attribute"
+}
+
+func unheldRead(rs *rules.Ruleset, cp *rules.CompiledPower, st *engine.State, unheld map[string]*rules.SheetFault) error {
+	for _, rd := range sheetReads(cp) {
+		ref := rd.ref
+		// Skip an item's key: VTT-1088 holds every entry to the keys an ability reads.
+		if (ref.Sigil != '@' && ref.Sigil != '~') || ref.Scope == rules.ScopeItem {
+			continue
+		}
+		role, holder := "caster", st.Actors[fixtureCasterID]
+		if ref.Scope == rules.ScopeTarget {
+			role, holder = "target", st.Actors[fixtureTargetID]
+		}
+		held, what := heldBy(holder, ref)
+		if held {
+			continue
+		}
+		// Skip a derived key: no fixture sheet holds one, and Resolve or
+		// smokeTest's last check refuses one the fixture cannot compute.
+		if _, derived := derivedOf(rs, holder)[ref.Name]; derived {
+			continue
+		}
+		// Read no fault's form before asking for it: unheld holds one only
+		// for a key buildFixtureState left out.
+		if f := unheld[ref.Name]; f != nil {
+			return fmt.Errorf("the %s reads %s %q from the %s, which form %q lists: no sheet holds it",
+				rd.where, what, ref.Name, role, f.Form)
+		}
+		return fmt.Errorf("the %s reads %s %q from the %s, and the generated fixture's sheet does not hold it",
+			rd.where, what, ref.Name, role)
 	}
 	return nil
 }
 
-// buildFixtureState builds a two-actor, one-scene engine.State from rs alone,
-// and answers SheetKeyFault's fault for each number property it leaves out:
-// every number property a sheet may hold is fixturePlaceholder on both actors
-// (VTT-1066), and every resource property starts full at its default_max_expr
+// fixtureWords answers, for both fixture actors, the first value of every
+// category property of rs a sheet may hold and fixturePlaceholder under every
+// value of every number per value a sheet may hold, noting in unheld
+// SheetCategoryFault's fault for each it leaves out (VTT-1066).
+func fixtureWords(rs *rules.Ruleset, unheld map[string]*rules.SheetFault) (map[string]string, map[string]*vttv1.PerValue) {
+	categories, perValue := map[string]string{}, map[string]*vttv1.PerValue{}
+	for _, p := range rs.Properties {
+		if p.Type == rules.PropertyCategory {
+			first := map[string]string{p.Key: p.Values[0].Key}
+			if f := rs.SheetCategoryFault(first, nil); f != nil {
+				unheld[p.Key] = f
+				continue
+			}
+			categories[p.Key] = p.Values[0].Key
+		}
+		if p.Per == "" {
+			continue
+		}
+		numbers := map[string]int32{}
+		for _, value := range rs.Property(p.Per).Values {
+			numbers[value.Key] = fixturePlaceholder
+		}
+		each := map[string]*vttv1.PerValue{p.Key: {Numbers: numbers}}
+		if f := rs.SheetCategoryFault(nil, each); f != nil {
+			unheld[p.Key] = f
+			continue
+		}
+		perValue[p.Key] = each[p.Key]
+	}
+	return categories, perValue
+}
+
+// buildFixtureState builds two actors on one square of one scene from rs alone,
+// and answers the sheet's fault for each property it leaves out: every number a
+// sheet may hold is fixturePlaceholder on both (VTT-1066), each holds what
+// fixtureWords answers, and every resource starts full at its default_max_expr
 // when that is positive, else at fixtureResourceFallbackMax
-// (minimal-zero-default-max). Both tokens share one square.
+// (minimal-zero-default-max).
 func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.SheetFault) {
 	st := engine.NewState()
 	st.Scenes[fixtureSceneID] = engine.Scene{ID: fixtureSceneID, Name: fixtureSceneID, GridWidth: 1, GridHeight: 1}
@@ -259,7 +353,8 @@ func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.Shee
 	attrs := map[string]int32{}
 	unheld := map[string]*rules.SheetFault{}
 	for _, p := range rs.Properties {
-		if p.Type != rules.PropertyNumber {
+		// A number per value is fixtureWords': no sheet holds one as one number.
+		if p.Type != rules.PropertyNumber || p.Per != "" {
 			continue
 		}
 		if f := rs.SheetKeyFault([]string{p.Key}, nil); f != nil {
@@ -313,6 +408,9 @@ func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.Shee
 	st.Actors[fixtureCasterID] = &vttv1.Actor{ActorId: fixtureCasterID, Name: fixtureCasterID, Attributes: cloneAttrs(), Resources: buildResources(),
 		References: fixtureReferences(rs)}
 	st.Actors[fixtureTargetID] = &vttv1.Actor{ActorId: fixtureTargetID, Name: fixtureTargetID, Attributes: cloneAttrs(), Resources: buildResources()}
+	for _, a := range st.Actors {
+		a.Categories, a.PerValue = fixtureWords(rs, unheld)
+	}
 	st.Tokens["conformance-caster-token"] = engine.Token{ID: "conformance-caster-token", SceneID: fixtureSceneID, ActorID: fixtureCasterID, X: 0, Y: 0}
 	st.Tokens["conformance-target-token"] = engine.Token{ID: "conformance-target-token", SceneID: fixtureSceneID, ActorID: fixtureTargetID, X: 0, Y: 0}
 	return st, unheld
@@ -399,6 +497,9 @@ type goldenActor struct {
 	Attributes map[string]int32           `json:"attributes"`
 	Resources  map[string]goldenResource  `json:"resources"`
 	References map[string]goldenReference `json:"references"`
+	Categories map[string]string          `json:"categories"`
+	// PerValue holds, under a property's key, one number under each value's key.
+	PerValue map[string]map[string]int32 `json:"per_value"`
 }
 
 type goldenReference struct {
@@ -442,12 +543,25 @@ type goldenEvent struct {
 	Rolls          []goldenEventRoll `json:"rolls"`
 	OutcomeSummary string            `json:"outcome_summary"`
 	Compared       []goldenCompared  `json:"compared"`
+	Lookups        []goldenLookup    `json:"lookups"`
 	Resource       string            `json:"resource"`
 	Delta          int32             `json:"delta"`
 	NewValue       int32             `json:"new_value"`
 	Reason         string            `json:"reason"`
 	ConditionID    string            `json:"condition_id"`
 	Source         string            `json:"source"`
+}
+
+// goldenLookup is one chart looked up and its answer, each number by its
+// name. A golden use that lists none wants none (VTT-1420).
+type goldenLookup struct {
+	Chart   string           `json:"chart"`
+	Word    string           `json:"word"`
+	Numbers map[string]int32 `json:"numbers"`
+}
+
+func (l goldenLookup) String() string {
+	return fmt.Sprintf("{chart:%s word:%s numbers:%v}", l.Chart, l.Word, l.Numbers)
 }
 
 // goldenCompared is one number a let bound or a compare compared against.
@@ -500,7 +614,12 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		for id, r := range a.References {
 			references[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State}
 		}
-		st.Actors[a.ID] = &vttv1.Actor{ActorId: a.ID, Name: a.ID, Attributes: a.Attributes, Resources: resources, References: references}
+		perValue := make(map[string]*vttv1.PerValue, len(a.PerValue))
+		for key, numbers := range a.PerValue {
+			perValue[key] = &vttv1.PerValue{Numbers: numbers}
+		}
+		st.Actors[a.ID] = &vttv1.Actor{ActorId: a.ID, Name: a.ID, Attributes: a.Attributes, Resources: resources, References: references,
+			Categories: a.Categories, PerValue: perValue}
 		tokID := fmt.Sprintf("%s-tok-%d", g.Name, i)
 		st.Tokens[tokID] = engine.Token{ID: tokID, SceneID: scene, ActorID: a.ID, X: a.X, Y: a.Y}
 	}
@@ -583,6 +702,29 @@ func compareCompared(got []*vttv1.AbilityUsed_Roll, want []goldenCompared) error
 	return nil
 }
 
+// compareLookups holds each of a use's lookups to a golden's by its chart, its
+// word and its numbers, always and in the order the steps ran, and compares no
+// key, operand or target (VTT-1420).
+func compareLookups(got []*vttv1.AbilityUsed_Lookup, want []goldenLookup) error {
+	looked := make([]goldenLookup, 0, len(got))
+	for _, l := range got {
+		numbers := make(map[string]int32, len(l.Numbers))
+		for _, n := range l.Numbers {
+			numbers[n.Name] = n.Value
+		}
+		looked = append(looked, goldenLookup{Chart: l.Chart, Word: l.Word, Numbers: numbers})
+	}
+	if len(looked) != len(want) {
+		return fmt.Errorf("AbilityUsed.Lookups = %v, want %v", looked, want)
+	}
+	for i, w := range want {
+		if looked[i].Chart != w.Chart || looked[i].Word != w.Word || !maps.Equal(looked[i].Numbers, w.Numbers) {
+			return fmt.Errorf("AbilityUsed.Lookups[%d] = %v, want %v", i, looked[i], w)
+		}
+	}
+	return nil
+}
+
 // compareRoll holds got, the roll at i of a use, to want.
 func compareRoll(i int, got *vttv1.AbilityUsed_Roll, want goldenEventRoll) error {
 	if got.Expression != want.Expression || got.Total != want.Total || !equalInt32s(got.Results, want.Results) {
@@ -620,7 +762,10 @@ func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 				return err
 			}
 		}
-		return compareCompared(au.Compared, w.Compared)
+		if err := compareCompared(au.Compared, w.Compared); err != nil {
+			return err
+		}
+		return compareLookups(au.Lookups, w.Lookups)
 
 	case "ResourceChanged":
 		p, ok := env.Payload.(*vttv1.Envelope_ResourceChanged)
@@ -735,6 +880,25 @@ type stepDump struct {
 	As     string            `json:"as,omitempty"`
 	Result string            `json:"result,omitempty"`
 	Steps  []stepDump        `json:"steps,omitempty"`
+	// Lookup, Keys, Word and Numbers are a lookup step's.
+	Lookup  string            `json:"lookup,omitempty"`
+	Keys    []keyDump         `json:"keys,omitempty"`
+	Word    string            `json:"word,omitempty"`
+	Numbers map[string]string `json:"numbers,omitempty"`
+	// Scope, Category and Value are a compare's of a category, which holds no
+	// Against.
+	Scope    string `json:"scope,omitempty"`
+	Category string `json:"category,omitempty"`
+	Value    string `json:"value,omitempty"`
+}
+
+// keyDump is what a lookup gives one key of its chart, in the chart's order:
+// a number's expression, a category's read or a label's name.
+type keyDump struct {
+	Name     string `json:"name"`
+	Number   string `json:"number,omitempty"`
+	Category string `json:"category,omitempty"`
+	Label    string `json:"label,omitempty"`
 }
 
 // bandDump holds no up_to for a step's last band.
@@ -822,7 +986,7 @@ func toStepDumps(steps []rules.Step) []stepDump {
 	return out
 }
 
-var scopeWords = map[rules.Scope]string{rules.ScopeCaster: "caster", rules.ScopeTarget: "target"}
+var scopeWords = map[rules.Scope]string{rules.ScopeCaster: "caster", rules.ScopeTarget: "target", rules.ScopeItem: "item"}
 
 // Keep these ifs, never a type switch (tools/mutation-scope.md).
 func toStepDump(step rules.Step) stepDump {
@@ -833,7 +997,18 @@ func toStepDump(step rules.Step) stepDump {
 		return stepDump{Let: s.Let.String(), As: s.As}
 	}
 	if s, ok := step.(rules.CompareStep); ok {
-		return stepDump{Compare: s.Compare, Is: s.Is, Against: s.Against.String(), Then: s.Then, Else: s.Else, As: s.As}
+		d := stepDump{Compare: s.Compare, Is: s.Is, Against: s.Against.String(), Then: s.Then, Else: s.Else, As: s.As}
+		if s.Category != "" {
+			d.Scope, d.Category, d.Value = scopeWords[s.Scope], s.Category, s.Value
+		}
+		return d
+	}
+	if s, ok := step.(rules.LookupStep); ok {
+		keys := make([]keyDump, 0, len(s.Keys))
+		for _, k := range s.Keys {
+			keys = append(keys, keyDump{Name: k.Name, Number: k.Number.String(), Category: k.Category.String(), Label: k.Label})
+		}
+		return stepDump{Lookup: s.Chart, Keys: keys, Word: s.Word, Numbers: s.Numbers}
 	}
 	if s, ok := step.(rules.BandsStep); ok {
 		return stepDump{Bands: toBandDumps(s), Of: s.Of, As: s.As}

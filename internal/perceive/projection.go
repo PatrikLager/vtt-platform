@@ -200,7 +200,7 @@ func (pr *Projection) recall(shown, st *engine.State) {
 	for id, a := range shown.Actors {
 		pr.actors[id] = true
 		pr.belief[id] = beliefOf(a, shown.Conditions[id])
-		// Mark gone only an actor the world added again as another (VTT-1151, VTT-1152).
+		// Mark gone only an actor the world added again as another (VTT-1422, VTT-1152).
 		if w, ok := st.Actors[id]; ok {
 			if !sameIncarnation(a, shownWith(w, engine.IsPartyMember(a))) && !sameIncarnation(a, unseenAs(w)) {
 				pr.gone[id] = true
@@ -228,7 +228,7 @@ func trueKeys(m map[string]bool) map[string]bool {
 	return out
 }
 
-// VTT-1151
+// VTT-1422
 func sameIncarnation(a, b *vttv1.Actor) bool {
 	if a.GetName() != b.GetName() || a.GetModuleId() != b.GetModuleId() ||
 		!proto.Equal(a.GetModuleData(), b.GetModuleData()) ||
@@ -240,7 +240,10 @@ func sameIncarnation(a, b *vttv1.Actor) bool {
 			return false
 		}
 	}
-	return true
+	return maps.Equal(a.GetCategories(), b.GetCategories()) &&
+		maps.EqualFunc(a.GetPerValue(), b.GetPerValue(), func(x, y *vttv1.PerValue) bool {
+			return maps.Equal(x.GetNumbers(), y.GetNumbers())
+		})
 }
 
 func kindMovesList(a, w *vttv1.Actor) bool {
@@ -1114,14 +1117,24 @@ func sameSet(a, b map[string]bool) bool {
 }
 
 // cutUse leaves in u what a log may hold of a use, party holding every party
-// member (VTT-1246, VTT-1248, VTT-1250, VTT-1251, VTT-1398, VTT-1402). Hand
-// it forwardable's clone, never the event every seat shares.
+// member (VTT-1246, VTT-1248, VTT-1250, VTT-1251, VTT-1398, VTT-1402,
+// VTT-1424, VTT-1430). Hand it forwardable's clone, never the event every seat
+// shares.
 func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 	u.Compared = nil
 	byParty := party[u.GetActorId()]
 	if !byParty {
 		u.ReferenceId, u.EntryId = "", ""
 	}
+	// Judge a lookup by its own target_id, never the use's targets.
+	u.Lookups = slices.DeleteFunc(u.Lookups, func(l *vttv1.AbilityUsed_Lookup) bool {
+		onParty := party[l.GetTargetId()]
+		return slices.ContainsFunc(l.GetKeys(), func(k *vttv1.AbilityUsed_Lookup_Key) bool {
+			return slices.ContainsFunc(k.GetOperands(), func(o *vttv1.AbilityUsed_Operand) bool {
+				return operandWithheld(o, byParty, onParty)
+			})
+		})
+	})
 	u.Rolls = slices.DeleteFunc(u.Rolls, func(r *vttv1.AbilityUsed_Roll) bool {
 		// Judge a reading by its own target_id, never its roll's (VTT-1398).
 		r.Readings = slices.DeleteFunc(r.Readings, func(reading *vttv1.AbilityUsed_Reading) bool {
@@ -1144,12 +1157,20 @@ func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 	})
 }
 
-// SPEC-016. Keep these ifs, never a switch (tools/mutation-scope.md).
+// SPEC-016, VTT-1430. Judge word_scope as well: the word is that scope's.
 func operandWithheld(o *vttv1.AbilityUsed_Operand, byParty, onParty bool) bool {
-	if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_TARGET {
+	if o.GetWordScope() != vttv1.AbilityUsed_Operand_SCOPE_UNSPECIFIED && scopeWithheld(o.GetWordScope(), byParty, onParty) {
+		return true
+	}
+	return scopeWithheld(o.GetScope(), byParty, onParty)
+}
+
+// Keep these ifs, never a switch (tools/mutation-scope.md).
+func scopeWithheld(scope vttv1.AbilityUsed_Operand_Scope, byParty, onParty bool) bool {
+	if scope == vttv1.AbilityUsed_Operand_SCOPE_TARGET {
 		return !onParty
 	}
-	if o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_CASTER || o.GetScope() == vttv1.AbilityUsed_Operand_SCOPE_ITEM {
+	if scope == vttv1.AbilityUsed_Operand_SCOPE_CASTER || scope == vttv1.AbilityUsed_Operand_SCOPE_ITEM {
 		return !byParty
 	}
 	return true

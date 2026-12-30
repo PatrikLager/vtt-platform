@@ -17,7 +17,7 @@ function world(): State {
       // controlTarget refuses to create — non-empty, yet mirroring "". Built
       // here it would quietly defeat T3, where "your actors" becomes a set
       // membership test and an unowned NPC would match a participant id of "".
-      attributes: {}, resources, controllerId: controller,
+      attributes: {}, resources, categories: {}, perValue: {}, controllerId: controller,
       controllerIds: controller === "" ? [] : [controller], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
     };
   };
@@ -354,7 +354,7 @@ function unsorted(): State {
       actorId: id, name: id.toUpperCase(), moduleId: "",
       // Same empty-set rule as world() above. No caller passes "" today; the
       // guard is here so adding one cannot quietly build a [""] set.
-      attributes: {}, resources: {}, controllerId: controller,
+      attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: controller,
       controllerIds: controller === "" ? [] : [controller], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
     };
   };
@@ -401,7 +401,7 @@ test("sorting is by id, and does not fall back to insertion for equal-looking id
   st.Scenes["s1"] = { ID: "s1", Name: "H", GridWidth: 4, GridHeight: 4 };
   for (const id of ["a10", "a9", "a1"]) {
     st.Actors[id] = {
-      actorId: id, name: id, moduleId: "", attributes: {}, resources: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+      actorId: id, name: id, moduleId: "", attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
     };
   }
   // Lexicographic, not numeric: "a1" < "a10" < "a9".
@@ -427,7 +427,7 @@ test("a resource ability naming no resource is not affordable", () => {
   const st = newState();
   st.Actors["a1"] = {
     actorId: "a1", name: "A", moduleId: "", attributes: {},
-    resources: { "": { current: 99, max: 99 } }, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    resources: { "": { current: 99, max: 99 } }, categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   const malformed: Ability = {
     id: "x", name: "X", range: 1, maxTargets: 1, usage: { kind: "resource" },
@@ -448,7 +448,7 @@ test("a shared actor is listed for every participant who controls it", () => {
   st.Actors["shared"] = {
     actorId: "shared", name: "SHARED", moduleId: "",
     attributes: {}, resources: {},
-    controllerId: "p-first", // mirrors controllerIds[0]
+    categories: {}, perValue: {}, controllerId: "p-first", // mirrors controllerIds[0]
     controllerIds: ["p-first", "p-second"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
 
@@ -472,7 +472,7 @@ test("an empty participant matches nothing, even against an empty id in the set"
   st.Actors["ghost"] = {
     actorId: "ghost", name: "GHOST", moduleId: "",
     attributes: {}, resources: {},
-    controllerId: "",
+    categories: {}, perValue: {}, controllerId: "",
     controllerIds: [""], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
 
@@ -651,7 +651,7 @@ test("no scenes at all means no door button, even with a controlled actor", () =
   const st = newState();
   st.Actors["mine"] = {
     actorId: "mine", name: "MINE", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   const node = renderPlayerPanel(st, me, [], doorUI(), async () => ok(), () => {});
   expect(node.querySelector('[data-action="work-door"]')).toBeNull();
@@ -675,7 +675,7 @@ test("the current scene is the lexicographically GREATEST id, not the one insert
   st.Scenes["aaa"] = { ID: "aaa", Name: "A", GridWidth: 10, GridHeight: 10 };
   st.Actors["mine"] = {
     actorId: "mine", name: "MINE", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Tokens["t-mine"] = { ID: "t-mine", SceneID: "zzz", ActorID: "mine", X: 1, Y: 1 };
   const node = renderPlayerPanel(st, me, [], doorUI(), async () => ok(), () => {});
@@ -719,7 +719,7 @@ test("a prototype-injected empty-string scene defeats the `?? \"\"` equivalence 
   Object.setPrototypeOf(st.Scenes, { "": fakeScene });
   st.Actors["mine"] = {
     actorId: "mine", name: "MINE", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   // SceneID "" -- matching the fallback string the REAL code yields, not the
   // mutant's -- and adjacent (Chebyshev 1) to the door at (0,0).

@@ -166,6 +166,15 @@ message Actor {
   // The team this actor is on (SPEC-030). Never forward it to a player or
   // spectator unless it is the team of the log's own actor (SPEC-016).
   string team_id = 12;
+  // A category property's key and the key of one of its values (SPEC-024).
+  map<string, string> categories = 13;
+  // A property written per value of a category, by the property's key.
+  map<string, PerValue> per_value = 14;
+}
+
+// PerValue holds one number under each value's key of a category.
+message PerValue {
+  map<string, int32> numbers = 1;
 }
 
 // Reference names a catalogue entry, or an ability in a place that holds
@@ -526,6 +535,7 @@ message AbilityUsed {
       KIND_NUMBER = 1;
       KIND_CURRENT = 2;
       KIND_MAXIMUM = 3;
+      KIND_CATEGORY = 4;
     }
     message Part {
       string name = 1;
@@ -537,6 +547,13 @@ message AbilityUsed {
     int32 value = 4;
     // Set only for a derived value, in the order its ruleset declares them.
     repeated Part parts = 5;
+    // The value held for KIND_CATEGORY, the value a number written per value
+    // of a category was read for, and the label a lookup's key was given by.
+    string word = 6;
+    // The scope word was read from when a category read gave it. Never
+    // forward an operand to a player or spectator that would not be sent
+    // one of this scope (SPEC-016).
+    Scope word_scope = 7;
   }
   // One reading a step made of a roll's dice.
   message Reading {
@@ -586,6 +603,31 @@ message AbilityUsed {
   // spectator unless the user is a party member (SPEC-016).
   string reference_id = 8;
   string entry_id = 9;
+  // One lookup a step made of a chart of the ruleset.
+  message Lookup {
+    message Key {
+      string name = 1;
+      // Set for a number key, word for any other.
+      int32 number = 2;
+      string word = 3;
+      // In the order read. Never forward a lookup to a player or spectator
+      // that would not be sent each of these (SPEC-016).
+      repeated Operand operands = 4;
+    }
+    message Number {
+      string name = 1;
+      int32 value = 2;
+    }
+    string chart = 1;
+    repeated Key keys = 2;
+    string word = 3;
+    // Every number of the answer, in the chart's order.
+    repeated Number numbers = 4;
+    // The lap's target, empty outside a lap.
+    string target_id = 5;
+  }
+  // One per lookup step the ability ran, in the order the steps ran.
+  repeated Lookup lookups = 10;
 }
 message ResourceChanged {
   string actor_id = 1;

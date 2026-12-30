@@ -171,7 +171,7 @@ func TestACurrentAtItsMaxOrAtZeroIsCorrectedByOneResourceChanged(t *testing.T) {
 	}
 }
 
-// VTT-1151
+// VTT-1422
 func TestAPartyMemberAddedAgainWithOtherResourcesIsCorrectedNotIntroducedAfresh(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})

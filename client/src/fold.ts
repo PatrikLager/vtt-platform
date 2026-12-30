@@ -170,6 +170,11 @@ function apply(st: State, env: Envelope): void {
       checkLen("module id", a.moduleId, 0, 128);
       checkKeys("resource name", a.resources);
       checkKeys("attribute name", a.attributes);
+      // Keep these four in internal/engine's order (VTT-1421).
+      checkKeys("category name", a.categories);
+      checkWords("category value", Object.values(a.categories));
+      checkKeys("per-value name", a.perValue);
+      checkWords("per-value word", Object.values(a.perValue).flatMap((held) => Object.keys(held.numbers)));
       if (Object.hasOwn(a.references, "")) {
         throw new FoldError(`actor_added: actor "${a.actorId}" holds a reference with an empty id`);
       }
@@ -596,9 +601,12 @@ function requireControlTarget(st: State, actorId: string, participantId: string,
 }
 
 function checkKeys(what: string, m: Record<string, unknown>): void {
-  const keys = Object.keys(m);
-  if (keys.includes("")) checkLen(what, "", 1, 128);
-  for (const k of keys) checkLen(what, k, 0, 128);
+  checkWords(what, Object.keys(m));
+}
+
+function checkWords(what: string, words: readonly string[]): void {
+  if (words.includes("")) checkLen(what, "", 1, 128);
+  for (const w of words) checkLen(what, w, 0, 128);
 }
 
 function isStance(s: Stance): boolean {
@@ -646,6 +654,8 @@ function copyActor(a: {
   kind: ActorKind;
   references: Record<string, Reference>;
   teamId: string;
+  categories: Record<string, string>;
+  perValue: Record<string, { numbers: Record<string, number> }>;
 }): Actor {
   const resources = emptyMap<Resource>();
   for (const [k, v] of Object.entries(a.resources ?? {})) {
@@ -655,6 +665,10 @@ function copyActor(a: {
   for (const [k, r] of Object.entries(a.references)) {
     references[k] = { entryId: r.entryId, place: r.place, state: r.state };
   }
+  const perValue = emptyMap<Record<string, number>>();
+  for (const [k, held] of Object.entries(a.perValue)) {
+    perValue[k] = Object.assign(emptyMap<number>(), held.numbers);
+  }
   return {
     actorId: a.actorId,
     name: a.name,
@@ -663,6 +677,8 @@ function copyActor(a: {
     resources,
     references,
     teamId: a.teamId,
+    categories: Object.assign(emptyMap<string>(), a.categories),
+    perValue,
     // VERBATIM, and no migration here — the strict mirror of internal/engine's
     // Apply, which gets this for free from proto.Clone. "Absent + a controller
     // means a party member" (visibility spec §5.1) is a READER's rule: applying
@@ -860,5 +876,13 @@ function actorJSON(a: Actor): Record<string, unknown> {
     });
   }
   if (a.teamId !== "") out["team_id"] = a.teamId;
+  if (Object.keys(a.categories).length > 0) out["categories"] = sortedMap(a.categories, (v) => v);
+  if (Object.keys(a.perValue).length > 0) {
+    out["per_value"] = sortedMap(a.perValue, (held) => {
+      const o: Record<string, unknown> = {};
+      if (Object.keys(held).length > 0) o["numbers"] = sortedMap(held, (v) => v);
+      return o;
+    });
+  }
   return out;
 }

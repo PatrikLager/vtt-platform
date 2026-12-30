@@ -41,7 +41,7 @@ const SECRETS = [
 function actor(id: string, name: string, kind: ActorKind, ctl: string[] = []): Actor {
   return {
     actorId: id, name, moduleId: "mod-x", attributes: {}, resources: {},
-    controllerId: ctl[0] ?? "", controllerIds: ctl, teamId: "", kind, references: abilityRefs("ab-strike"),
+    categories: {}, perValue: {}, controllerId: ctl[0] ?? "", controllerIds: ctl, teamId: "", kind, references: abilityRefs("ab-strike"),
   };
 }
 

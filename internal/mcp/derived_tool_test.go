@@ -137,7 +137,7 @@ func TestGetDerivedValuesSaysWhatItReturnsAndThatAValueWithNoTotalIsAbsent(t *te
 // VTT-1206
 func TestGetRulesetSaysADerivedValueIsComputedFromItsPartsAndNeverSetOnASheet(t *testing.T) {
 	requireSays(t, "get_ruleset's description", listedTool(t, "get_ruleset").Description,
-		"its type, number, resource or derived",
+		"its type, number, resource, derived or category",
 		"A derived property also answers `parts`, each a `name` and the `expression` it adds, in the ruleset's order",
 		"A derived property's value is computed from its parts and is never set on a sheet: "+
 			"add_actor refuses an actor holding one. Read",

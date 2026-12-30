@@ -313,13 +313,13 @@ func TestAnItemReadAsAResourceIsRefused(t *testing.T) {
 		f := itemBase(t)
 		f.with("golf", "drink-soak")["amount"] = "(#item.quebec)d(@item.romeo)"
 		f.wantRefusal(t, "abilities/golf.json", soakRoll,
-			"reads #item.quebec, and an item holds number values only")
+			"reads #item.quebec, and an item holds no resource")
 	})
 	t.Run("in a roll", func(t *testing.T) {
 		f := itemBase(t)
 		f.step("item-contest", 0)["roll"] = "1d20 + #item.{stat}"
 		f.wantRefusal(t, "abilities/golf.json", contestStep+"[0].roll",
-			"reads #item.quebec, and an item holds number values only")
+			"reads #item.quebec, and an item holds no resource")
 	})
 }
 
@@ -403,7 +403,7 @@ func TestAPropertyKeyThatIsAScopeWordIsRefused(t *testing.T) {
 			f := itemBase(t)
 			f.manifest["properties"] = append(asList(f.manifest["properties"]),
 				itemDoc{"key": word, "type": "number", "name": "Word", "description": "A scope word."})
-			f.wantRefusal(t, "ruleset.json", "properties[9].key", fmt.Sprintf(
+			f.wantRefusal(t, "ruleset.json", "properties[10].key", fmt.Sprintf(
 				`property key %q is a reserved scope word (caster/target/item): "@%s.x" would read %s as a scope`, word, word, word))
 		})
 	}
@@ -453,8 +453,8 @@ func TestAnItemOfAFormNoEntryHasIsRefused(t *testing.T) {
 			"form": "yankee", "values": itemDoc{}}}
 		dir := f.write(t)
 		_, err := rules.Load(dir)
-		want := fmt.Sprintf(`rules: %s: field "id": "hotel" is declared by %s too; an entry, an ability and a `+
-			"condition never share an id", filepath.Join(dir, "catalogue", "hotel.json"),
+		want := fmt.Sprintf(`rules: %s: field "id": "hotel" is declared by %s too; an entry, an ability, a `+
+			"condition and a chart never share an id", filepath.Join(dir, "catalogue", "hotel.json"),
 			filepath.Join(dir, "abilities", "hotel.json"))
 		if err == nil || err.Error() != want {
 			t.Fatalf("Load = %v, want %q", err, want)

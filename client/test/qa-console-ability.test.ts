@@ -21,8 +21,8 @@ const PROPERTIES: Property[] = [
 ];
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo Blade", description: "", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "", categories: {}, perValue: {}, form: "zulu", values: {} },
+  { id: "delta", name: "Delta Mail", description: "", categories: {}, perValue: {}, form: "yankee", values: {} },
 ];
 
 const PLACES: PlaceDef[] = [
@@ -33,7 +33,7 @@ const PLACES: PlaceDef[] = [
 
 const actor = (actorId: string, name: string, resources: Record<string, Resource>,
   references: Record<string, Reference> = {}): Actor => ({
-  actorId, name, moduleId: "", attributes: {}, resources, controllerId: "", controllerIds: [],
+  actorId, name, moduleId: "", attributes: {}, resources, categories: {}, perValue: {}, controllerId: "", controllerIds: [],
   teamId: "", kind: ActorKind.PARTY_MEMBER, references,
 });
 

@@ -27,14 +27,17 @@ func substTemplate(raw string, bindings map[string]string) string {
 // read, in order, that checkItemEntries holds every entry of its form to.
 type itemScope struct {
 	path  string
+	rs    *Ruleset
 	item  *AbilityItem
 	keys  []string
 	reads []itemRead
 }
 
+// itemRead is one read of the item: a number's, or with category a category's.
 type itemRead struct {
 	field, key string
 	reach      bool
+	category   bool
 }
 
 // itemScopeOf refuses an ability's item in VTT-1082's order, or answers what
@@ -57,7 +60,7 @@ func itemScopeOf(rs *Ruleset, path string, it *AbilityItem) (*itemScope, error) 
 	if !slices.Contains(p.Forms, it.Form) {
 		return nil, fieldErr(path, "item.form", fmt.Sprintf("names form %q, which place %q does not hold", it.Form, p.Key))
 	}
-	s := &itemScope{path: path, item: it}
+	s := &itemScope{path: path, rs: rs, item: it}
 	for _, f := range rs.Forms {
 		if f.Key == it.Form {
 			s.keys = f.Properties
@@ -78,13 +81,20 @@ func (s *itemScope) read(path, field string, r ScopedRef) error {
 	if s == nil {
 		return fieldErr(path, field, fmt.Sprintf("reads %s, and the ability names no item", shown))
 	}
-	if r.Sigil != '@' {
-		return fieldErr(path, field, fmt.Sprintf("reads %s, and an item holds number values only", shown))
+	if r.Sigil != '@' && r.Sigil != '~' {
+		return fieldErr(path, field, fmt.Sprintf("reads %s, and an item holds no resource", shown))
 	}
 	if !slices.Contains(s.keys, r.Name) {
 		return fieldErr(path, field, fmt.Sprintf("reads %s, which form %q does not list", shown, s.item.Form))
 	}
-	s.reads = append(s.reads, itemRead{field: field, key: r.Name})
+	want := PropertyNumber
+	if r.Sigil == '~' {
+		want = PropertyCategory
+	}
+	if err := checkPropertyRef(path, field, r.Name, want, propertyTypes(s.rs)); err != nil {
+		return err
+	}
+	s.reads = append(s.reads, itemRead{field: field, key: r.Name, category: r.Sigil == '~'})
 	return nil
 }
 
@@ -117,8 +127,17 @@ func checkItemEntries(catalogue map[string]*Entry, scopes map[string]*itemScope)
 func (s *itemScope) fits(e *Entry) error {
 	for _, r := range s.reads {
 		v, held := e.Values[r.key]
+		sigil := "@"
+		// Keep these ifs, never a switch (tools/mutation-scope.md).
+		if r.category {
+			sigil = "~"
+			_, held = e.Categories[r.key]
+		}
+		if !r.category && s.rs.Property(r.key).Per != "" {
+			_, held = e.PerValue[r.key]
+		}
 		if !held {
-			return fieldErr(s.path, r.field, fmt.Sprintf("reads @item.%s, and entry %q of form %q holds no value for it", r.key, e.ID, e.Form))
+			return fieldErr(s.path, r.field, fmt.Sprintf("reads %sitem.%s, and entry %q of form %q holds no value for it", sigil, r.key, e.ID, e.Form))
 		}
 		if r.reach && v < 0 {
 			return fieldErr(s.path, r.field, fmt.Sprintf("binds @item.%s as the reach, and entry %q of form %q holds %d for it: a reach must not be negative", r.key, e.ID, e.Form, v))

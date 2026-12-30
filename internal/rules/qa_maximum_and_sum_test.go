@@ -75,7 +75,7 @@ func (q qamsRuleset) manifest() qamsObj {
 			"description": "D " + key, "properties": []string{lists}}
 	}
 	return qamsObj{
-		"id": "qams", "name": "QAMS", "format_version": "4", "version": "1",
+		"id": "qams", "name": "QAMS", "format_version": "5", "version": "1",
 		"properties": []qamsObj{
 			qamsWords("alfa", "number"), qamsWords("bravo", "number"),
 			qamsWords("quebec", "number"), qamsWords("papa", "number"),

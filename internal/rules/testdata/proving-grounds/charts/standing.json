@@ -1,0 +1,13 @@
+{
+  "id": "standing",
+  "name": "Standing",
+  "description": "The fixture's standing: what a mark comes to.",
+  "keys": [
+    { "name": "mark", "number": true }
+  ],
+  "answer": { "word": true, "numbers": ["over"] },
+  "rows": [
+    { "up_to": 9, "word": "low", "over": "0" },
+    { "word": "high", "over": "$mark - 9" }
+  ]
+}

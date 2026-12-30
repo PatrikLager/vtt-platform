@@ -30,7 +30,7 @@ const NAMELESS: Ability = {
 const LIST = [HOTEL, GOLF, JULIET, NAMELESS];
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "foxtrot", name: "Foxtrot", description: "", form: "zulu", values: { quebec: 2 } },
+  { id: "foxtrot", name: "Foxtrot", description: "", categories: {}, perValue: {}, form: "zulu", values: { quebec: 2 } },
 ];
 const PLACES: PlaceDef[] = [
   { key: "mike", name: "Mike", description: "", forms: ["zulu"], abilities: false, copies: true, states: [] },
@@ -54,7 +54,7 @@ const ROLES = [PLAYER, DM, AGENT];
 function actor(id: string, name: string, kind: ActorKind, controller = ""): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: {}, resources: {},
-    controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
+    categories: {}, perValue: {}, controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
     references: kind === ActorKind.PARTY_MEMBER ? HELD : {},
   };
 }

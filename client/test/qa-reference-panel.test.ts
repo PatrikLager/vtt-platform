@@ -10,8 +10,8 @@ import { ok } from "./support/answers";
 import { NOVEMBER, abilityRefs } from "./support/held";
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Anvil bell", description: "Rings twice.", form: "kit", values: {} },
-  { id: "delta", name: "Zither coat", description: "Hums when struck.", form: "kit", values: {} },
+  { id: "echo", name: "Anvil bell", description: "Rings twice.", categories: {}, perValue: {}, form: "kit", values: {} },
+  { id: "delta", name: "Zither coat", description: "Hums when struck.", categories: {}, perValue: {}, form: "kit", values: {} },
 ];
 
 const PLACES: PlaceDef[] = [
@@ -22,7 +22,7 @@ const PLACES: PlaceDef[] = [
 const ref = (entryId: string, place: string, state = ""): Reference => ({ entryId, place, state });
 
 const character = (actorId: string, name: string, references: Record<string, Reference>): Actor => ({
-  actorId, name, moduleId: "", controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER,
+  actorId, name, moduleId: "", categories: {}, perValue: {}, controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER,
   attributes: {}, resources: {}, references,
 });
 

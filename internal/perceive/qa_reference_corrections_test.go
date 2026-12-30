@@ -795,7 +795,7 @@ func qarcIntroducedBare(t *testing.T, frames []*vttv1.Envelope, actor string) {
 	}
 }
 
-// VTT-1164, VTT-1069, VTT-1151.
+// VTT-1164, VTT-1069, VTT-1422.
 func TestQARCAPartyMemberAddedAgainWithOtherReferencesIsCorrected(t *testing.T) {
 	p := &vttv1.Actor{ActorId: "p", Name: "papa", Kind: qarcParty,
 		Attributes: map[string]int32{"tango": 3}, References: qarcRefs("r1=echo/mike/lima", "r2=echo/mike/lima")}

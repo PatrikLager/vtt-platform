@@ -15,8 +15,8 @@ function env(seq: number, payload: Record<string, unknown>): Envelope {
 }
 
 const CATALOGUE = [
-  { id: "echo", name: "Echo Blade", description: "", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Shield", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "", form: "zulu", values: {}, categories: {}, perValue: {} },
+  { id: "delta", name: "Delta Shield", description: "", form: "yankee", values: {}, categories: {}, perValue: {} },
 ];
 const PLACES = [
   { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },

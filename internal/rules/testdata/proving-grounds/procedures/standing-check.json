@@ -1,0 +1,8 @@
+{
+  "id": "standing-check",
+  "params": { "mark": "expr" },
+  "steps": [
+    { "lookup": "standing", "keys": { "mark": "{mark}" }, "word": "stood", "numbers": { "over": "spare" } }
+  ],
+  "result": "stood"
+}

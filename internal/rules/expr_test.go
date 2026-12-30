@@ -1690,3 +1690,246 @@ func TestEvalRefusesAReading(t *testing.T) {
 		t.Errorf("Eval = %v, want %q", err, want)
 	}
 }
+
+func mustParseCategory(t *testing.T, src string) *rules.Expr {
+	t.Helper()
+	e, err := rules.ParseCategory(src)
+	if err != nil {
+		t.Fatalf("ParseCategory(%q): %v", src, err)
+	}
+	return e
+}
+
+// VTT-1409, VTT-1411
+func TestParseACategoryRead(t *testing.T) {
+	for src, want := range map[string]rules.ScopedRef{
+		"~golf":           {Sigil: '~', Name: "golf"},
+		"~caster.golf":    {Sigil: '~', Scope: rules.ScopeCaster, Name: "golf"},
+		" ~ target . d6 ": {Sigil: '~', Scope: rules.ScopeTarget, Name: "d6"},
+		"~item.kilo":      {Sigil: '~', Scope: rules.ScopeItem, Name: "kilo"},
+	} {
+		e := mustParseCategory(t, src)
+		if got := e.ScopedRefs(); !slices.Equal(got, []rules.ScopedRef{want}) {
+			t.Errorf("ParseCategory(%q).ScopedRefs() = %v, want %v", src, got, want)
+		}
+		numbers, current := e.Refs()
+		if len(numbers)+len(current)+len(e.MaxRefs())+len(e.Names()) != 0 || e.String() != src {
+			t.Errorf("ParseCategory(%q) reads %q, %q: a category is no number", src, numbers, current)
+		}
+	}
+	for src, want := range map[string]string{
+		"golf":             `expected a category read, written ~key or ~scope.key, found "golf"`,
+		"@caster.golf":     `expected a category read, written ~key or ~scope.key, found "@"`,
+		"":                 `expected a category read, written ~key or ~scope.key, found end of input`,
+		"~":                `expected identifier after '~'`,
+		"~1":               `expected identifier after '~'`,
+		"~golf.kilo":       `unknown scope "golf" (valid scopes: caster, target, item)`,
+		"~caster.":         `expected identifier after '.'`,
+		"~target.golf + 1": `unexpected trailing input "+"`,
+		"~golf ~kilo":      `unexpected trailing input "~"`,
+		"~golf[alfa]":      `unexpected trailing input "["`,
+		"~golf ?":          `unexpected character "?"`,
+	} {
+		_, err := rules.ParseCategory(src)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("ParseCategory(%q) = %v, want an error holding %q", src, err, want)
+		}
+	}
+}
+
+// VTT-1411
+func TestParseANumberReadWithAWord(t *testing.T) {
+	for src, want := range map[string][]string{
+		"@item.quebec[~target.golf]":          {"@item.quebec[~target.golf]"},
+		"@target.romeo[mike]":                 {"@target.romeo[mike]"},
+		"@romeo[~kilo]":                       {"@romeo[~kilo]"},
+		"@ caster . quebec [ ~ item . golf ]": {"@caster.quebec[~item.golf]"},
+		"1 + @quebec[d6] * @alfa":             {"@quebec[d6]"},
+		"@quebec[alfa]d6":                     {"@quebec[alfa]"},
+		"max(@quebec[alfa], @quebec[bravo])":  {"@quebec[alfa]", "@quebec[bravo]"},
+		"@caster.alfa + #caster.victor":       nil,
+	} {
+		if got := rules.WordReads(mustParse(t, src)); !slices.Equal(got, want) {
+			t.Errorf("Parse(%q) reads with a word %q, want %q", src, got, want)
+		}
+	}
+	e := mustParse(t, "@item.quebec[~target.golf] + @target.romeo[mike]")
+	if numbers, _ := e.Refs(); !slices.Equal(numbers, []string{"quebec", "romeo"}) {
+		t.Errorf("Refs() = %q, want the two numbers and no category", numbers)
+	}
+	if !mustParse(t, "@quebec[alfa]d6").HasDice() {
+		t.Error("HasDice() = false for a die counted by a number read with a word")
+	}
+}
+
+// VTT-1417
+func TestParseALookup(t *testing.T) {
+	for src, want := range map[string][]string{
+		"lookup(yankee, tally, push: @caster.alfa + 10)": {"yankee.tally push=(expr)"},
+		"lookup(yankee, tally, push: $hotel, build: ~target.golf)": {
+			"yankee.tally push=(expr) build=~target.golf"},
+		"lookup(yankee, tally, level: @alfa, against: breath)": {
+			"yankee.tally level=(expr) against=breath"},
+		"lookup(yankee, tally, push: max(1, 2), against: breath)": {
+			"yankee.tally push=(expr) against=breath"},
+		"lookup(yankee, tally, against: breath, push: max(1, 2))": {
+			"yankee.tally against=breath push=(expr)"},
+		"1 + lookup ( yankee , tally , build : ~ golf ) * 2": {"yankee.tally build=~golf"},
+		"lookup(lookup, max, lookup: 1, max: floor, count: count, d6: d6)": {
+			"lookup.max lookup=(expr) max=floor count=count d6=d6"},
+		"lookup(yankee, tally, push: lookup(zulu, heft, kind: lima))": {
+			"yankee.tally push=(expr)", "zulu.heft kind=lima"},
+		"max(lookup(yankee, tally, push: 1), lookup(yankee, heft, push: (2)))": {
+			"yankee.tally push=(expr)", "yankee.heft push=(expr)"},
+		"max(1, 2)": nil,
+	} {
+		if got := rules.Lookups(mustParse(t, src)); !slices.Equal(got, want) {
+			t.Errorf("Parse(%q) looks up %q, want %q", src, got, want)
+		}
+	}
+	const each = "lookup expects a value for each key of the chart, written key: value, found "
+	for src, want := range map[string]string{
+		"lookup":                                 `unexpected identifier "lookup"`,
+		"lookup()":                               `lookup expects a chart's id, found ")"`,
+		"lookup(@yankee, tally, push: 1)":        `lookup expects a chart's id, found "@"`,
+		"lookup(yankee)":                         `expected ',' after lookup's chart, found ")"`,
+		"lookup(yankee tally)":                   `expected ',' after lookup's chart, found "tally"`,
+		"lookup(yankee, 1, push: 1)":             `lookup expects the name of a number of the chart's answer, found "1"`,
+		"lookup(yankee, tally)":                  each + `")"`,
+		"lookup(yankee, tally":                   each + `end of input`,
+		"lookup(yankee, tally, 1: 2)":            `lookup expects a key's name, found "1"`,
+		"lookup(yankee, tally, )":                `lookup expects a key's name, found ")"`,
+		"lookup(yankee, tally, push 1)":          `expected ':' after key "push", found "1"`,
+		"lookup(yankee, tally, push)":            `expected ':' after key "push", found ")"`,
+		"lookup(yankee, tally, push: )":          `expected expression, found ")"`,
+		"lookup(yankee, tally, push: 1":          `expected ')' or ',', found end of input`,
+		"lookup(yankee, tally, push: 1; 2)":      `unexpected character ";"`,
+		"lookup(yankee, tally, kind: lima + 1)":  `expected ')' or ',', found "+"`,
+		"lookup(yankee, tally, kind: lima ?)":    `unexpected character "?"`,
+		"lookup(yankee, tally, build: ~golf + 1": `expected ')' or ',', found "+"`,
+		"lookup(yankee, tally, build: ~)":        `expected identifier after '~'`,
+		"lookup(yankee, tally, push: 1,)":        `lookup expects a key's name, found ")"`,
+	} {
+		_, err := rules.Parse(src)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Parse(%q) = %v, want an error holding %q", src, err, want)
+		}
+	}
+}
+
+// VTT-1411, VTT-1417
+func TestParseRefusesAWordOutOfPlace(t *testing.T) {
+	const noNumber = "a category is no number: it stands in [ ], as a key of a lookup, or in a compare step"
+	const held = "brackets hold a category read or one word, found "
+	const closed = ": brackets hold a category read or one word, and no expression"
+	for src, want := range map[string]string{
+		"~golf":                     noNumber,
+		"1 + ~target.golf":          noNumber,
+		"max(1, ~caster.golf)":      noNumber,
+		"(~golf)":                   noNumber,
+		"1d~golf":                   noNumber,
+		"#victor[alfa]":             "#victor takes no word in brackets: only a number, read with '@', is written per value",
+		"^caster.victor[~golf]":     "^caster.victor takes no word in brackets: only a number, read with '@', is written per value",
+		"$hotel[alfa]":              `unexpected trailing input "["`,
+		"@quebec[1 + 1]":            held + `"1"`,
+		"@quebec[@alfa]":            held + `"@"`,
+		"@quebec[(alfa)]":           held + `"("`,
+		"@quebec[]":                 held + `"]"`,
+		"@quebec[":                  held + `end of input`,
+		"@quebec[~golf + 1]":        `expected ']', found "+"` + closed,
+		"@quebec[alfa bravo]":       `expected ']', found "bravo"` + closed,
+		"@quebec[alfa":              `expected ']', found end of input` + closed,
+		"@quebec[alfa][bravo]":      `unexpected trailing input "["`,
+		"@quebec[~]":                `expected identifier after '~'`,
+		"@quebec[~golf.kilo]":       `unknown scope "golf"`,
+		"@quebec]":                  `unexpected trailing input "]"`,
+		"[alfa]":                    `expected expression, found "["`,
+		"1 : 2":                     `unexpected trailing input ":"`,
+		"max(push: 1, 2)":           `unexpected identifier "push"`,
+		"sum(mike, quebec[alfa])":   `expected ')', found "["`,
+		"lookup(y, t, push 1)":      `expected ':' after key "push", found "1"`,
+		"lookup(y, t, push: ~golf)": "",
+	} {
+		_, err := rules.Parse(src)
+		if want == "" {
+			if err != nil {
+				t.Errorf("Parse(%q): %v", src, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Parse(%q) = %v, want an error holding %q", src, err, want)
+		}
+	}
+}
+
+// VTT-1411, VTT-1417
+func TestTheNewNodesAreWalked(t *testing.T) {
+	const src = "@item.quebec[~target.golf] + lookup(yankee, tally, push: @caster.alfa + $hotel" +
+		" + #caster.victor + ^caster.whiskey, build: ~item.kilo, kind: lima) + @caster.romeo[mike]"
+	e := mustParse(t, src)
+	numbers, current := e.Refs()
+	if !slices.Equal(numbers, []string{"quebec", "alfa", "romeo"}) || !slices.Equal(current, []string{"victor"}) {
+		t.Errorf("Refs() = %q, %q", numbers, current)
+	}
+	want := []rules.ScopedRef{
+		{Sigil: '@', Scope: rules.ScopeItem, Name: "quebec"},
+		{Sigil: '~', Scope: rules.ScopeTarget, Name: "golf"},
+		{Sigil: '@', Scope: rules.ScopeCaster, Name: "alfa"},
+		{Sigil: '#', Scope: rules.ScopeCaster, Name: "victor"},
+		{Sigil: '^', Scope: rules.ScopeCaster, Name: "whiskey"},
+		{Sigil: '~', Scope: rules.ScopeItem, Name: "kilo"},
+		{Sigil: '@', Scope: rules.ScopeCaster, Name: "romeo"},
+	}
+	if got := e.ScopedRefs(); !slices.Equal(got, want) {
+		t.Errorf("ScopedRefs() = %v, want %v", got, want)
+	}
+	if got := e.Scopes(); len(got) != len(want) || got[1] != rules.ScopeTarget || got[5] != rules.ScopeItem {
+		t.Errorf("Scopes() = %v", got)
+	}
+	if got := e.MaxRefs(); !slices.Equal(got, []string{"whiskey"}) {
+		t.Errorf("MaxRefs() = %q", got)
+	}
+	if got := e.Names(); !slices.Equal(got, []string{"hotel"}) {
+		t.Errorf("Names() = %q", got)
+	}
+	if e.HasDice() || len(e.Sums()) != 0 || len(rules.Readings(e)) != 0 {
+		t.Errorf("%q holds a die, a sum or a reading", src)
+	}
+	for _, c := range []struct {
+		src            string
+		dice           bool
+		sums, readings int
+	}{
+		{"lookup(yankee, tally, push: 1d6)", true, 0, 0},
+		{"lookup(yankee, tally, kind: lima, push: sum(mike, quebec))", false, 1, 0},
+		{"lookup(yankee, tally, push: count($hotel where face at_least 5))", false, 0, 1},
+		{"lookup(yankee, tally, push: 1)", false, 0, 0},
+	} {
+		e := mustParse(t, c.src)
+		if e.HasDice() != c.dice || len(e.Sums()) != c.sums || len(rules.Readings(e)) != c.readings {
+			t.Errorf("%q: HasDice() = %v, %d sums and %d readings, want %v, %d and %d",
+				c.src, e.HasDice(), len(e.Sums()), len(rules.Readings(e)), c.dice, c.sums, c.readings)
+		}
+	}
+}
+
+// VTT-1418
+func TestEvalRefusesAWordRead(t *testing.T) {
+	const here = ", which is not evaluated here"
+	held := rules.EvalContext{Attrs: map[string]int{"quebec": 4, "tally": 4, "golf": 4}}
+	for src, want := range map[string]string{
+		"1 + @quebec[alfa]":                  "@quebec[alfa] is a number read per value of a category",
+		"@quebec[~golf]":                     "@quebec[~golf] is a number read per value of a category",
+		"2 * lookup(yankee, tally, push: 1)": "lookup(yankee, tally, push: 1) is a lookup of a chart",
+	} {
+		_, err := rules.Eval(mustParse(t, src), held, nil)
+		if err == nil || err.Error() != "rules: expr: "+want+here {
+			t.Errorf("Eval(%q) = %v, want a refusal of %s", src, err, want)
+		}
+	}
+	_, err := rules.Eval(mustParseCategory(t, "~golf"), held, nil)
+	if want := "rules: expr: ~golf is a category read" + here; err == nil || err.Error() != want {
+		t.Errorf("Eval of a category read = %v, want %q", err, want)
+	}
+}

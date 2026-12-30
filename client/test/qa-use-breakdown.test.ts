@@ -22,7 +22,7 @@ const PROPERTIES: Property[] = [
   { key: "hotel", type: "number", name: "Hotel Wall", description: "" },
 ];
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "tango", name: "Tango Blade", description: "", form: "gear", values: {} },
+  { id: "tango", name: "Tango Blade", description: "", categories: {}, perValue: {}, form: "gear", values: {} },
 ];
 const PLACES: PlaceDef[] = [
   { key: "held", name: "Held", description: "", forms: ["gear"], abilities: false, copies: true, states: [] },
@@ -30,7 +30,7 @@ const PLACES: PlaceDef[] = [
 
 function actor(actorId: string, name: string, kind: ActorKind): Actor {
   return {
-    actorId, name, moduleId: "", attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind,
+    actorId, name, moduleId: "", attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind,
     references: {},
   };
 }

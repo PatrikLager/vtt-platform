@@ -63,7 +63,7 @@ function qaState(heroTeam = "crew"): State {
     const party = id === "hero" || id === "mate";
     st.Actors[id] = {
       actorId: id, name: QA_NAMES[id]!, moduleId: "", attributes: {}, resources: {},
-      controllerId: "", controllerIds: id === "hero" ? ["p1"] : [],
+      categories: {}, perValue: {}, controllerId: "", controllerIds: id === "hero" ? ["p1"] : [],
       kind: party ? ActorKind.PARTY_MEMBER : ActorKind.NON_PARTY, references, teamId,
     };
     st.Tokens[`t-${id}`] = {

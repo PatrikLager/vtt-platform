@@ -9,8 +9,10 @@ import (
 const rulesetPath = "/api/ruleset"
 
 const getRulesetDescription = "Read the table's ruleset as your role may: its id and name, its " +
-	"conditions, every property it declares (each with its key, its type, number, resource or derived, the " +
-	"name the table calls it and what it means), and its abilities (range, targets, usage, and " +
+	"conditions, every property it declares (each with its key, its type, number, resource, derived or " +
+	"category, the name the table calls it and what it means; a category with `ordered` and its `values`, " +
+	"each a key and a name; a number written per value of a category with `per`, that category's key), " +
+	"its `charts` (each chart's id, its name and what it is for), and its abilities (range, targets, usage, and " +
 	"`description`, the ruleset's own words for what the ability does, absent when it gives none): " +
 	"every ability for the DM and the agent, and for a player only the abilities the sheets of " +
 	"the actors they control hold by reference. An ability that draws an item answers `item`, the `place` " +
@@ -26,7 +28,9 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"When it does not, no ability answers `aimAt` and no use is judged by team. " +
 	"A number property's value, but for one a catalogue form " +
 	"lists (below), is under an actor's `attributes`, a resource property's under its " +
-	"`resources`, and the abilities an actor may use " +
+	"`resources`, a category's, as one of its values' keys, under its `categories`, a number's " +
+	"written per value under its `perValue` in add_actor and its `per_value` in get_state, one number for " +
+	"every value, and the abilities an actor may use " +
 	"are those its sheet holds by reference in a place that holds abilities (`references` in " +
 	"add_actor and get_state); use_ability refuses any other. It also answers, as `sheet`, how the ruleset lays out a " +
 	"character's sheet, to every role: its pages in order, each with its name and its named " +
@@ -38,8 +42,9 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"no resource, to every role; it is absent when the ruleset gives none or none is loaded. It " +
 	"answers, to every role, as `forms`, the kinds of entry the ruleset declares, in the " +
 	"ruleset's order, each with its key, name, description and `properties`, the keys of the number " +
-	"properties its entries carry; and, as `catalogue`, every entry, sorted by id, each with its id, " +
-	"name, description, `form` (its form's key) and `values`, its numbers keyed by property after " +
+	"and category properties its entries carry; and, as `catalogue`, every entry, sorted by id, each with its id, " +
+	"name, description, `form` (its form's key), `values`, `categories` and `perValue`, its numbers, its " +
+	"categories' values and its numbers per value, each keyed by property after " +
 	"what it extends: its own, then those of the entry it extends that it does not set, and no key " +
 	"for a property neither gives; `forms` and `catalogue` are each [] when the ruleset declares " +
 	"none. It answers, to every role, as `places`, the places on a character's sheet where it holds " +

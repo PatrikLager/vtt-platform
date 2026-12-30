@@ -18,7 +18,7 @@ import (
 const qaarRulesetJSON = `{
   "id": "qa-ar-rules",
   "name": "QA AR Rules",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {"key": "tango", "type": "number", "name": "Tango", "description": "A number."},

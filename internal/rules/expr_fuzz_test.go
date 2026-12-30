@@ -90,6 +90,17 @@ func FuzzParse(f *testing.F) {
 		"$golf", "0 - $golf", "half($golf) + $kilo", "($golf)d($kilo)",
 		"$", "$$", "$1", "$golf.kilo", "$caster.golf", "$ golf", "@$golf",
 		"sum($golf, quebec)", "$d6", "1d$golf", "$golf d 6",
+
+		"@item.quebec[~target.golf]", "@romeo[mike]", "@romeo[~kilo]d6",
+		"~golf", "~", "~caster.", "@romeo[", "@romeo[]", "@romeo[1]", "#victor[mike]",
+		"@romeo[mike", "@romeo]", "[", "]", "[mike]", "@romeo[~golf[mike]]",
+		"lookup(yankee, tally, push: @caster.alfa + 10, build: ~target.golf)",
+		"lookup(yankee, tally, against: breath, level: max(1, 2))",
+		"lookup(yankee, tally, push: lookup(zulu, heft, kind: lima))",
+		"lookup", "lookup(", "lookup(yankee", "lookup(yankee,", "lookup(yankee, tally",
+		"lookup(yankee, tally,", "lookup(yankee, tally, push", "lookup(yankee, tally, push:",
+		"lookup(yankee, tally, push: 1", "lookup(yankee, tally, : 1)", "lookup(:)", ":", "1 : 2",
+		"lookup(yankee, tally, push: d", "lookup(yankee, tally, push: lookup",
 	}
 	for _, s := range seeds {
 		f.Add(s)

@@ -29,7 +29,7 @@ const quWait = 10 * time.Second
 
 var quRulesetFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qa-ur", "name": "QA UR", "format_version": "4", "version": "1",
+  "id": "qa-ur", "name": "QA UR", "format_version": "5", "version": "1",
   "properties": [
     { "key": "quebec", "type": "number", "name": "Quebec", "description": "Both forms list it." },
     { "key": "romeo", "type": "number", "name": "Romeo", "description": "Both forms list it." },

@@ -20,7 +20,7 @@ import { doorCommandFor } from "./view/doors";
 import {
   fetchMe, fetchRuleset, fetchAdventures, fetchAdventureGuide, fetchMaps,
   fetchJoinLink, fetchParticipants, fetchDerived,
-  type Ability, type AdventureMeta, type DerivedValue, type Me, type JoinLink, type Roster, type MapMeta, type Property,
+  type Ability, type AdventureMeta, type ChartDef, type DerivedValue, type Me, type JoinLink, type Roster, type MapMeta, type Property,
 } from "./metadata";
 import { renderDMConsole } from "./view/dm";
 import { sheetNews } from "./view/naming";
@@ -167,6 +167,8 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
   // the sheet's toast name what an earlier answer named (VTT-1231).
   const everRead = new Map<string, Ability>();
   let properties: Property[] | undefined;
+  // VTT-1427
+  let charts: ChartDef[] | undefined;
   // VTT-845 VTT-1055
   let layout: PanelLayout = {};
   // Keep the answer out of State and the log, and undefined while its read is
@@ -195,7 +197,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
   // Key the read on the drawn actor's whole sheet, never its id alone (VTT-1196).
   const readDerivedIfStale = (actorId: string) => {
     const a = session.state.Actors[actorId];
-    const key = a ? JSON.stringify([a.actorId, a.attributes, a.resources, a.references]) : "";
+    const key = a ? JSON.stringify([a.actorId, a.attributes, a.resources, a.references, a.categories, a.perValue]) : "";
     if (key === derivedKey) return;
     derivedKey = key;
     derivedSheet = {};
@@ -465,6 +467,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       conditions: layout.conditions,
       catalogue: layout.catalogue,
       places: layout.places,
+      charts,
       pinnedCard,
       onCardPin: (id) => {
         pinnedCard = pinnedCard === id ? undefined : id;
@@ -558,6 +561,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       if (ticket === newestRuleset) {
         abilities = rs.abilities;
         properties = rs.properties;
+        charts = rs.charts;
         layout = {
           sheet: rs.sheet, conditions: rs.conditions, freeUsageName: rs.freeUsageName, catalogue: rs.catalogue, places: rs.places,
         };

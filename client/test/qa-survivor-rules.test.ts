@@ -247,7 +247,7 @@ function playerPanel(): Panel {
   const st = newState();
   st.Actors["actor-1"] = {
     actorId: "actor-1", name: "Ada Byron", moduleId: "module-1",
-    attributes: {}, resources: {}, controllerId: "p-1",
+    attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "p-1",
     controllerIds: ["p-1"], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   const me = { participantId: "p-1", name: "Pat", role: "player" as const };

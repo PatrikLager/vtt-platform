@@ -32,7 +32,7 @@ const AGENT: Me = { participantId: "p-agent", name: "Agent", role: "agent" };
 
 const actor = (id: string, name: string, kind: ActorKind, teamId: string, controller = ""): Actor => ({
   actorId: id, name, moduleId: "", attributes: {}, resources: {},
-  controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId, kind, references: HELD,
+  categories: {}, perValue: {}, controllerId: controller, controllerIds: controller === "" ? [] : [controller], teamId, kind, references: HELD,
 });
 
 // Ayla acts from (1,1), every other token within her reach of 1. The window

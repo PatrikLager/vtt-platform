@@ -27,9 +27,9 @@ const INDIA: Ability = {
 const LIST = [JULIET, HOTEL, GOLF, INDIA];
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo", description: "", form: "zulu", values: { quebec: 2, romeo: 6 } },
-  { id: "foxtrot", name: "Foxtrot", description: "", form: "zulu", values: { quebec: 2, romeo: 8 } },
-  { id: "delta", name: "Delta", description: "", form: "yankee", values: { quebec: 1, romeo: 4 } },
+  { id: "echo", name: "Echo", description: "", categories: {}, perValue: {}, form: "zulu", values: { quebec: 2, romeo: 6 } },
+  { id: "foxtrot", name: "Foxtrot", description: "", categories: {}, perValue: {}, form: "zulu", values: { quebec: 2, romeo: 8 } },
+  { id: "delta", name: "Delta", description: "", categories: {}, perValue: {}, form: "yankee", values: { quebec: 1, romeo: 4 } },
 ];
 
 const PLACES: PlaceDef[] = [
@@ -56,7 +56,7 @@ const AGENT: Me = { participantId: "p-agent", name: "Agent", role: "agent" };
 function sheet(references: Record<string, Reference> = HELD, controller = PLAYER.participantId, id = "a-1"): Actor {
   return {
     actorId: id, name: "Ayla", moduleId: "", attributes: {}, resources: { tango: { current: 2, max: 2 } },
-    controllerId: controller, controllerIds: [controller], teamId: "", kind: ActorKind.PARTY_MEMBER,
+    categories: {}, perValue: {}, controllerId: controller, controllerIds: [controller], teamId: "", kind: ActorKind.PARTY_MEMBER,
     references,
   };
 }

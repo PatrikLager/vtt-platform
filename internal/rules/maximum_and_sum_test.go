@@ -196,7 +196,7 @@ func TestParseReadsASumOverAPlace(t *testing.T) {
 	if e := mustParse(t, "sum(mike, quebec) + 1d6"); !e.HasDice() {
 		t.Error("HasDice() = false for a die beside a sum, want true")
 	}
-	const bare = "unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum/count)"
+	const bare = "unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum/count/lookup)"
 	for _, c := range []struct {
 		src string
 		pos int
@@ -333,11 +333,11 @@ func TestAMaximumIsRefusedWhereNoneCanBeRead(t *testing.T) {
 	// VTT-1200
 	for _, c := range []struct{ name, ability, call, amount, field, msg string }{
 		{"the item's maximum", "golf", "", "^item.quebec", hitBy,
-			"reads ^item.quebec, and an item holds number values only"},
+			"reads ^item.quebec, and an item holds no resource"},
 		{"the item's maximum beside its number", "golf", "drink-soak", "(@item.quebec)d(^item.romeo)", soakRoll,
-			"reads ^item.romeo, and an item holds number values only"},
+			"reads ^item.romeo, and an item holds no resource"},
 		{"the item's maximum, of a key no form lists", "india", "soak-always", "^item.sierra", alwaysBy,
-			"reads ^item.sierra, and an item holds number values only"},
+			"reads ^item.sierra, and an item holds no resource"},
 	} {
 		t.Run(c.name+" in a delta", func(t *testing.T) {
 			f := itemBase(t)
@@ -353,13 +353,13 @@ func TestAMaximumIsRefusedWhereNoneCanBeRead(t *testing.T) {
 		f := itemBase(t)
 		f.step("item-contest", 0)["roll"] = "1d20 + ^item.{stat}"
 		f.wantRefusal(t, "abilities/golf.json", contestStep+"[0].roll",
-			"reads ^item.quebec, and an item holds number values only")
+			"reads ^item.quebec, and an item holds no resource")
 	})
 	t.Run("the item's maximum in a vs", func(t *testing.T) {
 		f := itemBase(t)
 		f.step("item-contest", 1)["against"] = "^item.{stat}"
 		f.wantRefusal(t, "abilities/golf.json", contestStep+"[1].against",
-			"reads ^item.quebec, and an item holds number values only")
+			"reads ^item.quebec, and an item holds no resource")
 	})
 	t.Run("the item's maximum in an ability naming no item", func(t *testing.T) {
 		f := itemBase(t)

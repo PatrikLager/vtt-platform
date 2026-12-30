@@ -11,8 +11,8 @@ import { ok, refused, settle } from "./support/answers";
 import { forgetTheSay } from "./support/say";
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Anvil bell", description: "Rings twice.", form: "kit", values: {} },
-  { id: "delta", name: "Zither coat", description: "Hums when struck.", form: "kit", values: {} },
+  { id: "echo", name: "Anvil bell", description: "Rings twice.", categories: {}, perValue: {}, form: "kit", values: {} },
+  { id: "delta", name: "Zither coat", description: "Hums when struck.", categories: {}, perValue: {}, form: "kit", values: {} },
 ];
 
 const PLACES: PlaceDef[] = [
@@ -23,7 +23,7 @@ const PLACES: PlaceDef[] = [
 const ref = (entryId: string, place: string, state = ""): Reference => ({ entryId, place, state });
 
 const actor = (actorId: string, name: string, references: Record<string, Reference>): Actor => ({
-  actorId, name, moduleId: "", controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER,
+  actorId, name, moduleId: "", categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER,
   attributes: {}, resources: {}, references,
 });
 

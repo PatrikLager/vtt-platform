@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/PatrikLager/vtt-platform/internal/rules/schema/chart.schema.json",
+  "title": "Chart (charts/*.json)",
+  "description": "One chart of a ruleset, one file each under charts/: kept apart from what uses it, entered by one key or two and answering every combination of their values with one answer, a word and named numbers. A lookup step and the lookup(...) read of an expression look it up (procedure.schema.json). internal/rules/chart.go is the loader; this document is the external contract for ruleset authors and is cross-checked against loader behavior by internal/rules/schema_test.go. What ties a row to its key, and an answer to what the chart states, is the loader's to hold: this schema describes the fields.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "description",
+    "keys",
+    "answer",
+    "rows"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/written",
+      "description": "The chart's id, which a lookup names; no other chart, entry, ability or condition of the ruleset declares it. Must match ^[A-Za-z_][A-Za-z0-9_]*$. At most 128 bytes of UTF-8."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The chart's display name: what the table calls it."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the chart is at the table, for a player and for the agent."
+    },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "description": "What the chart is looked up by: one key or two, no two of one name. The rows are written by the first key, and each row of a chart of two keys holds answers written by the second.",
+      "items": {
+        "type": "object",
+        "description": "One key, which states exactly one of number, category and words.",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/written",
+            "description": "What a lookup gives the key's value under, and what an answer's number reads a number key as, written $name."
+          },
+          "number": {
+            "const": true,
+            "description": "The key is a whole number. Its rows are written by up_to."
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key of a category property the ruleset declares: the key is one of that category's values. Its rows are written by is, one for each value, or, when the category is ordered, by up_to."
+          },
+          "words": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Words the chart writes itself: the key is one of them. Its rows are written by is, one for each word.",
+            "items": {
+              "$ref": "#/$defs/written"
+            }
+          }
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "description": "What every answer of the chart holds: a word, numbers, or both, and never neither.",
+      "required": [
+        "word",
+        "numbers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "word": {
+          "type": "boolean",
+          "description": "Whether every answer holds a word. Written, true or false."
+        },
+        "numbers": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "The names of the numbers every answer holds, which may be none. No number is named up_to, is, word or answers, which are fields of a row.",
+          "items": {
+            "$ref": "#/$defs/written"
+          }
+        }
+      }
+    },
+    "rows": {
+      "$ref": "#/$defs/rows",
+      "description": "The rows of the first key."
+    }
+  },
+  "$defs": {
+    "written": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "A word an expression writes. At most 128 bytes of UTF-8."
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The rows of one key, written one way throughout. By up_to: each row but the last reaches up to a whole number above the row before, for a number key, or up to a value later in the order than the row before, for an ordered category; the last row writes no up_to and takes everything beyond. By is: each row names one value of a category, or one word of the chart's own, and every value has exactly one row. So no two rows overlap and no value is left without one.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A row of the first key of a chart of two keys.",
+            "required": [
+              "answers"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "up_to": {
+                "$ref": "#/$defs/up_to"
+              },
+              "is": {
+                "$ref": "#/$defs/written"
+              },
+              "answers": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The rows of the second key, written as the rows of any key are, each holding its answer.",
+                "items": {
+                  "$ref": "#/$defs/answer"
+                }
+              }
+            }
+          },
+          {
+            "$ref": "#/$defs/answer"
+          }
+        ]
+      }
+    },
+    "answer": {
+      "type": "object",
+      "description": "A row of the chart's last key, which holds the answer itself: word exactly when the chart's answer states one, and one string for each number it names and for no other.",
+      "properties": {
+        "up_to": {
+          "$ref": "#/$defs/up_to"
+        },
+        "is": {
+          "$ref": "#/$defs/written"
+        },
+        "word": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The answer's word, which a lookup step binds as a label. At most 128 bytes of UTF-8; \"usage\" and \"effect\" are refused, as for any label."
+        }
+      },
+      "not": {
+        "required": [
+          "answers"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "description": "One number of the answer, under its name: an expression that reads the chart's number keys, each as $name, and nothing else. No die, no reading, no sum, no '@', '#', '^' or '~' read, no lookup and no other name. An open last row whose expression reads its key is how a chart says what lies beyond its last bound."
+      }
+    },
+    "up_to": {
+      "description": "A whole number for a number key; the key of a value for an ordered category.",
+      "oneOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "$ref": "#/$defs/written"
+        }
+      ]
+    }
+  }
+}

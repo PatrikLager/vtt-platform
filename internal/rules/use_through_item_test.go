@@ -130,7 +130,7 @@ func TestEvalScopedReadsAnItemRefFromTheItemsValues(t *testing.T) {
 		{"@item.romeo", map[string]int{"quebec": 3}, `rules: expr: unknown value "romeo" for item`},
 		{"@item.quebec", nil, `rules: expr: unknown value "quebec" for item`},
 		{"#item.quebec", map[string]int{"quebec": 3},
-			"rules: expr: resource reference #item.quebec not allowed: an item holds number values only"},
+			"rules: expr: resource reference #item.quebec not allowed: an item holds no resource"},
 	} {
 		if _, err := rules.EvalScoped(mustParse(t, c.src), caster, target, c.item, nil); err == nil || err.Error() != c.want {
 			t.Errorf("EvalScoped(%s) = %v, want %q", c.src, err, c.want)

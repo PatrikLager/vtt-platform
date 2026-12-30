@@ -135,9 +135,10 @@ type Placement struct {
 }
 
 // AdventureActor is one actors/*.json file, checked at Load against its ruleset
-// (VTT-617, VTT-618, VTT-1115). It has no controller: who drives a character is
-// the table's to decide, later. Its Kind is the author's, required at load
-// (actorKinds in load.go), carried as the wire enum so nothing re-parses it.
+// (VTT-617, VTT-618, VTT-1115, VTT-1406, VTT-1412). It has no controller: who
+// drives a character is the table's to decide, later. Its Kind is the
+// author's, required at load (actorKinds in load.go), carried as the wire enum
+// so nothing re-parses it.
 type AdventureActor struct {
 	ID, Name   string
 	Kind       vttv1.ActorKind
@@ -145,6 +146,8 @@ type AdventureActor struct {
 	Attributes map[string]int32
 	Resources  map[string]ResourceVal
 	References map[string]Reference
+	Categories map[string]string
+	PerValue   map[string]map[string]int32
 }
 
 // ResourceVal is one named resource pool's starting current/max, before

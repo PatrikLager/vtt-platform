@@ -1,7 +1,7 @@
 {
   "id": "minimal-item",
   "name": "Minimal Item",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     { "key": "str", "type": "number", "name": "Str", "description": "The fixture's str." },

@@ -594,7 +594,7 @@ func TestQAEXRulingOneIDNamespace(t *testing.T) {
 	})
 }
 
-// VTT-999
+// VTT-1408
 func TestQAEXRulingValuesAreNumbersOnly(t *testing.T) {
 	for _, c := range []struct {
 		name  string

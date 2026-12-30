@@ -14,7 +14,7 @@ import (
 )
 
 const byRefManifest = `{
-  "id": "by-reference", "name": "By Reference", "format_version": "4", "version": "1",
+  "id": "by-reference", "name": "By Reference", "format_version": "5", "version": "1",
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},

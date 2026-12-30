@@ -1,0 +1,28 @@
+{
+  "name": "barge-staggered",
+  "ability_id": "barge",
+  "scene": "tavern",
+  "actors": [
+    { "id": "brawler", "x": 0, "y": 0, "attributes": { "brawn": 3, "grit": 1 } },
+    { "id": "patron", "x": 1, "y": 0, "attributes": { "footing": 10 }, "categories": { "build": "hulking" },
+      "resources": { "drink": { "current": 0, "max": 5 } } }
+  ],
+  "actor_id": "brawler",
+  "target_ids": ["patron"],
+  "rolls": [{ "results": [15] }],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "brawler",
+      "ability_id": "barge",
+      "target_ids": ["patron"],
+      "rolls": [
+        { "expression": "1d20 + @caster.brawn", "results": [15], "total": 18 }
+      ],
+      "outcome_summary": "Barge on patron: staggered, rolled 18",
+      "lookups": [{ "chart": "shoving", "word": "staggered", "numbers": { "spilled": 1 } }]
+    },
+    { "type": "ResourceChanged", "actor_id": "patron", "resource": "drink", "delta": 1, "new_value": 1, "reason": "ability:barge:staggered" },
+    { "type": "ConditionApplied", "actor_id": "patron", "condition_id": "dazed-by-ale", "source": "threshold:drink" }
+  ]
+}

@@ -12,8 +12,8 @@ import { held, ok, refused, settle } from "./support/answers";
 // and which command is unanswered, across renders, keyed by the actor.
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo Blade", description: "", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "", categories: {}, perValue: {}, form: "zulu", values: {} },
+  { id: "delta", name: "Delta Mail", description: "", categories: {}, perValue: {}, form: "yankee", values: {} },
 ];
 const PLACES: PlaceDef[] = [
   { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
@@ -30,7 +30,7 @@ function stateWith(actors: Record<string, { name: string; references?: Record<st
   for (const [actorId, a] of Object.entries(actors)) {
     st.Actors[actorId] = {
       actorId, name: a.name, moduleId: "", attributes: {}, resources: {},
-      controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references: a.references ?? {},
+      categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references: a.references ?? {},
     };
   }
   return st;

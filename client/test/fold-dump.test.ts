@@ -204,3 +204,25 @@ test("an id that names a prototype member reaches the dump as an ordinary key", 
   expect(parsed.Scenes["__proto__"].Name).toBe("N");
   expect(raw).toContain('"__proto__": {');
 });
+
+// VTT-1421
+test("an actor's categories and numbers per value are dumped after its team, and omitted when it holds none", () => {
+  const { parsed } = dumpOf([
+    started,
+    env(2, { teamAdded: { teamId: "cast", name: "The Cast" } }),
+    env(3, { actorAdded: { actor: {
+      actorId: "a1", teamId: "cast",
+      categories: { kilo: "lima", golf: "alfa" },
+      perValue: { sierra: {}, romeo: { numbers: { bravo: 5, alfa: 0 } } },
+    } } }),
+    env(4, { actorAdded: { actor: { actorId: "a2" } } }),
+  ]);
+  expect(Object.keys(parsed.Actors.a1)).toEqual(["actor_id", "team_id", "categories", "per_value"]);
+  expect(Object.entries(parsed.Actors.a1.categories)).toEqual([["golf", "alfa"], ["kilo", "lima"]]);
+  expect(Object.keys(parsed.Actors.a1.per_value)).toEqual(["romeo", "sierra"]);
+  expect(Object.entries(parsed.Actors.a1.per_value.romeo.numbers)).toEqual([["alfa", 0], ["bravo", 5]]);
+  expect(Object.keys(parsed.Actors.a1.per_value.romeo)).toEqual(["numbers"]);
+  expect(parsed.Actors.a1.per_value.sierra).toEqual({});
+  expect(parsed.Actors.a2).not.toHaveProperty("categories");
+  expect(parsed.Actors.a2).not.toHaveProperty("per_value");
+});

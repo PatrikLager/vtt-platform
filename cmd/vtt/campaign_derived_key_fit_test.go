@@ -11,7 +11,7 @@ import (
 func derivedKeyRulesetDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	manifest := `{"id":"derived-keys","name":"Derived Keys","format_version":"4","version":"1","properties":[
+	manifest := `{"id":"derived-keys","name":"Derived Keys","format_version":"5","version":"1","properties":[
 	{"key":"sierra","type":"number","name":"Sierra","description":"A number."},
 	{"key":"tango","type":"resource","name":"Tango","description":"A resource."},
 	{"key":"uniform","type":"derived","name":"Uniform","description":"A computed value.",

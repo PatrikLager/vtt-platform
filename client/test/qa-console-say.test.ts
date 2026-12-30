@@ -41,7 +41,7 @@ function aWorldWhereTheDMControlsAnActor(): Table {
   const st = newState();
   st.Actors["hero"] = {
     actorId: "hero", name: "Hero", moduleId: "", attributes: {},
-    resources: {}, controllerId: "dm-1", controllerIds: ["dm-1"],
+    resources: {}, categories: {}, perValue: {}, controllerId: "dm-1", controllerIds: ["dm-1"],
     teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   const t = table(st);

@@ -50,6 +50,8 @@ type Ruleset struct {
 	// Catalogue is every entry of catalogue/, keyed by its id (VTT-997).
 	Catalogue map[string]*Entry
 
+	Charts map[string]*Chart
+
 	// Conditions is keyed by its declared id. Load rejects duplicate ids
 	// (within and across files) before the map is populated, so every
 	// entry here is unique by construction.
@@ -80,12 +82,18 @@ type CompiledPower struct {
 	Procedure []Step
 }
 
-// The property types the engine runs (VTT-1207).
+// The property types the engine runs (VTT-1404).
 const (
 	PropertyNumber   = "number"
 	PropertyResource = "resource"
 	PropertyDerived  = "derived"
+	PropertyCategory = "category"
 )
+
+// CategoryValue is one value of a category property.
+type CategoryValue struct {
+	Key, Name string
+}
 
 // Property is one value a ruleset's actors carry, named in the table's words.
 type Property struct {
@@ -99,6 +107,23 @@ type Property struct {
 	// Parts is set exactly when Type is PropertyDerived, in the order the
 	// manifest writes them (VTT-1166).
 	Parts []Part
+	// Ordered and Values are set exactly when Type is PropertyCategory, the
+	// values in the order the manifest writes them (VTT-1405).
+	Ordered bool
+	Values  []CategoryValue
+	// Per is the key of the category a number is written per value of, or
+	// none (VTT-1408).
+	Per string
+}
+
+// place answers where word stands among p's values, or -1.
+func (p *Property) place(word string) int {
+	for i, v := range p.Values {
+		if v.Key == word {
+			return i
+		}
+	}
+	return -1
 }
 
 // Part is one named expression of a derived property.
@@ -167,8 +192,8 @@ type SheetSection struct {
 	Places []string
 }
 
-// Form is a kind of catalogue entry, with the number properties its entries
-// carry as keys, in the order it lists them (VTT-993).
+// Form is a kind of catalogue entry, with the number and category properties
+// its entries carry as keys, in the order it lists them (VTT-993, VTT-1407).
 type Form struct {
 	Key, Name, Description string
 	Properties             []string
@@ -201,6 +226,46 @@ type Entry struct {
 	// Values holds the entry's own values over those its extends gives it, and
 	// no key for a property neither sets (VTT-1000, VTT-1002).
 	Values map[string]int
+	// Categories holds the value of each category property the entry carries,
+	// and PerValue each number written per value of a category, under each
+	// value's key; extends gives a key of either whole (VTT-1408).
+	Categories map[string]string
+	PerValue   map[string]map[string]int
+}
+
+// Chart is one file under charts/: one or two keys, and for every combination
+// of their values one answer (VTT-1413).
+type Chart struct {
+	ID, Name, Description string
+	Keys                  []ChartKey
+	// Word is whether an answer holds a word, Numbers the names of its numbers.
+	Word    bool
+	Numbers []string
+	// Labels is every word an answer holds, in the order first written.
+	Labels []string
+
+	rows chartRows
+}
+
+// ChartKey is one key of a chart: a number when Number, the category
+// property Category when it names one, and else one of Words.
+type ChartKey struct {
+	Name     string
+	Number   bool
+	Category string
+	Words    []string
+}
+
+// KeyValue is what a lookup gives a chart's key: Number, or Word for any other.
+type KeyValue struct {
+	Number int
+	Word   string
+}
+
+// Answer is a chart's answer: its word, and numbers as Chart.Numbers has them.
+type Answer struct {
+	Word    string
+	Numbers []int
 }
 
 // ShownUsage picks the abilities a section shows: those used at will, or
@@ -243,7 +308,7 @@ type Condition struct {
 	Description string
 }
 
-// Step is one step of a procedure: one of the nine types below, and no other.
+// Step is one step of a procedure: one of the ten types below, and no other.
 type Step interface {
 	run(r *resolveState) error
 	reads(into *[]Read)
@@ -292,12 +357,36 @@ const (
 )
 
 // CompareStep binds to As the label Then when the number Compare names is Is
-// to Against, and Else otherwise (VTT-1336).
+// to Against, and Else otherwise (VTT-1336). Comparing a category (VTT-1409),
+// Compare is the read as written, Against is nil, and Scope, Category and
+// Value are whose it reads, the property's key and the value compared with.
 type CompareStep struct {
 	Compare, Is string
 	Against     *Expr
 	Then, Else  string
 	As          string
+
+	Scope           Scope
+	Category, Value string
+}
+
+// LookupStep looks Chart up by Keys, one for each key of the chart in the
+// chart's order, and binds the answer's word to Word, a label, and each
+// number Numbers names to the name it holds for it (VTT-1416).
+type LookupStep struct {
+	Chart   string
+	Keys    []LookupKey
+	Word    string
+	Numbers map[string]string
+}
+
+// LookupKey is what a lookup step gives the chart's key Name: Number, or
+// Category, one '~' read, or Label, the name of a bound label.
+type LookupKey struct {
+	Name     string
+	Number   *Expr
+	Category *Expr
+	Label    string
 }
 
 // Band is the numbers up to UpTo, under Label.

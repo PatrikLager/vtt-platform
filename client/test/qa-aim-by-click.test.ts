@@ -43,8 +43,8 @@ const ABILITIES: Ability[] = [ZAP, SLASH, BRACE, BOLT];
 
 const LAYOUT: PanelLayout = {
   catalogue: [
-    { id: "sword", name: "Sword", description: "", form: "weapon", values: { reach: 1 } },
-    { id: "glaive", name: "Glaive", description: "", form: "weapon", values: { reach: 2 } },
+    { id: "sword", name: "Sword", description: "", categories: {}, perValue: {}, form: "weapon", values: { reach: 1 } },
+    { id: "glaive", name: "Glaive", description: "", categories: {}, perValue: {}, form: "weapon", values: { reach: 2 } },
   ],
   places: [
     { key: "hand", name: "Hand", description: "", forms: ["weapon"], abilities: false, copies: false, states: [] },
@@ -101,7 +101,7 @@ function world(o: Options): State {
       moduleId: "",
       attributes: {},
       resources: {},
-      controllerId: controllers[0] ?? "",
+      categories: {}, perValue: {}, controllerId: controllers[0] ?? "",
       controllerIds: controllers,
       teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
       references: {

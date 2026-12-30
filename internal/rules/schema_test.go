@@ -130,6 +130,7 @@ func TestSchemaPropertiesCoverFixtureFields(t *testing.T) {
 		{"ability.schema.json", "testdata/valid/abilities/strike.json"},
 		{"condition.schema.json", "testdata/valid/conditions/guarded.json"},
 		{"entry.schema.json", "testdata/valid/catalogue/plain-crate.json"},
+		{"chart.schema.json", "testdata/valid/charts/tiering.json"},
 		{"procedure.schema.json", "testdata/valid/procedures/strike-roll.json"},
 		{"procedure.schema.json", "testdata/proving-grounds/procedures/clash-roll.json"},
 		{"ability.schema.json", "testdata/proving-grounds/abilities/quick-jab.json"},
@@ -358,9 +359,11 @@ func TestSchemaRequiredFieldsMatchLoaderEnforcement(t *testing.T) {
 		{"ability.schema.json", valid, []string{"abilities/strike.json", "abilities/guard-stance.json", "abilities/stand-down.json"}},
 		{"condition.schema.json", valid, []string{"conditions/guarded.json"}},
 		{"entry.schema.json", valid, []string{"catalogue/plain-crate.json", "catalogue/sturdy-crate.json"}},
+		{"chart.schema.json", valid, []string{"charts/tiering.json"}},
 		{"procedure.schema.json", valid, []string{"procedures/strike-roll.json", "procedures/strike-damage.json", "procedures/apply-guarded.json"}},
 		{"ability.schema.json", proving, []string{"abilities/quick-jab.json", "abilities/rally.json", "abilities/tag-team.json", "abilities/ward-shift.json"}},
-		{"procedure.schema.json", proving, []string{"procedures/clash-roll.json", "procedures/clash-damage.json", "procedures/ward-mark.json"}},
+		{"procedure.schema.json", proving, []string{"procedures/clash-roll.json", "procedures/clash-damage.json", "procedures/ward-mark.json",
+			"procedures/standing-check.json"}},
 	}
 
 	for _, tc := range cases {

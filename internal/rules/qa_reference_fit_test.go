@@ -32,7 +32,7 @@ const qaRF2PlacesThree = `[
 ]`
 
 const qaRF2Manifest = `{
- "id": "qa-rf2", "name": "QA RF2", "format_version": "4", "version": "1",
+ "id": "qa-rf2", "name": "QA RF2", "format_version": "5", "version": "1",
  "properties": [
   {"key": "pool_a", "type": "resource", "name": "Pool a",
    "description": "The QA pool."},

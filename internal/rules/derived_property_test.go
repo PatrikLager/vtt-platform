@@ -253,19 +253,19 @@ func TestADerivedPropertyIsRefusedForEachFaultOfItsParts(t *testing.T) {
 	})
 }
 
-// VTT-1207
+// VTT-1404
 func TestAnUnknownPropertyTypeIsRefusedNamingTheTypesWanted(t *testing.T) {
 	for _, typ := range []string{"xray", "Derived", ""} {
 		t.Run("type "+typ, func(t *testing.T) {
 			refusedAt(t, "uniform", func(p map[string]any) (string, string) {
 				p["type"] = typ
-				return ".type", fmt.Sprintf(`property "uniform": unknown type %q (want "number", "resource" or "derived")`, typ)
+				return ".type", fmt.Sprintf(`property "uniform": unknown type %q (want "number", "resource", "derived" or "category")`, typ)
 			})
 		})
 	}
 }
 
-// VTT-995
+// VTT-1407
 func TestAFormListingADerivedPropertyIsRefused(t *testing.T) {
 	var field string
 	dir := derivedManifest(t, func(m map[string]any) {
@@ -274,7 +274,7 @@ func TestAFormListingADerivedPropertyIsRefused(t *testing.T) {
 		zulu["properties"] = []any{"quebec", "uniform"}
 		field = fmt.Sprintf("forms[%d].properties[1]", len(forms)-1)
 	})
-	expectFormRefusal(t, dir, field, `names derived property "uniform"; a form lists number properties only`)
+	expectFormRefusal(t, dir, field, `names derived property "uniform"; a form lists number and category properties only`)
 }
 
 // VTT-1204
@@ -323,7 +323,9 @@ func TestEveryPropertyTypeTheSchemaListsLoads(t *testing.T) {
 	if len(listed) == 0 {
 		t.Fatal("ruleset.schema.json lists no property type")
 	}
-	rs, err := rules.Load(derivedManifest(t, func(map[string]any) {}))
+	rs, err := rules.Load(derivedManifest(t, func(m map[string]any) {
+		m["properties"] = append(m["properties"].([]any), kiloProp())
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,12 +13,12 @@ import (
 	"sort"
 )
 
-// formatVersion is the one format_version Load reads (VTT-1374).
-const formatVersion = "4"
+// formatVersion is the one format_version Load reads (VTT-1428).
+const formatVersion = "5"
 
 // formatVersionWant ends every refusal of a format_version, and tells the
-// author what to do (VTT-1374).
-const formatVersionWant = `this loader reads format_version "4", which declares every property under "properties" and writes every ability as a "targeting" and a "procedure" of steps (docs/adr/012-the-rules-contract.md)`
+// author what to do (VTT-1428).
+const formatVersionWant = `this loader reads format_version "5", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, and keeps its charts under "charts" (docs/adr/012-the-rules-contract.md)`
 
 // maxIDBytes mirrors internal/engine's bound on an id (SPEC-018).
 const maxIDBytes = 128
@@ -70,6 +70,7 @@ func Load(dir string) (*Ruleset, error) {
 		DerivedOrder:  manifest.derivedOrder,
 		Forms:         manifest.forms,
 		Places:        manifest.places,
+		Charts:        manifest.charts,
 		Conditions:    conditions,
 		Guide:         string(guide),
 	}
@@ -93,11 +94,11 @@ func Load(dir string) (*Ruleset, error) {
 
 	// Keep these last: a ruleset with no catalogue meets every other
 	// refusal first, in its order.
-	catalogue, entryFiles, err := loadCatalogue(filepath.Join(dir, "catalogue"), rs.Forms)
+	catalogue, entryFiles, err := loadCatalogue(filepath.Join(dir, "catalogue"), rs)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkOneNamespace(entryFiles, abilityFiles, conditionFiles); err != nil {
+	if err := checkOneNamespace(entryFiles, abilityFiles, conditionFiles, manifest.chartFiles); err != nil {
 		return nil, err
 	}
 	if err := checkItemEntries(catalogue, scopes); err != nil {
@@ -167,6 +168,15 @@ type propertyJSON struct {
 	Thresholds *[]thresholdJSON `json:"thresholds"`
 	// Test this for nil, never for length: an empty list is refused (VTT-1167).
 	Parts *[]partJSON `json:"parts"`
+	// Pointers, so that false, [] and "" are told apart from no field (VTT-1405).
+	Ordered *bool                `json:"ordered"`
+	Values  *[]categoryValueJSON `json:"values"`
+	Per     *string              `json:"per"`
+}
+
+type categoryValueJSON struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 type partJSON struct {
@@ -199,9 +209,11 @@ type loadedManifest struct {
 	places        []Place
 	derivedOrder  []string
 	aimByTeam     bool
+	charts        map[string]*Chart
+	chartFiles    map[string]string
 }
 
-// checkFormatVersion refuses any format_version but formatVersion (VTT-1374).
+// checkFormatVersion refuses any format_version but formatVersion (VTT-1428).
 // It reads the field alone, before the shape is decoded, so that a ruleset
 // in a retired format is told what to do rather than which field is unknown.
 func checkFormatVersion(path string, written json.RawMessage) error {
@@ -267,6 +279,14 @@ func loadManifest(path string) (*loadedManifest, error) {
 		}
 		props = append(props, prop)
 	}
+	if err := checkPer(path, props); err != nil {
+		return nil, err
+	}
+	// Keep the charts before checkPartRefs: a part may read one.
+	charts, chartFiles, err := loadCharts(filepath.Join(filepath.Dir(path), "charts"), props)
+	if err != nil {
+		return nil, err
+	}
 	forms, err := loadForms(path, raw.Forms, props)
 	if err != nil {
 		return nil, err
@@ -275,7 +295,7 @@ func loadManifest(path string) (*loadedManifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkPartRefs(path, props, forms, places); err != nil {
+	if err := checkPartRefs(path, declared{props: props, charts: charts}, forms, places); err != nil {
 		return nil, err
 	}
 	derivedOrder, err := checkDerived(path, props)
@@ -286,12 +306,12 @@ func loadManifest(path string) (*loadedManifest, error) {
 	return &loadedManifest{
 		ID: raw.ID, Name: raw.Name, FormatVersion: raw.FormatVersion, Version: raw.Version, properties: props,
 		path: path, sheet: raw.Sheet, freeUsageName: freeUsageName, forms: forms, places: places,
-		derivedOrder: derivedOrder, aimByTeam: raw.AimByTeam,
+		derivedOrder: derivedOrder, aimByTeam: raw.AimByTeam, charts: charts, chartFiles: chartFiles,
 	}, nil
 }
 
 // loadForms checks each form against the properties declared beside it and
-// returns them in order, or nil when there are none (VTT-993, VTT-994, VTT-995).
+// returns them in order, or nil when there are none (VTT-993, VTT-994, VTT-1407).
 func loadForms(path string, raw []formJSON, props []Property) ([]Form, error) {
 	types := map[string]string{}
 	for _, p := range props {
@@ -323,8 +343,8 @@ func loadForms(path string, raw []formJSON, props []Property) ([]Form, error) {
 			if listed[key] {
 				return nil, fieldErr(path, pfield, fmt.Sprintf("names %q, which the form lists already", key))
 			}
-			if types[key] != PropertyNumber {
-				return nil, fieldErr(path, pfield, fmt.Sprintf("names %s property %q; a form lists %s properties only", types[key], key, PropertyNumber))
+			if types[key] != PropertyNumber && types[key] != PropertyCategory {
+				return nil, fieldErr(path, pfield, fmt.Sprintf("names %s property %q; a form lists %s and %s properties only", types[key], key, PropertyNumber, PropertyCategory))
 			}
 			listed[key] = true
 		}
@@ -413,8 +433,8 @@ func checkPropertyKey(path, field, key string, seen map[string]bool) error {
 }
 
 // loadProperty checks one property's words and type, and parses what a
-// resource or a derived property carries (VTT-610, VTT-1207, VTT-615,
-// VTT-1167, VTT-1198).
+// resource, a derived property or a category carries (VTT-610, VTT-1404,
+// VTT-615, VTT-1167, VTT-1198, VTT-1405).
 func loadProperty(path, field string, p propertyJSON) (Property, error) {
 	if p.Name == "" {
 		return Property{}, fieldErr(path, field+".name", fmt.Sprintf("property %q: must not be empty", p.Key))
@@ -423,8 +443,21 @@ func loadProperty(path, field string, p propertyJSON) (Property, error) {
 		return Property{}, fieldErr(path, field+".description", fmt.Sprintf("property %q: must not be empty", p.Key))
 	}
 	prop := Property{Key: p.Key, Type: p.Type, Name: p.Name, Description: p.Description}
+	// Keep the category's checks ifs before the switch (tools/mutation-scope.md).
+	if p.Type == PropertyCategory {
+		return loadCategory(path, field, p, prop)
+	}
 	switch p.Type {
 	case PropertyNumber:
+		if err := wordFields(path, field, p, "a number"); err != nil {
+			return Property{}, err
+		}
+		if p.Per != nil {
+			if *p.Per == "" {
+				return Property{}, fieldErr(path, field+".per", fmt.Sprintf("property %q: must not be empty", p.Key))
+			}
+			prop.Per = *p.Per
+		}
 		if p.DefaultMaxExpr != nil {
 			return Property{}, fieldErr(path, field+".default_max_expr", fmt.Sprintf("property %q is a number; only a resource carries this field", p.Key))
 		}
@@ -436,6 +469,9 @@ func loadProperty(path, field string, p propertyJSON) (Property, error) {
 		}
 		return prop, nil
 	case PropertyResource:
+		if err := wordFields(path, field, p, "a resource"); err != nil {
+			return Property{}, err
+		}
 		def, err := loadResourceDef(path, field, p)
 		if err != nil {
 			return Property{}, err
@@ -446,6 +482,9 @@ func loadProperty(path, field string, p propertyJSON) (Property, error) {
 		prop.Resource = def
 		return prop, nil
 	case PropertyDerived:
+		if err := wordFields(path, field, p, "derived"); err != nil {
+			return Property{}, err
+		}
 		if p.DefaultMaxExpr != nil {
 			return Property{}, fieldErr(path, field+".default_max_expr", fmt.Sprintf("property %q is derived; only a resource carries this field", p.Key))
 		}
@@ -459,7 +498,89 @@ func loadProperty(path, field string, p propertyJSON) (Property, error) {
 		prop.Parts = parts
 		return prop, nil
 	}
-	return Property{}, fieldErr(path, field+".type", fmt.Sprintf("property %q: unknown type %q (want %q, %q or %q)", p.Key, p.Type, PropertyNumber, PropertyResource, PropertyDerived))
+	return Property{}, fieldErr(path, field+".type", fmt.Sprintf("property %q: unknown type %q (want %q, %q, %q or %q)", p.Key, p.Type, PropertyNumber, PropertyResource, PropertyDerived, PropertyCategory))
+}
+
+// wordFields refuses what only a category carries on a property that is kind,
+// and per on one that is no number (VTT-1405, VTT-1408).
+func wordFields(path, field string, p propertyJSON, kind string) error {
+	if p.Ordered != nil {
+		return fieldErr(path, field+".ordered", fmt.Sprintf("property %q is %s; only a category carries this field", p.Key, kind))
+	}
+	if p.Values != nil {
+		return fieldErr(path, field+".values", fmt.Sprintf("property %q is %s; only a category carries this field", p.Key, kind))
+	}
+	if p.Per != nil && p.Type != PropertyNumber {
+		return fieldErr(path, field+".per", fmt.Sprintf("property %q is %s; only a number carries this field", p.Key, kind))
+	}
+	return nil
+}
+
+// loadCategory checks a category's ordered and its values, and keeps the
+// values in the order written (VTT-1405).
+func loadCategory(path, field string, p propertyJSON, prop Property) (Property, error) {
+	for _, f := range []struct {
+		name, carrier string
+		set           bool
+	}{
+		{"default_max_expr", "a resource", p.DefaultMaxExpr != nil},
+		{"thresholds", "a resource", p.Thresholds != nil},
+		{"parts", "a derived property", p.Parts != nil},
+		{"per", "a number", p.Per != nil},
+	} {
+		if f.set {
+			return Property{}, fieldErr(path, field+"."+f.name, fmt.Sprintf("property %q is a category; only %s carries this field", p.Key, f.carrier))
+		}
+	}
+	if p.Ordered == nil {
+		return Property{}, fieldErr(path, field+".ordered", fmt.Sprintf("property %q: a category states \"ordered\", true or false", p.Key))
+	}
+	if p.Values == nil || len(*p.Values) == 0 {
+		return Property{}, fieldErr(path, field+".values", fmt.Sprintf("property %q: a category lists at least one value", p.Key))
+	}
+	prop.Ordered = *p.Ordered
+	for i, v := range *p.Values {
+		at := fmt.Sprintf("%s.values[%d]", field, i)
+		if v.Key == "" {
+			return Property{}, fieldErr(path, at+".key", fmt.Sprintf("property %q: must not be empty", p.Key))
+		}
+		if !isValidIdentName(v.Key) {
+			return Property{}, fieldErr(path, at+".key", fmt.Sprintf("property %q: value key %q must match ^[A-Za-z_][A-Za-z0-9_]*$: an expression writes it", p.Key, v.Key))
+		}
+		if len(v.Key) > maxIDBytes {
+			return Property{}, fieldErr(path, at+".key", fmt.Sprintf("property %q: must be at most %d bytes, got %d", p.Key, maxIDBytes, len(v.Key)))
+		}
+		if prop.place(v.Key) >= 0 {
+			return Property{}, fieldErr(path, at+".key", fmt.Sprintf("property %q: duplicate value key %q", p.Key, v.Key))
+		}
+		if v.Name == "" {
+			return Property{}, fieldErr(path, at+".name", fmt.Sprintf("property %q: value %q: must not be empty", p.Key, v.Key))
+		}
+		prop.Values = append(prop.Values, CategoryValue(v))
+	}
+	return prop, nil
+}
+
+// checkPer holds each number's per to a category props declares, before it
+// or after (VTT-1408).
+func checkPer(path string, props []Property) error {
+	types := map[string]string{}
+	for _, p := range props {
+		types[p.Key] = p.Type
+	}
+	for i, p := range props {
+		if p.Per == "" {
+			continue
+		}
+		field := fmt.Sprintf("properties[%d].per", i)
+		if types[p.Per] == "" {
+			return fieldErr(path, field, fmt.Sprintf("property %q: names %q, which no property declares", p.Key, p.Per))
+		}
+		if types[p.Per] != PropertyCategory {
+			return fieldErr(path, field, fmt.Sprintf("property %q: names %s property %q; a number is written per value of a category", p.Key, types[p.Per], p.Per))
+		}
+	}
+	return nil
 }
 
 // loadParts parses a derived property's parts in the order written, each a
@@ -506,7 +627,8 @@ func loadParts(path, field string, p propertyJSON) ([]Part, error) {
 // checkPartRefs checks what every part of props reads against props, forms
 // and places: '@' a number no form lists or a derived property, '#' and '^' a
 // resource, a sum a place and a property (VTT-1170, VTT-1199, VTT-1177).
-func checkPartRefs(path string, props []Property, forms []Form, places []Place) error {
+func checkPartRefs(path string, d declared, forms []Form, places []Place) error {
+	props := d.props
 	types := make(map[string]string, len(props))
 	for _, p := range props {
 		types[p.Key] = p.Type
@@ -539,14 +661,34 @@ func checkPartRefs(path string, props []Property, forms []Form, places []Place) 
 					return err
 				}
 			}
+			if err := partWordReads(path, field, part.Expression, d, types, listedBy); err != nil {
+				return err
+			}
 			for _, sum := range part.Expression.Sums() {
 				if err := checkSum(path, field, sum, forms, places); err != nil {
+					return err
+				}
+				if err := summedPlain(path, field, sum, props); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// partWordReads holds each category a part reads to one a sheet holds, then
+// its reads by a word to what d declares (VTT-1411, VTT-1417).
+func partWordReads(path, field string, e *Expr, d declared, types, listedBy map[string]string) error {
+	for _, n := range e.nodes(nodeCategoryRef) {
+		if err := checkPropertyRef(path, field, n.ident, PropertyCategory, types); err != nil {
+			return err
+		}
+		if form, ok := listedBy[n.ident]; ok {
+			return fieldErr(path, field, fmt.Sprintf("reads category property %q, which form %q lists: no sheet holds it", n.ident, form))
+		}
+	}
+	return d.wordReads(path, field, e)
 }
 
 // checkDerived refuses the derived properties that read each other, and
@@ -642,6 +784,19 @@ func checkSum(path, field string, sum SumRef, forms []Form, places []Place) erro
 	return fieldErr(path, field, fmt.Sprintf("sums property %q over place %q, and no form that place holds lists it", sum.Key, sum.Place))
 }
 
+// Call after checkSum passes: a form then lists sum.Key, so props declares it
+// (VTT-1411).
+func summedPlain(path, field string, sum SumRef, props []Property) error {
+	p := props[slices.IndexFunc(props, func(p Property) bool { return p.Key == sum.Key })]
+	if p.Type == PropertyCategory {
+		return fieldErr(path, field, fmt.Sprintf("sums category property %q, and a sum adds numbers", sum.Key))
+	}
+	if p.Per != "" {
+		return fieldErr(path, field, fmt.Sprintf("sums property %q, which is written per value of category %q: a sum adds one plain number from each entry", sum.Key, p.Per))
+	}
+	return nil
+}
+
 // sumOutsideAPart refuses e at path/field when it holds a sum (VTT-1350).
 func sumOutsideAPart(path, field string, e *Expr) error {
 	if sums := e.Sums(); len(sums) > 0 {
@@ -669,6 +824,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 			return nil, fieldErr(path, field+".default_max_expr", err.Error())
 		}
 		if err := sumOutsideAPart(path, field+".default_max_expr", e); err != nil {
+			return nil, err
+		}
+		if err := wordOutsideAPart(path, field+".default_max_expr", e); err != nil {
 			return nil, err
 		}
 		if err := nameOutsideAStep(path, field+".default_max_expr", e); err != nil {
@@ -708,6 +866,9 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 			return nil, fieldErr(path, thField+".when", err.Error())
 		}
 		if err := sumOutsideAPart(path, thField+".when", whenExpr); err != nil {
+			return nil, err
+		}
+		if err := wordOutsideAPart(path, thField+".when", whenExpr); err != nil {
 			return nil, err
 		}
 		if err := nameOutsideAStep(path, thField+".when", whenExpr); err != nil {
@@ -782,16 +943,16 @@ type entryJSON struct {
 	Form        string `json:"form"`
 	// A pointer, so that "" is told apart from no extends (VTT-1003).
 	Extends *string `json:"extends"`
-	// Keep values raw: null decodes into an integer as 0 without error (VTT-999).
+	// Keep values raw: null decodes into an integer as 0 without error (VTT-1408).
 	Values map[string]json.RawMessage `json:"values"`
 }
 
-// loadCatalogue checks each entry under dir against the forms and returns the
-// entries and their files, each keyed by id, extends resolved (VTT-997 to
-// VTT-999, VTT-1002, VTT-1003).
-func loadCatalogue(dir string, forms []Form) (map[string]*Entry, map[string]string, error) {
-	listed := make(map[string]map[string]bool, len(forms))
-	for _, f := range forms {
+// loadCatalogue checks each entry under dir against rs's forms and returns the
+// entries and their files, each keyed by id, extends resolved (VTT-997,
+// VTT-998, VTT-1408, VTT-1002, VTT-1003).
+func loadCatalogue(dir string, rs *Ruleset) (map[string]*Entry, map[string]string, error) {
+	listed := make(map[string]map[string]bool, len(rs.Forms))
+	for _, f := range rs.Forms {
 		listed[f.Key] = toSet(f.Properties)
 	}
 	out := map[string]*Entry{}
@@ -822,12 +983,12 @@ func loadCatalogue(dir string, forms []Form) (map[string]*Entry, map[string]stri
 		if !declared {
 			return nil, nil, fieldErr(path, "form", fmt.Sprintf("names %q, which no form declares", raw.Form))
 		}
-		values, err := entryValues(path, raw, keys)
-		if err != nil {
+		entry := &Entry{ID: raw.ID, Name: raw.Name, Description: raw.Description, Form: raw.Form}
+		if err := entryValues(path, raw, keys, rs, entry); err != nil {
 			return nil, nil, err
 		}
 		files[raw.ID] = path
-		out[raw.ID] = &Entry{ID: raw.ID, Name: raw.Name, Description: raw.Description, Form: raw.Form, Values: values}
+		out[raw.ID] = entry
 		if raw.Extends != nil {
 			extends[raw.ID] = *raw.Extends
 		}
@@ -858,9 +1019,10 @@ func resolveExtends(catalogue map[string]*Entry, extends, files map[string]strin
 			return fieldErr(files[id], "extends", fmt.Sprintf("names %q, which is of form %q, not %q", extends[id], parent.Form, catalogue[id].Form))
 		}
 	}
-	resolved := make(map[string]map[string]int, len(ids))
+	resolved := make(map[string]Entry, len(ids))
 	for _, id := range ids {
 		values := maps.Clone(catalogue[id].Values)
+		categories, perValue := maps.Clone(catalogue[id].Categories), maps.Clone(catalogue[id].PerValue)
 		// Keep the visited set: a cycle must end the walk (VTT-1003).
 		seen := map[string]bool{id: true}
 		for at, ok := extends[id]; ok; at, ok = extends[at] {
@@ -868,18 +1030,30 @@ func resolveExtends(catalogue map[string]*Entry, extends, files map[string]strin
 				return cycleErr(at, extends, files)
 			}
 			seen[at] = true
-			for key, v := range catalogue[at].Values {
-				if _, set := values[key]; !set {
-					values[key] = v
-				}
-			}
+			values = inherit(values, catalogue[at].Values)
+			categories = inherit(categories, catalogue[at].Categories)
+			perValue = inherit(perValue, catalogue[at].PerValue)
 		}
-		resolved[id] = values
+		resolved[id] = Entry{Values: values, Categories: categories, PerValue: perValue}
 	}
-	for id, values := range resolved {
-		catalogue[id].Values = values
+	for id, held := range resolved {
+		catalogue[id].Values, catalogue[id].Categories, catalogue[id].PerValue = held.Values, held.Categories, held.PerValue
 	}
 	return nil
+}
+
+// inherit gives own each key of from that it lacks, and answers it.
+func inherit[V any](own, from map[string]V) map[string]V {
+	for key, v := range from {
+		if _, set := own[key]; set {
+			continue
+		}
+		if own == nil {
+			own = map[string]V{}
+		}
+		own[key] = v
+	}
+	return own
 }
 
 // cycleErr refuses, on the file of its lowest id and naming every entry in it,
@@ -900,32 +1074,187 @@ func cycleErr(at string, extends, files map[string]string) error {
 }
 
 // entryValues checks an entry's values, in key order, against the keys its
-// form lists (VTT-999).
-func entryValues(path string, raw entryJSON, listed map[string]bool) (map[string]int, error) {
-	values := make(map[string]int, len(raw.Values))
-	// Keep the keys sorted: every load of one entry names the same key (VTT-999).
+// form lists and what rs declares each to be, and sets them on e (VTT-1408).
+func entryValues(path string, raw entryJSON, listed map[string]bool, rs *Ruleset, e *Entry) error {
+	e.Values = make(map[string]int, len(raw.Values))
+	// Keep the keys sorted: every load of one entry names the same key (VTT-1408).
 	for _, key := range slices.Sorted(maps.Keys(raw.Values)) {
 		field := "values." + key
 		if !listed[key] {
-			return nil, fieldErr(path, field, fmt.Sprintf("form %q does not list %q", raw.Form, key))
+			return fieldErr(path, field, fmt.Sprintf("form %q does not list %q", raw.Form, key))
 		}
 		written := raw.Values[key]
 		if string(written) == "null" {
-			return nil, fieldErr(path, field, "must not be null")
+			return fieldErr(path, field, "must not be null")
 		}
-		var v int32
-		if json.Unmarshal(written, &v) != nil {
-			var shown bytes.Buffer
-			_ = json.Compact(&shown, written)
-			return nil, fieldErr(path, field, fmt.Sprintf("must be an integer from %d to %d, got %s", math.MinInt32, math.MaxInt32, shown.String()))
+		prop := rs.Property(key)
+		// Keep these ifs, never a switch (tools/mutation-scope.md).
+		if prop.Type == PropertyCategory {
+			var word string
+			if json.Unmarshal(written, &word) != nil {
+				return fieldErr(path, field, fmt.Sprintf("must be one of the values of category property %q, got %s", key, compacted(written)))
+			}
+			if prop.place(word) < 0 {
+				return fieldErr(path, field, fmt.Sprintf("%q is no value of category property %q", word, key))
+			}
+			if e.Categories == nil {
+				e.Categories = map[string]string{}
+			}
+			e.Categories[key] = word
+			continue
 		}
-		values[key] = int(v)
+		if prop.Per != "" {
+			numbers, err := entryPerValue(path, field, written, rs.Property(prop.Per))
+			if err != nil {
+				return err
+			}
+			if e.PerValue == nil {
+				e.PerValue = map[string]map[string]int{}
+			}
+			e.PerValue[key] = numbers
+			continue
+		}
+		v, err := entryInt(path, field, written)
+		if err != nil {
+			return err
+		}
+		e.Values[key] = v
 	}
-	return values, nil
+	return nil
 }
 
-// checkOneNamespace refuses an id two of the entries, abilities and
-// conditions declare, each set mapping an id to its file (VTT-1001).
+func compacted(written json.RawMessage) string {
+	var shown bytes.Buffer
+	_ = json.Compact(&shown, written)
+	return shown.String()
+}
+
+// entryInt reads written as an integer an event can hold (VTT-1408).
+func entryInt(path, field string, written json.RawMessage) (int, error) {
+	var v int32
+	// Keep the null test: null decodes into an integer as 0 without error.
+	if string(written) == "null" || json.Unmarshal(written, &v) != nil {
+		return 0, fieldErr(path, field, fmt.Sprintf("must be an integer from %d to %d, got %s", math.MinInt32, math.MaxInt32, compacted(written)))
+	}
+	return int(v), nil
+}
+
+// entryPerValue reads written as one number for each value of category, an
+// object of them or bands of an ordered category's values (VTT-1408).
+func entryPerValue(path, field string, written json.RawMessage, category *Property) (map[string]int, error) {
+	if written[0] == '{' {
+		return perValueObject(path, field, written, category)
+	}
+	if written[0] == '[' {
+		return perValueBands(path, field, written, category)
+	}
+	return nil, fieldErr(path, field, fmt.Sprintf("must hold one number for each value of category %q, or bands of them, got %s", category.Key, compacted(written)))
+}
+
+func perValueObject(path, field string, written json.RawMessage, category *Property) (map[string]int, error) {
+	if word, twice := duplicateKey(written); twice {
+		return nil, fieldErr(path, field+"."+word, "is written twice: a value holds one number")
+	}
+	var raw map[string]json.RawMessage
+	_ = json.Unmarshal(written, &raw)
+	numbers := make(map[string]int, len(raw))
+	for _, word := range slices.Sorted(maps.Keys(raw)) {
+		if category.place(word) < 0 {
+			return nil, fieldErr(path, field+"."+word, fmt.Sprintf("%q is no value of category %q", word, category.Key))
+		}
+		v, err := entryInt(path, field+"."+word, raw[word])
+		if err != nil {
+			return nil, err
+		}
+		numbers[word] = v
+	}
+	for _, value := range category.Values {
+		if _, held := numbers[value.Key]; !held {
+			return nil, fieldErr(path, field, fmt.Sprintf("holds no number for value %q of category %q", value.Key, category.Key))
+		}
+	}
+	return numbers, nil
+}
+
+const (
+	bandUpTo  = "up_to"
+	bandValue = "value"
+)
+
+// perValueBands gives each value of category the number of the first band
+// that reaches it, the last band taking every value left (VTT-1408).
+func perValueBands(path, field string, written json.RawMessage, category *Property) (map[string]int, error) {
+	if !category.Ordered {
+		return nil, fieldErr(path, field, fmt.Sprintf("writes bands, and category %q is not ordered", category.Key))
+	}
+	var bands []json.RawMessage
+	_ = json.Unmarshal(written, &bands)
+	if len(bands) == 0 {
+		return nil, fieldErr(path, field, "must hold a band")
+	}
+	numbers := make(map[string]int, len(category.Values))
+	next := 0
+	for i, item := range bands {
+		at := fmt.Sprintf("%s[%d]", field, i)
+		band, upTo, err := valueBand(path, at, item, category)
+		if err != nil {
+			return nil, err
+		}
+		last := i == len(bands)-1
+		if last && upTo != nil {
+			return nil, fieldErr(path, at+".up_to", "the last band is open: it takes every value left and writes no \"up_to\"")
+		}
+		if !last && upTo == nil {
+			return nil, fieldErr(path, at+".up_to", "is absent: only the last band is open")
+		}
+		if band[bandValue] == nil {
+			return nil, fieldErr(path, at+".value", "is absent: a band writes its number")
+		}
+		v, err := entryInt(path, at+".value", band[bandValue])
+		if err != nil {
+			return nil, err
+		}
+		end := len(category.Values) - 1
+		if upTo != nil {
+			end = category.place(*upTo)
+			if end < 0 {
+				return nil, fieldErr(path, at+".up_to", fmt.Sprintf("%q is no value of category %q", *upTo, category.Key))
+			}
+			if end < next {
+				return nil, fieldErr(path, at+".up_to", fmt.Sprintf("%q is not after %q in the order of category %q", *upTo, category.Values[next-1].Key, category.Key))
+			}
+		}
+		for ; next <= end; next++ {
+			numbers[category.Values[next].Key] = v
+		}
+	}
+	return numbers, nil
+}
+
+// valueBand reads item as one band's fields, each written once and spelled
+// exactly, and its up_to, nil for an open band (VTT-1408).
+func valueBand(path, at string, item json.RawMessage, category *Property) (map[string]json.RawMessage, *string, error) {
+	var band map[string]json.RawMessage
+	if json.Unmarshal(item, &band) != nil || band == nil {
+		return nil, nil, fieldErr(path, at, "must be an object holding a band")
+	}
+	if key, twice := duplicateKey(item); twice {
+		return nil, nil, fieldErr(path, at+"."+key, "is written twice: a band holds a field once")
+	}
+	for _, key := range slices.Sorted(maps.Keys(band)) {
+		if key != bandUpTo && key != bandValue {
+			return nil, nil, fieldErr(path, at+"."+key, "is not a field of a band, which holds "+listed([]string{bandUpTo, bandValue}))
+		}
+	}
+	var upTo *string
+	if written, held := band[bandUpTo]; held && (json.Unmarshal(written, &upTo) != nil || upTo == nil) {
+		return nil, nil, fieldErr(path, at+".up_to", fmt.Sprintf("must be a value of category %q, got %s", category.Key, compacted(written)))
+	}
+	return band, upTo, nil
+}
+
+// checkOneNamespace refuses an id two of the entries, abilities, conditions
+// and charts declare, each set mapping an id to its file (VTT-1001, VTT-1413).
 func checkOneNamespace(sets ...map[string]string) error {
 	files := map[string][]string{}
 	for _, set := range sets {
@@ -936,7 +1265,7 @@ func checkOneNamespace(sets ...map[string]string) error {
 	for _, id := range slices.Sorted(maps.Keys(files)) {
 		if paths := files[id]; len(paths) > 1 {
 			slices.Sort(paths)
-			return fieldErr(paths[1], "id", fmt.Sprintf("%q is declared by %s too; an entry, an ability and a condition never share an id", id, paths[0]))
+			return fieldErr(paths[1], "id", fmt.Sprintf("%q is declared by %s too; an entry, an ability, a condition and a chart never share an id", id, paths[0]))
 		}
 	}
 	return nil
@@ -1246,9 +1575,15 @@ func crossValidateResources(rs *Ruleset) error {
 		if err := checkExprRefs(rulesetPath, field+".default_max_expr", p.Resource.DefaultMaxExpr, types); err != nil {
 			return err
 		}
+		if err := declaredBy(rs).wordReads(rulesetPath, field+".default_max_expr", p.Resource.DefaultMaxExpr); err != nil {
+			return err
+		}
 		for j, th := range p.Resource.Thresholds {
 			thField := fmt.Sprintf("%s.thresholds[%d]", field, j)
 			if err := checkExprRefs(rulesetPath, thField+".when", th.When, types); err != nil {
+				return err
+			}
+			if err := declaredBy(rs).wordReads(rulesetPath, thField+".when", th.When); err != nil {
 				return err
 			}
 			if _, ok := rs.Conditions[th.ApplyCondition]; !ok {
@@ -1325,10 +1660,10 @@ func hasScopedRef(e *Expr) bool {
 var placeholderRe = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 
 // scopePositionPlaceholderRe matches a "{param}" placeholder occupying a
-// ref's SCOPE position — directly between a sigil ('@'/'#'/'^') and the '.'
+// ref's SCOPE position — directly between a sigil ('@'/'#'/'^'/'~') and the '.'
 // that introduces the ref name, e.g. "@{who}.vim". See
 // checkNoScopePositionPlaceholder (finding F2).
-var scopePositionPlaceholderRe = regexp.MustCompile(`[@#^]\{[A-Za-z_][A-Za-z0-9_]*\}\.`)
+var scopePositionPlaceholderRe = regexp.MustCompile(`[@#^~]\{[A-Za-z_][A-Za-z0-9_]*\}\.`)
 
 // reservedScopeWords are the scope words (expr.go's parseScopeName). No
 // property key or condition id may be one: "@item.x" reads item as a scope,

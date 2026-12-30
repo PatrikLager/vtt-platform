@@ -1,9 +1,12 @@
 package rules
 
 import (
+	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -343,10 +346,10 @@ func TestAnAbilityWithComposeIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1318
-func TestAStepThatIsNotOneOfTheNineIsRefused(t *testing.T) {
+// VTT-1415
+func TestAStepThatIsNotOneOfTheTenIsRefused(t *testing.T) {
 	const none = "holds no step: a step is one of roll, let, compare, bands, outcome, " +
-		"effect, branch, each, call"
+		"effect, branch, each, call, lookup"
 	cases := map[string]refusal{
 		"no step word":  in(`[{"as": "kilo"}]`, "procedure[0]", none),
 		"an empty step": in(`[`+letKilo+`, {}]`, "procedure[1]", none),
@@ -359,7 +362,7 @@ func TestAStepThatIsNotOneOfTheNineIsRefused(t *testing.T) {
 		"in a procedure": in(`[{"call": "oscar", "with": {}}]`, "steps[1]", none).
 			with(oscarFile, called("oscar", `{}`, letKilo+`, {"wait": 1}`, "")).naming(oscarFile),
 	}
-	for _, word := range []string{"input", "opposed", "lookup", "emit", "delayed", "commit", "area"} {
+	for _, word := range []string{"input", "opposed", "emit", "delayed", "commit", "area"} {
 		cases[word] = in(`[{"`+word+`": "x", "as": "kilo"}]`, "procedure[0]",
 			`holds step "`+word+`", which this loader does not run`)
 	}
@@ -1286,5 +1289,30 @@ func TestAnAbilityFileKeepsTheHeadItHadAndItsRelations(t *testing.T) {
 	}
 	if got := compiled["golf"].Targeting.AimAt; len(got) != 2 || got[0] != OwnTeam || got[1] != Enemy {
 		t.Errorf("aim_at = %v, want own_team then enemy", got)
+	}
+}
+
+// VTT-1415
+func TestTheSchemaListsTheStepWordsTheLoaderRuns(t *testing.T) {
+	data, err := fs.ReadFile(Schemas, "schema/procedure.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Defs map[string]struct {
+			OneOf []struct {
+				Ref string `json:"$ref"`
+			} `json:"oneOf"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, step := range schema.Defs["step"].OneOf {
+		got = append(got, strings.TrimPrefix(step.Ref, "#/$defs/"))
+	}
+	if !slices.Equal(got, stepWords) {
+		t.Errorf("the schema lists the steps %q, the loader runs %q", got, stepWords)
 	}
 }

@@ -1,0 +1,26 @@
+{
+  "id": "barge",
+  "name": "Barge",
+  "description": "Put a shoulder into a patron within reach; how far they go depends on how much of them there is.",
+  "usage": "at_will",
+  "aim_at": ["own_team", "allied", "neutral", "enemy"],
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "roll": "1d20 + @caster.brawn", "as": "shove" },
+      { "lookup": "shoving",
+        "keys": { "push": "$shove", "build": "~target.build" },
+        "word": "result", "numbers": { "spilled": "spill" } },
+      { "outcome": "result", "from": "shove" },
+      { "branch": "result", "arms": {
+        "sprawled": [
+          { "effect": "resource_change", "resource": "drink", "by": "$spill", "on": "target" }
+        ],
+        "staggered": [
+          { "effect": "resource_change", "resource": "drink", "by": "$spill", "on": "target" }
+        ],
+        "held": []
+      } }
+    ] }
+  ]
+}

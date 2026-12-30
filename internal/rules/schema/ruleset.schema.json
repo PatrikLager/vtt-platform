@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/PatrikLager/vtt-platform/internal/rules/schema/ruleset.schema.json",
   "title": "Ruleset manifest (ruleset.json)",
-  "description": "The top-level manifest of a rulesets/<id>/ directory: identity, format version, the ruleset's own version, every property the ruleset's actors carry, each named in the table's words, and, optionally, how a character's sheet is laid out, the name for an ability that spends no resource, the forms a catalogue entry takes and the places on a sheet that hold references to entries or to abilities. See internal/rules/load.go for the authoritative loader; this document is the external contract for ruleset authors and is cross-checked against loader behavior by internal/rules/schema_test.go.",
+  "description": "The top-level manifest of a rulesets/<id>/ directory: identity, format version, the ruleset's own version, every property the ruleset's actors carry, each named in the table's words, and, optionally, how a character's sheet is laid out, the name for an ability that spends no resource, the forms a catalogue entry takes and the places on a sheet that hold references to entries or to abilities. A ruleset's charts are no part of this file: each is one file under charts/ (chart.schema.json). See internal/rules/load.go for the authoritative loader; this document is the external contract for ruleset authors and is cross-checked against loader behavior by internal/rules/schema_test.go.",
   "type": "object",
   "required": [
     "id",
@@ -25,9 +25,9 @@
     "format_version": {
       "type": "string",
       "enum": [
-        "4"
+        "5"
       ],
-      "description": "Only \"4\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"4\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
+      "description": "Only \"5\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"5\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
     },
     "version": {
       "type": "string",
@@ -58,9 +58,10 @@
             "enum": [
               "number",
               "resource",
-              "derived"
+              "derived",
+              "category"
             ],
-            "description": "A number is one value on an actor's sheet; a resource is a current value under a maximum; a derived property is the sum of its parts, and carries parts."
+            "description": "A number is one value on an actor's sheet; a resource is a current value under a maximum; a derived property is the sum of its parts, and carries parts; a category is one of the values it lists, and carries ordered and values."
           },
           "name": {
             "type": "string",
@@ -72,9 +73,44 @@
             "minLength": 1,
             "description": "What the property means at the table, for a player and for the agent."
           },
+          "ordered": {
+            "type": "boolean",
+            "description": "A category only, and required on one, true or false: whether its values stand in an order, which is the order values lists them in."
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "description": "A category only, and required on one: every value an actor or a catalogue entry may hold it as, in the order written. No two values of one category share a key.",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                  "description": "What a sheet, a catalogue entry and an expression write the value as. Must match ^[A-Za-z_][A-Za-z0-9_]*$. At most 128 bytes of UTF-8."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "What the table calls the value. Must not be empty."
+                }
+              }
+            }
+          },
+          "per": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A number only, and optional: the key of a category property the ruleset declares, before this one or after it. The number is then written per value of that category: a sheet and a catalogue entry hold one number for each of the category's values, never one plain number."
+          },
           "default_max_expr": {
             "type": "string",
-            "description": "A resource only. Optional expression, in the grammar SPEC-024 records. Dice (NdM) are rejected at load time in v1: this expression is evaluated without recording its rolls, so a die here would draw from the Roller unrecorded. A maximum ('^'+key) is refused at load too, since a default maximum reads no maximum; so are a derived property ('@'+key) and a sum(place, key), which no sheet holds."
+            "description": "A resource only. Optional expression, in the grammar SPEC-024 records. Dice (NdM) are rejected at load time in v1: this expression is evaluated without recording its rolls, so a die here would draw from the Roller unrecorded. A maximum ('^'+key) is refused at load too, since a default maximum reads no maximum; so are a derived property ('@'+key) and a sum(place, key), which no sheet holds. A lookup of a chart and a number read with a word in brackets are refused at load as well: only a step of a procedure and a derived property's part hold them."
           },
           "thresholds": {
             "type": "array",
@@ -90,7 +126,7 @@
                 "when": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Expression; non-zero result means the threshold is met. '^'+key names a resource's maximum; a sum(place, key) is refused at load, since only a derived property's part holds one. Dice (NdM) are rejected at load time in v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract (spec §2 decision 3)."
+                  "description": "Expression; non-zero result means the threshold is met. '^'+key names a resource's maximum; a sum(place, key) is refused at load, since only a derived property's part holds one. Dice (NdM) are rejected at load time in v1: a threshold 'when' is evaluated without recording its rolls, which would break the rolled-once-recorded-forever testimony contract (spec §2 decision 3). A lookup of a chart and a number read with a word in brackets are refused at load as well."
                 },
                 "apply_condition": {
                   "type": "string",
@@ -124,7 +160,7 @@
                 "expression": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "The part's value, in the grammar SPEC-024 records, read against the one actor that holds the property: '@'+key reads a number no form lists or another derived property, '#'+key a resource's current value and '^'+key its maximum, and sum(place, key) names a declared place that holds entries and a number that a form the place holds lists. Dice (NdM) and a scoped reference (@caster.x, @target.x, @item.x) are refused at load."
+                  "description": "The part's value, in the grammar SPEC-024 records, read against the one actor that holds the property: '@'+key reads a number no form lists or another derived property, '#'+key a resource's current value and '^'+key its maximum, and sum(place, key) names a declared place that holds entries and a number that a form the place holds lists. A number written per value of a category is read with a word in brackets, a value of that category written as it is or '~'+key, the category the actor holds, which is one no form lists; lookup(chart, number, key: value, ...) reads one number of a chart's answer (chart.schema.json), a category key given as '~'+key. Dice (NdM) and a scoped reference (@caster.x, @target.x, @item.x) are refused at load."
                 }
               }
             }
@@ -139,7 +175,7 @@
     },
     "forms": {
       "type": "array",
-      "description": "Optional. The forms a catalogue entry takes, in the order the ruleset declares them, each with the number properties an entry of that form carries. A ruleset may declare none. A key is declared by one form. Each entry, one file under catalogue/, is described by entry.schema.json.",
+      "description": "Optional. The forms a catalogue entry takes, in the order the ruleset declares them, each with the number and category properties an entry of that form carries. A ruleset may declare none. A key is declared by one form. Each entry, one file under catalogue/, is described by entry.schema.json.",
       "items": {
         "type": "object",
         "required": [
@@ -171,7 +207,7 @@
               "type": "string",
               "minLength": 1
             },
-            "description": "Optional. Keys of declared number properties, each listed once: the properties an entry of this form carries. A form may list none."
+            "description": "Optional. Keys of declared number and category properties, each listed once: the properties an entry of this form carries. A number may be one written per value of a category. A form may list none."
           }
         }
       }

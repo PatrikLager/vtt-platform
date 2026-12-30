@@ -14,8 +14,8 @@ import { ok, refused, settle } from "./support/answers";
 // actor, and bun runs every test file in one process: each test names its own.
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo Blade", description: "", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "", categories: {}, perValue: {}, form: "zulu", values: {} },
+  { id: "delta", name: "Delta Mail", description: "", categories: {}, perValue: {}, form: "yankee", values: {} },
 ];
 const PLACES: PlaceDef[] = [
   { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: [] },
@@ -47,7 +47,7 @@ function stateWith(actors: Record<string, Sheet>): State {
   for (const [actorId, a] of Object.entries(actors)) {
     st.Actors[actorId] = {
       actorId, name: a.name, moduleId: "", attributes: {}, resources: a.resources ?? {},
-      controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references: a.references ?? {},
+      categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.PARTY_MEMBER, references: a.references ?? {},
     };
   }
   return st;
@@ -273,7 +273,7 @@ test("a label beside each value field names its resource, by display name else k
 
 // VTT-1139 D16
 test("an entry that shares an ability's id shows no value field, and carries no resources, in a place that holds entries", async () => {
-  const twin: CatalogueEntry = { id: "juliet", name: "Juliet Charm", description: "", form: "zulu", values: {} };
+  const twin: CatalogueEntry = { id: "juliet", name: "Juliet Charm", description: "", categories: {}, perValue: {}, form: "zulu", values: {} };
   const c = console_(stateWith({ "cab-twin": { name: "Lera" } }), { catalogue: [...CATALOGUE, twin] });
   const a = c.adder("cab-twin");
   c.choose("cab-twin", "november", "juliet");

@@ -174,6 +174,13 @@ func buildActor(a AdventureActor) *vttv1.Actor {
 	for k, v := range a.Resources {
 		res[k] = &vttv1.Resource{Current: v.Current, Max: v.Max}
 	}
+	var perValue map[string]*vttv1.PerValue
+	for key, numbers := range a.PerValue {
+		if perValue == nil {
+			perValue = map[string]*vttv1.PerValue{}
+		}
+		perValue[key] = &vttv1.PerValue{Numbers: maps.Clone(numbers)}
+	}
 	return &vttv1.Actor{
 		ActorId:    a.ID,
 		Name:       a.Name,
@@ -182,6 +189,8 @@ func buildActor(a AdventureActor) *vttv1.Actor {
 		Attributes: attrs,
 		Resources:  res,
 		References: wireReferences(a.References),
+		Categories: maps.Clone(a.Categories),
+		PerValue:   perValue,
 	}
 }
 

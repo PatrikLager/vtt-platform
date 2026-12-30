@@ -82,7 +82,7 @@ func (u useRuleset) manifest() useDoc {
 		return p
 	}
 	return useDoc{
-		"id": "use", "name": "Use", "format_version": "4", "version": "1",
+		"id": "use", "name": "Use", "format_version": "5", "version": "1",
 		"properties": props, "forms": []useDoc{zulu},
 		"places": []useDoc{place("mike"), place("oscar")},
 	}
@@ -692,7 +692,7 @@ func TestEvalReadsAMaximumFromTheMaximaItIsHanded(t *testing.T) {
 		{src: "^caster.quebec", msg: `actor "caster" holds no resource "quebec"`},
 		{src: "^target.tango", msg: `actor "target" holds no resource "tango"`},
 		{src: "^item.victor", msg: "rules: expr: resource reference ^item.victor " +
-			"not allowed: an item holds number values only"},
+			"not allowed: an item holds no resource"},
 	} {
 		got, err := rules.EvalScoped(mustParse(t, c.src), held, other, item, nil)
 		if got != c.want || (err == nil) != (c.msg == "") ||

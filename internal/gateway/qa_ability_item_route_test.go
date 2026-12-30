@@ -87,7 +87,7 @@ var qaIRFiles = map[string]string{
 }
 
 var qaIRAll = []string{
-	"chair-swing", "fists", "mug-volley", "oscar", "papa", "sober-up",
+	"barge", "chair-swing", "fists", "mug-volley", "oscar", "papa", "sober-up",
 	"splash-of-water", "uniform", "victor",
 }
 
@@ -103,7 +103,7 @@ var qaIRItems = map[string]map[string]string{
 var qaIRRangeFrom = map[string]string{"oscar": "romeo", "victor": "quebec"}
 
 var qaIRRange = map[string]int{
-	"chair-swing": 1, "fists": 1, "mug-volley": 3, "papa": 2, "sober-up": 0,
+	"barge": 1, "chair-swing": 1, "fists": 1, "mug-volley": 3, "papa": 2, "sober-up": 0,
 	"splash-of-water": 1, "uniform": 0,
 }
 

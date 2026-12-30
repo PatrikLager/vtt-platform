@@ -48,7 +48,14 @@
               "additionalProperties": {
                 "type": "integer"
               },
-              "description": "The actor's numbers, each under a key the served ruleset declares as a number property (get_ruleset lists them); a sheet holds only the properties this actor has. With a ruleset served, a key it does not declare, or one it declares as a resource, refuses the whole command, and so does a key a catalogue form lists (get_ruleset's forms), whose value is its entries' and never a sheet's. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
+              "description": "The actor's numbers, each under a key the served ruleset declares as a number property stating no per (get_ruleset lists them); a sheet holds only the properties this actor has. With a ruleset served, a key it does not declare, one it declares as a resource, or one it declares as a number written per value of a category (perValue holds those), refuses the whole command, and so does a key a catalogue form lists (get_ruleset's forms), whose value is its entries' and never a sheet's. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
+              "type": "object"
+            },
+            "categories": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Optional. The actor's categories, each under a key the served ruleset declares as a category property and holding the key of one of the values that property lists (get_ruleset lists both); a sheet holds only the properties this actor has. With a ruleset served, a key it does not declare, one it declares as another type, a word that is none of the property's values, or a key a catalogue form lists (get_ruleset's forms), whose value is its entries' and never a sheet's, refuses the whole command. At most 128 bytes of UTF-8 per key and per value, and neither empty; either refuses the whole command.",
               "type": "object"
             },
             "controllerId": {
@@ -81,6 +88,25 @@
             "name": {
               "description": "Optional display label for the actor. At most 256 bytes of UTF-8; a longer name refuses the whole command.",
               "type": "string"
+            },
+            "perValue": {
+              "additionalProperties": {
+                "properties": {
+                  "numbers": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "description": "REQUIRED; one number under the key of each value the property's category lists (get_ruleset lists them).",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "numbers"
+                ],
+                "type": "object"
+              },
+              "description": "Optional. The actor's numbers written per value of a category, each under a key the served ruleset declares as a number property stating that category with per (get_ruleset lists them), and holding one number for every value of the category; a sheet holds only the properties this actor has, and holds such a property here and never as one number under attributes. With a ruleset served, a key it does not declare, one that states no per, a word that is no value of the category, a value of the category left without a number, or a key a catalogue form lists (get_ruleset's forms), refuses the whole command. At most 128 bytes of UTF-8 per key and per value's key, and neither empty; either refuses the whole command.",
+              "type": "object"
             },
             "references": {
               "additionalProperties": {

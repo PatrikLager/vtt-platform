@@ -54,11 +54,14 @@ func parseScopeName(s string) (Scope, bool) {
 // EvalContext is one actor's values as an expression reads them: Attrs under
 // '@', Resources, the current values, under '#', and Maxima under '^'
 // (VTT-1173). A key its map lacks is refused by name. Give Maxima no key for a
-// resource held with no maximum.
+// resource held with no maximum. Categories holds a category's value under
+// '~' and PerValue a number under each value's key; Eval reads neither.
 type EvalContext struct {
-	Attrs     map[string]int
-	Resources map[string]int
-	Maxima    map[string]int
+	Attrs      map[string]int
+	Resources  map[string]int
+	Maxima     map[string]int
+	Categories map[string]string
+	PerValue   map[string]map[string]int
 }
 
 // noMaximum is why c answers no maximum under key: the resource has none, or
@@ -94,6 +97,8 @@ const (
 	nodeSum
 	nodeName
 	nodeReading
+	nodeCategoryRef
+	nodeLookup
 )
 
 // Node is one AST node of a parsed expression. Only the fields relevant to
@@ -112,8 +117,8 @@ type Node struct {
 	// how the dice was written or how deeply its operands nest.
 	diceCount, diceSides *Node
 
-	// nodeAttrRef, nodeResourceRef, nodeMaxRef; nodeSum's property key;
-	// nodeName's name
+	// nodeAttrRef, nodeResourceRef, nodeMaxRef, nodeCategoryRef; nodeSum's
+	// property key; nodeName's name; the number a nodeLookup reads
 	ident string
 	scope Scope // ScopeNone for a bare (unscoped) ref — see Scope's doc.
 
@@ -132,10 +137,50 @@ type Node struct {
 	// subject and is its condition's words, right what it compares with.
 	subject, is string
 	text        string
+
+	// nodeAttrRef's word in brackets: index, a nodeCategoryRef, or word.
+	index *Node
+	word  string
+
+	// nodeLookup: text is the read as written.
+	chart string
+	keys  []lookupKey
+}
+
+// lookupKey is one key of a lookup and what it is given: word, or value, a
+// nodeCategoryRef or an expression.
+type lookupKey struct {
+	name, word string
+	value      *Node
+}
+
+// written renders n, a sum, a reading or a lookup, as the grammar writes it.
+func (n *Node) written() string {
+	if n.kind == nodeSum {
+		return SumRef{Place: n.place, Key: n.ident}.String()
+	}
+	return n.text
+}
+
+// worded reports whether n is a number read with a word in brackets.
+func (n *Node) worded() bool {
+	return n.kind == nodeAttrRef && (n.index != nil || n.word != "")
 }
 
 // children answers the nodes directly under n, in the order a walk reads them.
 func (n *Node) children() []*Node {
+	if n.kind == nodeAttrRef && n.index != nil {
+		return []*Node{n.index}
+	}
+	if n.kind == nodeLookup {
+		var given []*Node
+		for _, key := range n.keys {
+			if key.value != nil {
+				given = append(given, key.value)
+			}
+		}
+		return given
+	}
 	switch n.kind {
 	case nodeBinOp:
 		return []*Node{n.left, n.right}
@@ -216,16 +261,25 @@ func (e *Expr) Scopes() []Scope {
 }
 
 // ScopedRef is one ref occurrence exactly as ScopedRefs walks it: which
-// sigil ('@', '#' or '^'), which Scope (ScopeNone for bare), and which name.
+// sigil ('@', '#', '^' or '~'), which Scope (ScopeNone for bare), and which
+// name.
 type ScopedRef struct {
 	Sigil byte
 	Scope Scope
 	Name  string
 }
 
-// ScopedRefs returns every ref occurrence in e, a dice node's operands and a
-// reading's condition included, in the order written, each with its sigil,
-// its Scope and its name.
+// String renders r as the grammar writes it.
+func (r ScopedRef) String() string {
+	if r.Scope == ScopeNone {
+		return string(r.Sigil) + r.Name
+	}
+	return string(r.Sigil) + scopeName(r.Scope) + "." + r.Name
+}
+
+// ScopedRefs returns every ref occurrence in e, a dice node's operands, a
+// reading's condition, a word in brackets and a lookup's keys included, in the
+// order written, each with its sigil, its Scope and its name.
 func (e *Expr) ScopedRefs() []ScopedRef {
 	var out []ScopedRef
 	e.walk(func(n *Node) {
@@ -237,7 +291,7 @@ func (e *Expr) ScopedRefs() []ScopedRef {
 }
 
 // refSigils holds the sigil of each kind of node that is a ref.
-var refSigils = map[nodeKind]byte{nodeAttrRef: '@', nodeResourceRef: '#', nodeMaxRef: '^'}
+var refSigils = map[nodeKind]byte{nodeAttrRef: '@', nodeResourceRef: '#', nodeMaxRef: '^', nodeCategoryRef: '~'}
 
 // MaxRefs returns the distinct '^' identifiers anywhere in e, in
 // first-occurrence order, a scoped and a bare ref to one name one entry. Refs
@@ -302,10 +356,16 @@ func (e *Expr) HasDice() bool {
 }
 
 // readings answers each reading in e, one in another's condition after it.
-func (e *Expr) readings() []*Node {
+func (e *Expr) readings() []*Node { return e.nodes(nodeReading) }
+
+// lookups answers each lookup in e, one in another's key after it.
+func (e *Expr) lookups() []*Node { return e.nodes(nodeLookup) }
+
+// nodes answers each node of e that is of kind, in the order written.
+func (e *Expr) nodes(kind nodeKind) []*Node {
 	var out []*Node
 	e.walk(func(n *Node) {
-		if n.kind == nodeReading {
+		if n.kind == kind {
 			out = append(out, n)
 		}
 	})
@@ -387,53 +447,155 @@ func evalRefs(e *Expr, resolve refResolver, roller Roller) (int, error) {
 	return evalTree(e.root, resolve, roller)
 }
 
-// Read a scoped ref through this alone: a use's record wraps it (VTT-1240).
-func scopedResolver(caster, target EvalContext, item map[string]int) refResolver {
-	return func(n *Node) (int, error) {
-		if err := notEvaluated(n); err != nil {
-			return 0, err
+// scopedReads is what a step's expression reads: the caster's sheet, the
+// target's and the item. Read a scoped ref through this alone: a use's record
+// wraps it (VTT-1240).
+type scopedReads struct {
+	caster, target EvalContext
+	item           *Entry
+}
+
+// scopedOf is the reads of caster, target and item, which may be nil.
+func scopedOf(caster, target EvalContext, item *Entry) scopedReads {
+	if item == nil {
+		item = &Entry{}
+	}
+	return scopedReads{caster: caster, target: target, item: item}
+}
+
+// number is the value of n, a '@', '#' or '^' ref read with no word.
+func (s scopedReads) number(n *Node) (int, error) {
+	if err := notEvaluated(n); err != nil {
+		return 0, err
+	}
+	if n.scope == ScopeItem {
+		return itemValue(n, s.item.Values)
+	}
+	var ctx EvalContext
+	switch n.scope {
+	case ScopeCaster:
+		ctx = s.caster
+	case ScopeTarget:
+		ctx = s.target
+	default:
+		return 0, fmt.Errorf("rules: expr: bare reference %s not allowed here: this is a two-actor position, write @caster.%s or @target.%s", refDisplay(n), n.ident, n.ident)
+	}
+	switch n.kind {
+	case nodeAttrRef:
+		v, ok := ctx.Attrs[n.ident]
+		if !ok {
+			return 0, fmt.Errorf("rules: expr: unknown attribute %q for %s", n.ident, scopeName(n.scope))
 		}
-		if n.scope == ScopeItem {
-			return itemValue(n, item)
+		return v, nil
+	case nodeResourceRef:
+		v, ok := ctx.Resources[n.ident]
+		if !ok {
+			return 0, fmt.Errorf("rules: expr: unknown resource %q for %s", n.ident, scopeName(n.scope))
 		}
-		var ctx EvalContext
-		switch n.scope {
-		case ScopeCaster:
-			ctx = caster
-		case ScopeTarget:
-			ctx = target
-		default:
-			return 0, fmt.Errorf("rules: expr: bare reference %s not allowed here: this is a two-actor position, write @caster.%s or @target.%s", refDisplay(n), n.ident, n.ident)
+		return v, nil
+	case nodeMaxRef:
+		v, ok := ctx.Maxima[n.ident]
+		if !ok {
+			return 0, fmt.Errorf("rules: expr: %s for %s", ctx.noMaximum(n.ident), scopeName(n.scope))
 		}
-		switch n.kind {
-		case nodeAttrRef:
-			v, ok := ctx.Attrs[n.ident]
-			if !ok {
-				return 0, fmt.Errorf("rules: expr: unknown attribute %q for %s", n.ident, scopeName(n.scope))
-			}
-			return v, nil
-		case nodeResourceRef:
-			v, ok := ctx.Resources[n.ident]
-			if !ok {
-				return 0, fmt.Errorf("rules: expr: unknown resource %q for %s", n.ident, scopeName(n.scope))
-			}
-			return v, nil
-		case nodeMaxRef:
-			v, ok := ctx.Maxima[n.ident]
-			if !ok {
-				return 0, fmt.Errorf("rules: expr: %s for %s", ctx.noMaximum(n.ident), scopeName(n.scope))
-			}
-			return v, nil
-		default:
-			return 0, fmt.Errorf("rules: expr: internal error: resolver called on non-ref node kind %d", n.kind)
-		}
+		return v, nil
+	default:
+		return 0, fmt.Errorf("rules: expr: internal error: resolver called on non-ref node kind %d", n.kind)
 	}
 }
 
-// notEvaluated refuses a sum, a bound name and a reading, which Eval is
-// handed nothing to read from; only a derived property's part reads the first
-// (derive) and a step of a procedure the others.
+// words answers the categories and the numbers per value that n's scope
+// holds. Keep these ifs, never a switch (tools/mutation-scope.md).
+func (s scopedReads) words(n *Node) (map[string]string, map[string]map[string]int, error) {
+	if n.scope == ScopeItem {
+		return s.item.Categories, s.item.PerValue, nil
+	}
+	if n.scope == ScopeCaster {
+		return s.caster.Categories, s.caster.PerValue, nil
+	}
+	if n.scope == ScopeTarget {
+		return s.target.Categories, s.target.PerValue, nil
+	}
+	return nil, nil, fmt.Errorf("rules: expr: bare reference %s not allowed here: this is a two-actor position, write a scoped reference instead", refDisplay(n))
+}
+
+// word is the value n, a category read, holds.
+func (s scopedReads) word(n *Node) (string, error) {
+	categories, _, err := s.words(n)
+	if err != nil {
+		return "", err
+	}
+	word, held := categories[n.ident]
+	if !held {
+		return "", fmt.Errorf("rules: expr: %s reads a category that is not held", refDisplay(n))
+	}
+	return word, nil
+}
+
+// numberFor is the number n, read with a word, holds for word.
+func (s scopedReads) numberFor(n *Node, word string) (int, error) {
+	_, perValue, err := s.words(n)
+	if err != nil {
+		return 0, err
+	}
+	v, held := perValue[n.ident][word]
+	if !held {
+		return 0, fmt.Errorf("rules: expr: %s reads a number that is not held for value %q", refDisplay(n), word)
+	}
+	return v, nil
+}
+
+// wordResolver answers the value a category read holds, or an error.
+type wordResolver func(n *Node) (string, error)
+
+// lookedUp is the number n reads of its chart's answer, each key's value read
+// through resolve and word. Hand it a lookup Load held to its chart
+// (declared.lookup), and no other.
+func lookedUp(charts map[string]*Chart, n *Node, resolve refResolver, word wordResolver, roller Roller) (int, error) {
+	chart := charts[n.chart]
+	given := make([]KeyValue, len(chart.Keys))
+	for _, key := range n.keys {
+		at := slices.IndexFunc(chart.Keys, func(k ChartKey) bool { return k.Name == key.name })
+		v, err := key.given(resolve, word, roller)
+		if err != nil {
+			return 0, err
+		}
+		given[at] = v
+	}
+	answer, err := chart.Lookup(given)
+	if err != nil {
+		return 0, err
+	}
+	return answer.Numbers[slices.Index(chart.Numbers, n.ident)], nil
+}
+
+// given is what k gives its key: the word written, the value a category read
+// holds, or the number its expression comes to.
+func (k lookupKey) given(resolve refResolver, word wordResolver, roller Roller) (KeyValue, error) {
+	if k.value == nil {
+		return KeyValue{Word: k.word}, nil
+	}
+	if k.value.kind == nodeCategoryRef {
+		held, err := word(k.value)
+		return KeyValue{Word: held}, err
+	}
+	v, err := evalTree(k.value, resolve, roller)
+	return KeyValue{Number: v}, err
+}
+
+// notEvaluated refuses a sum, a bound name, a reading, a category read, a
+// number read with a word and a lookup, which Eval is handed nothing to read
+// from (VTT-1418).
 func notEvaluated(n *Node) error {
+	if n.kind == nodeLookup {
+		return fmt.Errorf("rules: expr: %s is a lookup of a chart, which is not evaluated here", n.text)
+	}
+	if n.kind == nodeCategoryRef {
+		return fmt.Errorf("rules: expr: %s is a category read, which is not evaluated here", refDisplay(n))
+	}
+	if n.worded() {
+		return fmt.Errorf("rules: expr: %s is a number read per value of a category, which is not evaluated here", refDisplay(n))
+	}
 	if n.kind == nodeReading {
 		return fmt.Errorf("rules: expr: %s is a reading of a roll's dice, which is not evaluated here", n.text)
 	}
@@ -448,7 +610,7 @@ func notEvaluated(n *Node) error {
 
 func itemValue(n *Node, item map[string]int) (int, error) {
 	if n.kind != nodeAttrRef {
-		return 0, fmt.Errorf("rules: expr: resource reference %s not allowed: an item holds number values only", refDisplay(n))
+		return 0, fmt.Errorf("rules: expr: resource reference %s not allowed: an item holds no resource", refDisplay(n))
 	}
 	v, ok := item[n.ident]
 	if !ok {
@@ -457,25 +619,25 @@ func itemValue(n *Node, item map[string]int) (int, error) {
 	return v, nil
 }
 
-// refDisplay renders n (a nodeAttrRef, nodeResourceRef or nodeMaxRef) back
-// into expression syntax for error messages: "@brawn", "#pool_a",
-// "@caster.vim", "#target.vigor", "^pool_a".
+// refDisplay renders n, a ref node, as the grammar writes it: "@brawn",
+// "#target.vigor", "^pool_a", "~caster.golf", "@item.quebec[~target.golf]".
 func refDisplay(n *Node) string {
-	sigil := "@"
-	switch n.kind {
-	case nodeResourceRef:
-		sigil = "#"
-	case nodeMaxRef:
-		sigil = "^"
+	shown := string(refSigils[n.kind])
+	if n.scope != ScopeNone {
+		shown += scopeName(n.scope) + "."
 	}
-	if n.scope == ScopeNone {
-		return sigil + n.ident
+	shown += n.ident
+	if n.index != nil {
+		return shown + "[" + refDisplay(n.index) + "]"
 	}
-	return sigil + scopeName(n.scope) + "." + n.ident
+	if n.word != "" {
+		return shown + "[" + n.word + "]"
+	}
+	return shown
 }
 
-// refResolver answers the value of one ref, maximum, sum, name or reading
-// node, or an error: Eval, a step and a derived property's part each supply one.
+// refResolver answers the value of one ref, maximum, sum, name, reading or
+// lookup node, or an error: Eval, a step and a derived part each supply one.
 type refResolver func(n *Node) (int, error)
 
 func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
@@ -483,7 +645,7 @@ func evalTree(n *Node, resolve refResolver, roller Roller) (int, error) {
 	case nodeInt:
 		return n.intValue, nil
 
-	case nodeAttrRef, nodeResourceRef, nodeMaxRef, nodeSum, nodeName, nodeReading:
+	case nodeAttrRef, nodeResourceRef, nodeMaxRef, nodeSum, nodeName, nodeReading, nodeCategoryRef, nodeLookup:
 		return resolve(n)
 
 	case nodeDice:
@@ -596,6 +758,10 @@ const (
 	tokHash
 	tokCaret
 	tokDollar
+	tokTilde
+	tokLBracket
+	tokRBracket
+	tokColon
 	tokDot
 	tokLParen
 	tokRParen
@@ -682,6 +848,18 @@ func (l *lexer) next() (token, error) {
 	case c == '$':
 		l.pos++
 		return token{kind: tokDollar, pos: start, text: "$"}, nil
+	case c == '~':
+		l.pos++
+		return token{kind: tokTilde, pos: start, text: "~"}, nil
+	case c == '[':
+		l.pos++
+		return token{kind: tokLBracket, pos: start, text: "["}, nil
+	case c == ']':
+		l.pos++
+		return token{kind: tokRBracket, pos: start, text: "]"}, nil
+	case c == ':':
+		l.pos++
+		return token{kind: tokColon, pos: start, text: ":"}, nil
 	case c == '.':
 		l.pos++
 		return token{kind: tokDot, pos: start, text: "."}, nil
@@ -859,6 +1037,12 @@ func (p *parser) parseTerm() (*Node, error) {
 // expression: keep it out of funcArity.
 const sumName = "sum"
 
+// lookupName is the word of a lookup of a chart: keep it out of funcArity.
+const lookupName = "lookup"
+
+// categoryNoNumber refuses a category read standing where a number is wanted.
+const categoryNoNumber = "a category is no number: it stands in [ ], as a key of a lookup, or in a compare step"
+
 // The words of a reading (SPEC-024). Keep countName out of funcArity.
 const (
 	countName   = "count"
@@ -1019,7 +1203,8 @@ func diceOpSuffix(text string) (digits string, ok bool) {
 	return "", false
 }
 
-// parsePrimary := INT | DICE | ref | name | func | reading | '(' expr ')'.
+// parsePrimary := INT | DICE | read | name | func | reading | lookup |
+// '(' expr ')'.
 // viaParen is true for the parenthesized branch alone: parseFactor refuses a
 // die as a dice operand unless it was written in parentheses. The grammar
 // has no unary operator (SPEC-024, TestParseRejectsUnaryMinus).
@@ -1043,17 +1228,12 @@ func (p *parser) parsePrimary() (*Node, bool, error) {
 		}
 		return n, false, nil
 
-	case tokAt:
-		n, err := p.parseRef(tokAt)
+	case tokAt, tokHash, tokCaret:
+		n, err := p.parseRead(p.tok.kind)
 		return n, false, err
 
-	case tokHash:
-		n, err := p.parseRef(tokHash)
-		return n, false, err
-
-	case tokCaret:
-		n, err := p.parseRef(tokCaret)
-		return n, false, err
+	case tokTilde:
+		return nil, false, &ParseError{Pos: p.tok.pos, Msg: categoryNoNumber}
 
 	case tokDollar:
 		n, err := p.parseName()
@@ -1084,10 +1264,71 @@ func (p *parser) parsePrimary() (*Node, bool, error) {
 	}
 }
 
-// parseRef parses ('@'|'#'|'^') (scope '.')? IDENT, sigilKind tokAt, tokHash
-// or tokCaret selecting nodeAttrRef, nodeResourceRef or nodeMaxRef. An
-// identifier a '.' follows must be a scope word (parseScopeName), or the
-// ParseError names its position; with no '.', the ref is bare.
+// parseCategory reads s as one category read, '~' (scope '.')? IDENT, and
+// nothing beside it (VTT-1409).
+func parseCategory(s string) (*Expr, error) {
+	p := &parser{lex: &lexer{src: s}}
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokTilde {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected a category read, written ~key or ~scope.key, found %s", describeTok(p.tok))}
+	}
+	root, err := p.parseRef(tokTilde)
+	if err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokEOF {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("unexpected trailing input %s", describeTok(p.tok))}
+	}
+	return &Expr{root: root, src: s}, nil
+}
+
+// parseRead parses a ref and, after a '@' ref alone, its word in brackets:
+// '[' ('~' ref | IDENT) ']', which holds no expression (VTT-1411).
+func (p *parser) parseRead(sigilKind tokenKind) (*Node, error) {
+	n, err := p.parseRef(sigilKind)
+	if err != nil || p.tok.kind != tokLBracket {
+		return n, err
+	}
+	if sigilKind != tokAt {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("%s takes no word in brackets: only a number, read with '@', is written per value of a category", refDisplay(n))}
+	}
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokTilde && p.tok.kind != tokIdent {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("brackets hold a category read or one word, found %s", describeTok(p.tok))}
+	}
+	if p.tok.kind == tokTilde {
+		n.index, err = p.parseRef(tokTilde)
+	} else {
+		n.word, err = p.word("")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokRBracket {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected ']', found %s: brackets hold a category read or one word, and no expression", describeTok(p.tok))}
+	}
+	return n, p.advance()
+}
+
+// word answers the identifier the parser stands on and moves past it, or
+// refuses another token as what want expects.
+func (p *parser) word(want string) (string, error) {
+	if p.tok.kind != tokIdent {
+		return "", &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("%s, found %s", want, describeTok(p.tok))}
+	}
+	text := p.tok.text
+	return text, p.advance()
+}
+
+// parseRef parses ('@'|'#'|'^'|'~') (scope '.')? IDENT, sigilKind tokAt,
+// tokHash, tokCaret or tokTilde selecting nodeAttrRef, nodeResourceRef,
+// nodeMaxRef or nodeCategoryRef. An identifier a '.' follows must be a scope
+// word (parseScopeName), or the ParseError names its position; with no '.',
+// the ref is bare.
 func (p *parser) parseRef(sigilKind tokenKind) (*Node, error) {
 	sigilPos := p.tok.pos
 	sigilName := "@"
@@ -1099,6 +1340,9 @@ func (p *parser) parseRef(sigilKind tokenKind) (*Node, error) {
 	case tokCaret:
 		sigilName = "^"
 		nodeKindForSigil = nodeMaxRef
+	case tokTilde:
+		sigilName = "~"
+		nodeKindForSigil = nodeCategoryRef
 	}
 	if err := p.advance(); err != nil {
 		return nil, err
@@ -1160,10 +1404,13 @@ func (p *parser) parseFuncCall() (*Node, error) {
 		return nil, err
 	}
 	if p.tok.kind != tokLParen {
-		return nil, &ParseError{Pos: namePos, Msg: fmt.Sprintf("unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum/count)", name)}
+		return nil, &ParseError{Pos: namePos, Msg: fmt.Sprintf("unexpected identifier %q (bare identifiers are only valid as function calls: floor/max/min/half/sum/count/lookup)", name)}
 	}
 	if err := p.advance(); err != nil { // consume '('
 		return nil, err
+	}
+	if name == lookupName {
+		return p.parseLookup(namePos)
 	}
 	named := p.tok.kind == tokDollar
 	if name == sumName && !named {
@@ -1296,4 +1543,77 @@ func (p *parser) parseSum() (*Node, error) {
 		return nil, err
 	}
 	return &Node{kind: nodeSum, place: place, ident: key}, nil
+}
+
+// parseLookup parses what follows lookup's '(': a chart's id, ',' and the
+// name of a number of its answer, then ',' key ':' value for each key, and
+// ')' (VTT-1417).
+func (p *parser) parseLookup(wordPos int) (*Node, error) {
+	n := &Node{kind: nodeLookup}
+	var err error
+	if n.chart, err = p.word("lookup expects a chart's id"); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokComma {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected ',' after lookup's chart, found %s", describeTok(p.tok))}
+	}
+	if err := p.advance(); err != nil {
+		return nil, err
+	}
+	if n.ident, err = p.word("lookup expects the name of a number of the chart's answer"); err != nil {
+		return nil, err
+	}
+	if p.tok.kind != tokComma {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("lookup expects a value for each key of the chart, written key: value, found %s", describeTok(p.tok))}
+	}
+	for p.tok.kind == tokComma {
+		if err := p.advance(); err != nil {
+			return nil, err
+		}
+		key, err := p.parseLookupKey()
+		if err != nil {
+			return nil, err
+		}
+		n.keys = append(n.keys, key)
+	}
+	if p.tok.kind != tokRParen {
+		return nil, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected ')' or ',', found %s", describeTok(p.tok))}
+	}
+	n.text = p.lex.src[wordPos : p.tok.pos+1]
+	return n, p.advance()
+}
+
+// parseLookupKey parses IDENT ':' and the key's value, told by its first
+// token: '~' opens a category read, an identifier no '(' follows is a word,
+// and anything else is an expression.
+func (p *parser) parseLookupKey() (lookupKey, error) {
+	name, err := p.word("lookup expects a key's name")
+	if err != nil {
+		return lookupKey{}, err
+	}
+	if p.tok.kind != tokColon {
+		return lookupKey{}, &ParseError{Pos: p.tok.pos, Msg: fmt.Sprintf("expected ':' after key %q, found %s", name, describeTok(p.tok))}
+	}
+	if err := p.advance(); err != nil {
+		return lookupKey{}, err
+	}
+	key := lookupKey{name: name}
+	if p.tok.kind == tokTilde {
+		key.value, err = p.parseRef(tokTilde)
+		return key, err
+	}
+	if p.tok.kind == tokIdent {
+		// Read the further token on a copy: the parser keeps one of lookahead.
+		ahead := *p.lex
+		next, err := ahead.next()
+		if err != nil {
+			return lookupKey{}, err
+		}
+		if next.kind != tokLParen {
+			key.word, err = p.word("")
+			return key, err
+		}
+	}
+	key.value, err = p.parseExpr()
+	return key, err
 }

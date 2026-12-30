@@ -158,6 +158,7 @@ func TestALogIsSentTheItemOnlyOfAPartyMembersUse(t *testing.T) {
 func TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom(t *testing.T) {
 	for _, pair := range [][2]string{{"hero", "goblin"}, {"goblin", "hero"}} {
 		use := useBy(20, pair[0], pair[1])
+		use.GetAbilityUsed().Lookups = []*lookup{looked("by a label", pair[1], keyed("mood", "sour"))}
 		before := proto.Clone(use).(*vttv1.Envelope)
 		for _, eyes := range everyLog {
 			got := copyAt(t, eyes, sheetLog(), use)
@@ -327,6 +328,142 @@ func TestALogSentARollsDiceIsSentWhatWasReadOfThem(t *testing.T) {
 		}
 		if !proto.Equal(use, before) {
 			t.Errorf("cutting a copy of %s's use wrote into the event", c.user)
+		}
+	}
+}
+
+type (
+	lookup    = vttv1.AbilityUsed_Lookup
+	lookupKey = vttv1.AbilityUsed_Lookup_Key
+)
+
+// held is a category read of scope's sheet.
+func held(scope vttv1.AbilityUsed_Operand_Scope, word string) *operand {
+	return &operand{Scope: scope, Kind: vttv1.AbilityUsed_Operand_KIND_CATEGORY, Key: "golf", Word: word}
+}
+
+func keyed(name, word string, operands ...*operand) *lookupKey {
+	return &lookupKey{Name: name, Word: word, Operands: operands}
+}
+
+// looked is a lookup made for target, named by what its keys read.
+func looked(reads, target string, keys ...*lookupKey) *lookup {
+	return &lookup{Chart: reads, TargetId: target, Word: "down", Keys: keys,
+		Numbers: []*vttv1.AbilityUsed_Lookup_Number{{Name: "tally", Value: 4}}}
+}
+
+// VTT-1424
+func TestALookupIsCutWithTheValuesItRead(t *testing.T) {
+	every := func() []*lookup {
+		return []*lookup{
+			looked("the rogue's category", "rogue", keyed("push", ""), keyed("frame", "alfa", held(ofTarget, "alfa"))),
+			looked("the goblin's category", "goblin", keyed("push", ""), keyed("frame", "alfa", held(ofTarget, "alfa"))),
+			looked("a bound number", "rogue", keyed("push", "", read(ofNobody, "shove", 18))),
+			looked("the user's, then the goblin's", "goblin", keyed("push", "", read(ofCaster, "vim", 5)),
+				keyed("frame", "alfa", held(ofTarget, "alfa"))),
+			looked("the goblin's, then the user's", "goblin", keyed("frame", "alfa", held(ofTarget, "alfa")),
+				keyed("push", "", read(ofCaster, "vim", 5))),
+			looked("the user's and a bound number in one key", "", keyed("push", "", read(ofCaster, "vim", 5), read(ofNobody, "shove", 18))),
+			looked("the user's and the item's", "", keyed("push", "", read(ofCaster, "vim", 5)), keyed("kind", "lima", held(ofItem, "lima"))),
+			looked("a label, for the rogue", "rogue", keyed("mood", "sour", &operand{Key: "temper", Word: "sour"})),
+			looked("a number written, for no target", "", keyed("push", "")),
+			looked("the rogue's number per value", "rogue", keyed("push", "", &operand{Scope: ofTarget,
+				Kind: vttv1.AbilityUsed_Operand_KIND_NUMBER, Key: "quebec", Value: 2, Word: "alfa"})),
+		}
+	}
+	for _, c := range []struct {
+		user string
+		want []string
+	}{
+		{"hero", []string{"the rogue's category", "the user's and the item's",
+			"a number written, for no target", "the rogue's number per value"}},
+		{"goblin", []string{"the rogue's category", "a number written, for no target", "the rogue's number per value"}},
+	} {
+		use := useBy(20, c.user, "rogue")
+		use.GetAbilityUsed().TargetIds, use.GetAbilityUsed().Lookups = []string{"rogue", "goblin"}, every()
+		before := proto.Clone(use).(*vttv1.Envelope)
+		for _, eyes := range everyLog {
+			var kept []string
+			for i, l := range copyAt(t, eyes, sheetLog(), use).GetLookups() {
+				kept = append(kept, l.GetChart())
+				for _, whole := range before.GetAbilityUsed().GetLookups() {
+					if whole.GetChart() == l.GetChart() && !proto.Equal(l, whole) {
+						t.Errorf("%+v is sent lookup %d as %v, want it whole: %v", eyes, i, l, whole)
+					}
+				}
+			}
+			if !slices.Equal(kept, c.want) {
+				t.Errorf("%+v is sent the lookups %q of %s's use, want %q", eyes, kept, c.user, c.want)
+			}
+		}
+		if !proto.Equal(use, before) {
+			t.Errorf("cutting a copy of %s's use wrote into the event", c.user)
+		}
+	}
+}
+
+// wordRead is a number of scope's read for alfa, a word a category of from
+// gave, or a word written when from is ofNobody.
+func wordRead(scope, from vttv1.AbilityUsed_Operand_Scope, key string) *operand {
+	return &operand{Scope: scope, Kind: vttv1.AbilityUsed_Operand_KIND_NUMBER, Key: key, Value: 8, Word: "alfa", WordScope: from}
+}
+
+// VTT-1430, VTT-1251
+func TestANumberReadForAWordIsCutWithTheScopeTheWordWasReadFrom(t *testing.T) {
+	every := func() []*operand {
+		return []*operand{
+			wordRead(ofItem, ofTarget, "quebec"), wordRead(ofCaster, ofTarget, "kilo"),
+			wordRead(ofTarget, ofCaster, "victor"), wordRead(ofTarget, ofItem, "whiskey"),
+			wordRead(ofItem, ofNobody, "quebec"), wordRead(ofCaster, ofNobody, "kilo"), wordRead(ofTarget, ofNobody, "victor"),
+		}
+	}
+	for _, c := range []struct {
+		user, target string
+		want         []int
+	}{
+		{"hero", "goblin", []int{4, 5}},
+		{"goblin", "hero", []int{6}},
+		{"hero", "rogue", []int{0, 1, 2, 3, 4, 5, 6}},
+	} {
+		use := useBy(20, c.user, c.target)
+		rolls := make([]*vttv1.AbilityUsed_Roll, 0, len(every())+1)
+		for _, o := range every() {
+			rolls = append(rolls, &vttv1.AbilityUsed_Roll{Expression: "1d(" + o.GetKey() + ")", Results: []int32{3},
+				Sides: []int32{8}, Total: 3, TargetId: c.target, Operands: []*operand{o}})
+		}
+		rolls = append(rolls, &vttv1.AbilityUsed_Roll{Expression: "every", Results: []int32{3}, Sides: []int32{8},
+			Total: 3, TargetId: c.target, Operands: every()})
+		use.GetAbilityUsed().Rolls = rolls
+		for _, eyes := range everyLog {
+			got := copyAt(t, eyes, sheetLog(), use).GetRolls()
+			if len(got) != len(rolls) {
+				t.Fatalf("%+v is sent %d rolls of %s's use on %s, want each with its die", eyes, len(got), c.user, c.target)
+			}
+			var kept []*operand
+			for _, i := range c.want {
+				kept = append(kept, every()[i])
+				if !proto.Equal(got[i], rolls[i]) {
+					t.Errorf("%+v is sent %v of %s's use on %s, want it whole: %v", eyes, got[i], c.user, c.target, rolls[i])
+				}
+			}
+			for i, o := range every() {
+				if slices.Contains(c.want, i) {
+					continue
+				}
+				if len(got[i].GetOperands()) != 0 || got[i].GetSides() != nil {
+					t.Errorf("%+v is sent operands %v and sides %v for %v of %s's use on %s, want neither",
+						eyes, got[i].GetOperands(), got[i].GetSides(), o, c.user, c.target)
+				}
+			}
+			last := got[len(got)-1]
+			if len(last.GetOperands()) != len(kept) {
+				t.Fatalf("%+v is sent %v of %s's use on %s, want %v", eyes, last.GetOperands(), c.user, c.target, kept)
+			}
+			for i := range kept {
+				if !proto.Equal(last.GetOperands()[i], kept[i]) {
+					t.Errorf("%+v is sent operand %v of %s's use on %s, want %v", eyes, last.GetOperands()[i], c.user, c.target, kept[i])
+				}
+			}
 		}
 	}
 }

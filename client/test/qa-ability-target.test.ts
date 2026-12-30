@@ -35,7 +35,7 @@ function actor(id: string, name: string, controllers: string[], kind: ActorKind)
     moduleId: "tavern-brawl",
     attributes: { brawn: 4, grit: 1, footing: 10 },
     resources: { drink: { current: 1, max: 4 }, stamina: { current: 2, max: 2 } },
-    controllerId: controllers[0] ?? "",
+    categories: {}, perValue: {}, controllerId: controllers[0] ?? "",
     controllerIds: [...controllers],
     teamId: kind === ActorKind.PARTY_MEMBER ? "crew" : "", kind,
     references: abilityRefs("fists", "splash-of-water", "sober-up"),

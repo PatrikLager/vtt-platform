@@ -23,13 +23,13 @@ const NOVEMBER: PlaceDef = {
 };
 
 const ECHO: CatalogueEntry = {
-  id: "echo", name: "The Echo", description: "", form: "zulu", values: { quebec: 5, romeo: 2 },
+  id: "echo", name: "The Echo", description: "", categories: {}, perValue: {}, form: "zulu", values: { quebec: 5, romeo: 2 },
 };
 const FOXTROT: CatalogueEntry = {
-  id: "foxtrot", name: "", description: "", form: "zulu", values: { quebec: 9, romeo: 4 },
+  id: "foxtrot", name: "", description: "", categories: {}, perValue: {}, form: "zulu", values: { quebec: 9, romeo: 4 },
 };
 const DELTA: CatalogueEntry = {
-  id: "delta", name: "The Delta", description: "", form: "yankee", values: { romeo: 6 },
+  id: "delta", name: "The Delta", description: "", categories: {}, perValue: {}, form: "yankee", values: { romeo: 6 },
 };
 
 const GOLF: Ability = {
@@ -75,7 +75,7 @@ function actor(id: string, name: string, controllers: string[], references: Reco
   kind: ActorKind = ActorKind.PARTY_MEMBER): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: { romeo: 7 }, resources: { quebec: { current: 3, max: 5 } },
-    controllerId: controllers[0] ?? "", controllerIds: [...controllers], teamId: "", kind,
+    categories: {}, perValue: {}, controllerId: controllers[0] ?? "", controllerIds: [...controllers], teamId: "", kind,
     references,
   };
 }

@@ -31,13 +31,26 @@ export interface Part {
   expression: string;
 }
 
-/** Property is one property in the ruleset's words, a derived one with its parts (VTT-619, VTT-1190). */
+/** CategoryValue is one value of a category property, in the ruleset's words (VTT-1425). */
+export interface CategoryValue {
+  key: string;
+  name: string;
+}
+
+/**
+ * Property is one property in the ruleset's words: a derived one with its
+ * parts, a category with its values in order, and a number written per value
+ * with the category's key (VTT-619, VTT-1190, VTT-1425).
+ */
 export interface Property {
   key: string;
-  type: "number" | "resource" | "derived";
+  type: "number" | "resource" | "derived" | "category";
   name: string;
   description: string;
   parts?: Part[];
+  ordered?: boolean;
+  values?: CategoryValue[];
+  per?: string;
 }
 
 /** DerivedValue is one derived property's value for an actor: a total with its parts, or why it is absent (VTT-1191). */
@@ -69,13 +82,22 @@ export interface FormDef {
   properties: string[];
 }
 
-/** CatalogueEntry is one entry, its values after what it extends (VTT-1005). */
+/** CatalogueEntry is one entry, what it holds after what it extends (VTT-1005, VTT-1425). */
 export interface CatalogueEntry {
   id: string;
   name: string;
   description: string;
   form: string;
   values: Record<string, number>;
+  categories: Record<string, string>;
+  perValue: Record<string, Record<string, number>>;
+}
+
+/** ChartDef is one chart a ruleset declares, named in its words (VTT-1425). */
+export interface ChartDef {
+  id: string;
+  name: string;
+  description: string;
 }
 
 /** PlaceDef is one place a ruleset declares on a sheet, in its words (VTT-1052, VTT-1099). */
@@ -100,6 +122,7 @@ export interface RulesetMeta {
   forms: FormDef[];
   catalogue: CatalogueEntry[];
   places: PlaceDef[];
+  charts: ChartDef[];
   freeUsageName?: string;
 }
 

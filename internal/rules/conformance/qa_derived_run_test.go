@@ -60,7 +60,7 @@ func qadcWrite(t *testing.T, rs qadcRuleset) string {
 		}
 	}
 	write("ruleset.json", `{"id": "qadc", "name": "QADC", `+
-		`"format_version": "4", "version": "1", `+rs.extra+
+		`"format_version": "5", "version": "1", `+rs.extra+
 		` "properties": [`+strings.Join(rs.props, ", ")+`]}`)
 	write("guide.md", "# QADC\n")
 	write("procedures/contest.json", `{"id": "contest", `+

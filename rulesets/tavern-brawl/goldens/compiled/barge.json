@@ -1,0 +1,71 @@
+{
+  "id": "barge",
+  "name": "Barge",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1,
+    "aim_at": [
+      "own_team",
+      "allied",
+      "neutral",
+      "enemy"
+    ]
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "roll": "1d20 + @caster.brawn",
+          "as": "shove"
+        },
+        {
+          "lookup": "shoving",
+          "keys": [
+            {
+              "name": "push",
+              "number": "$shove"
+            },
+            {
+              "name": "build",
+              "category": "~target.build"
+            }
+          ],
+          "word": "result",
+          "numbers": {
+            "spilled": "spill"
+          }
+        },
+        {
+          "outcome": "result",
+          "from": "shove"
+        },
+        {
+          "branch": "result",
+          "arms": {
+            "held": [],
+            "sprawled": [
+              {
+                "effect": "resource_change",
+                "resource": "drink",
+                "by": "$spill",
+                "on": "target"
+              }
+            ],
+            "staggered": [
+              {
+                "effect": "resource_change",
+                "resource": "drink",
+                "by": "$spill",
+                "on": "target"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "barge-held",
+  "ability_id": "barge",
+  "scene": "tavern",
+  "actors": [
+    { "id": "brawler", "x": 0, "y": 0, "attributes": { "brawn": 3, "grit": 1 } },
+    { "id": "patron", "x": 1, "y": 0, "attributes": { "footing": 10 }, "categories": { "build": "sturdy" },
+      "resources": { "drink": { "current": 0, "max": 5 } } }
+  ],
+  "actor_id": "brawler",
+  "target_ids": ["patron"],
+  "rolls": [{ "results": [5] }],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "brawler",
+      "ability_id": "barge",
+      "target_ids": ["patron"],
+      "rolls": [
+        { "expression": "1d20 + @caster.brawn", "results": [5], "total": 8 }
+      ],
+      "outcome_summary": "Barge on patron: held, rolled 8",
+      "lookups": [{ "chart": "shoving", "word": "held", "numbers": { "spilled": 0 } }]
+    }
+  ]
+}

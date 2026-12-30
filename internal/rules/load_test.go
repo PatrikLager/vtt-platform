@@ -39,8 +39,8 @@ func TestLoadValidFixture(t *testing.T) {
 	if rs.Name != "Test Ruleset" {
 		t.Errorf("Name = %q, want %q", rs.Name, "Test Ruleset")
 	}
-	if rs.FormatVersion != "4" {
-		t.Errorf("FormatVersion = %q, want %q", rs.FormatVersion, "4")
+	if rs.FormatVersion != "5" {
+		t.Errorf("FormatVersion = %q, want %q", rs.FormatVersion, "5")
 	}
 
 	var keys, types []string
@@ -156,13 +156,13 @@ func TestLoadMissingDirectory(t *testing.T) {
 
 // TestLoadRejectsFormatVersion1 loads a whole format v1 directory, which is
 // refused on its format_version before anything else is read.
-// VTT-1374
+// VTT-1428
 func TestLoadRejectsFormatVersion1(t *testing.T) {
 	_, err := rules.Load(fixture(t, "invalid", "format-version-1"))
 	if err == nil {
 		t.Fatal("Load(invalid/format-version-1): want error, got nil")
 	}
-	for _, sub := range []string{"ruleset.json", `field "format_version": unsupported value "1": this loader reads format_version "4"`, "docs/adr/012-the-rules-contract.md"} {
+	for _, sub := range []string{"ruleset.json", `field "format_version": unsupported value "1": this loader reads format_version "5"`, "docs/adr/012-the-rules-contract.md"} {
 		if !strings.Contains(err.Error(), sub) {
 			t.Errorf("Load(invalid/format-version-1) error = %q, want it to contain %q", err.Error(), sub)
 		}
@@ -308,7 +308,7 @@ func TestLoadRejectsThresholdMissingRemoveWhenFalse(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {
@@ -363,7 +363,7 @@ func TestLoadAcceptsThresholdExplicitFalse(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {
@@ -497,7 +497,7 @@ func TestLoadRejectsANumberKeyThatIsNotAnIdentifier(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {
@@ -545,7 +545,7 @@ func TestLoadRejectsAResourceKeyThatIsNotAnIdentifier(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {

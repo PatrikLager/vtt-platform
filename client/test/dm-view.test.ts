@@ -190,7 +190,7 @@ test("no control in the DM console retracts anything", () => {
 test("a condition on an actor gets a removal button that sends removeCondition", async () => {
   const st = newState();
   st.Actors["a1"] = {
-    actorId: "a1", name: "A", moduleId: "", attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    actorId: "a1", name: "A", moduleId: "", attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   st.Conditions["a1"] = [{ ID: "dazed", Source: "dm", AppliedSeq: 3 }];
   const h = harness(st);
@@ -212,7 +212,7 @@ function conditionsOn(names: Record<string, string | undefined>): State {
   for (const [id, name] of Object.entries(names)) {
     if (name !== undefined) {
       st.Actors[id] = {
-        actorId: id, name, moduleId: "", attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.NON_PARTY, references: {},
+        actorId: id, name, moduleId: "", attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.NON_PARTY, references: {},
       };
     }
     st.Conditions[id] = [{ ID: "dazed", Source: "dm", AppliedSeq: 3 }, { ID: "prone", Source: "dm", AppliedSeq: 4 }];
@@ -588,7 +588,7 @@ test("a remembered kind selects THAT option, and only that one", () => {
   const st = newState();
   st.Actors["act-boar"] = {
     actorId: "act-boar", name: "Boar", moduleId: "",
-    attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   const parts = [{ participantId: "p-bo", displayName: "Bo" }];
   const first = harness(st, { participants: parts });
@@ -1424,7 +1424,7 @@ function tableWithActor(): State {
   st.Actors["act-warden"] = {
     actorId: "act-warden", name: "Warden", moduleId: "",
     attributes: {}, resources: {},
-    controllerId: "p-ana", controllerIds: ["p-ana"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    categories: {}, perValue: {}, controllerId: "p-ana", controllerIds: ["p-ana"], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   return st;
 }
@@ -1631,7 +1631,7 @@ test("each actor remembers its OWN grant choice", () => {
   const st = tableWithActor();
   st.Actors["act-adder"] = {
     actorId: "act-adder", name: "Adder", moduleId: "",
-    attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   const parts = [{ participantId: "p-bo", displayName: "Bo" }];
   const first = harness(st, { participants: parts });
@@ -1660,7 +1660,7 @@ test("each actor remembers its OWN answer about what it is", () => {
   const st = tableWithActor();
   st.Actors["act-adder"] = {
     actorId: "act-adder", name: "Adder", moduleId: "",
-    attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   const parts = [{ participantId: "p-bo", displayName: "Bo" }];
   const first = harness(st, { participants: parts });
@@ -1685,7 +1685,7 @@ test("the control panel's order does not depend on insertion order", () => {
   const mk = (id: string) => ({
     actorId: id, name: id, moduleId: "",
     attributes: {}, resources: {}, controllerId: "", controllerIds: [] as string[], kind: ActorKind.UNSPECIFIED,
-    references: {}, teamId: "",
+    references: {}, teamId: "", categories: {}, perValue: {},
   });
   st.Actors["act-adder"] = mk("act-adder");
   st.Actors["act-warden"] = mk("act-warden");
@@ -1700,7 +1700,7 @@ test("the control panel lists actors in a stable order", () => {
   const st = tableWithActor();
   st.Actors["act-adder"] = {
     actorId: "act-adder", name: "Adder", moduleId: "",
-    attributes: {}, resources: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+    attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
   };
   const h = harness(st, { participants: [] });
   expect(Array.from(h.node.querySelectorAll(".control-actor")).map((r) => (r as HTMLElement).dataset["actor"]))
@@ -2373,7 +2373,7 @@ function tableForEveryForm(): State {
   for (const id of ["act-r1", "act-r2"]) {
     st.Actors[id] = {
       actorId: id, name: id, moduleId: "", attributes: {}, resources: {},
-      controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
+      categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind: ActorKind.UNSPECIFIED, references: {},
     };
     st.Conditions[id] = [{ ID: "dazed", Source: "dm", AppliedSeq: 1 }];
   }
@@ -2384,7 +2384,7 @@ function tableForEveryForm(): State {
 function everyForm(answer: CommandResult | "held" | Error = ok()) {
   return harness(tableForEveryForm(), {
     participants: [{ participantId: "p-bo", displayName: "Bo" }],
-    catalogue: [{ id: "echo", name: "Echo", description: "", form: "zulu", values: {} }],
+    catalogue: [{ id: "echo", name: "Echo", description: "", categories: {}, perValue: {}, form: "zulu", values: {} }],
     places: [
       { key: "mike", name: "Mike", description: "", forms: ["zulu"], abilities: false, copies: true, states: ["lima", "oscar"] },
       { key: "kilo", name: "Kilo", description: "", forms: ["zulu"], abilities: false, copies: false, states: [] },
@@ -2754,7 +2754,7 @@ function tableWithHeldActors(): State {
   const st = tableWithActor();
   st.Actors["act-dm"] = {
     actorId: "act-dm", name: "Grimble", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-dm", controllerIds: ["p-dm"], teamId: "", kind: ActorKind.NON_PARTY, references: {},
+    categories: {}, perValue: {}, controllerId: "p-dm", controllerIds: ["p-dm"], teamId: "", kind: ActorKind.NON_PARTY, references: {},
   };
   return st;
 }
@@ -3000,7 +3000,7 @@ function leraTable(): State {
   const actor = (id: string, name: string, who: string) => {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: who, controllerIds: [who], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
+      categories: {}, perValue: {}, controllerId: who, controllerIds: [who], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
     };
   };
   actor("a1", "Gobo", "p-play");
@@ -3175,7 +3175,7 @@ function whisperTable(): State {
   const pm = (id: string, name: string, who: string[]) => {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: who[0] ?? "", controllerIds: who, teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
+      categories: {}, perValue: {}, controllerId: who[0] ?? "", controllerIds: who, teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
     };
   };
   pm("t2", "Tobbe", ["p-kim"]);

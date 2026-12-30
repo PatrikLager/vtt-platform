@@ -32,7 +32,7 @@ const (
 
 var qarsFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qars-set", "name": "QARS Set", "format_version": "4", "version": "2",
+  "id": "qars-set", "name": "QARS Set", "format_version": "5", "version": "2",
   "properties": [
     {"key": "xray", "type": "number", "name": "Xray", "description": "A number."},
     {"key": "quebec", "type": "resource", "name": "Quebec",

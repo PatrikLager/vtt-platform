@@ -28,7 +28,7 @@ function world(controller: string): State {
   for (const [id, name] of [["a-1", "Mira"], ["a-2", "Pell"]] as const) {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: controller, controllerIds: [controller],
+      categories: {}, perValue: {}, controllerId: controller, controllerIds: [controller],
       teamId: "", kind: ActorKind.PARTY_MEMBER, references: abilityRefs("strike"),
     };
   }

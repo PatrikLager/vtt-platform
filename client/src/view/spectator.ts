@@ -8,10 +8,10 @@ import type { State } from "../state";
 import type { Participant } from "../session";
 import {
   AbilityUsed_Operand_Kind, AbilityUsed_Operand_Scope, ActorKind, NoteVisibility,
-  type AbilityUsed, type AbilityUsed_Operand, type AbilityUsed_Reading, type AbilityUsed_Roll,
+  type AbilityUsed, type AbilityUsed_Lookup, type AbilityUsed_Operand, type AbilityUsed_Reading, type AbilityUsed_Roll,
   type Envelope,
 } from "../../../contract/gen/ts/vtt/v1/events_pb";
-import type { Ability, CatalogueEntry, ConditionDef, PlaceDef, Property } from "../metadata";
+import type { Ability, CatalogueEntry, ChartDef, ConditionDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
 import { cellFromPoint, tokensOnScene, type Geometry, type TokenDisc } from "./grid";
 import { STANCE_WORDS, namer, type Namer } from "./naming";
@@ -241,11 +241,15 @@ const SCOPES: Record<number, string> = {
 const SIGILS: Record<number, string> = {
   [AbilityUsed_Operand_Kind.CURRENT]: "#",
   [AbilityUsed_Operand_Kind.MAXIMUM]: "^",
+  [AbilityUsed_Operand_Kind.CATEGORY]: "~",
 };
 
+// Keep a read as its ruleset's expression writes it.
 function operandText(o: AbilityUsed_Operand): string {
   const parts = o.parts.map((p) => `${p.name} ${p.value}`).join(", ");
-  const read = `${SIGILS[o.kind] ?? "@"}${SCOPES[o.scope] ?? ""}${o.key} ${o.value}`;
+  const category = o.kind === AbilityUsed_Operand_Kind.CATEGORY;
+  const index = category || o.word === "" ? "" : `[${o.word}]`;
+  const read = `${SIGILS[o.kind] ?? "@"}${SCOPES[o.scope] ?? ""}${o.key}${index} ${category ? o.word : o.value}`;
   return parts === "" ? read : `${read} (${parts})`;
 }
 
@@ -263,12 +267,22 @@ function rollLine(r: AbilityUsed_Roll, names: Namer): string {
   return `${names.actor(r.targetId)}: ${r.expression} = ${r.total}${dice}${read}`;
 }
 
-/** useBreakdown is what the Events panel writes after a use's line (VTT-1249). */
+// Name no target for a lookup outside a lap: it holds none (VTT-1427).
+function lookupLine(l: AbilityUsed_Lookup, names: Namer): string {
+  const keys = l.keys.map((k) => `${k.name} ${k.word === "" ? k.number : k.word}`);
+  const word = l.word === "" ? [] : [l.word];
+  const answer = [...word, ...l.numbers.map((n) => `${n.name} ${n.value}`)];
+  const said = `${names.chart(l.chart)}: ${keys.join(", ")} = ${answer.join(", ")}`;
+  return l.targetId === "" ? said : `${names.actor(l.targetId)}: ${said}`;
+}
+
+/** useBreakdown is what the Events panel writes after a use's line (VTT-1249, VTT-1427). */
 export function useBreakdown(u: AbilityUsed, names: Namer): string {
   const through = u.entryId === "" ? [] : [`through ${names.entry(u.entryId)}`];
   return [
     ...through,
     ...u.rolls.map((r) => rollLine(r, names)),
+    ...u.lookups.map((l) => lookupLine(l, names)),
     ...u.compared.map((r) => `vs ${rollLine(r, names)}`),
   ].map((part) => ` | ${part}`).join("");
 }
@@ -736,6 +750,8 @@ export interface ViewExtras {
   /** The ruleset's catalogue and places, which name a reference in the Events panel (VTT-1030). */
   catalogue?: CatalogueEntry[] | undefined;
   places?: PlaceDef[] | undefined;
+  /** The ruleset's charts, which name a lookup in the Events panel (VTT-1427). */
+  charts?: ChartDef[] | undefined;
   /** The token whose card a right-click pinned (VTT-474). */
   pinnedCard?: string | undefined;
   /** Pin or unpin a token's card, on a right-click on its disc (VTT-474). */
@@ -767,7 +783,7 @@ export function renderSpectator(
   // all falls back to the documented default.
   const pane = paneSize(root.querySelector<HTMLElement>(".grid"));
   const names = namer(st, log, extras.dm ?? false, extras.abilities, extras.properties, extras.conditions,
-    extras.catalogue, extras.places);
+    extras.catalogue, extras.places, extras.charts);
 
   const nodes: HTMLElement[] = [
     renderStatus(st, status, extras),

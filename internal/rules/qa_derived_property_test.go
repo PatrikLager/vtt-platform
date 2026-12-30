@@ -48,7 +48,7 @@ func qadpParts(pairs ...string) string {
 }
 
 func qadpManifest(forms string, props ...string) string {
-	return `{"id":"qadp","name":"QADP","format_version":"4","version":"1",` +
+	return `{"id":"qadp","name":"QADP","format_version":"5","version":"1",` +
 		`"properties":[` + strings.Join(props, ",") + `],"forms":` + forms + `}`
 }
 
@@ -423,7 +423,7 @@ func TestQADPDerivedPropertyWithResourceFieldsIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1207
+// VTT-1404
 func TestQADPPropertyTypeAbsentOrUnknownIsRefused(t *testing.T) {
 	manifest := func(typeMember string) string {
 		return qadpManifest(qadpFormListsNone, qadpAlfa,
@@ -445,7 +445,7 @@ func TestQADPPropertyTypeAbsentOrUnknownIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1207
+// VTT-1404
 func TestQADPEachOfTheThreeTypesLoadsUnderItsName(t *testing.T) {
 	rs, err := qadpLoad(t, qadpUniform(qadpParts("Lima", "@alfa")))
 	if err != nil {
@@ -470,7 +470,7 @@ func TestQADPEachOfTheThreeTypesLoadsUnderItsName(t *testing.T) {
 	}
 }
 
-// VTT-995
+// VTT-1407
 func TestQADPFormListingADerivedPropertyIsRefused(t *testing.T) {
 	manifest := func(listed string) string {
 		forms := `[{"key":"zulu","name":"N","description":"D",` +
@@ -579,13 +579,13 @@ func TestQADPSchemaListsDerivedAndDescribesParts(t *testing.T) {
 		s, _ := v.(string)
 		types[s] = true
 	}
-	for _, want := range []string{"number", "resource", "derived"} {
+	for _, want := range []string{"number", "resource", "derived", "category"} {
 		if !types[want] {
 			t.Errorf("a property's types %v lack %q", enum, want)
 		}
 	}
-	if len(enum) != 3 {
-		t.Errorf("a property's types are %v, want three", enum)
+	if len(enum) != 4 {
+		t.Errorf("a property's types are %v, want four", enum)
 	}
 	parts := qadpObject(t, prop, "parts")
 	if d, _ := parts["description"].(string); d == "" {

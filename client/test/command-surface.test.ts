@@ -251,7 +251,7 @@ function richState(): State {
   st.Scenes["s1"] = { ID: "s1", Name: "Hall", GridWidth: 4, GridHeight: 4 };
   st.Actors["a1"] = {
     actorId: "a1", name: "Hero", moduleId: "", attributes: {}, resources: {},
-    controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, 
+    categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, 
     references: { "r-1": { entryId: "echo", place: "mike", state: "lima" } },
   };
   st.Tokens["t1"] = { ID: "t1", SceneID: "s1", ActorID: "a1", X: 1, Y: 1 };
@@ -283,7 +283,7 @@ function dmFixture(open: boolean): HTMLElement {
     maps: [{ id: "map-1", name: "Map", gridWidth: 4, gridHeight: 4, cellPx: 64 }],
     abilities: [],
     // An entry and a place, so the Catalogue group draws an addition.
-    catalogue: [{ id: "echo", name: "Echo", description: "", form: "zulu", values: {} }],
+    catalogue: [{ id: "echo", name: "Echo", description: "", categories: {}, perValue: {}, form: "zulu", values: {} }],
     places: [{ key: "mike", name: "Mike", description: "", forms: ["zulu"], abilities: false, copies: true, states: ["lima"] }],
     guideFor: async () => null,
     participants: [{ participantId: "p-me", displayName: "Hero's Player" }],

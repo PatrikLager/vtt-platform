@@ -641,7 +641,7 @@ func TestQARCHeldUnseenWithASheetIsWithdrawnOnlyAtFirstSight(t *testing.T) {
 	}
 }
 
-// VTT-1151, VTT-781, VTT-780, VTT-793.
+// VTT-1422, VTT-781, VTT-780, VTT-793.
 func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	t *testing.T) {
 	sheet := func(res map[string]*vttv1.Resource) *vttv1.Actor {
@@ -690,7 +690,7 @@ func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	}
 }
 
-// VTT-1151, VTT-658: another name is another actor, introduced at its add.
+// VTT-1422, VTT-658: another name is another actor, introduced at its add.
 func TestQARCPartyMemberAddedAgainUnderAnotherNameIsIntroduced(
 	t *testing.T) {
 	l := qaRCTable(t, true)

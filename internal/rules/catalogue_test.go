@@ -227,7 +227,7 @@ func TestACaseVariantOfAnEntryFieldIsReadAsIt(t *testing.T) {
 		Values: map[string]int{"heft": 3}})
 }
 
-// VTT-999
+// VTT-1408
 func TestAnEntryValueItsFormDoesNotListIsRefused(t *testing.T) {
 	for _, c := range []struct {
 		name, field, msg string
@@ -246,7 +246,7 @@ func TestAnEntryValueItsFormDoesNotListIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-999
+// VTT-1408
 func TestAnEntryHoldingSeveralUnlistedValuesIsRefusedOnTheFirstByKey(t *testing.T) {
 	e := crateEntry()
 	e["values"] = entryDoc{"zeta": 1, "alpha": 2, "mid": 3}
@@ -256,7 +256,7 @@ func TestAnEntryHoldingSeveralUnlistedValuesIsRefusedOnTheFirstByKey(t *testing.
 	}
 }
 
-// VTT-999
+// VTT-1408
 func TestAnEntryValueThatIsNotAnInt32IsRefused(t *testing.T) {
 	notInt := func(got string) string { return "must be an integer from -2147483648 to 2147483647, got " + got }
 	for _, c := range []struct {
@@ -278,7 +278,7 @@ func TestAnEntryValueThatIsNotAnInt32IsRefused(t *testing.T) {
 	}
 }
 
-// VTT-999
+// VTT-1408
 func TestAnEntryValueAtEachEndOfAnInt32Loads(t *testing.T) {
 	e := plainEntry()
 	e["values"] = entryDoc{"heft": json.Number("2147483647"), "grit": json.Number("-2147483648")}
@@ -336,7 +336,7 @@ func TestAnIDTwoOfAnEntryAnAbilityAndAConditionDeclareIsRefused(t *testing.T) {
 				writeJSONFile(t, filepath.Join(dir, "conditions", "qa-mark.json"), c.condition)
 			}
 			_, err := rules.Load(dir)
-			want := fmt.Sprintf("rules: %s: field %q: %q is declared by %s too; an entry, an ability and a condition never share an id",
+			want := fmt.Sprintf("rules: %s: field %q: %q is declared by %s too; an entry, an ability, a condition and a chart never share an id",
 				filepath.Join(dir, c.refused), "id", c.id, filepath.Join(dir, c.other))
 			if err == nil || err.Error() != want {
 				t.Fatalf("Load = %v, want %q", err, want)
@@ -585,10 +585,17 @@ func TestTheSchemaDescribesEveryEntryField(t *testing.T) {
 		t.Errorf("entry id description = %q, want it to state %q", idDesc, "At most 128 bytes")
 	}
 	values := asMap(fields["values"])
-	value := asMap(values["additionalProperties"])
-	if values["type"] != "object" || value["type"] != "integer" ||
+	shapes := asList(asMap(values["additionalProperties"])["oneOf"])
+	if values["type"] != "object" || len(shapes) != 4 {
+		t.Fatalf("entry values = %v, want an object of a number, a word, numbers by word or bands", values)
+	}
+	value := asMap(shapes[0])
+	if value["type"] != "integer" ||
 		value["minimum"] != float64(-2147483648) || value["maximum"] != float64(2147483647) {
-		t.Errorf("entry values = %v, want an object of integers within a 32-bit signed integer", values)
+		t.Errorf("an entry's number = %v, want an integer within a 32-bit signed integer", value)
+	}
+	if got := []any{asMap(shapes[1])["type"], asMap(shapes[2])["type"], asMap(shapes[3])["type"]}; !slices.Equal(got, []any{"string", "object", "array"}) {
+		t.Errorf("an entry's other values are of types %v, want a string, an object and an array", got)
 	}
 	var req []string
 	for _, r := range asList(schema["required"]) {

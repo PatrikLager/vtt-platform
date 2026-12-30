@@ -175,7 +175,7 @@ func TestAFormKeyAtTheIDBoundLoads(t *testing.T) {
 	}
 }
 
-// VTT-995
+// VTT-1407
 func TestAFormListingAPropertyItMayNotCarryIsRefused(t *testing.T) {
 	for _, c := range []struct {
 		name, field, msg string
@@ -184,7 +184,7 @@ func TestAFormListingAPropertyItMayNotCarryIsRefused(t *testing.T) {
 		{"undeclared", "forms[1].properties[1]", `names "nowhere", which no property declares`, []any{"heft", "nowhere"}},
 		{"empty", "forms[1].properties[0]", `names "", which no property declares`, []any{"", "heft"}},
 		{"listed twice", "forms[1].properties[2]", `names "heft", which the form lists already`, []any{"heft", "grit", "heft"}},
-		{"a resource", "forms[1].properties[1]", `names resource property "pool_a"; a form lists number properties only`, []any{"heft", "pool_a"}},
+		{"a resource", "forms[1].properties[1]", `names resource property "pool_a"; a form lists number and category properties only`, []any{"heft", "pool_a"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := plainForm()

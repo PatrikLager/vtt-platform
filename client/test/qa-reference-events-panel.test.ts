@@ -11,7 +11,7 @@ const envs = (items: readonly unknown[]): Envelope[] =>
   items.map((e) => fromJson(EnvelopeSchema, e as never));
 
 const entry = (id: string, name: string): CatalogueEntry =>
-  ({ id, name, description: "", form: "f", values: {} });
+  ({ id, name, description: "", categories: {}, perValue: {}, form: "f", values: {} });
 
 const place = (key: string, name: string): PlaceDef =>
   ({ key, name, description: "", forms: ["f"], abilities: false, copies: true, states: [] });

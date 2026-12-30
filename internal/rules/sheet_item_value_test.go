@@ -14,7 +14,7 @@ import (
 func itemValueRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
-	manifest := `{"id":"item-values","name":"Item Values","format_version":"4","version":"1","properties":[
+	manifest := `{"id":"item-values","name":"Item Values","format_version":"5","version":"1","properties":[
 	{"key":"quebec","type":"number","name":"Quebec","description":"A number only yankee lists."},
 	{"key":"romeo","type":"number","name":"Romeo","description":"A number both forms list."},
 	{"key":"sierra","type":"number","name":"Sierra","description":"A number no form lists."},

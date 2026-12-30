@@ -241,7 +241,7 @@ func TestQAFMAFormListingAKeyNoPropertyDeclaresIsRefused(t *testing.T) {
 				qaFMForm("first", "First", "A sound one.", "brawn"),
 				qaFMForm("second", "Second", "Lists a stray.", "grit", listed),
 			})
-			qaFMRefused(t, dir, "properties") // VTT-995
+			qaFMRefused(t, dir, "properties") // VTT-1407
 		})
 	}
 }
@@ -252,7 +252,7 @@ func TestQAFMAFormListingAKeyTwiceIsRefused(t *testing.T) {
 		qaFMForm("second", "Second", "Lists one twice.",
 			"grit", "footing", "grit"),
 	})
-	qaFMRefused(t, dir, "properties") // VTT-995
+	qaFMRefused(t, dir, "properties") // VTT-1407
 }
 
 func TestQAFMAFormListingAResourcePropertyIsRefused(t *testing.T) {
@@ -262,7 +262,7 @@ func TestQAFMAFormListingAResourcePropertyIsRefused(t *testing.T) {
 				qaFMForm("first", "First", "A sound one.", "brawn"),
 				qaFMForm("second", "Second", "Lists a resource.", "grit", listed),
 			})
-			qaFMRefused(t, dir, "properties") // VTT-995
+			qaFMRefused(t, dir, "properties") // VTT-1407
 		})
 	}
 }

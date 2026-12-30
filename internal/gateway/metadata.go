@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -139,6 +140,7 @@ type rulesetJSON struct {
 	Forms         []formJSON      `json:"forms"`
 	Catalogue     []entryJSON     `json:"catalogue"`
 	Places        []placeJSON     `json:"places"`
+	Charts        []chartJSON     `json:"charts"`
 	FreeUsageName string          `json:"freeUsageName,omitempty"`
 	AimByTeam     bool            `json:"aimByTeam"`
 }
@@ -162,13 +164,22 @@ type formJSON struct {
 	Properties  []string `json:"properties"`
 }
 
-// VTT-1005
+// VTT-1005 VTT-1425
 type entryJSON struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Form        string         `json:"form"`
-	Values      map[string]int `json:"values"`
+	ID          string                    `json:"id"`
+	Name        string                    `json:"name"`
+	Description string                    `json:"description"`
+	Form        string                    `json:"form"`
+	Values      map[string]int            `json:"values"`
+	Categories  map[string]string         `json:"categories"`
+	PerValue    map[string]map[string]int `json:"perValue"`
+}
+
+// VTT-1425
+type chartJSON struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 // VTT-831
@@ -187,13 +198,22 @@ type sheetSectionJSON struct {
 	Places    []string    `json:"places,omitempty"`
 }
 
-// VTT-619 VTT-1190
+// Keep Ordered a pointer: a category in no order answers false, and a
+// property of another type answers nothing (VTT-619, VTT-1190, VTT-1425).
 type propertyJSON struct {
-	Key         string     `json:"key"`
-	Type        string     `json:"type"`
-	Name        string     `json:"name"`
-	Description string     `json:"description"`
-	Parts       []partJSON `json:"parts,omitempty"`
+	Key         string      `json:"key"`
+	Type        string      `json:"type"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Parts       []partJSON  `json:"parts,omitempty"`
+	Ordered     *bool       `json:"ordered,omitempty"`
+	Values      []valueJSON `json:"values,omitempty"`
+	Per         string      `json:"per,omitempty"`
+}
+
+type valueJSON struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 type partJSON struct {
@@ -217,6 +237,7 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 		Forms:      []formJSON{},
 		Catalogue:  []entryJSON{},
 		Places:     []placeJSON{},
+		Charts:     []chartJSON{},
 	}
 	if s.ruleset != nil {
 		rs := s.ruleset
@@ -270,7 +291,14 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 			if p.Type == rules.PropertyResource {
 				out.Resources = append(out.Resources, p.Key)
 			}
-			served := propertyJSON{Key: p.Key, Type: p.Type, Name: p.Name, Description: p.Description}
+			served := propertyJSON{Key: p.Key, Type: p.Type, Name: p.Name, Description: p.Description, Per: p.Per}
+			if p.Type == rules.PropertyCategory {
+				ordered := p.Ordered
+				served.Ordered = &ordered
+			}
+			for _, v := range p.Values {
+				served.Values = append(served.Values, valueJSON{Key: v.Key, Name: v.Name})
+			}
 			for _, part := range p.Parts {
 				served.Parts = append(served.Parts, partJSON{Name: part.Name, Expression: part.ExpressionSrc})
 			}
@@ -310,12 +338,22 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		for _, e := range rs.Catalogue {
-			out.Catalogue = append(out.Catalogue, entryJSON{
+			served := entryJSON{
 				ID: e.ID, Name: e.Name, Description: e.Description, Form: e.Form, Values: e.Values,
-			})
+				Categories: map[string]string{}, PerValue: map[string]map[string]int{},
+			}
+			maps.Copy(served.Categories, e.Categories)
+			maps.Copy(served.PerValue, e.PerValue)
+			out.Catalogue = append(out.Catalogue, served)
 		}
 		// Keep the sort: Catalogue is a map (VTT-1005).
 		slices.SortFunc(out.Catalogue, func(a, b entryJSON) int { return strings.Compare(a.ID, b.ID) })
+
+		for _, c := range rs.Charts {
+			out.Charts = append(out.Charts, chartJSON{ID: c.ID, Name: c.Name, Description: c.Description})
+		}
+		// Keep the sort: Charts is a map (VTT-1425).
+		slices.SortFunc(out.Charts, func(a, b chartJSON) int { return strings.Compare(a.ID, b.ID) })
 
 		for _, p := range rs.Places {
 			out.Places = append(out.Places, placeJSON{

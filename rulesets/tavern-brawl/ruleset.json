@@ -1,7 +1,7 @@
 {
   "id": "tavern-brawl",
   "name": "Tavern Brawl",
-  "format_version": "4",
+  "format_version": "5",
   "version": "3",
   "aim_by_team": true,
   "properties": [
@@ -44,6 +44,18 @@
       "description": "How many big, showy moves a patron has left this scene, 2 by default. A chair swing spends one, and nothing here restores it.",
       "default_max_expr": "2",
       "thresholds": []
+    },
+    {
+      "key": "build",
+      "type": "category",
+      "ordered": true,
+      "name": "Build",
+      "description": "How much patron there is to move, from slight through sturdy to hulking. A barge is looked up by it.",
+      "values": [
+        { "key": "slight", "name": "Slight" },
+        { "key": "sturdy", "name": "Sturdy" },
+        { "key": "hulking", "name": "Hulking" }
+      ]
     }
   ],
   "places": [

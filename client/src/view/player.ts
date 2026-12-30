@@ -277,7 +277,7 @@ function drawSection(s: ShownSection, button: (o: Offer) => HTMLElement): HTMLEl
       for (const v of s.values) {
         const n = v.parts ? el("span", "value derived") : el("span", "value", `${v.name} ${v.text}`);
         if (v.parts) {
-          n.appendChild(el("span", "total", `${v.name} ${v.text}`));
+          n.appendChild(el("span", "total", v.text === "" ? v.name : `${v.name} ${v.text}`));
           for (const part of v.parts) n.appendChild(el("span", "part", `${part.name} ${part.text}`));
         }
         if (v.title !== "") n.title = v.title;

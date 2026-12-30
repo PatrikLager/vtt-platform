@@ -8,6 +8,9 @@
     "grit": 1,
     "footing": 10
   },
+  "categories": {
+    "build": "sturdy"
+  },
   "resources": {
     "drink": {
       "current": 1,
@@ -19,6 +22,10 @@
     }
   },
   "references": {
+    "barge": {
+      "entry_id": "barge",
+      "place": "moves"
+    },
     "chair-swing": {
       "entry_id": "chair-swing",
       "place": "moves"

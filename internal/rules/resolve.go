@@ -49,7 +49,7 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, r
 	if ability.Item != nil {
 		used.ReferenceId = cmd.GetReferenceId()
 		used.EntryId = caster.GetReferences()[used.ReferenceId].GetEntryId()
-		use.item = rs.Catalogue[used.EntryId].Values
+		use.item = rs.Catalogue[used.EntryId]
 	}
 	if err := use.named(ability); err != nil {
 		return nil, err
@@ -75,6 +75,7 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, r
 		return nil, err
 	}
 	used.Rolls, used.Compared, used.Outcomes = done.rolls, done.compared, done.outcomes
+	used.Lookups = done.lookups
 	used.OutcomeSummary = summaryOf(ability.Name, use.targetIDs, done.outcomes)
 	return append(append(events, done.events...), crossed...), nil
 }
@@ -124,7 +125,7 @@ func (r *resolveState) afforded(ability *CompiledPower, caster *vttv1.Actor) err
 func (r *resolveState) inReach(ability *CompiledPower) error {
 	reach := ability.Targeting.Range
 	if ability.Targeting.RangeFrom != "" {
-		reach = r.item[ability.Targeting.RangeFrom]
+		reach = r.item.Values[ability.Targeting.RangeFrom]
 	}
 	casterTok, ok := findToken(r.st, r.casterID, "")
 	if !ok {
@@ -176,7 +177,7 @@ type resolveState struct {
 	rs   *Ruleset
 	st   *engine.State
 	rng  Roller
-	item map[string]int
+	item *Entry
 
 	running      map[resKey]int
 	changedOrder []resKey
@@ -252,6 +253,36 @@ func (r actorSheet) noNumber(key string) error {
 	return fmt.Errorf("actor %q has no value for number property %q: its sheet does not hold it", r.actor, key)
 }
 
+func (r actorSheet) noCategory(key string) error {
+	return fmt.Errorf("actor %q has no value for category property %q: its sheet does not hold it", r.actor, key)
+}
+
+// lacks refuses n, a ref, when r's actor does not have what it reads
+// (VTT-1410). Keep these ifs, never a switch (tools/mutation-scope.md).
+func (r actorSheet) lacks(n *Node) error {
+	if n.kind == nodeMaxRef {
+		return r.noMaximum(n.ident)
+	}
+	if _, held := r.ctx.Categories[n.ident]; n.kind == nodeCategoryRef && !held {
+		return r.noCategory(n.ident)
+	}
+	if n.kind != nodeAttrRef {
+		return nil
+	}
+	if err := r.absent(n.ident); err != nil {
+		return err
+	}
+	_, held := r.ctx.Attrs[n.ident]
+	if n.worded() {
+		_, held = r.ctx.PerValue[n.ident]
+	}
+	// See TestAThresholdRefusalNamesItsPositionNotItsExpression.
+	if !held && n.scope != ScopeNone {
+		return r.noNumber(n.ident)
+	}
+	return nil
+}
+
 // noMaximum refuses a read of the maximum under key when r's actor has none,
 // telling a resource held with none from one not held.
 func (r actorSheet) noMaximum(key string) error {
@@ -281,34 +312,22 @@ func (r *resolveState) sheetOf(actorID string) actorSheet {
 			h.numbers[key] = v.Total
 		}
 	}
-	return actorSheet{actor: actorID, ctx: EvalContext{Attrs: h.numbers, Resources: h.current, Maxima: h.maxima}, derived: derived}
+	ctx := EvalContext{Attrs: h.numbers, Resources: h.current, Maxima: h.maxima, Categories: h.categories, PerValue: h.perValue}
+	return actorSheet{actor: actorID, ctx: ctx, derived: derived}
 }
 
-// absentRead refuses the first derived value or maximum e reads that the
-// actor under its scope does not have, naming that actor (VTT-1173,
-// VTT-1354). Leave a ref with no sheet under its scope to the evaluator.
+// absentRead refuses the first value e reads that the actor under its scope
+// does not have, naming that actor. Leave a ref with no sheet under its scope
+// to the evaluator.
 func absentRead(e *Expr, sheets map[Scope]actorSheet) error {
-	for _, ref := range e.ScopedRefs() {
-		of, read := sheets[ref.Scope]
-		if !read {
-			continue
+	var first error
+	e.walk(func(n *Node) {
+		of, read := sheets[n.scope]
+		if _, ref := refSigils[n.kind]; ref && read && first == nil {
+			first = of.lacks(n)
 		}
-		var err error
-		if ref.Sigil == '@' {
-			err = of.absent(ref.Name)
-			// See TestAThresholdRefusalNamesItsPositionNotItsExpression.
-			if _, held := of.ctx.Attrs[ref.Name]; err == nil && !held && ref.Scope != ScopeNone {
-				err = of.noNumber(ref.Name)
-			}
-		}
-		if ref.Sigil == '^' {
-			err = of.noMaximum(ref.Name)
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	})
+	return first
 }
 
 // evalHeld evaluates e, a single-actor expression, against holder, and
@@ -320,43 +339,114 @@ func (r *resolveState) evalHeld(e *Expr, holder actorSheet) (int, error) {
 	return Eval(e, holder.ctx, r.rng)
 }
 
-// evalScoped evaluates e against caster and target, answering what it rolled
-// and read, and refuses an absent derived value or a missing maximum it reads.
-func (r *resolveState) evalScoped(e *Expr, caster, target actorSheet) (int, evaluation, error) {
+// scopedSheets is the sheet under each scope, a target with no actor under none.
+func scopedSheets(caster, target actorSheet) map[Scope]actorSheet {
 	sheets := map[Scope]actorSheet{ScopeCaster: caster}
 	if target.actor != "" {
 		sheets[ScopeTarget] = target
 	}
+	return sheets
+}
+
+// evalScoped evaluates e against caster and target, answering what it rolled
+// and read, and refuses a value it reads that its actor does not have.
+func (r *resolveState) evalScoped(e *Expr, caster, target actorSheet) (int, evaluation, error) {
+	sheets := scopedSheets(caster, target)
 	if err := absentRead(e, sheets); err != nil {
 		return 0, evaluation{}, err
 	}
 	made := &evaluation{}
-	read := scopedResolver(caster.ctx, target.ctx, r.item)
-	var noting refResolver
-	noting = func(n *Node) (int, error) {
-		if n.kind == nodeName {
-			return r.nameRead(n, made)
-		}
-		if n.kind == nodeReading {
-			return r.diceRead(n, made, noting)
-		}
-		v, err := read(n)
-		if err != nil {
-			return 0, err
-		}
-		return v, made.note(n, v, sheets[n.scope])
-	}
+	read := &stepRead{use: r, sheets: sheets, held: scopedOf(caster.ctx, target.ctx, r.item), made: made}
 	// Never wrap a nil roller: recordingRoller.Roll would panic on it before
 	// evalTree refuses the die.
-	var roller Roller
 	if r.rng != nil {
-		roller = &recordingRoller{inner: r.rng, into: made}
+		read.roller = &recordingRoller{inner: r.rng, into: made}
 	}
-	total, err := evalRefs(e, noting, roller)
+	total, err := evalRefs(e, read.number, read.roller)
 	if err != nil {
 		return 0, evaluation{}, err
 	}
 	return total, *made, nil
+}
+
+// evalWord is the value e, one category read, holds for the caster, the
+// lap's target or the item, and the operand that records it (VTT-1410).
+func (r *resolveState) evalWord(step string, e *Expr) (string, *vttv1.AbilityUsed_Operand, error) {
+	caster, target := r.stepSheets()
+	if err := absentRead(e, scopedSheets(caster, target)); err != nil {
+		return "", nil, r.refused(step, err)
+	}
+	word, err := scopedOf(caster.ctx, target.ctx, r.item).word(e.root)
+	if err != nil {
+		return "", nil, r.refused(step, err)
+	}
+	return word, wordOperand(e.root, word), nil
+}
+
+// stepRead resolves one expression of a step, noting each value in made.
+type stepRead struct {
+	use    *resolveState
+	sheets map[Scope]actorSheet
+	held   scopedReads
+	made   *evaluation
+	roller Roller
+}
+
+// Keep these ifs, never a switch (tools/mutation-scope.md).
+func (s *stepRead) number(n *Node) (int, error) {
+	if n.kind == nodeName {
+		return s.use.nameRead(n, s.made)
+	}
+	if n.kind == nodeReading {
+		return s.use.diceRead(n, s.made, s.number)
+	}
+	if n.kind == nodeLookup {
+		return lookedUp(s.use.rs.Charts, n, s.number, s.word, s.roller)
+	}
+	if n.worded() {
+		return s.perValue(n)
+	}
+	v, err := s.held.number(n)
+	if err != nil {
+		return 0, err
+	}
+	return v, s.made.note(n, v, "", s.sheets[n.scope])
+}
+
+func (s *stepRead) word(n *Node) (string, error) {
+	word, err := s.held.word(n)
+	if err != nil {
+		return "", err
+	}
+	s.made.operands = append(s.made.operands, wordOperand(n, word))
+	return word, nil
+}
+
+// Note the number before the category read in its brackets (VTT-1240).
+func (s *stepRead) perValue(n *Node) (int, error) {
+	word := n.word
+	if n.index != nil {
+		var err error
+		if word, err = s.held.word(n.index); err != nil {
+			return 0, err
+		}
+	}
+	v, err := s.held.numberFor(n, word)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.made.note(n, v, word, actorSheet{}); err != nil {
+		return 0, err
+	}
+	if n.index != nil {
+		s.made.operands = append(s.made.operands, wordOperand(n.index, word))
+	}
+	return v, nil
+}
+
+// wordOperand records that n, a category read, held word.
+func wordOperand(n *Node, word string) *vttv1.AbilityUsed_Operand {
+	return &vttv1.AbilityUsed_Operand{Scope: operandScopes[n.scope], Kind: operandKinds[n.kind], Key: n.ident, Word: word}
 }
 
 // nameRead is the number n's name holds, noted in made as an operand.
@@ -365,7 +455,7 @@ func (r *resolveState) nameRead(n *Node, made *evaluation) (int, error) {
 	if !bound {
 		return 0, fmt.Errorf("rules: expr: $%s holds no number", n.ident)
 	}
-	return int(v), made.note(n, int(v), actorSheet{})
+	return int(v), made.note(n, int(v), "", actorSheet{})
 }
 
 // subjects answers, for each word a reading's condition is on, that of each
@@ -516,6 +606,7 @@ var operandKinds = map[nodeKind]vttv1.AbilityUsed_Operand_Kind{
 	nodeAttrRef:     vttv1.AbilityUsed_Operand_KIND_NUMBER,
 	nodeResourceRef: vttv1.AbilityUsed_Operand_KIND_CURRENT,
 	nodeMaxRef:      vttv1.AbilityUsed_Operand_KIND_MAXIMUM,
+	nodeCategoryRef: vttv1.AbilityUsed_Operand_KIND_CATEGORY,
 }
 
 // operandScopes is the scope an operand of each scoped ref records.
@@ -526,14 +617,18 @@ var operandScopes = map[Scope]vttv1.AbilityUsed_Operand_Scope{
 }
 
 // note records that n read v of the sheet of, the zero sheet for an
-// item's value, with the parts of a derived value (VTT-1241), and refuses a
-// value the wire cannot hold.
-func (e *evaluation) note(n *Node, v int, of actorSheet) error {
+// item's value, with the parts of a derived value (VTT-1241) and the word a
+// number per value was read for, and refuses a value the wire cannot hold.
+func (e *evaluation) note(n *Node, v int, word string, of actorSheet) error {
 	v32, err := int32Checked(v, "operand "+refDisplay(n))
 	if err != nil {
 		return err
 	}
-	o := &vttv1.AbilityUsed_Operand{Scope: operandScopes[n.scope], Kind: operandKinds[n.kind], Key: n.ident, Value: v32}
+	o := &vttv1.AbilityUsed_Operand{Scope: operandScopes[n.scope], Kind: operandKinds[n.kind], Key: n.ident, Value: v32, Word: word}
+	// VTT-1430.
+	if n.index != nil {
+		o.WordScope = operandScopes[n.index.scope]
+	}
 	// Read no kind here: Load refuses a '#' or '^' read of a derived key
 	// (TestAnAbilityReadingADerivedValueCompiles).
 	for _, p := range of.derived[n.ident].Parts {

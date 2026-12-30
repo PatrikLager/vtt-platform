@@ -1,0 +1,18 @@
+{
+  "id": "tiering",
+  "name": "Tiering",
+  "description": "The fixture's tiering: what a mark comes to, near and far.",
+  "keys": [
+    { "name": "mark", "number": true },
+    { "name": "side", "words": ["near", "far"] }
+  ],
+  "answer": { "word": true, "numbers": ["extra"] },
+  "rows": [
+    { "up_to": 9, "answers": [
+        { "is": "near", "word": "low", "extra": "0" },
+        { "is": "far", "word": "low", "extra": "0" } ] },
+    { "answers": [
+        { "is": "near", "word": "high", "extra": "$mark - 9" },
+        { "is": "far", "word": "low", "extra": "1" } ] }
+  ]
+}

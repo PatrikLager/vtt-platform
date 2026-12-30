@@ -1,7 +1,7 @@
 {
   "id": "invalid-fixture",
   "name": "Invalid Fixture",
-  "format_version": "4",
+  "format_version": "5",
   "version": "1",
   "properties": [
     {

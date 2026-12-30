@@ -43,7 +43,7 @@ func validateAddActor(cmd *vttv1.AddActor) error {
 }
 
 // validateAddActorWith answers validateAddActor's refusals, then the sheet's.
-// VTT-675 VTT-677 VTT-1041 VTT-1111 VTT-1112 VTT-1113 VTT-1114
+// VTT-675 VTT-677 VTT-1041 VTT-1111 VTT-1112 VTT-1113 VTT-1114 VTT-1406 VTT-1412
 func validateAddActorWith(cmd *vttv1.AddActor, rs *rules.Ruleset) error {
 	if err := validateAddActor(cmd); err != nil {
 		return err
@@ -68,6 +68,9 @@ func sheetFault(a *vttv1.Actor, rs *rules.Ruleset) *rules.SheetFault {
 	resources := slices.Collect(maps.Keys(a.GetResources()))
 	if rs != nil {
 		if f := rs.SheetKeyFault(slices.Collect(maps.Keys(a.GetAttributes())), resources); f != nil {
+			return f
+		}
+		if f := rs.SheetCategoryFault(a.GetCategories(), a.GetPerValue()); f != nil {
 			return f
 		}
 	}

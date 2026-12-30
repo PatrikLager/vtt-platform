@@ -27,11 +27,11 @@ function world(): State {
   const st = newState();
   const base = { moduleId: "m", attributes: {}, resources: {} };
   st.Actors["a1"] = {
-    ...base, actorId: "a1", name: "Bran", controllerId: "p1",
+    ...base, actorId: "a1", name: "Bran", categories: {}, perValue: {}, controllerId: "p1",
     controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   st.Actors["a2"] = {
-    ...base, actorId: "a2", name: "Cora", controllerId: "p1",
+    ...base, actorId: "a2", name: "Cora", categories: {}, perValue: {}, controllerId: "p1",
     controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
   return st;

@@ -105,10 +105,12 @@ func TestSchemaForProducesArrayItemsForRepeatedMessageField(t *testing.T) {
 	operands := map[string]any{"type": "array", "items": map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"scope": map[string]any{"type": "string", "enum": []any{"SCOPE_CASTER", "SCOPE_TARGET", "SCOPE_ITEM"}},
-			"kind":  map[string]any{"type": "string", "enum": []any{"KIND_NUMBER", "KIND_CURRENT", "KIND_MAXIMUM"}},
-			"key":   map[string]any{"type": "string"},
-			"value": map[string]any{"type": "integer"},
+			"scope":     map[string]any{"type": "string", "enum": []any{"SCOPE_CASTER", "SCOPE_TARGET", "SCOPE_ITEM"}},
+			"kind":      map[string]any{"type": "string", "enum": []any{"KIND_NUMBER", "KIND_CURRENT", "KIND_MAXIMUM", "KIND_CATEGORY"}},
+			"word":      map[string]any{"type": "string"},
+			"wordScope": map[string]any{"type": "string", "enum": []any{"SCOPE_CASTER", "SCOPE_TARGET", "SCOPE_ITEM"}},
+			"key":       map[string]any{"type": "string"},
+			"value":     map[string]any{"type": "integer"},
 			"parts": map[string]any{"type": "array", "items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -118,7 +120,7 @@ func TestSchemaForProducesArrayItemsForRepeatedMessageField(t *testing.T) {
 				"required": []any{"name", "value"},
 			}},
 		},
-		"required": []any{"scope", "kind", "key", "value", "parts"},
+		"required": []any{"scope", "kind", "key", "value", "parts", "word", "wordScope"},
 	}}
 	want := map[string]any{
 		"type": "array",
@@ -1115,5 +1117,28 @@ func TestAddReferenceDocumentsItsResourcesAndDoesNotRequireThem(t *testing.T) {
 	value, _ := res["additionalProperties"].(map[string]any)
 	if got, want := value["required"], []any{"current"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("add_reference's resource requires %v, want %v", got, want)
+	}
+}
+
+// VTT-1406, VTT-1412
+func TestAddActorSaysHowASheetHoldsACategory(t *testing.T) {
+	actor := findTool(t, "add_actor")["inputSchema"].(map[string]any)["properties"].(map[string]any)["actor"].(map[string]any)
+	props := actor["properties"].(map[string]any)
+	for field, wants := range map[string][]string{
+		"categories": {"get_ruleset", "does not declare", "one of the values", "a key a catalogue form lists",
+			"a sheet holds only the properties this actor has", "At most 128 bytes"},
+		"perValue": {"get_ruleset", "does not declare", "one number for every value", "a key a catalogue form lists",
+			"never as one number under attributes", "At most 128 bytes"},
+	} {
+		desc, _ := props[field].(map[string]any)["description"].(string)
+		for _, want := range wants {
+			if !strings.Contains(desc, want) {
+				t.Errorf("add_actor's %s description = %q, want it to say %q", field, desc, want)
+			}
+		}
+	}
+	numbers := props["perValue"].(map[string]any)["additionalProperties"].(map[string]any)["properties"].(map[string]any)
+	if desc, _ := numbers["numbers"].(map[string]any)["description"].(string); !strings.Contains(desc, "under the key of each value") {
+		t.Errorf("a per-value property's numbers description = %q, want it to say how they are keyed", desc)
 	}
 }

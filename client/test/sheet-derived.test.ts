@@ -13,6 +13,8 @@ const actor = (over: Partial<Actor> = {}): Actor => ({
   resources: { tango: { current: 3, max: 9 } },
   references: {},
   teamId: "",
+  categories: {},
+  perValue: {},
   ...over,
 });
 

@@ -15,6 +15,7 @@ type record struct {
 	events          []*vttv1.Envelope
 	rolls, compared []*vttv1.AbilityUsed_Roll
 	outcomes        []*vttv1.AbilityUsed_Outcome
+	lookups         []*vttv1.AbilityUsed_Lookup
 }
 
 // perform runs steps as the use r holds and answers what they recorded, or
@@ -44,15 +45,20 @@ func (r *resolveState) refused(step string, err error) error {
 // evalStep evaluates e for the caster and the lap's target, each as the use
 // has left it (VTT-1339). Outside a lap over targets it reads no target.
 func (r *resolveState) evalStep(step string, e *Expr) (int, evaluation, error) {
-	var target actorSheet
-	if r.target != "" {
-		target = r.sheetOf(r.target)
-	}
-	v, made, err := r.evalScoped(e, r.sheetOf(r.casterID), target)
+	caster, target := r.stepSheets()
+	v, made, err := r.evalScoped(e, caster, target)
 	if err != nil {
 		return 0, evaluation{}, r.refused(step, err)
 	}
 	return v, made, nil
+}
+
+// stepSheets is the caster's sheet and the lap's target's, zero outside a lap.
+func (r *resolveState) stepSheets() (caster, target actorSheet) {
+	if r.target != "" {
+		target = r.sheetOf(r.target)
+	}
+	return r.sheetOf(r.casterID), target
 }
 
 // fits refuses v, the noun of step, when the wire cannot hold it.
@@ -143,6 +149,9 @@ var comparisons = map[string]func(left, right int32) bool{
 
 func (s CompareStep) run(r *resolveState) error {
 	step := fmt.Sprintf("compare %q", s.As)
+	if s.Category != "" {
+		return s.byPlace(r, step)
+	}
 	left, err := r.number(step, s.Compare)
 	if err != nil {
 		return err
@@ -161,6 +170,89 @@ func (s CompareStep) run(r *resolveState) error {
 		r.labels[s.As] = s.Then
 	}
 	return nil
+}
+
+// VTT-1409. Compare by place in the category's list, never by key.
+func (s CompareStep) byPlace(r *resolveState, step string) error {
+	read := &Expr{root: &Node{kind: nodeCategoryRef, scope: s.Scope, ident: s.Category}, src: s.Compare}
+	held, operand, err := r.evalWord(step, read)
+	if err != nil {
+		return err
+	}
+	holds, known := comparisons[s.Is]
+	if !known {
+		return r.refused(step, fmt.Errorf("unknown comparison %q", s.Is))
+	}
+	category := r.rs.Property(s.Category)
+	r.done.compared = append(r.done.compared, &vttv1.AbilityUsed_Roll{
+		Expression: s.Compare, TargetId: r.target, Operands: []*vttv1.AbilityUsed_Operand{operand}})
+	r.labels[s.As] = s.Else
+	// #nosec G115 -- a place is an index into a ruleset's list of values.
+	if holds(int32(category.place(held)), int32(category.place(s.Value))) {
+		r.labels[s.As] = s.Then
+	}
+	return nil
+}
+
+// VTT-1416, VTT-1419.
+func (s LookupStep) run(r *resolveState) error {
+	step := fmt.Sprintf("lookup %q", s.Chart)
+	chart := r.rs.Charts[s.Chart]
+	looked := &vttv1.AbilityUsed_Lookup{Chart: s.Chart, TargetId: r.target}
+	given := make([]KeyValue, 0, len(s.Keys))
+	for _, key := range s.Keys {
+		value, recorded, err := key.given(r, step)
+		if err != nil {
+			return err
+		}
+		given, looked.Keys = append(given, value), append(looked.Keys, recorded)
+	}
+	answer, err := chart.Lookup(given)
+	if err != nil {
+		return r.refused(step, err)
+	}
+	looked.Word = answer.Word
+	for i, name := range chart.Numbers {
+		v, err := r.fits(step, fmt.Sprintf("number %q", name), answer.Numbers[i])
+		if err != nil {
+			return err
+		}
+		looked.Numbers = append(looked.Numbers, &vttv1.AbilityUsed_Lookup_Number{Name: name, Value: v})
+		if as, taken := s.Numbers[name]; taken {
+			r.numbers[as] = v
+		}
+	}
+	if s.Word != "" {
+		r.labels[s.Word] = answer.Word
+	}
+	r.done.lookups = append(r.done.lookups, looked)
+	return nil
+}
+
+// Keep these ifs, never a switch (tools/mutation-scope.md).
+func (k LookupKey) given(r *resolveState, step string) (KeyValue, *vttv1.AbilityUsed_Lookup_Key, error) {
+	recorded := &vttv1.AbilityUsed_Lookup_Key{Name: k.Name}
+	if k.Number != nil {
+		v, made, err := r.evalStep(step, k.Number)
+		if err != nil {
+			return KeyValue{}, nil, err
+		}
+		recorded.Operands = made.operands
+		recorded.Number, err = r.fits(step, fmt.Sprintf("key %q", k.Name), v)
+		return KeyValue{Number: v}, recorded, err
+	}
+	if k.Category != nil {
+		word, operand, err := r.evalWord(step, k.Category)
+		if err != nil {
+			return KeyValue{}, nil, err
+		}
+		recorded.Word, recorded.Operands = word, []*vttv1.AbilityUsed_Operand{operand}
+		return KeyValue{Word: word}, recorded, nil
+	}
+	word, err := r.label(step, k.Label)
+	// VTT-1424. Record the label as a bound number is, of no scope.
+	recorded.Word, recorded.Operands = word, []*vttv1.AbilityUsed_Operand{{Key: k.Label, Word: word}}
+	return KeyValue{Word: word}, recorded, err
 }
 
 func (s BandsStep) run(r *resolveState) error {
@@ -309,6 +401,7 @@ func (r *resolveState) apart(run func() error) error {
 	r.done = record{
 		events: slices.Clone(kept.done.events), rolls: slices.Clone(kept.done.rolls),
 		compared: slices.Clone(kept.done.compared), outcomes: slices.Clone(kept.done.outcomes),
+		lookups: slices.Clone(kept.done.lookups),
 	}
 	err := run()
 	*r = kept
@@ -392,7 +485,20 @@ func (s LetStep) reads(into *[]Read) {
 }
 
 func (s CompareStep) reads(into *[]Read) {
-	*into = append(*into, Read{Where: fmt.Sprintf("compare %q", s.As), Expr: s.Against})
+	if s.Against != nil {
+		where := fmt.Sprintf("compare %q", s.As)
+		*into = append(*into, Read{Where: where, Expr: s.Against})
+	}
+}
+
+func (s LookupStep) reads(into *[]Read) {
+	for _, key := range s.Keys {
+		for _, e := range []*Expr{key.Number, key.Category} {
+			if e != nil {
+				*into = append(*into, Read{Where: fmt.Sprintf("lookup %q", s.Chart), Expr: e})
+			}
+		}
+	}
 }
 
 func (s BandsStep) reads(*[]Read) {}

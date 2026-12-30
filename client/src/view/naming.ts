@@ -27,6 +27,7 @@ export interface Namer {
   condition(id: string): string;
   conditionTitle(id: string): string;
   entry(id: string): string;
+  chart(id: string): string;
   place(key: string): string;
   team(id: string): string;
   /** held answers only an envelope of the log this namer walked (by identity). */
@@ -59,6 +60,7 @@ export function namer(
   conditions?: readonly { id: string; name: string; description: string }[] | undefined,
   catalogue?: Named,
   places?: readonly { key: string; name: string }[] | undefined,
+  charts?: Named,
 ): Namer {
   // Name what the fold lost as the log last named it, a reference as of each event.
   const pastTokens = new Map<string, Known>();
@@ -125,6 +127,7 @@ export function namer(
       return description === "" ? conditionName(id) : `${conditionName(id)}\n${description}`;
     },
     entry: (id) => nameIn(catalogue, id),
+    chart: (id) => nameIn(charts, id),
     place: (key) => places?.find((p) => p.key === key)?.name || key,
     team: (id) => st.Teams?.[id]?.Name ?? UNNAMED_TEAM,
     held: (e) => before.get(e),

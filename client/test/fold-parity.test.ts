@@ -44,3 +44,59 @@ for (const name of scenarios) {
     expect(got.trimEnd()).toBe(want.trimEnd());
   });
 }
+
+// No scenario of the corpus holds a category, so this state is derived by
+// hand here, in the bytes Go's dump writes: the maps after team_id, in Go's
+// field order, their keys sorted, a number of 0 written and an empty PerValue {}.
+const WORDS_STATE = `{
+  "Actors": {
+    "a1": {
+      "actor_id": "a1",
+      "name": "A",
+      "kind": 2,
+      "categories": {
+        "golf": "alfa",
+        "kilo": "lima"
+      },
+      "per_value": {
+        "romeo": {
+          "numbers": {
+            "alfa": 0,
+            "bravo": 5
+          }
+        },
+        "sierra": {}
+      }
+    }
+  },
+  "Conditions": {},
+  "Notes": {},
+  "Scenes": {},
+  "Sessions": [
+    {
+      "ID": "sess-1",
+      "Name": "S",
+      "StartSeq": 1,
+      "EndSeq": 0
+    }
+  ],
+  "Tokens": {},
+  "headSequence": 2
+}
+`;
+
+// VTT-983 VTT-1421
+test("fold parity: an actor holding categories and numbers per value", () => {
+  const stream = [
+    { sequence: "1", sessionId: "sess-1", sessionStarted: { name: "S" } },
+    {
+      sequence: "2", sessionId: "sess-1",
+      actorAdded: { actor: {
+        actorId: "a1", name: "A", kind: "ACTOR_KIND_NON_PARTY",
+        categories: { kilo: "lima", golf: "alfa" },
+        perValue: { sierra: {}, romeo: { numbers: { bravo: 5, alfa: 0 } } },
+      } },
+    },
+  ];
+  expect(foldToDumpJSON(stream.map((e) => fromJson(EnvelopeSchema, e as never)))).toBe(WORDS_STATE);
+});

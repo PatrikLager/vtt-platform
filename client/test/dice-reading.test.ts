@@ -20,7 +20,7 @@ function table(): State {
   const actor = (id: string, name: string, kind: ActorKind) => {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: {}, resources: {},
-      controllerId: "", controllerIds: [], teamId: "", kind, references: {},
+      categories: {}, perValue: {}, controllerId: "", controllerIds: [], teamId: "", kind, references: {},
     };
   };
   actor("act-lera", "Lera", ActorKind.PARTY_MEMBER);

@@ -18,7 +18,7 @@ function table(): State {
     st.Actors[id] = {
       actorId: id, name, moduleId: "", attributes: { wit: 4, grit: 2 },
       resources: { vigor: { current: 3, max: 10 }, sparks: { current: 1, max: 2 } },
-      controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, 
+      categories: {}, perValue: {}, controllerId: "p-me", controllerIds: ["p-me"], teamId: "", kind: ActorKind.PARTY_MEMBER, 
       references: abilityRefs("jab", "flare", "rally"),
     };
     st.Tokens[`t-${id}`] = { ID: `t-${id}`, SceneID: "s1", ActorID: id, X: x, Y: 1 };
@@ -265,8 +265,8 @@ test("an ability armed on one page keeps its targets drawn on another", () => {
 });
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo Blade", description: "Rings when drawn.", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "Rings when drawn.", categories: {}, perValue: {}, form: "zulu", values: {} },
+  { id: "delta", name: "Delta Mail", description: "", categories: {}, perValue: {}, form: "yankee", values: {} },
 ];
 const PLACES: PlaceDef[] = [
   { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },

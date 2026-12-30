@@ -20,8 +20,10 @@ type, what the table calls it and what it means. Read them with
 descriptions there are this ruleset's own account of each property, and this
 guide does not repeat them. In `add_actor` and in a statblock, a number
 property goes in `attributes` and a resource property in `resources`, with
-its current value and maximum, and the actor's abilities are its
-`references` in `moves`, each naming its ability by its id as its `entryId`
+its current value and maximum, a category property in `categories` by the
+key of one of its values, as a patron's `build` is `slight`, `sturdy` or
+`hulking` (see "Categories and charts" below), and the actor's abilities are
+its `references` in `moves`, each naming its ability by its id as its `entryId`
 (`get_ruleset` lists them), the reference's id the ability's id:
 `use_ability` refuses an actor any ability its sheet does not hold by
 reference in `moves`, so an actor that holds none can use none.
@@ -95,6 +97,172 @@ ruleset's own drink-brawl idea in its own words.
   is handed a roll and counts its dice that show 5 or more, as
   `count($thrown where face at_least 5)`. Its result is that count.
 
+## Categories and charts
+
+This ruleset declares one category, `build`, and one chart, `shoving`, and
+**Barge** looks the chart up. This section says how each form is written, with
+this ruleset's own files as its examples where it has them; `soak`, `spill`,
+`reach`, `die` and `heft` are no properties of this ruleset and show forms it
+does not use.
+
+A `category` property holds one word of a list, where a number property holds
+a number. `ruleset.json` declares it with its `values`, each a `key` and the
+`name` the table reads, and with `ordered`, written `true` or `false`: when it
+is `true` the values run from the first written to the last, and a step may
+ask whether one stands before another.
+
+```json
+{ "key": "build", "type": "category", "ordered": true,
+  "name": "Build",
+  "description": "How much patron there is to move, from slight through sturdy to hulking. A barge is looked up by it.",
+  "values": [
+    { "key": "slight", "name": "Slight" },
+    { "key": "sturdy", "name": "Sturdy" },
+    { "key": "hulking", "name": "Hulking" } ] }
+```
+
+A sheet holds a category under `categories`, by the key of one of its values:
+in `add_actor`, `"categories": { "build": "sturdy" }`, and the same in an
+adventure's actor file. A catalogue entry holds one under `values`, as a
+string, when its form lists the property; a category a form lists is its
+entries' and no sheet's. A log that is sent an actor's `attributes` is sent
+its `categories` with them.
+
+A `number` property is written per value of a category by naming the category
+as its `per`. It is then one number for each value of that category and never
+one number alone.
+
+```json
+{ "key": "soak", "type": "number", "per": "spill",
+  "name": "Soak", "description": "How much of each kind of spill a patron shrugs off." }
+```
+
+A sheet holds such a number under `perValue` in `add_actor`, one number for
+every value of the category under `numbers`, as `"perValue": { "soak": {
+"numbers": { "ale": 2, "water": 0 } } }`; an adventure's actor file writes
+`per_value`, with the numbers directly under the property's key. A log is
+sent it with the actor's `attributes`, as it is sent a category. A catalogue
+entry whose form lists the property writes it under `values`: an object
+holding one number for each value or, over an ordered category, a list of
+bands, each an `up_to` naming a value and a `value`, the last band with no
+`up_to`.
+
+```json
+{ "values": {
+    "reach": 1,
+    "spill": "ale",
+    "die": { "slight": 6, "sturdy": 8, "hulking": 12 },
+    "heft": [ { "up_to": "sturdy", "value": 1 }, { "value": 3 } ] } }
+```
+
+An expression reads a category with `~`, as `~target.build`, and a number
+written per value with a word in brackets after its `@` read: one of the
+category's values, as `@target.soak[ale]`, or a `~` read of that category, as
+`@item.die[~target.build]`, the item's die for the build the target holds. In
+a step both are written with `caster.`, `target.` or `item.`; in a part of a
+derived property they are bare, as `~build` and `@soak[ale]`. A category is no
+number: a `~` read stands in brackets, as a key of a lookup and in a `compare`
+step, and nowhere else. Neither read stands in a `default_max_expr` or in a
+threshold's `when`. A use whose step reads a category or a number per value
+that the actor's sheet does not hold is refused, naming the actor and the
+property.
+
+A `compare` step reads a category when its `compare` begins with `~`. Its
+`against` is then one value of that category, written as the word it is, and
+the step keeps `then` or `else` as it does for a number. Over an ordered
+category the five words of `is` go by the values' places in the list, so
+`at_least` against `sturdy` holds for `sturdy` and for `hulking`; over one
+that is not ordered only `equal` loads.
+
+```json
+{ "compare": "~target.build", "is": "at_least", "against": "sturdy",
+  "then": "solid", "else": "light", "as": "frame" }
+```
+
+A chart is a file `charts/<id>.json` that says what one or two `keys` come
+to. Each key has a `name` and is of one kind: `"number": true`, `"category"`
+naming a category property, or `"words"`, a list of words the chart writes
+itself. `answer` says what every answer holds: `word`, `true` or `false`, and
+`numbers`, the names of its numbers. `rows` is written by the first key. Over
+a number key each row has an `up_to`, ascending, and the last row has none and
+takes everything above. Over a category or the chart's own words each row
+names one value with `is`, every value once; over an ordered category the
+rows may instead reach `up_to` a value, the last with none. A row of a chart
+of one key holds the answer itself, and a row of a chart of two holds
+`answers`, written by the second key in the same way. So every combination of
+the keys' values has one answer, and a chart that leaves one out or gives one
+twice does not load.
+
+```json
+{ "id": "shoving", "name": "Shoving",
+  "description": "What a shove does, by how hard it lands and how much patron it lands on.",
+  "keys": [
+    { "name": "push", "number": true },
+    { "name": "build", "category": "build" } ],
+  "answer": { "word": true, "numbers": ["spilled"] },
+  "rows": [
+    { "up_to": 9, "answers": [
+        { "word": "held", "spilled": "0" } ] },
+    { "up_to": 15, "answers": [
+        { "up_to": "slight", "word": "sprawled", "spilled": "2" },
+        { "word": "held", "spilled": "0" } ] },
+    { "answers": [
+        { "up_to": "sturdy", "word": "sprawled", "spilled": "$push - 14" },
+        { "word": "staggered", "spilled": "1" } ] } ] }
+```
+
+An answer holds `word` exactly when the chart states one, and a string for
+each of its `numbers`. The string is an expression of the chart's number
+keys, each read as `$<key's name>`, and it reads nothing else: no die, no
+sheet and no other chart. An open last row that reads its key, as `$push -
+14` above, is how a chart says what lies beyond its last bound.
+
+A `lookup` step looks a chart up. Its `keys` gives every key of the chart by
+its name: a number key an expression that rolls nothing and holds no reading,
+which may read a `$name`; a category key a `~` read of that category; a key
+of the chart's own words the bare name of a label an earlier step kept.
+`word` names what the answer's word is kept under, a label a `branch` or an
+`outcome` then reads, and is written exactly when the chart states a word.
+`numbers` names, for each number of the answer the step takes, what it is
+kept under, read afterwards as `$name`; it may take none. An `outcome` does not
+state its number from one a lookup kept.
+
+```json
+{ "lookup": "shoving",
+  "keys": { "push": "$shove", "build": "~target.build" },
+  "word": "result",
+  "numbers": { "spilled": "spill" } }
+```
+
+An expression reads one number of an answer as `lookup(<chart>, <number>,
+<key>: <value>, ...)`: the chart's id, the number's name, then every key with
+its value, a number key an expression, a category key a `~` read and a key of
+the chart's own words one of those words, as `lookup(shoving, spilled, push:
+@caster.brawn + 10, build: ~target.build)`. It stands in a step's expression,
+as in a `roll`, a `let` or an `each`'s `times`, and in a part of a derived
+property, where its reads are bare; it stands in no `default_max_expr` and no
+threshold's `when`.
+
+A use records each `lookup` step it ran under `lookups`, in the order run:
+the chart, each key with the value it was given and what that value read, the
+answer's word, every number of the answer and, inside `each`, the target of
+the lap. A `lookup(...)` in an expression adds none. A player's or a
+spectator's log is sent a lookup only when every value its keys read is a
+category or a sheet's number that log is sent, and none whose key read a
+`$name` or was given by a label: a lookup keyed by a number the procedure
+kept, a roll's total among them, or by a label a step bound, is shown to the
+DM and the agent alone.
+
+This ruleset holds one chart.
+
+- **shoving** (`push`: number, `build`: the category `build`) — what a shove
+  does, by how hard it lands and how much patron it lands on. A `push` of 9
+  or less is `held` and spills nothing, whatever the build. One of 10 to 15
+  leaves a `slight` patron `sprawled`, spilling 2, and is `held` against a
+  `sturdy` or a `hulking` one. One of 16 or more leaves a `slight` or a
+  `sturdy` patron `sprawled`, spilling the push less 14, and a `hulking` one
+  `staggered`, spilling 1.
+
 ## Abilities
 
 Every ability reaches 1 square and one target unless it says otherwise.
@@ -113,6 +281,13 @@ Every ability reaches 1 square and one target unless it says otherwise.
   `wide` and does nothing; one or more is `soaked`, and splashes one point
   of `drink` on the target for each mug that landed. Its outcome states how
   many landed, so its line reads `soaked, rolled 2` for two mugs.
+- **Barge** — an at-will ability: rolls `1d20 + @caster.brawn` and looks
+  `shoving` up by the total and the target's `build`. `sprawled` and
+  `staggered` each splash on the target the points of `drink` the chart
+  gives; `held` does nothing. Its outcome states the roll, so its line reads
+  `sprawled, rolled 18`. A target whose sheet holds no `build` cannot be
+  barged: the use is refused, naming the target and the property. The lookup
+  is keyed by the roll, so it is shown to the DM and the agent alone.
 - **Sober Up** — no roll: an at-will, self-targeting (range 0) ability
   that drains the caster's own `drink` to exactly zero, clearing
   `dazed-by-ale` if the threshold had applied it.
@@ -129,8 +304,8 @@ user itself and anyone on its team; `allied`, `neutral` and `enemy` are
 anyone on another team, as the two teams stand. `get_ruleset` answers the
 list as each ability's `aimAt`.
 
-- **Fists**, **Chair Swing**, **Mug Volley** and **Splash of Water** may be
-  aimed at all four: a brawl is among friends as much as strangers.
+- **Fists**, **Chair Swing**, **Mug Volley**, **Barge** and **Splash of
+  Water** may be aimed at all four: a brawl is among friends as much as strangers.
 - **Sober Up** may be aimed at `own_team` and `allied`.
 
 A DM's or an agent's use at any other target is refused, and the refusal

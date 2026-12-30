@@ -16,7 +16,7 @@ import (
 )
 
 const tangoManifest = `{
-  "id": %q, "name": "Tango Table", "format_version": "4", "version": %q,
+  "id": %q, "name": "Tango Table", "format_version": "5", "version": %q,
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},

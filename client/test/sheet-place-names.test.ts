@@ -30,7 +30,8 @@ const SHIPPED_SHEET: SheetPage[] = (shippedRuleset.sheet as { name: string; sect
 const SHIPPED_PLACES: PlaceDef[] = (shippedRuleset.places as RawPlace[])
   .map((p) => ({ key: p.key, name: p.name, description: p.description, forms: p.forms, abilities: p.abilities ?? false,
     copies: p.copies ?? false, states: p.states ?? [] }));
-const SHIPPED_CATALOGUE: CatalogueEntry[] = [longsword, chainmail, crossbow];
+const SHIPPED_CATALOGUE: CatalogueEntry[] = [longsword, chainmail, crossbow]
+  .map((e) => ({ ...e, categories: {}, perValue: {} }));
 
 function fighter(): Actor {
   const f = fighterFile as unknown as {
@@ -42,7 +43,7 @@ function fighter(): Actor {
   for (const [id, r] of Object.entries(f.references)) references[id] = { entryId: r.entry_id, place: r.place, state: r.state ?? "" };
   return {
     actorId: f.actor_id, name: f.name, moduleId: "", attributes: f.attributes, resources: f.resources,
-    controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER, references,
+    categories: {}, perValue: {}, controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER, references,
   };
 }
 
@@ -71,8 +72,8 @@ test("the shipped Equipment section names each of the fighter's references with 
 });
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Echo Blade", description: "", form: "zulu", values: {} },
-  { id: "delta", name: "Delta Mail", description: "", form: "yankee", values: {} },
+  { id: "echo", name: "Echo Blade", description: "", categories: {}, perValue: {}, form: "zulu", values: {} },
+  { id: "delta", name: "Delta Mail", description: "", categories: {}, perValue: {}, form: "yankee", values: {} },
 ];
 const PLACES: PlaceDef[] = [
   { key: "mike", name: "Mike Rack", description: "", forms: ["zulu", "yankee"], abilities: false, copies: true, states: ["lima", "oscar"] },
@@ -86,7 +87,7 @@ const CARRIED: Record<string, Reference> = {
 
 function carrier(): Actor {
   return {
-    actorId: "c1", name: "Ivo", moduleId: "", attributes: {}, resources: {}, controllerId: "p1", controllerIds: ["p1"],
+    actorId: "c1", name: "Ivo", moduleId: "", attributes: {}, resources: {}, categories: {}, perValue: {}, controllerId: "p1", controllerIds: ["p1"],
     teamId: "", kind: ActorKind.PARTY_MEMBER, references: CARRIED,
   };
 }

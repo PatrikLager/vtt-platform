@@ -10,8 +10,8 @@ import { ActorKind } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { ok } from "./support/answers";
 
 const CATALOGUE: CatalogueEntry[] = [
-  { id: "echo", name: "Anvil bell", description: "Rings twice.", form: "kit", values: {} },
-  { id: "delta", name: "Zither coat", description: "Hums when struck.", form: "kit", values: {} },
+  { id: "echo", name: "Anvil bell", description: "Rings twice.", categories: {}, perValue: {}, form: "kit", values: {} },
+  { id: "delta", name: "Zither coat", description: "Hums when struck.", categories: {}, perValue: {}, form: "kit", values: {} },
 ];
 
 const RACK: PlaceDef = { key: "mike", name: "Rack", description: "", forms: [], abilities: false, copies: true, states: ["lima"] };
@@ -20,7 +20,7 @@ const POUCH: PlaceDef = { key: "kilo", name: "Pouch", description: "", forms: []
 const ref = (entryId: string, place: string, state = ""): Reference => ({ entryId, place, state });
 
 const character = (references: Record<string, Reference>): Actor => ({
-  actorId: "c1", name: "Ivo", moduleId: "", controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER,
+  actorId: "c1", name: "Ivo", moduleId: "", categories: {}, perValue: {}, controllerId: "p1", controllerIds: ["p1"], teamId: "", kind: ActorKind.PARTY_MEMBER,
   attributes: {}, resources: {}, references,
 });
 
@@ -164,7 +164,10 @@ test("the shipped Equipment section draws each of the fighter's references with 
     readJSON(join(import.meta.dir, "../../rulesets/dnd45e-minimal/catalogue/longsword.json")),
     readJSON(join(import.meta.dir, "../../rulesets/dnd45e-minimal/catalogue/chainmail.json")),
     readJSON(join(import.meta.dir, "../../rulesets/dnd45e-minimal/catalogue/crossbow.json")),
-  ].map((e) => ({ id: e.id, name: e.name, description: e.description ?? "", form: e.form, values: e.values ?? {} }));
+  ].map((e) => ({
+    id: e.id, name: e.name, description: e.description ?? "", form: e.form, values: e.values ?? {},
+    categories: {}, perValue: {},
+  }));
   const fighter = readJSON(join(import.meta.dir, "../../adventures/goblin-ambush/actors/act-fighter.json"));
   const references: Record<string, Reference> = {};
   for (const [id, r] of Object.entries<any>(fighter.references)) references[id] = ref(r.entry_id, r.place, r.state ?? "");

@@ -59,7 +59,7 @@
     "expr": {
       "type": "string",
       "minLength": 1,
-      "description": "An expression. Every reference says whose value it reads (@caster.x, #target.y, ^caster.y, @item.x), a bound number is read as $name, and a die stands only in a roll step. A reading answers from the dice a roll step recorded and rolls nothing: sum, count, max or min of the name the roll is under, over every die or over those a condition picks, as count($name where face at_least 5); the condition is one comparison of face, what a die shows, or rank, its place among the dice with the highest at 1 and dice that show the same in the order rolled, spelled with the words of a compare step, and a reading over no die is 0. A roll's dice are every die its expression rolled, one that sets how many dice are rolled or their size included, and a reading reads what each shows, whatever the expression adds to it, takes from it or multiplies it by. A reading stands in a let, a by and a times; one whose condition reads a bound number is in the world's log alone. In a procedure file an expression may hold \"{param}\" placeholders."
+      "description": "An expression. Every reference says whose value it reads (@caster.x, #target.y, ^caster.y, @item.x), a bound number is read as $name, and a die stands only in a roll step. A reading answers from the dice a roll step recorded and rolls nothing: sum, count, max or min of the name the roll is under, over every die or over those a condition picks, as count($name where face at_least 5); the condition is one comparison of face, what a die shows, or rank, its place among the dice with the highest at 1 and dice that show the same in the order rolled, spelled with the words of a compare step, and a reading over no die is 0. A roll's dice are every die its expression rolled, one that sets how many dice are rolled or their size included, and a reading reads what each shows, whatever the expression adds to it, takes from it or multiplies it by. A reading stands in a let, a by and a times; one whose condition reads a bound number is in the world's log alone. In a procedure file an expression may hold \"{param}\" placeholders. A number a property writes per value of a category is read with a word in brackets, and in no other way: a category read, as @item.x[~target.y], or one value of that category written as it is, as @target.x[word]; a property that is not so written takes no brackets. A category read, written with '~' as a number's is with '@' (~caster.y, ~target.y, ~item.y), is no number: it stands in those brackets, as a key of a lookup and in a compare step. lookup(chart, number, key: value, ...) reads one number of the answer a chart of charts/ gives (chart.schema.json), every key of the chart given once: an expression for a number key, a category read of that category for a category key, and one of the key's words, written as it is, for a key of the chart's own words."
     },
     "steps": {
       "type": "array",
@@ -69,7 +69,7 @@
     },
     "step": {
       "type": "object",
-      "description": "Exactly one of the nine steps below, told by the word it holds.",
+      "description": "Exactly one of the ten steps below, told by the word it holds.",
       "oneOf": [
         {
           "$ref": "#/$defs/roll"
@@ -97,6 +97,9 @@
         },
         {
           "$ref": "#/$defs/call"
+        },
+        {
+          "$ref": "#/$defs/lookup"
         }
       ]
     },
@@ -136,7 +139,7 @@
     },
     "compare": {
       "type": "object",
-      "description": "Compares a bound number with an expression, recorded among what the use compared, and binds one of two labels. The expression under against reads a sheet's numbers and literals and no bound name: one that reads a bound name, as an ability runs it, is refused.",
+      "description": "Compares a bound number with an expression, recorded among what the use compared, and binds one of two labels. The expression under against reads a sheet's numbers and literals and no bound name: one that reads a bound name, as an ability runs it, is refused. A compare whose compare is a category read compares that category instead, and against is then one value of it, written as the word it is: over a category the ruleset states ordered each word of is answers by the places of the two values in the order the category lists them, and over one it does not, equal alone loads.",
       "required": [
         "compare",
         "is",
@@ -148,7 +151,16 @@
       "additionalProperties": false,
       "properties": {
         "compare": {
-          "$ref": "#/$defs/name"
+          "description": "The name of a bound number, or a category read: ~caster.<key>, ~target.<key> or, in an ability that names an item whose form lists the category, ~item.<key>.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "string",
+              "pattern": "^~(caster|target|item)\\.[A-Za-z_][A-Za-z0-9_]*$"
+            }
+          ]
         },
         "is": {
           "type": "string",
@@ -161,7 +173,8 @@
           ]
         },
         "against": {
-          "$ref": "#/$defs/expr"
+          "$ref": "#/$defs/expr",
+          "description": "An expression, or, when compare is a category read, one value of that category."
         },
         "then": {
           "$ref": "#/$defs/label"
@@ -383,6 +396,42 @@
         },
         "as": {
           "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "lookup": {
+      "type": "object",
+      "description": "Looks a chart of charts/ up (chart.schema.json) and binds what it takes of the answer: the word as a label, which can hold every word an answer of the chart holds, and a number as a let binds one, so an outcome is stated from the roll that keyed the lookup and never from a number so bound.",
+      "required": [
+        "lookup",
+        "keys",
+        "numbers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lookup": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of a chart the ruleset has."
+        },
+        "keys": {
+          "type": "object",
+          "description": "One string for each key of the chart, under the key's name, and for no other. The chart says how each is read: for a number key an expression, with no die and no reading; for a category key a category read of that category, as ~target.<key>; for a key of the chart's own words the bare name of a label an earlier step bound, every label of which is a word the key lists.",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "word": {
+          "$ref": "#/$defs/name",
+          "description": "The name the answer's word is bound to. Required exactly when the chart's answer states a word."
+        },
+        "numbers": {
+          "type": "object",
+          "description": "For each number of the answer the step takes, under the number's name, the name it is bound to. It may hold none, and may leave a number out.",
+          "additionalProperties": {
+            "$ref": "#/$defs/name"
+          }
         }
       }
     }

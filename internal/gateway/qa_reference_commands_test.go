@@ -32,7 +32,7 @@ func qarc2RulesetFiles(version string) map[string]string {
 		"ruleset.json": `{
   "id": "qa-rc2",
   "name": "QA RC2",
-  "format_version": "4",
+  "format_version": "5",
   "version": "` + version + `",
   "properties": [
     {"key": "tally", "type": "number", "name": "Tally",

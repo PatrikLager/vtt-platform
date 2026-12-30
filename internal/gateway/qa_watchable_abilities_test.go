@@ -207,7 +207,7 @@ func qaWARuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"ruleset.json": `{"id": "qa-wa", "name": "QA WA", "format_version": "4", "version": "1",
+		"ruleset.json": `{"id": "qa-wa", "name": "QA WA", "format_version": "5", "version": "1",
   "properties": [{"key": "qa_n", "type": "number", "name": "QA N", "description": "A QA number."}],
   "places": [{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true}]}`,
 		"guide.md": "# QA WA\n",

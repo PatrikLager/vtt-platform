@@ -15,7 +15,7 @@ import (
 // Keep the forms and the tool's properties out of key order, or a sort passes
 // for the declared order (VTT-1004).
 const catalogueRouteManifest = `{
-  "id": "catalogue-route", "name": "Catalogue Route", "format_version": "4", "version": "1",
+  "id": "catalogue-route", "name": "Catalogue Route", "format_version": "5", "version": "1",
   "properties": [
     {"key": "reach", "type": "number", "name": "Reach", "description": "How far the thing reaches."},
     {"key": "heft", "type": "number", "name": "Heft", "description": "How heavy the thing is."}
@@ -46,14 +46,16 @@ const catalogueRouteWantForms = `[
 ]`
 
 const catalogueRouteWantCatalogue = `[
-  {"id": "amber-charm", "name": "Amber Charm", "description": "A yellow charm.", "form": "charm", "values": {}},
+  {"id": "amber-charm", "name": "Amber Charm", "description": "A yellow charm.", "form": "charm",
+   "values": {}, "categories": {}, "perValue": {}},
   {"id": "long-tool", "name": "Long Tool", "description": "A tool that reaches further.", "form": "tool",
-   "values": {"reach": 3, "heft": 4}},
+   "values": {"reach": 3, "heft": 4}, "categories": {}, "perValue": {}},
   {"id": "plain-tool", "name": "Plain Tool", "description": "A tool.", "form": "tool",
-   "values": {"reach": 1, "heft": 4}},
+   "values": {"reach": 1, "heft": 4}, "categories": {}, "perValue": {}},
   {"id": "stout-tool", "name": "Stout Tool", "description": "A heavier long tool.", "form": "tool",
-   "values": {"reach": 3, "heft": 9}},
-  {"id": "zinc-charm", "name": "Zinc Charm", "description": "A grey charm.", "form": "charm", "values": {}}
+   "values": {"reach": 3, "heft": 9}, "categories": {}, "perValue": {}},
+  {"id": "zinc-charm", "name": "Zinc Charm", "description": "A grey charm.", "form": "charm",
+   "values": {}, "categories": {}, "perValue": {}}
 ]`
 
 func catalogueRouteRuleset(t *testing.T) *rules.Ruleset {

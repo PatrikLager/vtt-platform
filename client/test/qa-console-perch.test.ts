@@ -48,7 +48,7 @@ function presence(): Participant[] {
 function actor(id: string, name: string, controllers: string[]): Actor {
   return {
     actorId: id, name, moduleId: "", attributes: {}, resources: {},
-    controllerId: controllers[0] ?? "", controllerIds: controllers,
+    categories: {}, perValue: {}, controllerId: controllers[0] ?? "", controllerIds: controllers,
     teamId: "", kind: ActorKind.PARTY_MEMBER, references: {},
   };
 }
