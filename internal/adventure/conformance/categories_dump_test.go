@@ -127,3 +127,14 @@ func TestAGoldenPinsTheCategoriesAndTheNumbersPerValueAnAdventuresActorHolds(t *
 		}
 	}
 }
+
+func TestAnActorFileWritingNoCategoryMatchesAGoldenWithNoField(t *testing.T) {
+	adv, rulesets := wordsFixture(t)
+	heroPath := filepath.Join(adv, "actors", "hero.json")
+	hero := readJSONMap(t, heroPath)
+	hero["categories"], hero["per_value"] = map[string]any{}, map[string]any{}
+	writeJSONValue(t, heroPath, hero)
+	if err := conformance.Run(adv, rulesets); err != nil {
+		t.Fatalf("an actor file holding both fields empty: %v", err)
+	}
+}

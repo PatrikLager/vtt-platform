@@ -80,7 +80,7 @@ func answered(t *testing.T, c *rules.Chart, given ...rules.KeyValue) string {
 	t.Helper()
 	a, err := c.Lookup(given)
 	if err != nil {
-		t.Fatalf("Answer(%v): %v", given, err)
+		t.Fatalf("Lookup(%v): %v", given, err)
 	}
 	return strings.TrimSpace(a.Word + " " + strings.Trim(fmt.Sprint(a.Numbers), "[]"))
 }
@@ -193,7 +193,7 @@ func TestAChartLoadsWithItsKeysAndAnswers(t *testing.T) {
 			`rules: chart "sierra": "" is no value of key "frame"`:                       {number(1), number(1)},
 		} {
 			if _, err := c.Lookup(given); err == nil || err.Error() != want {
-				t.Errorf("Answer(%v) = %v, want %s", given, err, want)
+				t.Errorf("Lookup(%v) = %v, want %s", given, err, want)
 			}
 		}
 	})
@@ -474,7 +474,7 @@ func TestAnAnswersNumberIsAnExpressionOfTheKeys(t *testing.T) {
 		}
 		_, err := c.Lookup([]rules.KeyValue{number(0), number(9)})
 		if want := `rules: chart "sierra": number "tally": rules: expr: division by zero`; err == nil || err.Error() != want {
-			t.Errorf("Answer = %v, want %s", err, want)
+			t.Errorf("Lookup = %v, want %s", err, want)
 		}
 	})
 	const alone = ": an answer's number reads the chart's number keys, as $name, and nothing else"
@@ -499,4 +499,31 @@ func TestAnAnswersNumberIsAnExpressionOfTheKeys(t *testing.T) {
 			refuseChart(t, chart, "rows[2].answers[1].tally", c.msg)
 		})
 	}
+}
+
+// VTT-1413
+func TestAChartLoadsAtTheEdgesOfWhatItMayName(t *testing.T) {
+	t.Run("a key name of the bound's length", func(t *testing.T) {
+		chart := sierraChart()
+		at(chart, "keys", 1)["name"] = strings.Repeat("a", 128)
+		if c := loadChart(t, chart); c == nil || len(c.Keys[1].Name) != 128 {
+			t.Fatalf("chart = %+v, want its second key named in 128 bytes", c)
+		}
+	})
+	t.Run("a key by the property the ruleset declares first", func(t *testing.T) {
+		dir := formsManifest(t, func(m map[string]any) {
+			m["properties"] = append([]any{golfProp()}, m["properties"].([]any)...)
+		})
+		if err := os.MkdirAll(filepath.Join(dir, "charts"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeJSONFile(t, filepath.Join(dir, "charts", "sierra.json"), sierraChart())
+		rs, err := rules.Load(dir)
+		if err != nil {
+			t.Fatalf("Load = %v, want the chart loaded", err)
+		}
+		if c := rs.Charts["sierra"]; c == nil || c.Keys[1].Category != "golf" {
+			t.Fatalf("Charts = %+v, want sierra keyed by golf", rs.Charts)
+		}
+	})
 }

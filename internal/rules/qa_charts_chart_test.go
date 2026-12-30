@@ -37,7 +37,7 @@ func qachAnswer(t *testing.T, c *rules.Chart, given ...rules.KeyValue) rules.Ans
 	t.Helper()
 	a, err := c.Lookup(given)
 	if err != nil {
-		t.Fatalf("Answer(%v): %v", given, err)
+		t.Fatalf("Lookup(%v): %v", given, err)
 	}
 	return a
 }
@@ -83,7 +83,7 @@ func TestQACHAChartOfOneNumberKeyAnswersByItsBands(t *testing.T) {
 	}
 	for n, w := range want {
 		if got := qachAnswer(t, c, qachN(n)); !reflect.DeepEqual(got, w) {
-			t.Errorf("Answer(%d) = %+v, want %+v", n, got, w)
+			t.Errorf("Lookup(%d) = %+v, want %+v", n, got, w)
 		}
 	}
 }
@@ -114,7 +114,7 @@ func TestQACHAChartOfTwoKeysAnswersEveryCombination(t *testing.T) {
 	for _, k := range cases {
 		got := qachAnswer(t, c, qachN(k.n), qachW(k.q))
 		if want := (rules.Answer{Word: k.word, Numbers: []int{k.x}}); !reflect.DeepEqual(got, want) {
-			t.Errorf("Answer(%d, %s) = %+v, want %+v", k.n, k.q, got, want)
+			t.Errorf("Lookup(%d, %s) = %+v, want %+v", k.n, k.q, got, want)
 		}
 	}
 }
@@ -137,7 +137,7 @@ func TestQACHAnOpenRowOnBothKeysReadsBoth(t *testing.T) {
 	for _, k := range cases {
 		got := qachAnswer(t, c, qachN(k.first), qachN(k.second))
 		if got.Word != "" || !reflect.DeepEqual(got.Numbers, []int{k.x}) {
-			t.Errorf("Answer(%d, %d) = %+v, want x %d and no word", k.first, k.second, got, k.x)
+			t.Errorf("Lookup(%d, %d) = %+v, want x %d and no word", k.first, k.second, got, k.x)
 		}
 	}
 }
@@ -167,15 +167,15 @@ func TestQACHAChartIsKeyedByACategoryAndByWordsOfItsOwn(t *testing.T) {
 	for id, want := range one {
 		for value, word := range want {
 			if got := qachAnswer(t, rs.Charts[id], qachW(value)); got.Word != word {
-				t.Errorf("%s: Answer(%s) = %q, want %q", id, value, got.Word, word)
+				t.Errorf("%s: Lookup(%s) = %q, want %q", id, value, got.Word, word)
 			}
 		}
 	}
 	if got := qachAnswer(t, rs.Charts["noorder"], qachW("oscar")); !reflect.DeepEqual(got.Numbers, []int{6}) {
-		t.Errorf("noorder: Answer(oscar) = %+v, want x 6", got)
+		t.Errorf("noorder: Lookup(oscar) = %+v, want x 6", got)
 	}
 	if got := qachAnswer(t, rs.Charts["entrys"], qachW("lima")); !reflect.DeepEqual(got.Numbers, []int{5}) {
-		t.Errorf("entrys: Answer(lima) = %+v, want x 5", got)
+		t.Errorf("entrys: Lookup(lima) = %+v, want x 5", got)
 	}
 	own := rs.Charts["own"]
 	wantKeys := []rules.ChartKey{{Name: "w", Words: []string{"hi", "lo"}}, {Name: "r", Category: "romeo"}}
@@ -188,7 +188,7 @@ func TestQACHAChartIsKeyedByACategoryAndByWordsOfItsOwn(t *testing.T) {
 	}{{"lo", "oscar", "lo_o", 1}, {"lo", "november", "lo_n", 2}, {"hi", "november", "hi_n", 3}, {"hi", "oscar", "hi_o", 4}} {
 		got := qachAnswer(t, own, qachW(k.w), qachW(k.r))
 		if want := (rules.Answer{Word: k.word, Numbers: []int{k.x}}); !reflect.DeepEqual(got, want) {
-			t.Errorf("own: Answer(%s, %s) = %+v, want %+v", k.w, k.r, got, want)
+			t.Errorf("own: Lookup(%s, %s) = %+v, want %+v", k.w, k.r, got, want)
 		}
 	}
 	for _, given := range [][]rules.KeyValue{
@@ -196,7 +196,7 @@ func TestQACHAChartIsKeyedByACategoryAndByWordsOfItsOwn(t *testing.T) {
 		{qachW("hi"), qachW("oscar"), qachW("oscar")}, {qachW(""), qachW("oscar")},
 	} {
 		if a, err := own.Lookup(given); err == nil {
-			t.Errorf("own: Answer(%v) = %+v, want a refusal", given, a)
+			t.Errorf("own: Lookup(%v) = %+v, want a refusal", given, a)
 		}
 	}
 }
@@ -340,7 +340,7 @@ func TestQACHAnAnswersNumberReadsTheChartsNumberKeysAlone(t *testing.T) {
     { "up_to": 4, "x": "($n + 1) * $n" }, { "x": "max(0, 100 - $n)" }`)))
 		for n, want := range map[int]int{3: 12, 4: 20, -5: 20, 5: 95, 100: 0, 5000: 0} {
 			if got := qachAnswer(t, rs.Charts["c"], qachN(n)); !reflect.DeepEqual(got.Numbers, []int{want}) {
-				t.Errorf("Answer(%d) = %v, want %d", n, got.Numbers, want)
+				t.Errorf("Lookup(%d) = %v, want %d", n, got.Numbers, want)
 			}
 		}
 	})
