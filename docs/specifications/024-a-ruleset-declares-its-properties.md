@@ -22,7 +22,7 @@ Accepted. Implemented by `internal/rules/format.go` (`Property`,
 `compiler.exprParameter`),
 `internal/rules/expr.go` (`Parse`, `Eval`, `scopedResolver`, `EvalContext`,
 `Scope`, `parseScopeName`, `parseName`, `notEvaluated`, `funcArity`,
-`sumName`, `maxExprDepth`,
+`sumName`, `countName`, `aggregates`, `parseReading`, `maxExprDepth`,
 `minDiceCount`, `maxDiceCount`, `minDiceSides`, `maxDiceSides`,
 `Expr.Scopes`, `Expr.ScopedRefs`, `Expr.MaxRefs`, `Expr.Sums`, `SumRef`,
 `Expr.Names`, `Expr.HasDice`), `internal/rules/resolve.go`
@@ -322,12 +322,33 @@ grammar, and refuses anything else as a `ParseError` naming the position:
   identifier, else `sum expects a property's key, found <token>`; and a
   `)`, else `expected ')', found <token>`. So `sum(a+1, b)` is refused at
   its `+` for the missing `,`, and `sum(a, b+1)` at its `+` for the missing
-  `)` (VTT-1209).
+  `)` (VTT-1403). A `sum(` that a `$` follows is a reading, below.
   `Expr.Sums` answers each as a `SumRef` of its `Place` and `Key`, in the
   order written. A sum is no reference: `Expr.Refs`, `Expr.MaxRefs`,
   `Expr.ScopedRefs` and `Expr.Scopes` answer none of it. `Parse` reads one
   in any position, and the loader refuses it anywhere but a derived
   property's part (above).
+- **A reading.** `sum`, `count`, `max` or `min`, a `(`, one `$name`, then
+  either `)` or `where`, a subject, a comparison, an expression and `)`:
+  `count($pool where face at_least 5)`. The subject is `face` or `rank`
+  and the comparison one of `at_least`, `more_than`, `at_most`, `less_than`
+  and `equal`; `where`, `face` and `rank` are words only there, so a roll
+  may bear any of them as its name. `max(` and `min(` open a reading when
+  one `$name` and then `)` or `where` follow, and the function otherwise,
+  so `max($a, 1)` is the function. `parseFuncCall` and `parseReading`
+  refuse a `count(` no `$` follows, as `count expects a roll's name, written
+  $name, found <token>`; a `sum(` or a `count(` whose name neither `)` nor
+  `where` follows, as `expected ')' or 'where', found <token>`; another
+  subject, as `a reading's condition is on face or rank, found <token>`;
+  and another
+  comparison, as `unknown comparison <token>: must be one of` and the five
+  (VTT-1401). `Expr.Names` answers a reading's roll among the names, and
+  the references of its condition's right side are answered as any other.
+  `Parse` reads one in any position; where a step may hold one, and what it
+  comes to, is SPEC-032's. Outside a step the loader refuses it for its
+  name, as a bound name. `Eval` refuses one (`notEvaluated`), as `rules:
+  expr: <reading> is a reading of a roll's dice, which is not evaluated
+  here`; a step's expression reads it (SPEC-032).
 - **Dice.** `d` binds tighter than `*` and `/`, which bind tighter than `+`
   and `-`, so `1d6+2` is `(1d6)+2` and `2*3d6` is `2*(3d6)`. A die's count
   and its sides may each be any primary, so `(@caster.n)d(@item.sides)` and
@@ -344,11 +365,11 @@ grammar, and refuses anything else as a `ParseError` naming the position:
   the dice operator; anywhere else it is an ordinary identifier, so `@d6` is
   a reference to `d6`, and a bare identifier not followed by `(` is refused,
   as `unexpected identifier "<word>" (bare identifiers are only valid as
-  function calls: floor/max/min/half/sum)`.
+  function calls: floor/max/min/half/sum/count)`.
 - **Functions.** `max` and `min` take two arguments or more, and `floor`
   and `half` exactly one (`funcArity`); any other name but `sum`
-  (`sumName`), which is no function of an expression, is refused, as
-  `unknown function "<name>"`.
+  (`sumName`) and `count` (`countName`), which are no functions of an
+  expression, is refused, as `unknown function "<name>"`.
 - **Numbers.** Arithmetic is on integers alone. `/` divides rounding down,
   so `-7/2` is `-4`; `half(x)` is `floor(x/2)` and `floor(x)` is `x`.
   There is no unary `-` or `+`. An integer literal Go's `int` cannot hold
@@ -370,7 +391,7 @@ grammar, and refuses anything else as a `ParseError` naming the position:
   "<key>"` when it does not; before `scopedResolver` is asked, `absentRead`
   refuses, in its own words, a derived value, a number or a maximum a use's
   actor lacks (SPEC-028). Neither evaluator computes a derived value: each
-  reads under `@` what `Attrs` holds, and `readingOf` puts the totals there
+  reads under `@` what `Attrs` holds, and `sheetOf` puts the totals there
   for a use (SPEC-028). Neither reads a sum: `notEvaluated` refuses one for
   both, as `rules: expr: sum(<place>, <key>) is a sum over a place, which is
   not evaluated here` (`TestEvalRefusesASumInWords`), and a part's sum is
@@ -527,5 +548,5 @@ VTT-610, VTT-612, VTT-615, VTT-1374, VTT-628, VTT-824, VTT-826, VTT-827,
 VTT-828, VTT-829, VTT-847, VTT-848, VTT-849, VTT-850, VTT-856, VTT-857,
 VTT-858, VTT-970, VTT-971, VTT-972, VTT-986, VTT-1018, VTT-1019, VTT-1022,
 VTT-1060, VTT-1078, VTT-1079, VTT-1085, VTT-1086, VTT-1173, VTT-1174,
-VTT-1177, VTT-1199, VTT-1207, VTT-1209, VTT-1345, VTT-1346, VTT-1347,
-VTT-1350, VTT-1351, VTT-1352, VTT-1373.
+VTT-1177, VTT-1199, VTT-1207, VTT-1345, VTT-1346, VTT-1347,
+VTT-1350, VTT-1351, VTT-1352, VTT-1373, VTT-1401, VTT-1403.

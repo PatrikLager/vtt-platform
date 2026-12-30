@@ -432,21 +432,25 @@ removal. Every other payload, and an envelope with none, is `unrecognised`;
 `TestEveryEnvelopePayloadArmHasAnExplicitRuling` walks the envelope's oneof
 and fails on a payload `classify` answers `unrecognised`.
 
-**What a log holds of a use.** `Event` hands `cutUse` the copy
-`forwardable` made of an `AbilityUsed`, and the look's `party`. `cutUse`
-empties `compared`, so no log
-is written what a roll was compared with (VTT-1246). It clears
+**What a log holds of a use.** `Event` hands `cutUse` the copy `forwardable`
+made of an `AbilityUsed`, and the look's `party`. `cutUse` empties `compared`,
+so no log is written what a roll was compared with (VTT-1246). It clears
 `reference_id` and `entry_id` unless the party holds the event's actor
-(VTT-1248). From each roll it removes an operand of the caster's or the
-item's scope unless the party holds the event's actor, one of the target's
-scope unless the party holds the roll's `target_id`, and one of no scope
-always (VTT-1247). A roll that lost an operand loses its `sides` too, since
-a die's size can be a value read from the sheet withheld (VTT-1251), and is
-removed whole when it rolled no dice, since its total then states that
-value (VTT-1250). A roll that lost none is sent as recorded. `cutUse`
-changes nothing else of the copy and nothing of the event it was copied
-from (`TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom`). The world
-log holds the whole record, and a DM and an agent are sent it
+(VTT-1248). From each roll it removes an operand of the caster's or the item's
+scope unless the party holds the event's actor, one of the target's scope
+unless the party holds the roll's `target_id`, and one of no scope always
+(VTT-1402). From each roll it removes a reading any operand of which it would
+so remove, judging an operand of the target's scope by the reading's own
+`target_id` and not the roll's (`operandWithheld`, VTT-1398); a reading that
+read dice and literals alone is sent with its roll, and a roll is not
+otherwise changed by its readings. A roll that lost an operand of its own
+loses its `sides` too, since a die's size can be a value read from the sheet
+withheld (VTT-1251), and is removed whole when it rolled no dice, since its
+total then states that value (VTT-1250). A roll that lost neither an operand
+nor a reading is sent as recorded. `cutUse` changes nothing else of the copy
+and nothing of the event it was copied from
+(`TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom`). The world log
+holds the whole record, and a DM and an agent are sent it
 (`TestTheDMAndTheAgentAreSentAUsesWholeRecord`, SPEC-015).
 
 **A perch.** `Perch` moves the projection to the eyes it is handed, rebuilds
@@ -509,6 +513,10 @@ A client author, and whoever changes the code, are bound by these:
   from the total and count them; and of an outcome, the number it was
   stated from in `outcomes` and `outcome_summary`; and of a change a
   creature's use makes to a party member, its `delta`.
+- A log is sent each reading that read dice and literals alone, so where
+  a value it is not sent chose how many laps a count ran, or which arm of
+  a `branch` ran, the number of readings under a roll says so, as the
+  number of rolls made in such a lap does.
 - What a `compare` step compared a number against is in `compared` and in
   no entry of `rolls`: its `against` holds no die and reads no bound name
   (SPEC-032, VTT-1322, VTT-1356).
@@ -674,6 +682,6 @@ VTT-364, VTT-365, VTT-462, VTT-465, VTT-466, VTT-467, VTT-468, VTT-469,
 VTT-478, VTT-481, VTT-486, VTT-488, VTT-582, VTT-583, VTT-584, VTT-658,
 VTT-660, VTT-664, VTT-779, VTT-780, VTT-781, VTT-782, VTT-793, VTT-796,
 VTT-869, VTT-870, VTT-980, VTT-1032, VTT-1033, VTT-1035, VTT-1069,
-VTT-1151, VTT-1152, VTT-1153, VTT-1164, VTT-1246, VTT-1247, VTT-1248,
+VTT-1151, VTT-1152, VTT-1153, VTT-1164, VTT-1246, VTT-1248,
 VTT-1250, VTT-1251, VTT-1286, VTT-1287, VTT-1288, VTT-1289, VTT-1290,
-VTT-1291, VTT-1292.
+VTT-1291, VTT-1292, VTT-1398, VTT-1402.

@@ -204,21 +204,20 @@ Neither the evaluator's `+`, `-` and `*`, nor `reader.sum`'s addition of
 the entries' values, nor `reader.value`'s sum of the parts checks for
 overflow.
 
-**Computed when read, held in no state.** `Ruleset.Derived` builds a
-`reader` for each call, changes nothing of the state it is handed
+**Computed when read, held in no state.** `Ruleset.Derived` builds a `reader`
+for each call, changes nothing of the state it is handed
 (`TestDerivedWritesNothingToTheState`) and keeps nothing on the `Ruleset`.
 `git grep -nE '\.Derived\(|\.derive\(' -- '*.go' ':!*_test.go'` finds every
-reader: `handleDerived`, the read route (SPEC-012), `resolveState.readingOf`,
-by which a use and a threshold read one at each point of a use (SPEC-028),
-the conformance run's `derivedIn` (SPEC-028), and `Ruleset.Derived`'s own
-call. One event carries a derived value: an `AbilityUsed` whose roll read
-one holds, in that roll's `Operand`, the total and each part as they were
-when read (SPEC-028), and no fold reads them back. A use that reads one
-leaves no derived property's key on any actor's `attributes` (VTT-1188),
-and a sheet holding a derived property's key enters no campaign served
-with that ruleset (SPEC-025). The browser
-client holds a read's answer beside its layout and never in the folded
-state (SPEC-022).
+reader: `handleDerived`, the read route (SPEC-012), `resolveState.sheetOf`, by
+which a use and a threshold read one at each point of a use (SPEC-028), the
+conformance run's `derivedIn` (SPEC-028), and `Ruleset.Derived`'s own call.
+One event carries a derived value: an `AbilityUsed` whose roll, or a reading
+of whose dice, read one holds, in that `Operand`, the total and each part as
+they were when read (SPEC-028), and no fold reads them back. A use that reads
+one leaves no derived property's key on any actor's `attributes` (VTT-1188),
+and a sheet holding a derived property's key enters no campaign served with
+that ruleset (SPEC-025). The browser client holds a read's answer beside its
+layout and never in the folded state (SPEC-022).
 
 **The schema.** `ruleset.schema.json` lists `derived` among a property's
 types and describes `parts` and the `name` and the `expression` each part

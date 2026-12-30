@@ -12,8 +12,8 @@ Accepted. Implemented by `internal/rules/format.go` (`Place`,
 `itemScope.reach`), `internal/rules/compile.go` (`itemScopeOf`,
 `itemScope`, `itemScope.read`, `checkItemEntries`),
 `internal/rules/expr.go` (`ScopeItem`, `scopedResolver`),
-`internal/rules/resolve.go` (`Resolve`, `reading`,
-`resolveState.readingOf`, `absentRead`, `resolveState.evalScoped`) and the
+`internal/rules/resolve.go` (`Resolve`, `actorSheet`,
+`resolveState.sheetOf`, `absentRead`, `resolveState.evalScoped`) and the
 schemas `internal/rules/schema/ruleset.schema.json` and
 `ability.schema.json`; `internal/rules/sheet.go`
 (`SheetFault`, `Ruleset.ReferenceFault`, `stateFault`,
@@ -457,17 +457,17 @@ other ability neither (VTT-1245). The contract's fields are SPEC-007's, and
 what a log that is not the world's holds of them is SPEC-016's.
 
 **What a use reads of a sheet.** `Resolve` evaluates every expression of
-a use, a step's and a threshold's `when`, against a `reading` of each actor
-the expression reads, which `resolveState.readingOf` takes: of the caster,
+a use, a step's and a threshold's `when`, against an `actorSheet` of each actor
+the expression reads, which `resolveState.sheetOf` takes: of the caster,
 and inside a lap over targets of that lap's target, at each step that
 evaluates an expression (`evalStep`); and of the holder of each resource
 that changed, for its thresholds. It reads the sheet in `st` directly, and
-no reading, for the rest: whether the caster holds the resource a limited
+no `actorSheet`, for the rest: whether the caster holds the resource a limited
 ability spends, and its current value against the cost; whether the actor
 of a step's `resource_change` holds the resource it changes; a resource's
 current value and its maximum where a change is applied and clamped
 (`currentResource`, `maxResource`); and the use's reference.
-A reading is the actor's sheet as `st` holds
+An `actorSheet` is the actor's sheet as `st` holds
 it, with each resource's current value as the use has left it so far, the
 cost and every earlier step included, and its derived values computed
 from that sheet as SPEC-029 states. It hands the evaluator an `EvalContext`
@@ -486,33 +486,32 @@ of the resource's holder as it stands after every change of the use
 a step's expression
 (`TestAMaximumIsReadInAThresholdAndATwoActorExpression`).
 
-Before each evaluation, `absentRead` walks the expression's references in
-the order `Expr.ScopedRefs` answers them and makes one refusal, for the
-first it meets that the actor under its scope cannot answer: an `@`
-reference to a derived value that actor cannot compute, as `actor
-"<actor>" has no value for derived property "<key>": <why>`, or a `^`
-reference to a maximum that actor does not have, as `actor "<actor>" holds
-resource "<key>" with no maximum` for a resource the sheet holds, or
-`actor "<actor>" holds no resource "<key>"`. The refusal follows the
-prefix of the expression it arose in: `rules: resolve: ability "<ability>"
-<step>: `, the step in SPEC-032's words, or `rules: resolve: threshold <j>
-on resource "<resource>": `. So a use in which a step or a threshold reads
-a derived value its actor cannot compute is refused, appending nothing,
-naming the actor, by id, the derived property and why it has no value, in
-`DerivedValue.Why`'s words (SPEC-029): the key the sheet lacks, the
-resource it holds with no maximum, or the part that could not be evaluated
-(VTT-1354). The refusal of a number property a sheet does not hold, which
-`absentRead` makes in the same walk, is SPEC-032's. An item
-reference has no reading and is left to the evaluator. The refusal is the
-same whether the value is absent when the use opens or becomes absent as
-the use spends and changes resources
-(`TestQADUADerivedValueTheCostMakesAbsentRefusesTheUse`). An absent
-derived value that no expression the use evaluates reads refuses nothing
-(`TestQADUAnAbsentDerivedValueNoStepReadsRefusesNothing`): no expression
-is read before the step that holds it runs, and a step of an arm the use
-does not take does not run. A derived property's key names no
-resource, so an ability whose cost, `resource` parameter or
-`resource_change` names one is refused when the ruleset loads (SPEC-024;
+Before each evaluation, `absentRead` walks the expression's references in the
+order `Expr.ScopedRefs` answers them and makes one refusal, for the first it
+meets that the actor under its scope cannot answer: an `@` reference to a
+derived value that actor cannot compute, as `actor "<actor>" has no value for
+derived property "<key>": <why>`, or a `^` reference to a maximum that actor
+does not have, as `actor "<actor>" holds resource "<key>" with no maximum` for
+a resource the sheet holds, or `actor "<actor>" holds no resource "<key>"`.
+The refusal follows the prefix of the expression it arose in: `rules: resolve:
+ability "<ability>" <step>: `, the step in SPEC-032's words, or `rules:
+resolve: threshold <j> on resource "<resource>": `. So a use in which a step
+or a threshold reads a derived value its actor cannot compute is refused,
+appending nothing, naming the actor, by id, the derived property and why it
+has no value, in `DerivedValue.Why`'s words (SPEC-029): the key the sheet
+lacks, the resource it holds with no maximum, or the part that could not be
+evaluated (VTT-1354). The refusal of a number property a sheet does not hold,
+which `absentRead` makes in the same walk, is SPEC-032's. An item reference
+has no `actorSheet` and is left to the evaluator. The refusal is the same
+whether the value is absent when the use opens or becomes absent as the use
+spends and changes resources
+(`TestQADUADerivedValueTheCostMakesAbsentRefusesTheUse`). An absent derived
+value that no expression the use evaluates reads refuses nothing
+(`TestQADUAnAbsentDerivedValueNoStepReadsRefusesNothing`): no expression is
+read before the step that holds it runs, and a step of an arm the use does not
+take does not run. A derived property's key names no resource, so an ability
+whose cost, `resource` parameter or `resource_change` names one is refused
+when the ruleset loads (SPEC-024;
 `TestQADUADerivedKeyIsRefusedWhereAResourceIsWanted`).
 
 **Where a use is refused before it resolves.** With a ruleset served,

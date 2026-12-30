@@ -217,20 +217,24 @@ owner's ruling of 2026-12-27).
 
 `AbilityUsed` also records how each total was reached. A `Roll` carries
 `sides` (field 4), the size of the die that showed each of its `results`;
-`target_id` (field 5), the target it was made for, empty for one made
-outside an `each` over targets (SPEC-032); and `operands` (field 6).
-An `Operand` is one value an expression read: its `scope` (the caster's
-sheet, the target's or the item's, or none of them for a number an earlier
-step of the use bound), its `kind` (a number, a resource's current value or
-its maximum, or none for such a bound number), its `key`, its `value` and,
-for a derived value alone, its `parts`, each a `name` and a `value`.
-`compared` (field 7) holds a `Roll` for each number a `let` step bound and
-for each number a `compare` step compared against, none of them with a die.
-`reference_id` (field 8) and `entry_id` (field 9) name the reference a use
-drew and the catalogue entry it named, both empty for an ability that draws
-none. Which step of a use writes what in `rolls`, `outcomes` and `compared`
-is SPEC-032's, what `Resolve` writes of the reference is SPEC-028's, and
-what a player or a spectator is sent of them is SPEC-016's.
+`target_id` (field 5), the target it was made for, empty for one made outside
+an `each` over targets (SPEC-032); `operands` (field 6); and `readings` (field
+7), one `Reading` for each reading of its dice a step made: its `expression`
+as the ruleset wrote it with a call's values spliced in, its `value`, the
+`target_id` of the lap it was made in, empty outside an `each` over targets,
+and the `operands` its condition read. An `Operand` is one value an expression
+read: its `scope` (the caster's sheet, the target's or the item's, or none of
+them for a number an earlier step of the use bound), its `kind` (a number, a
+resource's current value or its maximum, or none for such a bound number), its
+`key`, its `value` and, for a derived value alone, its `parts`, each a `name`
+and a `value`. `compared` (field 7) holds a `Roll` for each number a `let`
+step bound and for each number a `compare` step compared against, none of them
+with a die. `reference_id` (field 8) and `entry_id` (field 9) name the
+reference a use drew and the catalogue entry it named, both empty for an
+ability that draws none. Which step of a use writes what in `rolls`,
+`outcomes` and `compared` is SPEC-032's, what `Resolve` writes of the
+reference is SPEC-028's, and what a player or a spectator is sent of them is
+SPEC-016's.
 
 ### The abilities a sheet holds
 

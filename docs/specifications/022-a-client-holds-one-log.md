@@ -377,7 +377,8 @@ button is titled by its description and its cost line, by
 `client/test/qa-ability-title.test.ts` and `client/e2e/table.spec.ts`
 (VTT-854, VTT-855); and that the Events panel writes a use's breakdown, by
 `client/test/use-breakdown.test.ts` and
-`client/test/qa-use-breakdown.test.ts` (VTT-1249).
+`client/test/qa-use-breakdown.test.ts` (VTT-1249), and what was read of a
+roll's dice, by `client/test/dice-reading.test.ts` (VTT-1400).
 
 ## Principles served
 
@@ -1366,69 +1367,68 @@ right-click on the pinned disc unpins it.
 
 **The lines.** `describe` in `client/src/view/spectator.ts` words every case
 of `Envelope.payload`, and an envelope with none as "something happened"; it
-has no `default`, so a payload added to the contract fails
-`task client:typecheck` until it is worded (VTT-476). The Events panel's rows
-are `describe`'s words, and for a use `useBreakdown`'s after them (below).
-The Story draws each entry it keeps with
-`tell`, which words a door naming an actor "<actor> opened a door" or
-"<actor> closed a door", the actor named as the window names one, and one
-naming none "a door opened" or "a door closed", naming no square (VTT-871),
-and every other entry as `describe` does. An actor's
-arrival reads "<actor> is in the party" or "<actor> comes into sight", and a
-door on the Events panel as the Story words it, then " at x,y" (VTT-872). A
-token's placement reads "<token> is at x,y", and a move "<token> moved to
-x,y", with " — " and its reason when it has one (VTT-821), on the Events
-panel alone. An ability's line is "<actor> used
-<ability>", then, for each of its `outcomes` in order, " on <target>:
-<result>, rolled <total>", joined by ";", and with no outcomes " on " and its
-targets joined by ", ". For an ability no list the window has read since it
-loaded holds, `abilityLine` writes "an ability" in place of the ability, in
-both shapes, and the line holds that ability's id nowhere (VTT-1230; the
-owner's ruling of 2026-12-26). One a list holds with an empty name is
-written by its id (VTT-1231). It never reads `outcome_summary`, `rolls` or
-`compared`, so it shows what was rolled and never the total that roll was
-compared with (VTT-1232, by the owner's ruling of 2026-10-24 on the
-ability's line). On the Events panel alone, which a DM's and an agent's
-window draw, `useBreakdown` writes after that line, each led by " | ":
-"through <entry>" when the use names an entry, the entry as `Namer.entry`
-names it; then each of `rolls` as "<target>: <expression> = <total>", the target as
-the window names an actor, and,
-when the roll holds a die or an operand, " [" and "]" around them joined by
-"; ", a die as "d<size> <result>" and an operand as its sigil ("#" for a
-current value, "^" for a maximum, else "@"), its scope ("caster.",
-"target." or "item."), its key and its value, with a derived value's parts
-after it as " (<name> <value>, …)", and an operand with no scope and no
-kind, which a read of a bound name is (SPEC-032), as "@", its key and its
-value; then each of `compared` the same way
-after "vs " (VTT-1249). The Story writes none of it. On the Events
-panel alone, a resource added reads "<actor> now has
-<resource> at <current>" and a resource removed "<actor> no longer has
-<resource>", the resource as `Namer.resource` names it (VTT-814), and a
-reference added reads "<actor> now holds <entry> in <place>", a reference
-removed "<actor> no longer holds <entry> in <place>" and a reference changed
-"<actor>'s <entry> is now in <place>", the entry as `Namer.entry` names it
-and the place as `Namer.place` does, then, for an addition or a change
-whose state is not empty, " (<state>)", the state as written. An addition
-names the reference it carries, a removal the entry and the place
-`Namer.held` answers for it, and a change the entry `Namer.held` answers
-and the place the change sets; an addition carrying no reference and a
-removal `Namer.held` answers nothing for read the reference's id in place
-of "<entry> in <place>" and its state, and a change `Namer.held` answers
-nothing for reads it in place of "<entry>" (VTT-1030): the Story
-writes nothing from a sheet, by the owner's rulings of 2026-11-16. A
-reference to an ability is worded the same way, its ability named by its
-id, since `Namer.entry` looks it up in the window's catalogue, where no
-entry shares an ability's id (SPEC-027). A whisper reads
-"The DM whispers to ", its `to_actor_ids` named as the window names actors
-and joined by ", ", then ": " and its text, or its `from_actor_id` so named,
-" whispers to the DM: " and its text, and the Story draws it with the class
-`whisper` (VTT-597). A note's key and an adventure's id are shown as the
-entry names them, a resource as `Namer.resource` names it, and a condition
-as `Namer.condition` names it: a `conditionApplied` line reads the actor,
-` gained ` and the condition, and a `conditionRemoved` line ` lost ` in its
-place (VTT-863). A `rulesetNamed` reads "rules: <name>, version <version>",
-the ruleset's display name and its version as the entry carries them, in
-the Story and on the Events panel alike (VTT-985).
+has no `default`, so a payload added to the contract fails `task
+client:typecheck` until it is worded (VTT-476). The Events panel's rows are
+`describe`'s words, and for a use `useBreakdown`'s after them (below). The
+Story draws each entry it keeps with `tell`, which words a door naming an
+actor "<actor> opened a door" or "<actor> closed a door", the actor named as
+the window names one, and one naming none "a door opened" or "a door closed",
+naming no square (VTT-871), and every other entry as `describe` does. An
+actor's arrival reads "<actor> is in the party" or "<actor> comes into sight",
+and a door on the Events panel as the Story words it, then " at x,y"
+(VTT-872). A token's placement reads "<token> is at x,y", and a move "<token>
+moved to x,y", with " — " and its reason when it has one (VTT-821), on the
+Events panel alone. An ability's line is "<actor> used <ability>", then, for
+each of its `outcomes` in order, " on <target>: <result>, rolled <total>",
+joined by ";", and with no outcomes " on " and its targets joined by ", ". For
+an ability no list the window has read since it loaded holds, `abilityLine`
+writes "an ability" in place of the ability, in both shapes, and the line
+holds that ability's id nowhere (VTT-1230; the owner's ruling of 2026-12-26).
+One a list holds with an empty name is written by its id (VTT-1231). It never
+reads `outcome_summary`, `rolls` or `compared`, so it shows what was rolled
+and never the total that roll was compared with (VTT-1232, by the owner's
+ruling of 2026-10-24 on the ability's line). On the Events panel alone, which
+a DM's and an agent's window draw, `useBreakdown` writes after that line, each
+led by " | ": "through <entry>" when the use names an entry, the entry as
+`Namer.entry` names it; then each of `rolls` as "<target>: <expression> =
+<total>", the target as the window names an actor, and, when the roll holds a
+die or an operand, " [" and "]" around them joined by "; ", a die as "d<size>
+<result>" and an operand as its sigil ("#" for a current value, "^" for a
+maximum, else "@"), its scope ("caster.", "target." or "item."), its key and
+its value, with a derived value's parts after it as " (<name> <value>, …)",
+and an operand with no scope and no kind, which a read of a bound name is
+(SPEC-032), as "@", its key and its value; then, when the roll holds a
+reading, " {" and "}" around its readings joined by "; ", each as its
+expression, " = " and its value, with its operands after it, " (" and ")"
+around them, joined by ", " (`rollLine`, VTT-1400); then each of `compared`
+the same way after "vs " (VTT-1249). The Story writes none of it. On the
+Events panel alone, a resource added reads "<actor> now has <resource> at
+<current>" and a resource removed "<actor> no longer has <resource>", the
+resource as `Namer.resource` names it (VTT-814), and a reference added reads
+"<actor> now holds <entry> in <place>", a reference removed "<actor> no longer
+holds <entry> in <place>" and a reference changed "<actor>'s <entry> is now in
+<place>", the entry as `Namer.entry` names it and the place as `Namer.place`
+does, then, for an addition or a change whose state is not empty, "
+(<state>)", the state as written. An addition names the reference it carries,
+a removal the entry and the place `Namer.held` answers for it, and a change
+the entry `Namer.held` answers and the place the change sets; an addition
+carrying no reference and a removal `Namer.held` answers nothing for read the
+reference's id in place of "<entry> in <place>" and its state, and a change
+`Namer.held` answers nothing for reads it in place of "<entry>" (VTT-1030):
+the Story writes nothing from a sheet, by the owner's rulings of 2026-11-16. A
+reference to an ability is worded the same way, its ability named by its id,
+since `Namer.entry` looks it up in the window's catalogue, where no entry
+shares an ability's id (SPEC-027). A whisper reads "The DM whispers to ", its
+`to_actor_ids` named as the window names actors and joined by ", ", then ": "
+and its text, or its `from_actor_id` so named, " whispers to the DM: " and its
+text, and the Story draws it with the class `whisper` (VTT-597). A note's key
+and an adventure's id are shown as the entry names them, a resource as
+`Namer.resource` names it, and a condition as `Namer.condition` names it: a
+`conditionApplied` line reads the actor, ` gained ` and the condition, and a
+`conditionRemoved` line ` lost ` in its place (VTT-863). A `rulesetNamed`
+reads "rules: <name>, version <version>", the ruleset's display name and its
+version as the entry carries them, in the Story and on the Events panel alike
+(VTT-985).
 
 **The console's rewrite.** `renderDMConsole` in `client/src/view/dm.ts` draws,
 when the world holds a token, a "Describe tokens" group with one row per token
@@ -1903,4 +1903,4 @@ VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
 VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223,
 VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
 VTT-1234, VTT-1249, VTT-1295, VTT-1296, VTT-1309, VTT-1310, VTT-1311,
-VTT-1312, VTT-1313, VTT-1314.
+VTT-1312, VTT-1313, VTT-1314, VTT-1400.
