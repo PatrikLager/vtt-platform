@@ -22,7 +22,7 @@ import (
 )
 
 const qaRF2GwManifest = `{
- "id": "qa-rf2", "name": "QA RF2", "format_version": "5", "version": "1",
+ "id": "qa-rf2", "name": "QA RF2", "format_version": "6", "version": "1",
  "properties": [
   {"key": "pool_a", "type": "resource", "name": "Pool a",
    "description": "The QA pool."},

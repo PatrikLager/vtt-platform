@@ -14,7 +14,7 @@ import (
 )
 
 const qapsManifest = `{
-  "id": "qaps", "name": "QAPS", "format_version": "5", "version": "1",
+  "id": "qaps", "name": "QAPS", "format_version": "6", "version": "1",
   "properties": [
     {"key": "heft", "type": "number", "name": "Heft", "description": "d"},
     {"key": "guard", "type": "number", "name": "Guard", "description": "d"},

@@ -15,7 +15,7 @@ import (
 // Keep the forms and the tool's properties out of key order, or a sort passes
 // for the declared order (VTT-1004).
 const catalogueRouteManifest = `{
-  "id": "catalogue-route", "name": "Catalogue Route", "format_version": "5", "version": "1",
+  "id": "catalogue-route", "name": "Catalogue Route", "format_version": "6", "version": "1",
   "properties": [
     {"key": "reach", "type": "number", "name": "Reach", "description": "How far the thing reaches."},
     {"key": "heft", "type": "number", "name": "Heft", "description": "How heavy the thing is."}

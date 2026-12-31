@@ -2,6 +2,7 @@
   "id": "standing",
   "name": "Standing",
   "description": "The fixture's standing: what a mark comes to.",
+  "visibility": "dm",
   "keys": [
     { "name": "mark", "number": true }
   ],

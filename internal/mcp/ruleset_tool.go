@@ -12,7 +12,10 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"conditions, every property it declares (each with its key, its type, number, resource, derived or " +
 	"category, the name the table calls it and what it means; a category with `ordered` and its `values`, " +
 	"each a key and a name; a number written per value of a category with `per`, that category's key), " +
-	"its `charts` (each chart's id, its name and what it is for), and its abilities (range, targets, usage, and " +
+	"its `charts` (each chart's id, its name, what it is for and its `visibility`, `seen` or `dm`; and its " +
+	"`keys`, its `answer` and its `rows`, as the chart's file writes them, of every chart for the DM and the " +
+	"agent and of a `seen` chart for a player and a spectator, who are answered a `dm` chart with all three " +
+	"absent), and its abilities (range, targets, usage, and " +
 	"`description`, the ruleset's own words for what the ability does, absent when it gives none): " +
 	"every ability for the DM and the agent, and for a player only the abilities the sheets of " +
 	"the actors they control hold by reference. An ability that draws an item answers `item`, the `place` " +

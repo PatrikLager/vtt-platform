@@ -1,9 +1,11 @@
 package rules
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 )
@@ -12,6 +14,7 @@ type chartJSON struct {
 	ID          string         `json:"id"`
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
+	Visibility  *string        `json:"visibility"`
 	Keys        []chartKeyJSON `json:"keys"`
 	// A pointer, and pointers in it: nothing of an answer has a default.
 	Answer *chartAnswerJSON  `json:"answer"`
@@ -52,6 +55,9 @@ const (
 	rowIs   = "is"
 )
 
+// chartFields are a chart file's fields as the format spells them (VTT-1436).
+var chartFields = []string{"id", "name", "description", "visibility", "keys", "answer", "rows"}
+
 // rowWords are the fields of a row no number of an answer may be named.
 var rowWords = []string{rowUpTo, rowIs, "word", "answers"}
 
@@ -62,7 +68,7 @@ const (
 )
 
 // loadCharts reads every file of dir against the properties declared, and
-// answers the charts and their files, each keyed by id (VTT-1413).
+// answers the charts and their files, each keyed by id (VTT-1432).
 func loadCharts(dir string, props []Property) (map[string]*Chart, map[string]string, error) {
 	paths, err := jsonFilesIn(dir)
 	if err != nil {
@@ -108,6 +114,22 @@ func (l *chartLoader) load() error {
 	if err := decodeStrict(l.path, &raw); err != nil {
 		return err
 	}
+	written, err := os.ReadFile(l.path)
+	if err != nil {
+		return fmt.Errorf("rules: %s: %w", l.path, err)
+	}
+	if key, twice := duplicateKey(written); twice {
+		return fieldErr(l.path, key, "is written twice: a chart holds a field once")
+	}
+	var fields map[string]json.RawMessage
+	if err := json.NewDecoder(bytes.NewReader(written)).Decode(&fields); err != nil {
+		return fmt.Errorf("rules: %s: %w", l.path, err)
+	}
+	for _, key := range slices.Sorted(maps.Keys(fields)) {
+		if !slices.Contains(chartFields, key) {
+			return fieldErr(l.path, key, "is not a field of a chart, which holds "+listed(chartFields))
+		}
+	}
 	l.chart = &Chart{ID: raw.ID, Name: raw.Name, Description: raw.Description}
 	if raw.ID == "" {
 		return fieldErr(l.path, "id", "must not be empty")
@@ -121,6 +143,13 @@ func (l *chartLoader) load() error {
 	if raw.Description == "" {
 		return fieldErr(l.path, "description", "must not be empty")
 	}
+	if raw.Visibility == nil {
+		return fieldErr(l.path, "visibility", `must be set, "seen" or "dm": a chart states who reads its rows`)
+	}
+	if *raw.Visibility != ChartSeen && *raw.Visibility != ChartDM {
+		return fieldErr(l.path, "visibility", fmt.Sprintf(`must be "seen" or "dm", got %q`, *raw.Visibility))
+	}
+	l.chart.Visibility = *raw.Visibility
 	if len(raw.Keys) != 1 && len(raw.Keys) != 2 {
 		return fieldErr(l.path, "keys", "must hold one key or two")
 	}
@@ -133,7 +162,7 @@ func (l *chartLoader) load() error {
 		return err
 	}
 	rows, err := l.rows("rows", raw.Rows, 0)
-	l.chart.rows = rows
+	l.chart.rows, l.chart.RowsWritten = rows, raw.Rows
 	return err
 }
 
@@ -505,7 +534,7 @@ func (l *chartLoader) number(field, src string) (*Expr, error) {
 
 // Lookup is what c answers given, one value for each key of c in its order:
 // the row each value falls in, and that row's numbers computed from the
-// number keys (VTT-1413, VTT-1414).
+// number keys (VTT-1432, VTT-1414).
 func (c *Chart) Lookup(given []KeyValue) (Answer, error) {
 	if len(given) != len(c.Keys) {
 		return Answer{}, fmt.Errorf("rules: chart %q: is looked up by %d key(s), and %d value(s) were given", c.ID, len(c.Keys), len(given))

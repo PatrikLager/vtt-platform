@@ -12,7 +12,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-const qaPFTail = `this loader reads format_version "5", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, and keeps its charts under "charts" (docs/adr/012-the-rules-contract.md)`
+const qaPFTail = `this loader reads format_version "6", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, keeps its charts under "charts", and has each chart state its "visibility" (docs/adr/012-the-rules-contract.md)`
 
 type qaPFDoc = map[string]any
 
@@ -34,7 +34,7 @@ func qaPFDefaultNames() qaPFNames {
 
 func qaPFBuild(n qaPFNames) qaPFSet {
 	manifest := qaPFDoc{
-		"id": "qa-pf", "name": "QA Property Format", "format_version": "5", "version": "1",
+		"id": "qa-pf", "name": "QA Property Format", "format_version": "6", "version": "1",
 		"properties": []any{
 			qaPFDoc{"key": n.guard, "type": "number", "name": "Parry", "description": "How well one turns a blow aside."},
 			qaPFDoc{"key": n.brawn, "type": "number", "name": "Might", "description": "How hard one pushes."},
@@ -538,7 +538,7 @@ func qaPFLoadManifest(t *testing.T, body string) (string, error) {
 	return dir, err
 }
 
-// VTT-1428
+// VTT-1431
 func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
 	retiredShape := `{
   "id": "qa-pf",
@@ -549,7 +549,7 @@ func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
   "format_version": "2"
 }`
 	bodies := map[string]string{
-		"format 5 shape":            qaPFManifestWith(t, `"2"`),
+		"format 6 shape":            qaPFManifestWith(t, `"2"`),
 		"retired shape, no id last": strings.Replace(retiredShape, `"id": "qa-pf",`, "", 1),
 		"retired shape":             retiredShape,
 	}
@@ -567,12 +567,12 @@ func TestQAPFFormatTwoIsRefusedInExactWords(t *testing.T) {
 	}
 }
 
-// VTT-1428
+// VTT-1431
 func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 	cases := []struct{ token, named, notNamed string }{
-		{`"1"`, `"1"`, ""}, {`1`, `1`, `"1"`}, {`2`, `2`, `"2"`}, {`5`, `5`, `"5"`},
-		{`""`, `""`, ""}, {`"5.0"`, `"5.0"`, ""}, {`" 5"`, `" 5"`, ""}, {`"v5"`, `"v5"`, ""},
-		{`"05"`, `"05"`, ""}, {`null`, `null`, ""}, {`"4"`, `"4"`, ""}, {`"6"`, `"6"`, ""},
+		{`"1"`, `"1"`, ""}, {`1`, `1`, `"1"`}, {`2`, `2`, `"2"`}, {`6`, `6`, `"6"`},
+		{`""`, `""`, ""}, {`"6.0"`, `"6.0"`, ""}, {`" 6"`, `" 6"`, ""}, {`"v6"`, `"v6"`, ""},
+		{`"06"`, `"06"`, ""}, {`null`, `null`, ""}, {`"4"`, `"4"`, ""}, {`"5"`, `"5"`, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.token, func(t *testing.T) {
@@ -583,7 +583,7 @@ func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 			}
 			head, found := strings.CutSuffix(r.msg, qaPFTail)
 			if !found {
-				t.Fatalf("message %q does not end with the format 5 text", r.msg)
+				t.Fatalf("message %q does not end with the format 6 text", r.msg)
 			}
 			if !strings.Contains(head, c.named) {
 				t.Errorf("message head %q does not name the value as written, %s", head, c.named)
@@ -594,20 +594,20 @@ func TestQAPFEveryOtherFormatVersionIsRefused(t *testing.T) {
 		})
 	}
 	t.Run("control", func(t *testing.T) {
-		if _, err := qaPFLoadManifest(t, qaPFManifestWith(t, `"5"`)); err != nil {
-			t.Fatalf("format_version \"5\" refused: %v", err)
+		if _, err := qaPFLoadManifest(t, qaPFManifestWith(t, `"6"`)); err != nil {
+			t.Fatalf("format_version \"6\" refused: %v", err)
 		}
 	})
 	t.Run("absent", func(t *testing.T) {
 		dir, err := qaPFLoadManifest(t, qaPFManifestWith(t, ""))
 		r := qaPFExpect(t, dir, err, []string{"ruleset.json"}, []string{"format_version"})
 		if !strings.HasSuffix(r.msg, qaPFTail) {
-			t.Errorf("message %q does not end with the format 5 text", r.msg)
+			t.Errorf("message %q does not end with the format 6 text", r.msg)
 		}
 	})
 }
 
-// VTT-1428
+// VTT-1431
 func TestQAPFFormatVersionIsReadBeforeTheRestOfTheFile(t *testing.T) {
 	m := qaPFBase().manifest()
 	m["format_version"] = "1"

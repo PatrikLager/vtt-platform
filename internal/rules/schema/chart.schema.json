@@ -8,6 +8,7 @@
     "id",
     "name",
     "description",
+    "visibility",
     "keys",
     "answer",
     "rows"
@@ -27,6 +28,13 @@
       "type": "string",
       "minLength": 1,
       "description": "What the chart is at the table, for a player and for the agent."
+    },
+    "visibility": {
+      "enum": [
+        "seen",
+        "dm"
+      ],
+      "description": "Who reads the chart's keys, the shape of its answer and its rows as data: \"seen\" for every participant, \"dm\" for the DM and the agent alone, a player and a spectator being answered its id, name, description and visibility. A chart states one of the two or does not load. Its name and description go to every participant whichever it states, and what a lookup of it answers does not change with it."
     },
     "keys": {
       "type": "array",

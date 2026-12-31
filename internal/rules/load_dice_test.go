@@ -20,7 +20,7 @@ func TestLoadRejectsDiceInThresholdWhen(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "5",
+  "format_version": "6",
   "version": "1",
   "properties": [
     {
@@ -75,7 +75,7 @@ func TestLoadRejectsDiceInDefaultMaxExpr(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "5",
+  "format_version": "6",
   "version": "1",
   "properties": [
     {
@@ -166,7 +166,7 @@ func TestLoadRejectsExpressionSizedDiceInThresholdWhen(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "5",
+  "format_version": "6",
   "version": "1",
   "properties": [
     {
@@ -220,7 +220,7 @@ func TestLoadRejectsExpressionSizedDiceInDefaultMaxExpr(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "ruleset.json"), `{
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "5",
+  "format_version": "6",
   "version": "1",
   "properties": [
     {

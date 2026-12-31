@@ -25,9 +25,9 @@
     "format_version": {
       "type": "string",
       "enum": [
-        "5"
+        "6"
       ],
-      "description": "Only \"5\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"5\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
+      "description": "Only \"6\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"6\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
     },
     "version": {
       "type": "string",

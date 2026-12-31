@@ -13,12 +13,12 @@ import (
 	"sort"
 )
 
-// formatVersion is the one format_version Load reads (VTT-1428).
-const formatVersion = "5"
+// formatVersion is the one format_version Load reads (VTT-1431).
+const formatVersion = "6"
 
 // formatVersionWant ends every refusal of a format_version, and tells the
-// author what to do (VTT-1428).
-const formatVersionWant = `this loader reads format_version "5", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, and keeps its charts under "charts" (docs/adr/012-the-rules-contract.md)`
+// author what to do (VTT-1431).
+const formatVersionWant = `this loader reads format_version "6", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, keeps its charts under "charts", and has each chart state its "visibility" (docs/adr/012-the-rules-contract.md)`
 
 // maxIDBytes mirrors internal/engine's bound on an id (SPEC-018).
 const maxIDBytes = 128
@@ -213,7 +213,7 @@ type loadedManifest struct {
 	chartFiles    map[string]string
 }
 
-// checkFormatVersion refuses any format_version but formatVersion (VTT-1428).
+// checkFormatVersion refuses any format_version but formatVersion (VTT-1431).
 // It reads the field alone, before the shape is decoded, so that a ruleset
 // in a retired format is told what to do rather than which field is unknown.
 func checkFormatVersion(path string, written json.RawMessage) error {
@@ -1254,7 +1254,7 @@ func valueBand(path, at string, item json.RawMessage, category *Property) (map[s
 }
 
 // checkOneNamespace refuses an id two of the entries, abilities, conditions
-// and charts declare, each set mapping an id to its file (VTT-1001, VTT-1413).
+// and charts declare, each set mapping an id to its file (VTT-1001, VTT-1432).
 func checkOneNamespace(sets ...map[string]string) error {
 	files := map[string][]string{}
 	for _, set := range sets {

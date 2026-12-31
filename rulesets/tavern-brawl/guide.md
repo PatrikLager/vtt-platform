@@ -196,6 +196,7 @@ twice does not load.
 ```json
 { "id": "shoving", "name": "Shoving",
   "description": "What a shove does, by how hard it lands and how much patron it lands on.",
+  "visibility": "seen",
   "keys": [
     { "name": "push", "number": true },
     { "name": "build", "category": "build" } ],
@@ -210,6 +211,17 @@ twice does not load.
         { "up_to": "sturdy", "word": "sprawled", "spilled": "$push - 14" },
         { "word": "staggered", "spilled": "1" } ] } ] }
 ```
+
+A chart states who reads it, under `visibility`, as one of two words and
+with no default: a chart that states neither does not load. `"seen"` is every
+participant's: `get_ruleset` answers its `keys`, its `answer` and its `rows`
+to a player and a spectator as it does to the DM and the agent. `"dm"` is
+answered to the DM and the agent alone: a player and a spectator are answered
+such a chart's id, name, description and visibility, with its keys, its
+answer and its rows absent. A chart's name and description go to every
+participant whichever word it states, and a lookup of it answers the same
+either way. What a player's or a spectator's log is sent of a lookup does not
+change with the word either.
 
 An answer holds `word` exactly when the chart states one, and a string for
 each of its `numbers`. The string is an expression of the chart's number

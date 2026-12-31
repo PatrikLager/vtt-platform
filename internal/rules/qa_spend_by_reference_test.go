@@ -12,7 +12,7 @@ import (
 
 var qasbRulesetFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qasb", "name": "QASB", "format_version": "5", "version": "1",
+  "id": "qasb", "name": "QASB", "format_version": "6", "version": "1",
   "properties": [
     {"key": "sierra", "type": "number", "name": "Sierra", "description": "A number."},
     {"key": "whiskey", "type": "number", "name": "Whiskey", "description": "Listed."},

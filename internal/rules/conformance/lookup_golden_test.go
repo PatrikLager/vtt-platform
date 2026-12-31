@@ -14,6 +14,7 @@ import (
 const (
 	sierraChart = `{
   "id": "sierra", "name": "Sierra", "description": "A chart of a number and golf.",
+  "visibility": "seen",
   "keys": [ { "name": "push", "number": true }, { "name": "frame", "category": "golf" } ],
   "answer": { "word": true, "numbers": ["tally"] },
   "rows": [

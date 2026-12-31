@@ -48,7 +48,7 @@ func qadpParts(pairs ...string) string {
 }
 
 func qadpManifest(forms string, props ...string) string {
-	return `{"id":"qadp","name":"QADP","format_version":"5","version":"1",` +
+	return `{"id":"qadp","name":"QADP","format_version":"6","version":"1",` +
 		`"properties":[` + strings.Join(props, ",") + `],"forms":` + forms + `}`
 }
 

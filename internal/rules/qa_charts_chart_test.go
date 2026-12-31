@@ -9,7 +9,7 @@ import (
 
 func qachChart(id, keys, answer, rows string) string {
 	return `{ "id": "` + id + `", "name": "Chart ` + id + `", "description": "What it comes to.",
-  "keys": [` + keys + `], "answer": ` + answer + `, "rows": [` + rows + `] }`
+  "visibility": "seen", "keys": [` + keys + `], "answer": ` + answer + `, "rows": [` + rows + `] }`
 }
 
 const (
@@ -45,7 +45,7 @@ func qachAnswer(t *testing.T, c *rules.Chart, given ...rules.KeyValue) rules.Ans
 func qachN(n int) rules.KeyValue    { return rules.KeyValue{Number: n} }
 func qachW(w string) rules.KeyValue { return rules.KeyValue{Word: w} }
 
-// VTT-1413
+// VTT-1432
 func TestQACHAChartOfOneNumberKeyAnswersByItsBands(t *testing.T) {
 	rs := qachLoad(t, qachWith(qachBase(), "charts/one.json", qachChart("one", qachKeyN,
 		`{ "word": true, "numbers": ["x", "y"] }`, `
@@ -88,7 +88,7 @@ func TestQACHAChartOfOneNumberKeyAnswersByItsBands(t *testing.T) {
 	}
 }
 
-// VTT-1413, VTT-1414
+// VTT-1432, VTT-1414
 func TestQACHAChartOfTwoKeysAnswersEveryCombination(t *testing.T) {
 	rs := qachLoad(t, qachWith(qachBase(), "charts/two.json",
 		qachChart("two", qachKeyN+","+qachKeyQ, qachWordX, qachTwoWays)))
@@ -142,7 +142,7 @@ func TestQACHAnOpenRowOnBothKeysReadsBoth(t *testing.T) {
 	}
 }
 
-// VTT-1413
+// VTT-1432
 func TestQACHAChartIsKeyedByACategoryAndByWordsOfItsOwn(t *testing.T) {
 	files := qachWith(qachBase(),
 		"charts/byis.json", qachChart("byis", qachKeyQ, qachOnlyW, `
@@ -201,7 +201,7 @@ func TestQACHAChartIsKeyedByACategoryAndByWordsOfItsOwn(t *testing.T) {
 	}
 }
 
-// VTT-1413
+// VTT-1432
 func TestQACHAChartWrittenWrongDoesNotLoad(t *testing.T) {
 	ok := `{ "up_to": 9, "word": "low", "x": "1" }, { "word": "high", "x": "2" }`
 	cases := map[string]struct {
@@ -269,12 +269,12 @@ func TestQACHAChartWrittenWrongDoesNotLoad(t *testing.T) {
 		"a second key left short":  {qachChart("c", qachKeyN+","+qachKeyQ, qachWordX, `{ "up_to": 3, "answers": [ { "word": "a", "x": "1" } ] }, { "answers": [ { "is": "zulu", "word": "a", "x": "1" }, { "is": "mike", "word": "a", "x": "1" } ] }`), []string{"alpha"}},
 		"a second key given twice": {qachChart("c", qachKeyN+","+qachKeyQ, qachWordX, `{ "answers": [ { "up_to": "mike", "word": "a", "x": "1" }, { "up_to": "mike", "word": "b", "x": "1" }, { "word": "a", "x": "1" } ] }`), []string{"up_to"}},
 		"answers three deep":       {qachChart("c", qachKeyN+","+qachKeyQ, qachWordX, `{ "answers": [ { "answers": [ { "word": "a", "x": "1" } ] } ] }`), []string{"answers"}},
-		"a field it has not":       {`{ "id": "c", "name": "C", "description": "d", "notes": "n", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"notes"}},
-		"no id":                    {`{ "name": "C", "description": "d", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"id"}},
-		"no name":                  {`{ "id": "c", "description": "d", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"name"}},
-		"no description":           {`{ "id": "c", "name": "C", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"description"}},
-		"no rows":                  {`{ "id": "c", "name": "C", "description": "d", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + ` }`, []string{"rows"}},
-		"no answer":                {`{ "id": "c", "name": "C", "description": "d", "keys": [` + qachKeyN + `], "rows": [` + ok + `] }`, []string{"answer"}},
+		"a field it has not":       {`{ "id": "c", "name": "C", "description": "d", "visibility": "seen", "notes": "n", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"notes"}},
+		"no id":                    {`{ "name": "C", "description": "d", "visibility": "seen", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"id"}},
+		"no name":                  {`{ "id": "c", "description": "d", "visibility": "seen", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"name"}},
+		"no description":           {`{ "id": "c", "name": "C", "visibility": "seen", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + `, "rows": [` + ok + `] }`, []string{"description"}},
+		"no rows":                  {`{ "id": "c", "name": "C", "description": "d", "visibility": "seen", "keys": [` + qachKeyN + `], "answer": ` + qachWordX + ` }`, []string{"rows"}},
+		"no answer":                {`{ "id": "c", "name": "C", "description": "d", "visibility": "seen", "keys": [` + qachKeyN + `], "rows": [` + ok + `] }`, []string{"answer"}},
 		"an id with a hyphen":      {qachChart("c-d", qachKeyN, qachWordX, ok), []string{"c-d"}},
 	}
 	for name, c := range cases {
@@ -287,7 +287,7 @@ func TestQACHAChartWrittenWrongDoesNotLoad(t *testing.T) {
 	})
 }
 
-// VTT-1413
+// VTT-1432
 func TestQACHAChartsIdIsNoOtherThingsId(t *testing.T) {
 	ok := `{ "up_to": 9, "word": "low", "x": "1" }, { "word": "high", "x": "2" }`
 	others := map[string][2]string{

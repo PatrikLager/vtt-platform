@@ -573,7 +573,7 @@ func TestQACHADefaultMaximumAndAThresholdReadNoWord(t *testing.T) {
 	qachLoad(t, qachWith(qachCharts(), "ruleset.json", qachManifest(qachAllProperties()+plain)))
 }
 
-// VTT-1413, VTT-1416, VTT-1417
+// VTT-1432, VTT-1416, VTT-1417
 func TestQACHAWordSpelledAsAFunctionIsStillAWord(t *testing.T) {
 	words := `,
     { "key": "max", "type": "category", "ordered": true, "name": "Max", "description": "d",

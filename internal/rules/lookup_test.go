@@ -15,8 +15,9 @@ import (
 // tangoChart is keyed by words of its own, mood, and answers a word and tally.
 func tangoChart() propDoc {
 	return propDoc{"id": "tango", "name": "Tango", "description": "The fixture's tango.",
-		"keys":   []any{propDoc{"name": "mood", "words": []any{"sour", "glad"}}},
-		"answer": propDoc{"word": true, "numbers": []any{"tally"}},
+		"visibility": "seen",
+		"keys":       []any{propDoc{"name": "mood", "words": []any{"sour", "glad"}}},
+		"answer":     propDoc{"word": true, "numbers": []any{"tally"}},
 		"rows": []any{propDoc{"is": "sour", "word": "grim", "tally": "1"},
 			propDoc{"is": "glad", "word": "fine", "tally": "2"}}}
 }
@@ -24,9 +25,10 @@ func tangoChart() propDoc {
 // uniformChart is keyed by the category kilo, and answers tally and no word.
 func uniformChart() propDoc {
 	return propDoc{"id": "uniform", "name": "Uniform", "description": "The fixture's uniform.",
-		"keys":   []any{propDoc{"name": "kind", "category": "kilo"}},
-		"answer": propDoc{"word": false, "numbers": []any{"tally"}},
-		"rows":   []any{propDoc{"is": "lima", "tally": "1"}, propDoc{"is": "mike", "tally": "2"}}}
+		"visibility": "seen",
+		"keys":       []any{propDoc{"name": "kind", "category": "kilo"}},
+		"answer":     propDoc{"word": false, "numbers": []any{"tally"}},
+		"rows":       []any{propDoc{"is": "lima", "tally": "1"}, propDoc{"is": "mike", "tally": "2"}}}
 }
 
 const papaValues = `{"heft": 2, "kilo": "lima", "quebec": {"charlie": 6, "alfa": 8, "bravo": 12}}`

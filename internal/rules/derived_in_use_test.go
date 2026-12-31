@@ -82,7 +82,7 @@ func (u useRuleset) manifest() useDoc {
 		return p
 	}
 	return useDoc{
-		"id": "use", "name": "Use", "format_version": "5", "version": "1",
+		"id": "use", "name": "Use", "format_version": "6", "version": "1",
 		"properties": props, "forms": []useDoc{zulu},
 		"places": []useDoc{place("mike"), place("oscar")},
 	}

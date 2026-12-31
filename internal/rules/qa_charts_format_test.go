@@ -10,14 +10,14 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// VTT-1428
-func TestQACHLoadReadsFormatFiveAndRefusesEveryOther(t *testing.T) {
+// VTT-1431
+func TestQACHLoadReadsFormatSixAndRefusesEveryOther(t *testing.T) {
 	rs := qachLoad(t, qachBase())
-	if rs.FormatVersion != "5" {
-		t.Errorf("format version = %q, want 5", rs.FormatVersion)
+	if rs.FormatVersion != "6" {
+		t.Errorf("format version = %q, want 6", rs.FormatVersion)
 	}
-	for _, v := range []string{`"4"`, `"6"`, `"3"`, `"05"`, `"5.0"`, `" 5"`, `""`, `5`} {
-		manifest := strings.Replace(qachManifest(qachAllProperties()), `"format_version": "5"`, `"format_version": `+v, 1)
+	for _, v := range []string{`"4"`, `"5"`, `"3"`, `"06"`, `"6.0"`, `" 6"`, `""`, `6`} {
+		manifest := strings.Replace(qachManifest(qachAllProperties()), `"format_version": "6"`, `"format_version": `+v, 1)
 		_, err := rules.Load(qachWrite(t, qachWith(qachBase(), "ruleset.json", manifest)))
 		if err == nil {
 			t.Errorf("format_version %s loads", v)
@@ -29,7 +29,7 @@ func TestQACHLoadReadsFormatFiveAndRefusesEveryOther(t *testing.T) {
 		if v != `"4"` {
 			continue
 		}
-		for _, word := range []string{`"4"`, `"5"`, "categor", "chart"} {
+		for _, word := range []string{`"4"`, `"6"`, "categor", "chart", "visibility"} {
 			if !strings.Contains(err.Error(), word) {
 				t.Errorf("format_version 4: refusal %q does not say %s", err, word)
 			}
@@ -66,7 +66,7 @@ func TestQACHAStepTheLoaderDoesNotRunIsStillRefused(t *testing.T) {
 	}
 }
 
-// VTT-1413
+// VTT-1432
 func TestQACHARulesetWithNoChartsHoldsNone(t *testing.T) {
 	if rs := qachLoad(t, qachBase()); len(rs.Charts) != 0 {
 		t.Errorf("a ruleset with no charts/ holds %d charts", len(rs.Charts))
@@ -172,6 +172,7 @@ func TestQACHBothShippedGuidesSayHowTheFormsAreWritten(t *testing.T) {
 		"## Categories and charts", `"type": "category"`, `"ordered": true`, `"per": "spill"`,
 		`"perValue"`, "`per_value`", `"up_to": "sturdy", "value": 1`, "`charts/<id>.json`",
 		`"number": true`, "`\"category\"`", "`\"words\"`", `"lookup": "shoving"`,
+		`"visibility": "seen"`, "`visibility`", "`\"dm\"`",
 		"lookup(<chart>, <number>,", "`~target.build`", "`@item.die[~target.build]`",
 		`"compare": "~target.build"`, "`default_max_expr`", "under `lookups`",
 	}
@@ -189,13 +190,13 @@ func TestQACHBothShippedGuidesSayHowTheFormsAreWritten(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rs.Guide != string(guide) || rs.FormatVersion != "5" {
+		if rs.Guide != string(guide) || rs.FormatVersion != "6" {
 			t.Errorf("%s loads with format %q and a guide of %d bytes", id, rs.FormatVersion, len(rs.Guide))
 		}
 	}
 }
 
-// VTT-1413, VTT-1408
+// VTT-1432, VTT-1408
 func TestQACHTheGuidesOwnExamplesLoadAsWritten(t *testing.T) {
 	properties := `
     { "key": "brawn", "type": "number", "name": "Brawn", "description": "d" },
@@ -215,7 +216,7 @@ func TestQACHTheGuidesOwnExamplesLoadAsWritten(t *testing.T) {
       "values": [ { "key": "ale", "name": "Ale" }, { "key": "water", "name": "Water" } ] },
     { "key": "die", "type": "number", "per": "build", "name": "Die", "description": "d" },
     { "key": "heft", "type": "number", "per": "build", "name": "Heft", "description": "d" }`
-	manifest := `{ "id": "qach", "name": "QA", "format_version": "5", "version": "1",
+	manifest := `{ "id": "qach", "name": "QA", "format_version": "6", "version": "1",
   "properties": [` + properties + `],
   "forms": [ { "key": "mug", "name": "Mug", "description": "d",
     "properties": ["reach", "kind", "die", "heft"] } ],
@@ -232,6 +233,7 @@ func TestQACHTheGuidesOwnExamplesLoadAsWritten(t *testing.T) {
     "heft": [ { "up_to": "sturdy", "value": 1 }, { "value": 3 } ] } }`,
 		"charts/shoving.json": `{ "id": "shoving", "name": "Shoving",
   "description": "What a shove does, by how hard it lands and how much patron it lands on.",
+  "visibility": "seen",
   "keys": [
     { "name": "push", "number": true },
     { "name": "build", "category": "build" } ],

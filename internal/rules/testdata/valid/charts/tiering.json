@@ -2,6 +2,7 @@
   "id": "tiering",
   "name": "Tiering",
   "description": "The fixture's tiering: what a mark comes to, near and far.",
+  "visibility": "seen",
   "keys": [
     { "name": "mark", "number": true },
     { "name": "side", "words": ["near", "far"] }

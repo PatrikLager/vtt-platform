@@ -2,6 +2,7 @@
   "id": "shoving",
   "name": "Shoving",
   "description": "What a shove does, by how hard it lands and how much patron it lands on.",
+  "visibility": "seen",
   "keys": [
     { "name": "push", "number": true },
     { "name": "build", "category": "build" }

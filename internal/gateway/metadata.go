@@ -175,11 +175,41 @@ type entryJSON struct {
 	PerValue    map[string]map[string]int `json:"perValue"`
 }
 
-// VTT-1425
+// VTT-1425 VTT-1433 VTT-1434
 type chartJSON struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	Visibility  string            `json:"visibility"`
+	Keys        []chartKeyJSON    `json:"keys,omitempty"`
+	Answer      *chartAnswerJSON  `json:"answer,omitempty"`
+	Rows        []json.RawMessage `json:"rows,omitempty"`
+}
+
+type chartKeyJSON struct {
+	Name     string   `json:"name"`
+	Number   bool     `json:"number,omitempty"`
+	Category string   `json:"category,omitempty"`
+	Words    []string `json:"words,omitempty"`
+}
+
+type chartAnswerJSON struct {
+	Word    bool     `json:"word"`
+	Numbers []string `json:"numbers"`
+}
+
+// Keep Numbers non-nil: a chart of no number writes [] (VTT-1433).
+func servedChart(c *rules.Chart, whole bool) chartJSON {
+	out := chartJSON{ID: c.ID, Name: c.Name, Description: c.Description, Visibility: c.Visibility}
+	if !whole {
+		return out
+	}
+	for _, k := range c.Keys {
+		out.Keys = append(out.Keys, chartKeyJSON{Name: k.Name, Number: k.Number, Category: k.Category, Words: k.Words})
+	}
+	out.Answer = &chartAnswerJSON{Word: c.Word, Numbers: append([]string{}, c.Numbers...)}
+	out.Rows = c.RowsWritten
+	return out
 }
 
 // VTT-831
@@ -350,7 +380,7 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 		slices.SortFunc(out.Catalogue, func(a, b entryJSON) int { return strings.Compare(a.ID, b.ID) })
 
 		for _, c := range rs.Charts {
-			out.Charts = append(out.Charts, chartJSON{ID: c.ID, Name: c.Name, Description: c.Description})
+			out.Charts = append(out.Charts, servedChart(c, runsTheTable(who.Role) || c.Visibility == rules.ChartSeen))
 		}
 		// Keep the sort: Charts is a map (VTT-1425).
 		slices.SortFunc(out.Charts, func(a, b chartJSON) int { return strings.Compare(a.ID, b.ID) })

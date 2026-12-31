@@ -12,6 +12,8 @@
 // a loaded Ruleset and an engine.State snapshot.
 package rules
 
+import "encoding/json"
+
 // Ruleset is one fully-loaded, fully-validated rules library.
 type Ruleset struct {
 	ID            string
@@ -234,18 +236,28 @@ type Entry struct {
 }
 
 // Chart is one file under charts/: one or two keys, and for every combination
-// of their values one answer (VTT-1413).
+// of their values one answer (VTT-1432).
 type Chart struct {
 	ID, Name, Description string
-	Keys                  []ChartKey
+	// Visibility is ChartSeen or ChartDM: who reads the rows.
+	Visibility string
+	Keys       []ChartKey
 	// Word is whether an answer holds a word, Numbers the names of its numbers.
 	Word    bool
 	Numbers []string
 	// Labels is every word an answer holds, in the order first written.
 	Labels []string
+	// RowsWritten is served as it stands: never write to it.
+	RowsWritten []json.RawMessage
 
 	rows chartRows
 }
+
+// The words a chart states its visibility in (VTT-1432).
+const (
+	ChartSeen = "seen"
+	ChartDM   = "dm"
+)
 
 // ChartKey is one key of a chart: a number when Number, the category
 // property Category when it names one, and else one of Words.

@@ -145,6 +145,16 @@ func TestGetRulesetSaysADerivedValueIsComputedFromItsPartsAndNeverSetOnASheet(t 
 	)
 }
 
+// VTT-1438
+func TestGetRulesetSaysWhoReadsAChartsRows(t *testing.T) {
+	requireSays(t, "get_ruleset's description", listedTool(t, "get_ruleset").Description,
+		"each chart's id, its name, what it is for and its `visibility`, `seen` or `dm`",
+		"its `keys`, its `answer` and its `rows`, as the chart's file writes them",
+		"of every chart for the DM and the agent and of a `seen` chart for a player and a spectator",
+		"who are answered a `dm` chart with all three absent",
+	)
+}
+
 // VTT-1205
 func TestTheServedAddActorSchemaSaysADerivedValueIsNeverSetOnASheet(t *testing.T) {
 	tool := qaivTools(t)["add_actor"]

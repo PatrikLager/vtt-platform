@@ -1,9 +1,11 @@
 package rules_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,8 +16,9 @@ import (
 // sierraChart is keyed by a number, push, then by the ordered category golf.
 func sierraChart() propDoc {
 	return propDoc{"id": "sierra", "name": "Sierra", "description": "The fixture's sierra.",
-		"keys":   []any{propDoc{"name": "push", "number": true}, propDoc{"name": "frame", "category": "golf"}},
-		"answer": propDoc{"word": true, "numbers": []any{"tally"}},
+		"visibility": "seen",
+		"keys":       []any{propDoc{"name": "push", "number": true}, propDoc{"name": "frame", "category": "golf"}},
+		"answer":     propDoc{"word": true, "numbers": []any{"tally"}},
 		"rows": []any{
 			propDoc{"up_to": 9, "answers": []any{propDoc{"word": "held", "tally": "0"}}},
 			propDoc{"up_to": 15, "answers": []any{
@@ -30,7 +33,8 @@ func sierraChart() propDoc {
 // oneKeyChart is the chart tango of one key, its rows as written.
 func oneKeyChart(key propDoc, rows ...any) propDoc {
 	return propDoc{"id": "tango", "name": "Tango", "description": "The fixture's tango.",
-		"keys": []any{key}, "answer": propDoc{"word": true, "numbers": []any{}}, "rows": rows}
+		"visibility": "seen",
+		"keys":       []any{key}, "answer": propDoc{"word": true, "numbers": []any{}}, "rows": rows}
 }
 
 func is(value, word string) propDoc { return propDoc{"is": value, "word": word} }
@@ -85,6 +89,20 @@ func answered(t *testing.T, c *rules.Chart, given ...rules.KeyValue) string {
 	return strings.TrimSpace(a.Word + " " + strings.Trim(fmt.Sprint(a.Numbers), "[]"))
 }
 
+// reread is v as JSON writes it and reads it back.
+func reread(t *testing.T, v any) any {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out any
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func number(n int) rules.KeyValue { return rules.KeyValue{Number: n} }
 
 func word(w string) rules.KeyValue { return rules.KeyValue{Word: w} }
@@ -101,7 +119,7 @@ func at(m any, path ...any) propDoc {
 	return m.(propDoc)
 }
 
-// VTT-1413
+// VTT-1432
 func TestAChartLoadsWithItsKeysAndAnswers(t *testing.T) {
 	t.Run("two keys, a number and an ordered category", func(t *testing.T) {
 		c := loadChart(t, sierraChart())
@@ -116,6 +134,9 @@ func TestAChartLoadsWithItsKeysAndAnswers(t *testing.T) {
 		}
 		if !slices.Equal(c.Numbers, []string{"tally"}) || !slices.Equal(c.Labels, []string{"held", "down", "swayed"}) {
 			t.Errorf("Numbers = %q and Labels = %q", c.Numbers, c.Labels)
+		}
+		if got, want := reread(t, c.RowsWritten), reread(t, sierraChart()["rows"]); !reflect.DeepEqual(got, want) {
+			t.Errorf("RowsWritten = %v, want the rows as written, %v", got, want)
 		}
 		for _, row := range []struct {
 			push                 int
@@ -412,7 +433,7 @@ func TestAChartLoadsWithItsKeysAndAnswers(t *testing.T) {
 	})
 	t.Run("a field written twice", func(t *testing.T) {
 		dir := chartRuleset(t)
-		writeFile(t, filepath.Join(dir, "charts", "chart0.json"), `{"id": "tango", "name": "T", "description": "D",
+		writeFile(t, filepath.Join(dir, "charts", "chart0.json"), `{"id": "tango", "name": "T", "description": "D", "visibility": "seen",
 			"keys": [{"name": "push", "number": true}], "answer": {"word": true, "numbers": []},
 			"rows": [{"word": "a", "word": "b"}]}`)
 		want := fmt.Sprintf(`rules: %s: field "rows[0].word": is written twice: a row holds a field once`,
@@ -501,7 +522,7 @@ func TestAnAnswersNumberIsAnExpressionOfTheKeys(t *testing.T) {
 	}
 }
 
-// VTT-1413
+// VTT-1432
 func TestAChartLoadsAtTheEdgesOfWhatItMayName(t *testing.T) {
 	t.Run("a key name of the bound's length", func(t *testing.T) {
 		chart := sierraChart()
@@ -524,6 +545,44 @@ func TestAChartLoadsAtTheEdgesOfWhatItMayName(t *testing.T) {
 		}
 		if c := rs.Charts["sierra"]; c == nil || c.Keys[1].Category != "golf" {
 			t.Fatalf("Charts = %+v, want sierra keyed by golf", rs.Charts)
+		}
+	})
+}
+
+// VTT-1432
+func TestAChartStatesItsVisibilityOrIsRefused(t *testing.T) {
+	stating := func(visibility any) propDoc {
+		chart := sierraChart()
+		chart["visibility"] = visibility
+		return chart
+	}
+	for _, word := range []string{"seen", "dm"} {
+		if c := loadChart(t, stating(word)); c == nil || c.Visibility != word {
+			t.Errorf("a chart stating %q loads as %+v, want that Visibility", word, c)
+		}
+	}
+	if rules.ChartSeen != "seen" || rules.ChartDM != "dm" {
+		t.Errorf("ChartSeen = %q and ChartDM = %q", rules.ChartSeen, rules.ChartDM)
+	}
+	const unset = `must be set, "seen" or "dm": a chart states who reads its rows`
+	t.Run("absent", func(t *testing.T) {
+		chart := sierraChart()
+		delete(chart, "visibility")
+		refuseChart(t, chart, "visibility", unset)
+	})
+	t.Run("null", func(t *testing.T) {
+		refuseChart(t, stating(nil), "visibility", unset)
+	})
+	for _, word := range []string{"public", "", "Seen"} {
+		t.Run("the word "+word, func(t *testing.T) {
+			refuseChart(t, stating(word), "visibility", fmt.Sprintf(`must be "seen" or "dm", got %q`, word))
+		})
+	}
+	t.Run("another type", func(t *testing.T) {
+		dir := chartRuleset(t, stating(true))
+		_, err := rules.Load(dir)
+		if file := filepath.Join(dir, "charts", "chart0.json"); err == nil || !strings.Contains(err.Error(), file) {
+			t.Errorf("Load = %v, want a refusal naming %s", err, file)
 		}
 	})
 }

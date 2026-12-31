@@ -93,11 +93,16 @@ export interface CatalogueEntry {
   perValue: Record<string, Record<string, number>>;
 }
 
-/** ChartDef is one chart a ruleset declares, named in its words (VTT-1425). */
+/** ChartDef is one chart a ruleset declares, its rows only for whoever may
+ *  read them (VTT-1425, VTT-1433, VTT-1434). */
 export interface ChartDef {
   id: string;
   name: string;
   description: string;
+  visibility?: "seen" | "dm";
+  keys?: { name: string; number?: boolean; category?: string; words?: string[] }[];
+  answer?: { word: boolean; numbers: string[] };
+  rows?: Record<string, unknown>[];
 }
 
 /** PlaceDef is one place a ruleset declares on a sheet, in its words (VTT-1052, VTT-1099). */

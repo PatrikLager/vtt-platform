@@ -12,7 +12,7 @@ import (
 func categoryRulesetDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	manifest := `{"id":"words","name":"Words","format_version":"5","version":"1","properties":[
+	manifest := `{"id":"words","name":"Words","format_version":"6","version":"1","properties":[
 	{"key":"golf","type":"category","ordered":true,"name":"Golf","description":"A category.","values":[
 		{"key":"charlie","name":"Charlie"},{"key":"alfa","name":"Alfa"},{"key":"bravo","name":"Bravo"}]},
 	{"key":"quebec","type":"number","per":"golf","name":"Quebec","description":"A number per value of golf."},

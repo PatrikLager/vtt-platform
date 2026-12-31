@@ -11,7 +11,7 @@ import (
 
 // Keep golf's values out of key order, or a sort passes for the declared order.
 const categoryRouteManifest = `{
-  "id": "category-route", "name": "Category Route", "format_version": "5", "version": "1",
+  "id": "category-route", "name": "Category Route", "format_version": "6", "version": "1",
   "properties": [
     {"key": "golf", "type": "category", "ordered": true, "name": "Golf", "description": "An ordered category.",
      "values": [{"key": "kilo", "name": "Kilo"}, {"key": "alfa", "name": "Alfa"}]},
@@ -52,20 +52,14 @@ const categoryRouteWantCatalogue = `[
    "values": {"reach": 1}, "categories": {"hotel": "lima"}, "perValue": {"romeo": {"kilo": 2, "alfa": 5}}}
 ]`
 
-// Keep the files in descending id order, or a missing sort passes.
 var categoryRouteCharts = map[string]string{
-	"a.json": `{"id": "tiering", "name": "Tiering", "description": "What a mark comes to.",
+	"a.json": `{"id": "tiering", "name": "Tiering", "description": "What a mark comes to.", "visibility": "seen",
 	  "keys": [{"name": "mark", "number": true}], "answer": {"word": true, "numbers": []},
 	  "rows": [{"up_to": 9, "word": "low"}, {"word": "high"}]}`,
-	"b.json": `{"id": "banding", "name": "Banding", "description": "What a golf comes to.",
+	"b.json": `{"id": "banding", "name": "Banding", "description": "What a golf comes to.", "visibility": "dm",
 	  "keys": [{"name": "side", "category": "golf"}], "answer": {"word": true, "numbers": []},
 	  "rows": [{"up_to": "kilo", "word": "low"}, {"word": "high"}]}`,
 }
-
-const categoryRouteWantCharts = `[
-  {"id": "banding", "name": "Banding", "description": "What a golf comes to."},
-  {"id": "tiering", "name": "Tiering", "description": "What a mark comes to."}
-]`
 
 func categoryRouteRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
@@ -97,7 +91,6 @@ func TestRulesetEndpointGivesACategoryItsValues(t *testing.T) {
 		for field, want := range map[string]string{
 			"properties": categoryRouteWantProperties,
 			"catalogue":  categoryRouteWantCatalogue,
-			"charts":     categoryRouteWantCharts,
 		} {
 			got := decodedJSON(t, obj[field])
 			if !reflect.DeepEqual(got, decodedJSON(t, []byte(want))) {

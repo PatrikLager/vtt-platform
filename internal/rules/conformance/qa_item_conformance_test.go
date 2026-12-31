@@ -35,7 +35,7 @@ func qaicNumber(key string) qaicObj {
 
 func qaicManifest() qaicObj {
 	return qaicObj{
-		"id": "qaic", "name": "QA item conformance", "format_version": "5", "version": "1",
+		"id": "qaic", "name": "QA item conformance", "format_version": "6", "version": "1",
 		"properties": []any{
 			qaicNumber("def"), qaicNumber("sierra"), qaicNumber("quebec"), qaicNumber("romeo"),
 			qaicObj{"key": "pool", "type": "resource", "name": "Pool",

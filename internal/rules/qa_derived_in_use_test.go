@@ -72,7 +72,7 @@ func qaduManifest(props []string) string {
 		`{"key":"oscar",` + qaduWords + `,"forms":["zulu"]}`,
 		`{"key":"november",` + qaduWords + `,"abilities":true}`,
 	}
-	return `{"id":"qadu","name":"QADU","format_version":"5","version":"1",` +
+	return `{"id":"qadu","name":"QADU","format_version":"6","version":"1",` +
 		`"properties":[` + strings.Join(all, ",") + `],` +
 		`"forms":[` + form + `],` +
 		`"places":[` + strings.Join(places, ",") + `]}`
