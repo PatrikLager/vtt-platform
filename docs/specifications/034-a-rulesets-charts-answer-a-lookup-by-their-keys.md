@@ -3,8 +3,9 @@
 ## Status
 
 Accepted. Implemented by `internal/rules/chart.go` (`loadCharts`,
-`chartLoader`, `chartRows`, `(*Chart).Lookup`), `internal/rules/format.go`
-(`Ruleset.Charts`, `Chart`, `ChartKey`, `KeyValue`, `Answer`, `LookupStep`,
+`chartLoader`, `chartFields`, `chartRows`, `(*Chart).Lookup`),
+`internal/rules/format.go` (`Ruleset.Charts`, `Chart`, `ChartSeen`,
+`ChartDM`, `ChartKey`, `KeyValue`, `Answer`, `LookupStep`,
 `LookupKey`), `internal/rules/load.go` (`loadManifest`, which reads the charts,
 and `checkOneNamespace`), `internal/rules/procedure.go` (`compiler.lookup`,
 `compiler.lookupKey`, `compiler.bindAnswer`), `internal/rules/steps.go`
@@ -19,7 +20,8 @@ and `checkOneNamespace`), `internal/rules/procedure.go` (`compiler.lookup`,
 `internal/rules/qa_charts_chart_test.go`,
 `internal/rules/qa_charts_lookup_test.go`,
 `internal/rules/qa_charts_edges_test.go`,
-`internal/rules/qa_charts_format_test.go`, `internal/rules/schema_test.go`,
+`internal/rules/qa_charts_format_test.go`,
+`internal/rules/qa_chart_visibility_test.go`, `internal/rules/schema_test.go`,
 `internal/rules/conformance/lookup_golden_test.go`,
 `internal/rules/conformance/shipped_chart_test.go`,
 `internal/rules/conformance/shipped_guides_say_how_a_chart_test.go` and
@@ -34,7 +36,7 @@ chart SPEC-012's.
 
 ## Principles served
 
-13, 23, 24, 25, 29 and, in part, 35. What a game looks up, by what and with
+13, 23, 24, 25, 29 and 35. What a game looks up, by what and with
 what result is written in its ruleset: the engine knows a chart, a key and an
 answer, and no chart, no value of a key and no word of an answer (23). A
 chart is data and no code: an answer's number is an expression of the closed
@@ -43,10 +45,11 @@ values and does nothing (24). A chart that leaves a combination of its keys'
 values without an answer, and a lookup that names what its chart does not
 have, are found when the ruleset loads, with the file and the field named
 (25, 13). A use's record holds each lookup a step made, with what each key
-was given and what that read (29). A chart's id, name and description are
-served as data to every participant. Its keys, rows and answers are served by
-no route as data: the DM and the agent read of them what the ruleset's guide
-says, and a player nothing. So principle 35 is met for a chart in part.
+was given and what that read (29). A chart states who reads it, and is
+served as data to whoever that lets: its id, name, description and
+visibility to every participant, and its keys, the shape of its answer and
+its rows to the DM and the agent, and to a player and a spectator when it
+states `seen` (35). The route that serves it is SPEC-012's.
 
 ## How it works
 
@@ -54,14 +57,32 @@ says, and a player nothing. So principle 35 is met for a chart in part.
 one chart; a ruleset with no such directory holds none. `loadManifest` reads
 them through `loadCharts` once every property is read, and `Load` keeps them
 as `Ruleset.Charts`, keyed by id. A file is decoded strictly, so a field the
-form does not have is refused, and holds `id`, `name`, `description`, `keys`,
-`answer` and `rows`. The `id` is what a lookup names: it matches
+form does not have is refused, and holds `id`, `name`, `description`,
+`visibility`, `keys`, `answer` and `rows`, the fields `chartFields` lists.
+`chartLoader.load` reads the file a second time for what a strict decode
+lets through: a top-level field written twice is refused with `is written
+twice: a chart holds a field once`, and one under a name spelled otherwise
+than `chartFields` spells it, which `encoding/json` would match whatever its
+case, with `is not a field of a chart, which holds ` and the seven names
+(VTT-1436). The `id` is what a lookup names: it matches
 `^[A-Za-z_][A-Za-z0-9_]*$`, since an expression writes it, and is held to the
 id bound (SPEC-018). `name` and `description` are the table's words for the
 chart and are not empty. Two files of one id do not load, and an id an entry,
 an ability or a condition declares is refused by `checkOneNamespace`
-(SPEC-027, VTT-1413). Every refusal of a chart file names that file, and,
+(SPEC-027, VTT-1432). Every refusal of a chart file names that file, and,
 for a file that is one JSON object, the field.
+
+**Who reads it.** `visibility` is `"seen"` or `"dm"`, the constants
+`ChartSeen` and `ChartDM`, and `Chart.Visibility` holds it. It has no
+default: an absent `visibility`, or `null`, is refused with `must be set,
+"seen" or "dm": a chart states who reads its rows`, and any other word with
+`must be "seen" or "dm", got ` and the word quoted; a value of another JSON
+type is the strict decode's to refuse (VTT-1432). It decides what
+`GET /api/ruleset` answers of the chart and to whom (SPEC-012), and nothing
+else: `Lookup` reads no visibility, so a lookup answers the same whichever
+word the chart states (VTT-1437), and what a log is sent of a lookup does not
+change with it (SPEC-016). `Chart.RowsWritten` keeps `rows` as the file
+writes it, for that route to serve.
 
 **Its keys.** `keys` holds one key or two. Each has a `name`, written as an
 id is and no other key's, and states exactly one of three kinds
@@ -105,7 +126,7 @@ How a list is entered depends on its key (`chartLoader.entered`):
   `up_to` beside `is` or in such a list, do not load.
 
 So every combination of the keys' values has exactly one answer when the
-chart loads (VTT-1413).
+chart loads (VTT-1432).
 
 **An answer.** An answer holds `word` exactly when the chart states one, and
 one field for each number the chart names, and nothing else. The word is a
@@ -256,11 +277,21 @@ are written (`TestShippedGuidesSayHowACategoryAndAChartAreWritten`).
   and not the way to it.
 - A `lookup(...)` read is in no `lookups` of a use. A ruleset that wants a
   lookup shown as one writes the step.
-- `GET /api/ruleset` answers each chart's id, name and description to every
-  role (SPEC-012). What its rows hold is read only in the ruleset's guide,
-  which is served to the DM and the agent alone, and no player or spectator
-  is served it.
+- `GET /api/ruleset` answers each chart's id, name, description and
+  visibility to every role, and its keys, answer shape and rows to the DM
+  and the agent, and to a player and a spectator when the chart states
+  `seen` (SPEC-012).
+- A `dm` chart is not hidden from a log. A player or a spectator whose log
+  is sent a use is sent its lookup of one unless SPEC-016's cut over its
+  keys' operands takes it out, and an `outcome` may state its word.
+- A field written twice, or in another case, inside an entry of `keys` or
+  inside `answer` is not refused for being so, and the last value written is
+  the one read, `null` apart; the duplicate and spelling checks hold a
+  chart's top level and, by `chartLoader.rows`, its rows.
+- The browser client shows no chart's rows: of a chart it reads the `id` and
+  the `name` alone.
 
 ## Requirements
 
-VTT-1413, VTT-1414, VTT-1416, VTT-1417, VTT-1419, VTT-1420, VTT-1429.
+VTT-1414, VTT-1416, VTT-1417, VTT-1419, VTT-1420, VTT-1429, VTT-1432,
+VTT-1436, VTT-1437.

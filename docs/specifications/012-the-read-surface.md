@@ -3,7 +3,7 @@
 ## Status
 
 Accepted. Implemented by `internal/gateway/metadata.go` (`authed`,
-`writeJSON`, `handleMe`, `handleRuleset`, `abilitiesReadBy`,
+`writeJSON`, `handleMe`, `handleRuleset`, `abilitiesReadBy`, `servedChart`,
 `handleDerived`, `actorReadBy`, `derivedValueOf`,
 `handleRulesetGuide`, `handleAdventures`, `handleAdventureGuide`,
 `handleMaps`, `handleArtFile`, `adventureGuideRoles`, `rulesetGuideRoles`,
@@ -36,6 +36,7 @@ by `cmd/vtt/serve_compose.go`'s `composeServer`, and read for the agent by
 `qa_catalogue_route_test.go`, `places_route_test.go`,
 `qa_places_route_test.go`, `derived_route_test.go`,
 `derived_route_internal_test.go`, `qa_derived_route_test.go`,
+`chart_route_test.go`, `qa_chart_rows_route_test.go`,
 `internal/mcp/ruleset_tool_test.go`,
 `internal/mcp/derived_tool_test.go`,
 `internal/mcp/qa_derived_tool_test.go`,
@@ -70,7 +71,10 @@ Principles 6, 7, 15 and 35 of `docs/blueprint.md`:
   its sheet, its name for an ability that spends no resource, its forms and
   its catalogue, each entry with its explanation and its values, and the
   places on its sheet, each with its explanation, to every role, a derived
-  property with its parts as the ruleset writes them; its guide to
+  property with its parts as the ruleset writes them; each chart's name,
+  explanation and visibility to every role, and its keys, the shape of its
+  answer and its rows to the DM and the agent, and of a chart that states
+  `seen` to a player and a spectator; its guide to
   the DM and the agent; and an actor's derived values, each with its parts'
   values, to the DM, the agent and whoever controls the actor. How an
   ability resolves, and what a resource carries beyond its words, is not
@@ -113,8 +117,9 @@ and the agent's material and can name in prose the abilities `/api/ruleset`
 withholds from a player. `adventureGuideRoles` and `rulesetGuideRoles` are
 kept apart, so widening one does not widen the other. `handleRuleset`
 answers every participant `authed` returns, and decides by the role which
-abilities it writes (below). `handleDerived` answers a participant only
-about an actor they may read (below).
+abilities it writes and which charts it answers whole (below).
+`handleDerived` answers a participant only about an actor they may read
+(below).
 `handleAdventures`, `handleMaps` and `handleArtFile` answer any participant
 `authed` returns alike, whatever the role (VTT-709), and so does `handleMe`,
 of the caller itself. The HTTP role maps are not cells of `commandRoles` in
@@ -192,8 +197,22 @@ each category property the entry holds to its value's key, and `perValue`, an
 object from each number written per value to an object from each value's key
 to its number, both after what the entry extends and each `{}` when the entry
 holds none (VTT-1425); no entry's `extends` is served. `charts` is the
-ruleset's charts as `chartJSON`, each with its `id`, `name` and `description`
-and nothing of its keys, rows or answers (VTT-1425, SPEC-034). `places` is its
+ruleset's charts as `chartJSON`, each built by `servedChart` with its `id`,
+`name`, `description` and `visibility`, the word its file states, `seen` or
+`dm` (VTT-1425, SPEC-034). A chart is answered whole when the asker runs the
+table, by `runsTheTable`, or the chart states `seen`; to anyone else, a chart
+stating any other word is answered by name. Whole, it also holds `keys`, each
+with its `name` and one of `number`, `category` and `words`; `answer`, with
+`word`, whether an answer holds one, and `numbers`, the names of an answer's
+numbers, `[]` and never null for a chart of none; and `rows`, the rows of the
+chart's file as it writes them, `Chart.RowsWritten`, under the file's own
+names, `up_to` among them, each number of an answer the expression the file
+wrote (VTT-1433). So the DM and the agent are answered every chart whole, and
+a player and a spectator a `seen` chart whole and a `dm` chart with `keys`,
+`answer` and `rows` absent, neither null nor `[]` (VTT-1434). The rows served
+answer every combination of the keys' values as `(*Chart).Lookup` does, which
+`TestTheServedRowsAnswerAsTheChartDoes` holds with a reader of its own
+(VTT-1435). `places` is its
 places as `placeJSON`, in declared order, each with its `key`, `name`,
 `description`, `forms`, the form keys it lists, in order, `[]` for a place
 that holds abilities and never null, `abilities`, true for a place that
@@ -225,7 +244,8 @@ reference names that `Compiled` does not hold is not written.
 `conditions`, `resources`,
 `properties`, `sheet`, `freeUsageName`, `forms`, `catalogue`, `charts` and
 `places` are every role's (VTT-710, VTT-619, VTT-631, VTT-831, VTT-859,
-VTT-1004, VTT-1005, VTT-1052, VTT-1425): the sheet names property keys, usages
+VTT-1004, VTT-1005, VTT-1052, VTT-1425), a chart with the cut above: the
+sheet names property keys, usages
 and places, never an ability, and a form, an entry, a chart as it is served
 and a place name no ability, so none of them holds
 anything `abilitiesReadBy` would filter, and an ability's description is
@@ -319,7 +339,11 @@ refusing an actor that holds one under `attributes` (VTT-1014, SPEC-025);
 that a property's type is number, resource, derived or category; that a
 category answers `ordered` and its `values`, each a key and a name, and a
 number written per value of a category `per`, that category's key; that it
-answers `charts`, each chart's id, its name and what it is for; where an
+answers `charts`, each chart's id, its name, what it is for and its
+`visibility`, and its `keys`, `answer` and `rows` as the chart's file writes
+them, of every chart for the DM and the agent and of a `seen` chart for a
+player and a spectator, who are answered a `dm` chart with all three absent
+(VTT-1438); where an
 actor holds a category's value and a number written per value; and that a
 derived
 property also answers `parts`, each a `name` and the `expression` it
@@ -530,9 +554,9 @@ A client author is bound by these:
   the agent is answered about exactly the actors they control, and which
   actors a player may come to control is SPEC-013's.
 - Nothing this surface answers is filtered per seat beyond the guides' role
-  gates, `/api/ruleset`'s abilities and the actors `/api/derived` answers
-  about; what a connection is sent of the campaign is SPEC-015's, not this
-  record's.
+  gates, `/api/ruleset`'s abilities and the rows, keys and answer shape of
+  its `dm` charts, and the actors `/api/derived` answers about; what a
+  connection is sent of the campaign is SPEC-015's, not this record's.
 
 ## Requirements
 
@@ -545,4 +569,4 @@ VTT-831, VTT-832, VTT-833, VTT-851, VTT-852, VTT-853, VTT-859, VTT-860,
 VTT-889, VTT-975, VTT-976, VTT-1004, VTT-1005, VTT-1006, VTT-1052,
 VTT-1053, VTT-1054, VTT-1098, VTT-1099, VTT-1100, VTT-1101, VTT-1105,
 VTT-1109, VTT-1190, VTT-1191, VTT-1192, VTT-1193, VTT-1205, VTT-1206,
-VTT-1425.
+VTT-1425, VTT-1433, VTT-1434, VTT-1435, VTT-1438.

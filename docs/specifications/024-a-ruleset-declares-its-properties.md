@@ -61,6 +61,7 @@ and the schemas `internal/rules/schema/ruleset.schema.json` and
 `internal/rules/qa_declared_sheet_test.go`,
 `internal/rules/ruleset_version_test.go`,
 `internal/rules/qa_ruleset_version_test.go`,
+`internal/rules/qa_chart_visibility_test.go`,
 `internal/rules/ability_description_test.go`,
 `internal/rules/qa_ability_description_test.go`,
 `internal/rules/forms_test.go` and `internal/rules/qa_forms_test.go` for a
@@ -139,15 +140,15 @@ as it was loaded, except that `crossValidateResources`' refusals name
 `format_version` alone, when the whole file parses as one JSON object or as
 `null`, through `checkFormatVersion`; a file that is `null` reads as one with
 no `format_version`, and any other file is left to `decodeStrict`.
-`checkFormatVersion` refuses anything but the string `"5"` on that field, a
+`checkFormatVersion` refuses anything but the string `"6"` on that field, a
 `format_version` written as `null` among it: an absent field
 with `is absent: ` and `formatVersionWant`, any other value with
 `unsupported value `, the value as written, `: ` and `formatVersionWant`.
-`formatVersionWant` says that this loader reads format `"5"`, which declares
+`formatVersionWant` says that this loader reads format `"6"`, which declares
 every property under `properties`, a `category` among their types, writes
-every ability as a `targeting` and a `procedure` of steps, and keeps its
-charts under `charts`, and names `docs/adr/012-the-rules-contract.md`
-(VTT-1428).
+every ability as a `targeting` and a `procedure` of steps, keeps its charts
+under `charts`, and has each chart state its `visibility`, and names
+`docs/adr/012-the-rules-contract.md` (VTT-1431).
 
 **The ruleset's id, name and version.** `id` and `name` are the ruleset's
 id and display name, and `version` is the ruleset's own version, not the
@@ -582,7 +583,7 @@ A key may stand both as a value and in the usage that spends it, a property
 need not stand at all, a `spends` of a resource no ability spends loads,
 and a ruleset that declares places and no `sheet` loads.
 `ruleset.schema.json` describes `sheet` and every field it holds (VTT-829).
-`sheet` is optional, and `format_version` is `"5"` either way.
+`sheet` is optional, and `format_version` is `"6"` either way.
 `rulesets/dnd45e-minimal` declares a sheet; `rulesets/tavern-brawl` declares
 none. `GET /api/ruleset` and `get_ruleset` serve it (SPEC-012), and
 the browser client's panel draws it (SPEC-022).
@@ -684,4 +685,4 @@ VTT-858, VTT-970, VTT-971, VTT-972, VTT-986, VTT-1018, VTT-1019, VTT-1022,
 VTT-1060, VTT-1078, VTT-1079, VTT-1085, VTT-1086, VTT-1173, VTT-1174,
 VTT-1177, VTT-1199, VTT-1345, VTT-1346, VTT-1347,
 VTT-1350, VTT-1351, VTT-1352, VTT-1373, VTT-1401, VTT-1403, VTT-1404,
-VTT-1405, VTT-1410, VTT-1411, VTT-1418, VTT-1428.
+VTT-1405, VTT-1410, VTT-1411, VTT-1418, VTT-1431.

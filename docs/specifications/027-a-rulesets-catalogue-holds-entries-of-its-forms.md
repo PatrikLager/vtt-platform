@@ -173,7 +173,7 @@ first such id in byte order, on the field `id` of the second file that
 declares it in byte order of their paths, naming the first, as `"<id>" is
 declared by <the first file's path> too; an entry, an ability, a condition
 and a chart never share an id`
-(VTT-1001, VTT-1413). It runs whether or not the ruleset has a catalogue,
+(VTT-1001, VTT-1432). It runs whether or not the ruleset has a catalogue,
 so an ability, a condition and a chart share no id among them either. Form
 keys, property keys and the keys of a category's values are not in it.
 
@@ -294,4 +294,4 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 ## Requirements
 
 VTT-993, VTT-994, VTT-997, VTT-998, VTT-1000, VTT-1001, VTT-1002,
-VTT-1003, VTT-1007, VTT-1008, VTT-1407, VTT-1408, VTT-1413.
+VTT-1003, VTT-1007, VTT-1008, VTT-1407, VTT-1408, VTT-1432.
