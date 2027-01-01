@@ -18,7 +18,7 @@ import (
 const qaarRulesetJSON = `{
   "id": "qa-ar-rules",
   "name": "QA AR Rules",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     {"key": "tango", "type": "number", "name": "Tango", "description": "A number."},
@@ -31,9 +31,9 @@ const qaarRulesetJSON = `{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds copies.",
-     "forms": ["zulu"], "copies": true, "states": ["lima", "oscar"]},
+     "forms": ["zulu"], "copies": true, "states": ["lima", "oscar"], "others_may_choose": false},
     {"key": "kilo", "name": "Kilo", "description": "Holds once.",
-     "forms": ["zulu", "yankee"]},
+     "forms": ["zulu", "yankee"], "others_may_choose": false},
     {"key": "uniform", "name": "Uniform", "description": "Holds abilities.", "abilities": true}
   ]
 }`
@@ -302,7 +302,7 @@ func TestQAARAnEmptyIdIsRefusedBeforeAnotherReferenceMisfits(t *testing.T) {
 	}
 }
 
-// VTT-1115, VTT-1080.
+// VTT-1115, VTT-1496.
 func TestQAAREachMisfitIsRefusedNamingFileFieldAndReference(t *testing.T) {
 	cases := map[string]string{
 		"entry the catalogue does not hold":   `{"entry_id": "foxtrot", "place": "kilo"}`,
@@ -330,7 +330,7 @@ func TestQAAREachMisfitIsRefusedNamingFileFieldAndReference(t *testing.T) {
 	}
 }
 
-// VTT-1115, VTT-1080.
+// VTT-1115, VTT-1496.
 func TestQAARTheFirstMisfitInByteOrderOfIdsIsNamed(t *testing.T) {
 	refs := map[string]string{
 		"c-place": `{"entry_id": "echo", "place": "november"}`,

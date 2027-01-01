@@ -44,8 +44,10 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"declares none. It answers, as `freeUsageName`, the ruleset's name for an ability that spends " +
 	"no resource, to every role; it is absent when the ruleset gives none or none is loaded. It " +
 	"answers, to every role, as `forms`, the kinds of entry the ruleset declares, in the " +
-	"ruleset's order, each with its key, name, description and `properties`, the keys of the number " +
-	"and category properties its entries carry; and, as `catalogue`, every entry, sorted by id, each with its id, " +
+	"ruleset's order, each with its key, name, description, `properties`, the keys of the number " +
+	"and category properties its entries carry, and, when each item of the form keeps a number of its own, " +
+	"`tally`, that number's `name` and `description`: a reference to such an entry states its tally, 0 " +
+	"included, and a reference to any other states none; and, as `catalogue`, every entry, sorted by id, each with its id, " +
 	"name, description, `form` (its form's key), `values`, `categories` and `perValue`, its numbers, its " +
 	"categories' values and its numbers per value, each keyed by property after " +
 	"what it extends: its own, then those of the entry it extends that it does not set, and no key " +
@@ -55,8 +57,9 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"ruleset's order, each with its key, name, description, `abilities` (true when it holds " +
 	"abilities, false when it holds entries), `forms` (the keys of the forms whose entries it may " +
 	"hold, [] in a place that holds abilities), `copies` (true when it may hold one " +
-	"entry or ability more than once, false when it holds each once) and `states` (the states a " +
-	"reference held there may be in, one at a time, [] when it names none); " +
+	"entry or ability more than once, false when it holds each once), `states` (the states a " +
+	"reference held there may be in, one at a time, [] when it names none) and, in a place that holds " +
+	"entries, `othersMayChoose` (whether an ability may offer a player's character what lies there on another's sheet); " +
 	"`places` is [] when the ruleset declares none. " +
 	"A key a catalogue form lists names a value the form's entries hold, and is refused on a sheet: " +
 	"add_actor refuses an actor holding one under `attributes`. " +

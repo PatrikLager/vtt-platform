@@ -3,6 +3,7 @@ package rules_test
 import (
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -55,7 +56,8 @@ func expectForms(t *testing.T, got, want []rules.Form) {
 	}
 	for i := range want {
 		g, w := got[i], want[i]
-		if g.Key != w.Key || g.Name != w.Name || g.Description != w.Description || !slices.Equal(g.Properties, w.Properties) {
+		if g.Key != w.Key || g.Name != w.Name || g.Description != w.Description || !slices.Equal(g.Properties, w.Properties) ||
+			!reflect.DeepEqual(g.Tally, w.Tally) {
 			t.Errorf("Forms[%d] = %+v, want %+v", i, g, w)
 		}
 	}
@@ -88,6 +90,8 @@ func TestTheFixtureKeepsItsForm(t *testing.T) {
 	}
 	expectForms(t, rs.Forms, []rules.Form{
 		{Key: "crate", Name: "Crate", Description: "The fixture's crate.", Properties: []string{"heft"}},
+		{Key: "vial", Name: "Vial", Description: "The fixture's vial, which keeps a tally.",
+			Tally: &rules.FormTally{Name: "Drops", Description: "How many drops the vial has left."}},
 	})
 }
 
@@ -239,7 +243,7 @@ func TestTheSchemaDescribesEveryFormField(t *testing.T) {
 		t.Errorf("a form is %v with additionalProperties %v, want an object admitting no other field", item["type"], item["additionalProperties"])
 	}
 	fields, _ := item["properties"].(map[string]any)
-	want := []string{"key", "name", "description", "properties"}
+	want := []string{"key", "name", "description", "properties", "tally"}
 	if len(fields) != len(want) {
 		t.Errorf("a form holds %d fields, the format defines %v", len(fields), want)
 	}

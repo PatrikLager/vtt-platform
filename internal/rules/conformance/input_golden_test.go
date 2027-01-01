@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	askingManifest = `{"id": "asking", "name": "Asking", "format_version": "6", "version": "1", "aim_by_team": true,
+	askingManifest = `{"id": "asking", "name": "Asking", "format_version": "7", "version": "1", "aim_by_team": true,
 		"properties": [{"key": "kilo", "type": "resource", "name": "Kilo", "description": "A resource.", "thresholds": []}]}`
 	askingAbility = `{"id": "golf", "name": "Golf", "usage": "at_will", "aim_at": ["enemy"],
 		"targeting": {"range": 1, "max_targets": 1}, "procedure": [

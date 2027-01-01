@@ -23,7 +23,7 @@
 //	  "actors": [
 //	    {"id": "brawler", "x": 0, "y": 0, "attributes": {"brawn": 3},
 //	     "resources": {"drink": {"current": 0, "max": 3, "min": 0}},  // min optional
-//	     "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}},  // optional
+//	     "references": {"...": {"entry_id": "...", "place": "...", "state": "...", "tally": 0}},  // optional
 //	     "categories": {"...": "..."}, "per_value": {"...": {"...": 0}}}  // optional
 //	  ],
 //	  "conditions": [{"actor_id": "...", "condition_id": "..."}],  // optional pre-existing conditions
@@ -540,6 +540,7 @@ type goldenReference struct {
 	EntryID string `json:"entry_id"`
 	Place   string `json:"place"`
 	State   string `json:"state"`
+	Tally   *int32 `json:"tally"`
 }
 
 type goldenResource struct {
@@ -651,7 +652,7 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		}
 		references := make(map[string]*vttv1.Reference, len(a.References))
 		for id, r := range a.References {
-			references[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State}
+			references[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State, Tally: r.Tally}
 		}
 		perValue := make(map[string]*vttv1.PerValue, len(a.PerValue))
 		for key, numbers := range a.PerValue {

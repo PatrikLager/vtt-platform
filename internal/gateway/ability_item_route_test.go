@@ -19,7 +19,7 @@ import (
 )
 
 const itemRouteManifest = `{
-  "id": "item-route", "name": "Item Route", "format_version": "6", "version": "1",
+  "id": "item-route", "name": "Item Route", "format_version": "7", "version": "1",
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},
@@ -32,7 +32,7 @@ const itemRouteManifest = `{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-     "forms": ["zulu", "yankee"], "copies": true},
+     "forms": ["zulu", "yankee"], "copies": true, "others_may_choose": false},
     {"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true}
   ]
 }`

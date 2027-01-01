@@ -35,9 +35,9 @@ func referenceRuleset(t *testing.T) *rules.Ruleset {
 		map[string]any{"key": "yankee", "name": "Yankee", "description": "Another invented form."})
 	m["places"] = []any{
 		map[string]any{"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-			"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
+			"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "copies": true, "states": []any{"lima", "oscar"}},
 		map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
-			"forms": []any{"yankee"}},
+			"forms": []any{"yankee"}, "others_may_choose": false},
 		map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 	}
 	delete(m, "sheet")

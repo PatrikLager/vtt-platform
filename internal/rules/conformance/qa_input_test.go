@@ -13,7 +13,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules/conformance"
 )
 
-const qainManifest = `{ "id": "qain", "name": "QA input", "format_version": "6", "version": "1", SORT
+const qainManifest = `{ "id": "qain", "name": "QA input", "format_version": "7", "version": "1", SORT
   "properties": [
     { "key": "golf", "type": "number", "name": "Golf", "description": "A number." },
     { "key": "kilo", "type": "resource", "name": "Kilo", "description": "A resource.",

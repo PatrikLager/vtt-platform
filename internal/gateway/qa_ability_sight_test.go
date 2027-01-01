@@ -27,7 +27,7 @@ var qaasRulesetFiles = map[string]string{
 	"ruleset.json": `{
   "id": "qa-sight",
   "name": "QA Sight",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     {

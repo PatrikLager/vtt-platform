@@ -31,7 +31,7 @@ func writeProperties(t *testing.T, dir string, edit func(props []map[string]any)
 	props := baseProperties()
 	edit(props)
 	raw, err := json.MarshalIndent(map[string]any{
-		"id": "test-ruleset", "name": "Test Ruleset", "format_version": "6", "version": "1", "properties": props,
+		"id": "test-ruleset", "name": "Test Ruleset", "format_version": "7", "version": "1", "properties": props,
 	}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -267,16 +267,16 @@ const replacedManifest = `{
   ]
 }`
 
-// VTT-1431
+// VTT-1507
 func TestARulesetInTheReplacedFormatIsRefusedWithWhatToDo(t *testing.T) {
-	const what = `this loader reads format_version "6", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, keeps its charts under "charts", and has each chart state its "visibility" (docs/adr/012-the-rules-contract.md)`
+	const what = `this loader reads format_version "7", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, keeps its charts under "charts", has each chart state its "visibility", and has each place of items state "others_may_choose" (docs/adr/012-the-rules-contract.md)`
 	cases := []struct {
 		name, written, want string
 	}{
 		{"format v2", `"format_version": "2"`, `unsupported value "2": ` + what},
 		{"format v1", `"format_version": "1"`, `unsupported value "1": ` + what},
 		{"an empty version", `"format_version": ""`, `unsupported value "": ` + what},
-		{"a number", `"format_version": 6`, `unsupported value 6: ` + what},
+		{"a number", `"format_version": 7`, `unsupported value 7: ` + what},
 		{"no version", `"no_version": "2"`, `is absent: ` + what},
 	}
 	for _, c := range cases {

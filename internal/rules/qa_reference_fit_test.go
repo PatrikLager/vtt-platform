@@ -12,27 +12,27 @@ import (
 
 const qaRF2PlacesOne = `[
  {"key": "mike", "name": "Mike", "description": "The QA mike.",
-  "forms": ["zulu"], "states": ["lima", "oscar"]},
+  "forms": ["zulu"], "others_may_choose": false, "states": ["lima", "oscar"]},
  {"key": "kilo", "name": "Kilo", "description": "The QA kilo.",
-  "forms": ["zulu", "yankee"], "copies": true}
+  "forms": ["zulu", "yankee"], "others_may_choose": false, "copies": true}
 ]`
 
 const qaRF2PlacesTwo = `[
  {"key": "mike", "name": "Mike", "description": "The QA mike.",
-  "forms": ["zulu", "yankee"]},
+  "forms": ["zulu", "yankee"], "others_may_choose": false},
  {"key": "kilo", "name": "Kilo", "description": "The QA kilo.",
-  "forms": ["zulu"], "copies": true, "states": ["lima", "oscar"]}
+  "forms": ["zulu"], "others_may_choose": false, "copies": true, "states": ["lima", "oscar"]}
 ]`
 
 const qaRF2PlacesThree = `[
  {"key": "mike", "name": "Mike", "description": "The QA mike.",
-  "forms": ["zulu"]},
+  "forms": ["zulu"], "others_may_choose": false},
  {"key": "kilo", "name": "Kilo", "description": "The QA kilo.",
-  "forms": ["yankee"], "copies": true, "states": ["lima", "oscar"]}
+  "forms": ["yankee"], "others_may_choose": false, "copies": true, "states": ["lima", "oscar"]}
 ]`
 
 const qaRF2Manifest = `{
- "id": "qa-rf2", "name": "QA RF2", "format_version": "6", "version": "1",
+ "id": "qa-rf2", "name": "QA RF2", "format_version": "7", "version": "1",
  "properties": [
   {"key": "pool_a", "type": "resource", "name": "Pool a",
    "description": "The QA pool."},
@@ -131,7 +131,7 @@ func qaRF2Want(t *testing.T, f *rules.SheetFault, id string, want, not []string)
 	}
 }
 
-// VTT-1080.
+// VTT-1496.
 func TestQARF2EachFaultAlone(t *testing.T) {
 	rs := qaRF2Load(t, qaRF2PlacesOne)
 	cases := []struct {
@@ -158,7 +158,7 @@ func TestQARF2EachFaultAlone(t *testing.T) {
 	}
 }
 
-// VTT-1080, VTT-1038.
+// VTT-1496, VTT-1038.
 func TestQARF2FittingReferencesAnswerNil(t *testing.T) {
 	rs := qaRF2Load(t, qaRF2PlacesOne)
 	fits := map[string]*vttv1.Reference{
@@ -182,7 +182,7 @@ func TestQARF2FittingReferencesAnswerNil(t *testing.T) {
 	}
 }
 
-// VTT-1080.
+// VTT-1496.
 func TestQARF2FaultPairsInOneReference(t *testing.T) {
 	one := qaRF2Load(t, qaRF2PlacesOne)
 	three := qaRF2Load(t, qaRF2PlacesThree)
@@ -222,7 +222,7 @@ func TestQARF2FaultPairsInOneReference(t *testing.T) {
 	}
 }
 
-// VTT-1080.
+// VTT-1496.
 func TestQARF2FaultsAcrossReferencesInByteOrder(t *testing.T) {
 	rs := qaRF2Load(t, qaRF2PlacesOne)
 	cases := []struct {
@@ -377,7 +377,7 @@ func TestQARF2FitFaultBeforeCopiesFault(t *testing.T) {
 	}
 }
 
-// VTT-1080, VTT-1038.
+// VTT-1496, VTT-1038.
 func TestQARF2CommittedFixturePlaces(t *testing.T) {
 	rs, err := rules.Load(filepath.Join("testdata", "valid"))
 	if err != nil {

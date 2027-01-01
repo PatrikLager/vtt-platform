@@ -15,7 +15,7 @@ import (
 // section's places out of the declared order, or a sort passes for either
 // order (VTT-1052, VTT-1053).
 const placesRouteManifest = `{
-  "id": "places-route", "name": "Places Route", "format_version": "6", "version": "1",
+  "id": "places-route", "name": "Places Route", "format_version": "7", "version": "1",
   "properties": [
     {"key": "sierra", "type": "number", "name": "Sierra", "description": "A number no form lists."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "A number both forms list."},
@@ -27,8 +27,9 @@ const placesRouteManifest = `{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-     "forms": ["zulu", "yankee"], "copies": true, "states": ["oscar", "lima"]},
-    {"key": "kilo", "name": "Kilo", "description": "Holds the second form once.", "forms": ["yankee"]}
+     "forms": ["zulu", "yankee"], "copies": true, "states": ["oscar", "lima"], "others_may_choose": false},
+    {"key": "kilo", "name": "Kilo", "description": "Holds the second form once.", "forms": ["yankee"], "others_may_choose": true},
+    {"key": "alfa", "name": "Alfa", "description": "Holds abilities.", "abilities": true}
   ],
   "sheet": [
     {"name": "Front", "sections": [
@@ -42,9 +43,11 @@ const placesRouteManifest = `{
 
 const placesRouteWantPlaces = `[
   {"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-   "forms": ["zulu", "yankee"], "abilities": false, "copies": true, "states": ["oscar", "lima"]},
+   "forms": ["zulu", "yankee"], "othersMayChoose": false, "abilities": false, "copies": true, "states": ["oscar", "lima"]},
   {"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
-   "forms": ["yankee"], "abilities": false, "copies": false, "states": []}
+   "forms": ["yankee"], "othersMayChoose": true, "abilities": false, "copies": false, "states": []},
+  {"key": "alfa", "name": "Alfa", "description": "Holds abilities.",
+   "forms": [], "abilities": true, "copies": false, "states": []}
 ]`
 
 const placesRouteWantSheet = `[
@@ -76,7 +79,7 @@ func placesRouteRuleset(t *testing.T) *rules.Ruleset {
 	return rs
 }
 
-// VTT-1052
+// VTT-1052 VTT-1512
 func TestEveryRoleReadsThePlacesInTheirDeclaredOrder(t *testing.T) {
 	want := decodedJSON(t, []byte(placesRouteWantPlaces))
 	tb := qacrServe(t, placesRouteRuleset(t))
@@ -93,8 +96,8 @@ func TestAPlaceIsServedWhetherItCopiesAndAPlaceNamingNoStateAnEmptyList(t *testi
 	tb := qacrServe(t, placesRouteRuleset(t))
 	for _, role := range qacrRoles {
 		var places []map[string]json.RawMessage
-		if err := json.Unmarshal(tb.readRuleset(t, role)["places"], &places); err != nil || len(places) != 2 {
-			t.Fatalf("%s: places %v (%v), want two", role, places, err)
+		if err := json.Unmarshal(tb.readRuleset(t, role)["places"], &places); err != nil || len(places) != 3 {
+			t.Fatalf("%s: places %v (%v), want three", role, places, err)
 		}
 		for i, want := range []map[string]string{
 			{"copies": "true", "states": `["oscar","lima"]`},

@@ -160,6 +160,8 @@ type ResourceVal struct {
 // it into a *vttv1.Reference on the compiled Actor (VTT-1042).
 type Reference struct {
 	EntryID, Place, State string
+	// Tally is the item's own number, nil when it has none.
+	Tally *int32
 }
 
 // AdventureNote is one initially-REVEALED world note (spec §2.3 — the

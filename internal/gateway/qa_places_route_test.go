@@ -56,11 +56,11 @@ const qaprForms = `[
 
 const qaprPlaces = `[
   {"key": "mike", "name": "Satchel", "description": "Carried on the back.",
-   "forms": ["zulu", "yankee"], "copies": true, "states": ["oscar", "lima"]},
+   "forms": ["zulu", "yankee"], "others_may_choose": false, "copies": true, "states": ["oscar", "lima"]},
   {"key": "november", "name": "Strongbox",
-   "description": "Locked away at home.", "forms": ["yankee"]},
+   "description": "Locked away at home.", "forms": ["yankee"], "others_may_choose": false},
   {"key": "kilo", "name": "Belt", "description": "Hung at the waist.",
-   "forms": ["zulu"], "copies": false, "states": ["lima"]}
+   "forms": ["zulu"], "others_may_choose": false, "copies": false, "states": ["lima"]}
 ]`
 
 var qaprWantPlaces = []qaprPlace{
@@ -74,7 +74,7 @@ var qaprWantPlaces = []qaprPlace{
 }
 
 func qaprManifest(extra string) string {
-	return `{"id": "qa-places", "name": "QA Places", "format_version": "6",
+	return `{"id": "qa-places", "name": "QA Places", "format_version": "7",
   "version": "1", "properties": ` + qaprProperties + `,
   "forms": ` + qaprForms + extra + `}`
 }
@@ -241,7 +241,7 @@ func TestQAPREveryRoleReadsThePlacesInDeclaredOrder(t *testing.T) {
 // VTT-1052.
 func TestQAPREachPlaceCarriesExactlyItsFields(t *testing.T) {
 	tab := qaprServe(t, qaprLoad(t, qaprManifest(`, "places": `+qaprPlaces)))
-	want := []string{"abilities", "copies", "description", "forms", "key", "name", "states"}
+	want := []string{"abilities", "copies", "description", "forms", "key", "name", "othersMayChoose", "states"}
 	for _, role := range qaprRoles {
 		var places []map[string]json.RawMessage
 		if err := json.Unmarshal(qaprTop(t, tab, role)["places"], &places); err != nil {
@@ -275,7 +275,7 @@ func TestQAPREachPlaceCarriesExactlyItsFields(t *testing.T) {
 func TestQAPRAPlaceWritingNoStatesInAnySpellingIsServedAnEmptyList(t *testing.T) {
 	for _, states := range []string{``, `, "states": null`, `, "states": []`} {
 		places := `[{"key": "november", "name": "Strongbox",
-  "description": "Locked away at home.", "forms": ["yankee"], "copies": true` +
+  "description": "Locked away at home.", "forms": ["yankee"], "others_may_choose": false, "copies": true` +
 			states + `}]`
 		rs := qaprLoad(t, qaprManifest(`, "places": `+places))
 		tab := qaprServe(t, rs)

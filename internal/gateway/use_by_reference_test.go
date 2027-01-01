@@ -14,7 +14,7 @@ import (
 )
 
 const byRefManifest = `{
-  "id": "by-reference", "name": "By Reference", "format_version": "6", "version": "1",
+  "id": "by-reference", "name": "By Reference", "format_version": "7", "version": "1",
   "properties": [
     {"key": "quebec", "type": "number", "name": "Quebec", "description": "A number both forms list."},
     {"key": "romeo", "type": "number", "name": "Romeo", "description": "Another number both forms list."},
@@ -28,8 +28,8 @@ const byRefManifest = `{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-     "forms": ["zulu", "yankee"], "copies": true},
-    {"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": ["yankee"], "states": ["lima"]},
+     "forms": ["zulu", "yankee"], "copies": true, "others_may_choose": false},
+    {"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": ["yankee"], "states": ["lima"], "others_may_choose": false},
     {"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true}
   ]
 }`

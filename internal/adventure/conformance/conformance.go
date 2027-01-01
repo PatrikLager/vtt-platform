@@ -43,7 +43,8 @@
 //	  "text": "...", "visibility": "NOTE_VISIBILITY_PUBLIC"}}
 //	{"type": "narration_added", "narration_added": {"text": "..."}}
 //
-// A token_placed may also carry "name", "notes", "gm_name" and "gm_notes".
+// A token_placed may also carry "name", "notes", "gm_name" and "gm_notes", a
+// resource "min" and a reference "tally".
 // Envelope metadata (event_id/sequence/occurred_at/session_id/actor_role/
 // participant_id) is absent: Compile never sets it; handleLoadAdventure and
 // campaign.AppendBatch stamp it, so a golden pinning it would pin nothing.
@@ -336,12 +337,14 @@ type actorAddedDump struct {
 type resourceDump struct {
 	Current int32 `json:"current"`
 	Max     int32 `json:"max"`
+	Min     int32 `json:"min,omitempty"`
 }
 
 type referenceDump struct {
 	EntryID string `json:"entry_id"`
 	Place   string `json:"place"`
 	State   string `json:"state,omitempty"`
+	Tally   *int32 `json:"tally,omitempty"`
 }
 
 type tokenPlacedDump struct {
@@ -462,14 +465,14 @@ func toActorAddedDump(a *vttv1.Actor) *actorAddedDump {
 	if len(a.Resources) > 0 {
 		d.Resources = make(map[string]resourceDump, len(a.Resources))
 		for k, v := range a.Resources {
-			d.Resources[k] = resourceDump{Current: v.Current, Max: v.Max}
+			d.Resources[k] = resourceDump{Current: v.Current, Max: v.Max, Min: v.Min}
 		}
 	}
 	// Write no field for an actor holding none (VTT-1045).
 	if len(a.GetReferences()) > 0 {
 		d.References = make(map[string]referenceDump, len(a.GetReferences()))
 		for id, r := range a.GetReferences() {
-			d.References[id] = referenceDump{EntryID: r.GetEntryId(), Place: r.GetPlace(), State: r.GetState()}
+			d.References[id] = referenceDump{EntryID: r.GetEntryId(), Place: r.GetPlace(), State: r.GetState(), Tally: r.Tally}
 		}
 	}
 	// Write neither field for an actor holding none, as for its references.

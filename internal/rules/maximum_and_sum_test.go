@@ -21,8 +21,8 @@ func sumManifest(t *testing.T, edit func(m map[string]any)) string {
 			formDoc{"key": "yankee", "name": "Yankee", "description": "A form listing nothing."})
 		m["places"] = []any{
 			placeDoc{"key": "mike", "name": "Mike", "description": "Holds copies of both forms.",
-				"forms": []any{"yankee", "zulu"}, "copies": true},
-			placeDoc{"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": []any{"yankee"}},
+				"forms": []any{"yankee", "zulu"}, "others_may_choose": false, "copies": true},
+			placeDoc{"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": []any{"yankee"}, "others_may_choose": false},
 			novemberPlace(),
 		}
 		edit(m)

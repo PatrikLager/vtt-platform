@@ -13,7 +13,7 @@ import (
 )
 
 const qadrdManifest = `{
-  "id": "qadr", "name": "QADR", "format_version": "6", "version": "1",
+  "id": "qadr", "name": "QADR", "format_version": "7", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "d"},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "d"},
@@ -574,7 +574,7 @@ func TestQADRDARollInEachArmIsReadAfterTheBranchAsTheArmTakenRolled(
 // VTT-1393
 func TestQADRDAReadingStandsNowhereElse(t *testing.T) {
 	const manifestHead = `{
-  "id": "qadr", "name": "QADR", "format_version": "6", "version": "1",
+  "id": "qadr", "name": "QADR", "format_version": "7", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "d"},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "d"},
@@ -730,7 +730,7 @@ func TestQADRDWhatAConditionIsComparedWith(t *testing.T) {
 }
 
 const qadrdHeldManifest = `{
-  "id": "qadr", "name": "QADR", "format_version": "6", "version": "1",
+  "id": "qadr", "name": "QADR", "format_version": "7", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "d"},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "d"},
@@ -747,7 +747,7 @@ const qadrdHeldManifest = `{
   ],
   "places": [
     {"key": "held", "name": "Held", "description": "d", "forms": ["gear"],
-     "copies": true},
+     "copies": true, "others_may_choose": false},
     {"key": "knacks", "name": "Knacks", "description": "d", "abilities": true}
   ]
 }`

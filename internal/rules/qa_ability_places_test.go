@@ -73,9 +73,9 @@ func qaapRuleset(t *testing.T, edit func(m map[string]any)) string {
 	}
 	m["places"] = []any{
 		qaapPlace("mike", map[string]any{"abilities": true}),
-		qaapPlace("kilo", map[string]any{"forms": []any{"zulu", "yankee"}, "states": []any{"lima", "quebec"}}),
+		qaapPlace("kilo", map[string]any{"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "states": []any{"lima", "quebec"}}),
 		qaapPlace("november", map[string]any{"abilities": true, "copies": true, "states": []any{"lima", "romeo"}}),
-		qaapPlace("hotel", map[string]any{"forms": []any{"yankee"}}),
+		qaapPlace("hotel", map[string]any{"forms": []any{"yankee"}, "others_may_choose": false}),
 		qaapPlace("juliet", map[string]any{"abilities": true}),
 	}
 	if edit != nil {
@@ -255,6 +255,7 @@ func TestQAAPAStateOfAPlaceHoldingAbilitiesIsReadAsAnyPlaces(t *testing.T) {
 				p := qaapPlaceAt(m, 2)
 				delete(p, "abilities")
 				p["forms"] = []any{"zulu"}
+				p["others_may_choose"] = false
 				p["states"] = c.states
 			})
 			if want := qaapRefused(t, en, "<dir>/ruleset.json"); got != want {
@@ -365,7 +366,7 @@ func qaapRefFault(t *testing.T, rs *rules.Ruleset, id string, r *vttv1.Reference
 	return f
 }
 
-// VTT-1080
+// VTT-1496
 func TestQAAPAReferenceInAPlaceHoldingAbilitiesNamesAnAbility(t *testing.T) {
 	rs := qaapLoad(t, qaapRuleset(t, nil))
 	for _, r := range []*vttv1.Reference{
@@ -396,7 +397,7 @@ func TestQAAPAReferenceInAPlaceHoldingAbilitiesNamesAnAbility(t *testing.T) {
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestQAAPAnAbilityIsReadBeforeTheStateInAPlaceHoldingAbilities(t *testing.T) {
 	rs := qaapLoad(t, qaapRuleset(t, nil))
 	plain := qaapRefFault(t, rs, "q", qaapRef("xray", "november", "lima"))
@@ -413,7 +414,7 @@ func TestQAAPAnAbilityIsReadBeforeTheStateInAPlaceHoldingAbilities(t *testing.T)
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestQAAPTheStateOfAReferenceToAnAbility(t *testing.T) {
 	rs := qaapLoad(t, qaapRuleset(t, nil))
 	cases := []struct {
@@ -432,7 +433,7 @@ func TestQAAPTheStateOfAReferenceToAnAbility(t *testing.T) {
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestQAAPAnotherPlaceReadsAReferenceAsToday(t *testing.T) {
 	rs := qaapLoad(t, qaapRuleset(t, nil))
 	cases := []struct {
@@ -462,7 +463,7 @@ func TestQAAPAnotherPlaceReadsAReferenceAsToday(t *testing.T) {
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestQAAPTheFirstFaultInByteOrderOfIdsWhateverItsPlace(t *testing.T) {
 	rs := qaapLoad(t, qaapRuleset(t, nil))
 	cases := []struct {
@@ -689,10 +690,10 @@ func TestQAAPTheSchemaDescribesAPlacesAbilities(t *testing.T) {
 		{with(map[string]any{"abilities": true, "copies": true, "states": []any{"lima"}}), true},
 		{with(map[string]any{"abilities": true, "forms": []any{"zulu"}}), false},
 		{with(map[string]any{"abilities": true, "forms": []any{"zulu", "yankee"}}), false},
-		{with(map[string]any{"forms": []any{"zulu"}}), true},
-		{with(map[string]any{"forms": []any{"zulu"}, "abilities": false}), true},
+		{with(map[string]any{"forms": []any{"zulu"}, "others_may_choose": false}), true},
+		{with(map[string]any{"forms": []any{"zulu"}, "others_may_choose": false, "abilities": false}), true},
 		{with(nil), false},
-		{with(map[string]any{"forms": []any{}}), false},
+		{with(map[string]any{"forms": []any{}, "others_may_choose": false}), false},
 		{with(map[string]any{"abilities": true, "forms": []any{}}), true},
 	}
 	for _, c := range cases {

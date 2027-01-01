@@ -196,7 +196,7 @@ func TestGetRulesetSaysItAnswersThePlacesAndWhatASectionOfPlacesShows(t *testing
 		t.Fatalf("get_ruleset's description = %q, want a sentence answering `places`", description)
 	}
 	for _, want := range []string{"to every role", "in the ruleset's order", "key, name, description",
-		"`forms`", "`copies`", "`states`", "[] when it names none", "`places` is [] when the ruleset declares none"} {
+		"`forms`", "`copies`", "`states`", "`othersMayChoose`", "[] when it names none", "`places` is [] when the ruleset declares none"} {
 		if !strings.Contains(sentence, want) {
 			t.Errorf("get_ruleset's sentence on the places = %q, want it to say %q", sentence, want)
 		}

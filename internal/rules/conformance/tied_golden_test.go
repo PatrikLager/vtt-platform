@@ -38,7 +38,7 @@ func tiedDir(t *testing.T, golden string) string {
 	prop := func(key, more string) string {
 		return `{"key": "` + key + `", "type": "resource", "name": "N", "description": "D"` + more + `}`
 	}
-	write("ruleset.json", `{"id": "tied", "name": "Tied", "format_version": "6", "version": "1", "properties": [`+
+	write("ruleset.json", `{"id": "tied", "name": "Tied", "format_version": "7", "version": "1", "properties": [`+
 		prop("pool", `, "buffer": "ward", "spills_into": "deep"`)+`, `+prop("ward", "")+`, `+prop("deep", "")+`]}`)
 	write("guide.md", "words")
 	write("abilities/golf.json", `{"id": "golf", "name": "Golf", "description": "D", "usage": "at_will",

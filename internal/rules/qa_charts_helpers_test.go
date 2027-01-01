@@ -51,10 +51,10 @@ const qachForms = `"forms": [
 
 const qachPlaces = `"places": [
     { "key": "moves", "name": "Moves", "description": "What is known.", "abilities": true },
-    { "key": "held", "name": "Held", "description": "What is held.", "forms": ["widget"] } ]`
+    { "key": "held", "name": "Held", "description": "What is held.", "forms": ["widget"], "others_may_choose": false } ]`
 
 func qachManifest(properties string) string {
-	return `{ "id": "qach", "name": "QA charts", "format_version": "6", "version": "1",
+	return `{ "id": "qach", "name": "QA charts", "format_version": "7", "version": "1",
   "properties": [` + properties + `],
   ` + qachForms + `
   ` + qachPlaces + ` }`

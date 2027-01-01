@@ -72,8 +72,8 @@ func itemBase(t *testing.T) *itemFixture {
 	}
 	m["places"] = []any{
 		placeDoc{"key": "mike", "name": "Mike", "description": "Holds copies of both forms.",
-			"forms": []any{"zulu", "yankee"}, "copies": true},
-		placeDoc{"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": []any{"yankee"},
+			"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "copies": true},
+		placeDoc{"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": []any{"yankee"}, "others_may_choose": false,
 			"states": []any{"lima"}},
 		placeDoc{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 	}

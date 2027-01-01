@@ -25,7 +25,7 @@ func qasdRuleset(t *testing.T, quebec string) *rules.Ruleset {
 			`, "name": "N ` + key + `", "description": "D ` + key + `"}`
 	}
 	manifest := `{
-  "id": "qasd", "name": "QASD", "format_version": "6", "version": "1",
+  "id": "qasd", "name": "QASD", "format_version": "7", "version": "1",
   "properties": [
     ` + prop("alfa", qasdAsNumber) + `,
     ` + prop("bravo", qasdAsNumber) + `,

@@ -26,7 +26,7 @@ func askingServeRuleset(t *testing.T, version string) string {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(dir, "guide.md"), "# Asking\n")
-	writeFile(t, filepath.Join(dir, "ruleset.json"), `{"id": "asking", "name": "Asking", "format_version": "6", "version": "`+version+`",
+	writeFile(t, filepath.Join(dir, "ruleset.json"), `{"id": "asking", "name": "Asking", "format_version": "7", "version": "`+version+`",
 		"properties": [{"key": "victor", "type": "resource", "name": "Victor", "description": "The fixture's victor."}],
 		"places": [{"key": "november", "name": "November", "description": "The fixture's abilities.", "abilities": true}]}`)
 	writeFile(t, filepath.Join(dir, "abilities", "golf.json"), `{"id": "golf", "name": "Golf", "usage": "at_will",

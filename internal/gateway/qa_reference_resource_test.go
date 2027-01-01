@@ -32,7 +32,7 @@ const (
 
 var qarsFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qars-set", "name": "QARS Set", "format_version": "6", "version": "2",
+  "id": "qars-set", "name": "QARS Set", "format_version": "7", "version": "2",
   "properties": [
     {"key": "xray", "type": "number", "name": "Xray", "description": "A number."},
     {"key": "quebec", "type": "resource", "name": "Quebec",
@@ -48,11 +48,11 @@ var qarsFiles = map[string]string{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Copies of both forms.",
-     "forms": ["zulu", "yankee"], "copies": true},
-    {"key": "kilo", "name": "Kilo", "description": "A yankee once.", "forms": ["yankee"]},
+     "forms": ["zulu", "yankee"], "copies": true, "others_may_choose": false},
+    {"key": "kilo", "name": "Kilo", "description": "A yankee once.", "forms": ["yankee"], "others_may_choose": false},
     {"key": "november", "name": "November", "description": "Abilities.", "abilities": true},
     {"key": "quartz", "name": "Quartz", "description": "A zulu in a state.",
-     "forms": ["zulu"], "copies": true, "states": ["open", "shut"]}
+     "forms": ["zulu"], "copies": true, "states": ["open", "shut"], "others_may_choose": false}
   ]
 }`,
 	"guide.md":              "# QARS Set\n\nA fixture.\n",

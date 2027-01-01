@@ -2,7 +2,7 @@
   "id": "dnd45e-minimal",
   "name": "D&D 4.5e (Minimal)",
   "free_usage_name": "At will",
-  "format_version": "6",
+  "format_version": "7",
   "version": "5",
   "aim_by_team": true,
   "properties": [
@@ -167,7 +167,8 @@
         "melee_weapon",
         "ranged_weapon"
       ],
-      "copies": true
+      "copies": true,
+      "others_may_choose": false
     },
     {
       "key": "worn",
@@ -175,7 +176,8 @@
       "description": "The armor a creature has on, each suit at most once.",
       "forms": [
         "armor"
-      ]
+      ],
+      "others_may_choose": false
     },
     {
       "key": "carried",
@@ -186,7 +188,8 @@
         "ranged_weapon",
         "armor"
       ],
-      "copies": true
+      "copies": true,
+      "others_may_choose": false
     },
     {
       "key": "powers",

@@ -89,7 +89,7 @@ func qartDir(t *testing.T, props []map[string]any, asks []string, cost int) stri
 		usage = map[string]any{"limited": map[string]any{"resource": "alfa", "cost": cost}}
 	}
 	write("ruleset.json", qartJSON(t, map[string]any{
-		"id": "qart", "name": "QART", "format_version": "6", "version": "1", "properties": all,
+		"id": "qart", "name": "QART", "format_version": "7", "version": "1", "properties": all,
 		"places": []any{map[string]any{
 			"key": "moves", "name": "Moves", "description": "What is known.", "abilities": true,
 		}},

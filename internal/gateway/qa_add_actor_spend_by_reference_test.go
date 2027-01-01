@@ -24,7 +24,7 @@ import (
 
 var qasbGatewayRuleset = map[string]string{
 	"ruleset.json": `{
-  "id": "qasb", "name": "QASB", "format_version": "6", "version": "1",
+  "id": "qasb", "name": "QASB", "format_version": "7", "version": "1",
   "properties": [
     {"key": "sierra", "type": "number", "name": "Sierra", "description": "A number."},
     {"key": "whiskey", "type": "number", "name": "Whiskey", "description": "Listed."},
@@ -41,10 +41,10 @@ var qasbGatewayRuleset = map[string]string{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Both forms.",
-     "forms": ["zulu", "yankee"], "copies": true},
-    {"key": "kilo", "name": "Kilo", "description": "A yankee once.", "forms": ["yankee"]},
+     "forms": ["zulu", "yankee"], "copies": true, "others_may_choose": false},
+    {"key": "kilo", "name": "Kilo", "description": "A yankee once.", "forms": ["yankee"], "others_may_choose": false},
     {"key": "victor", "name": "Victor", "description": "A zulu in a state.",
-     "forms": ["zulu"], "states": ["uno", "dos"]},
+     "forms": ["zulu"], "states": ["uno", "dos"], "others_may_choose": false},
     {"key": "november", "name": "November", "description": "Abilities once.",
      "abilities": true},
     {"key": "papa", "name": "Papa", "description": "Abilities in copies.",

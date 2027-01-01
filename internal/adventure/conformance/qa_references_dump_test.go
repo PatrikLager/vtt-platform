@@ -16,7 +16,7 @@ import (
 var qaarRulesetFiles = map[string]string{
 	"ruleset.json": `{
   "id": "qa-ar-rules", "name": "QA AR Rules",
-  "format_version": "6", "version": "1",
+  "format_version": "7", "version": "1",
   "properties": [
     {"key": "tango", "type": "number", "name": "Tango", "description": "A number."}
   ],
@@ -26,9 +26,9 @@ var qaarRulesetFiles = map[string]string{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds copies.",
-     "forms": ["zulu"], "copies": true, "states": ["lima", "oscar"]},
+     "forms": ["zulu"], "copies": true, "states": ["lima", "oscar"], "others_may_choose": false},
     {"key": "kilo", "name": "Kilo", "description": "Holds once.",
-     "forms": ["zulu", "yankee"]}
+     "forms": ["zulu", "yankee"], "others_may_choose": false}
   ]
 }`,
 	"guide.md": "# QA AR Rules\n",

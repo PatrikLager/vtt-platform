@@ -10,7 +10,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules/conformance"
 )
 
-const qartManifest = `{ "id": "qart", "name": "QART", "format_version": "6", "version": "1",
+const qartManifest = `{ "id": "qart", "name": "QART", "format_version": "7", "version": "1",
   "properties": [
     { "key": "alfa", "type": "resource", "name": "Alfa", "description": "A pool.",
       "thresholds": [], "buffer": "bravo", "spills_into": "coral" },

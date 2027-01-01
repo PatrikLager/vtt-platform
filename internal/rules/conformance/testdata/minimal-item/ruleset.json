@@ -1,7 +1,7 @@
 {
   "id": "minimal-item",
   "name": "Minimal Item",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     { "key": "str", "type": "number", "name": "Str", "description": "The fixture's str." },
@@ -16,7 +16,7 @@
     { "key": "yankee", "name": "Yankee", "description": "Another form.", "properties": ["quebec", "romeo"] }
   ],
   "places": [
-    { "key": "mike", "name": "Mike", "description": "Holds copies of both forms.", "forms": ["zulu", "yankee"], "copies": true },
-    { "key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": ["yankee"], "states": ["lima"] }
+    { "key": "mike", "name": "Mike", "description": "Holds copies of both forms.", "forms": ["zulu", "yankee"], "copies": true, "others_may_choose": false },
+    { "key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": ["yankee"], "states": ["lima"], "others_may_choose": false }
   ]
 }

@@ -10,14 +10,14 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// VTT-1431
-func TestQACHLoadReadsFormatSixAndRefusesEveryOther(t *testing.T) {
+// VTT-1507
+func TestQACHLoadReadsFormatSevenAndRefusesEveryOther(t *testing.T) {
 	rs := qachLoad(t, qachBase())
-	if rs.FormatVersion != "6" {
-		t.Errorf("format version = %q, want 6", rs.FormatVersion)
+	if rs.FormatVersion != "7" {
+		t.Errorf("format version = %q, want 7", rs.FormatVersion)
 	}
-	for _, v := range []string{`"4"`, `"5"`, `"3"`, `"06"`, `"6.0"`, `" 6"`, `""`, `6`} {
-		manifest := strings.Replace(qachManifest(qachAllProperties()), `"format_version": "6"`, `"format_version": `+v, 1)
+	for _, v := range []string{`"4"`, `"5"`, `"3"`, `"6"`, `"07"`, `"7.0"`, `" 7"`, `""`, `7`} {
+		manifest := strings.Replace(qachManifest(qachAllProperties()), `"format_version": "7"`, `"format_version": `+v, 1)
 		_, err := rules.Load(qachWrite(t, qachWith(qachBase(), "ruleset.json", manifest)))
 		if err == nil {
 			t.Errorf("format_version %s loads", v)
@@ -29,7 +29,7 @@ func TestQACHLoadReadsFormatSixAndRefusesEveryOther(t *testing.T) {
 		if v != `"4"` {
 			continue
 		}
-		for _, word := range []string{`"4"`, `"6"`, "categor", "chart", "visibility"} {
+		for _, word := range []string{`"4"`, `"7"`, "categor", "chart", "visibility"} {
 			if !strings.Contains(err.Error(), word) {
 				t.Errorf("format_version 4: refusal %q does not say %s", err, word)
 			}
@@ -190,7 +190,7 @@ func TestQACHBothShippedGuidesSayHowTheFormsAreWritten(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rs.Guide != string(guide) || rs.FormatVersion != "6" {
+		if rs.Guide != string(guide) || rs.FormatVersion != "7" {
 			t.Errorf("%s loads with format %q and a guide of %d bytes", id, rs.FormatVersion, len(rs.Guide))
 		}
 	}
@@ -216,12 +216,12 @@ func TestQACHTheGuidesOwnExamplesLoadAsWritten(t *testing.T) {
       "values": [ { "key": "ale", "name": "Ale" }, { "key": "water", "name": "Water" } ] },
     { "key": "die", "type": "number", "per": "build", "name": "Die", "description": "d" },
     { "key": "heft", "type": "number", "per": "build", "name": "Heft", "description": "d" }`
-	manifest := `{ "id": "qach", "name": "QA", "format_version": "6", "version": "1",
+	manifest := `{ "id": "qach", "name": "QA", "format_version": "7", "version": "1",
   "properties": [` + properties + `],
   "forms": [ { "key": "mug", "name": "Mug", "description": "d",
     "properties": ["reach", "kind", "die", "heft"] } ],
   "places": [ { "key": "moves", "name": "Moves", "description": "d", "abilities": true },
-    { "key": "hand", "name": "Hand", "description": "d", "forms": ["mug"] } ] }`
+    { "key": "hand", "name": "Hand", "description": "d", "forms": ["mug"], "others_may_choose": false } ] }`
 	files := map[string]string{
 		"ruleset.json": manifest,
 		"guide.md":     "# g\n",

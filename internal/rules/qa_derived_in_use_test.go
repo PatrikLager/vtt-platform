@@ -68,11 +68,11 @@ func qaduManifest(props []string) string {
 	all := append([]string{qaduNum("quebec")}, props...)
 	form := `{"key":"zulu",` + qaduWords + `,"properties":["quebec"]}`
 	places := []string{
-		`{"key":"mike",` + qaduWords + `,"forms":["zulu"]}`,
-		`{"key":"oscar",` + qaduWords + `,"forms":["zulu"]}`,
+		`{"key":"mike",` + qaduWords + `,"forms":["zulu"], "others_may_choose": false}`,
+		`{"key":"oscar",` + qaduWords + `,"forms":["zulu"], "others_may_choose": false}`,
 		`{"key":"november",` + qaduWords + `,"abilities":true}`,
 	}
-	return `{"id":"qadu","name":"QADU","format_version":"6","version":"1",` +
+	return `{"id":"qadu","name":"QADU","format_version":"7","version":"1",` +
 		`"properties":[` + strings.Join(all, ",") + `],` +
 		`"forms":[` + form + `],` +
 		`"places":[` + strings.Join(places, ",") + `]}`

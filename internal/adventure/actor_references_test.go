@@ -1,8 +1,10 @@
 package adventure_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -25,9 +27,9 @@ func referenceRuleset(t *testing.T) *rules.Ruleset {
 		}
 		m["places"] = []any{
 			map[string]any{"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-				"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
+				"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "copies": true, "states": []any{"lima", "oscar"}},
 			map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
-				"forms": []any{"yankee"}},
+				"forms": []any{"yankee"}, "others_may_choose": false},
 			map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 		}
 	})
@@ -289,5 +291,34 @@ func TestAnActorFileHoldingReferencesThatFitLoadsWithTheSpendRuleMet(t *testing.
 	}
 	if _, err := adventure.Load(dir, rs); err != nil {
 		t.Fatalf("actors meeting the spend rule, one holding a reference that fits, were refused: %v", err)
+	}
+}
+
+// VTT-1496
+func TestAnAdventuresItemEntersWithItsNumber(t *testing.T) {
+	rs := referenceRuleset(t)
+	rs.Forms[0].Tally = &rules.FormTally{Name: "Drops", Description: "D"}
+	for written, want := range map[string]string{
+		`, "tally": 0`:    "",
+		`, "tally": 5`:    "",
+		``:                `reference "r" states no tally, and form "zulu" keeps one, "Drops": state it, 0 included`,
+		`, "tally": null`: `reference "r" states no tally, and form "zulu" keeps one, "Drops": state it, 0 included`,
+		`, "tally": -1`:   `reference "r" states "Drops" as -1, and it is never below 0`,
+	} {
+		dir, path := braceGuardReferences(t, `{"r": {"entry_id": "echo", "place": "mike", "state": "lima"`+written+`}}`)
+		adv, err := adventure.Load(dir, rs)
+		if want != "" {
+			if err == nil || !strings.Contains(err.Error(), path) || !strings.HasSuffix(err.Error(), want) {
+				t.Errorf("tally%s: Load = %v, want a refusal naming the file and ending %q", written, err, want)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := compiledReferences(t, adv)["brace-guard"]["r"]
+		if got.Tally == nil || fmt.Sprintf(`, "tally": %d`, got.GetTally()) != written {
+			t.Errorf("tally%s: the compiled actor holds %v", written, got)
+		}
 	}
 }

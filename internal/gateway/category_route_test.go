@@ -11,7 +11,7 @@ import (
 
 // Keep golf's values out of key order, or a sort passes for the declared order.
 const categoryRouteManifest = `{
-  "id": "category-route", "name": "Category Route", "format_version": "6", "version": "1",
+  "id": "category-route", "name": "Category Route", "format_version": "7", "version": "1",
   "properties": [
     {"key": "golf", "type": "category", "ordered": true, "name": "Golf", "description": "An ordered category.",
      "values": [{"key": "kilo", "name": "Kilo"}, {"key": "alfa", "name": "Alfa"}]},

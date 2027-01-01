@@ -27,14 +27,14 @@ func qainFiles(sorted bool, more ...string) map[string]string {
 		sort = `"aim_by_team": true,`
 	}
 	files := map[string]string{
-		"ruleset.json": `{ "id": "qain", "name": "QA input", "format_version": "6", "version": "1",
+		"ruleset.json": `{ "id": "qain", "name": "QA input", "format_version": "7", "version": "1",
   ` + sort + `
   "properties": [` + qainProperties + `],
   "forms": [ { "key": "widget", "name": "Widget", "description": "A thing held.",
     "properties": ["hotel"] } ],
   "places": [
     { "key": "moves", "name": "Moves", "description": "What is known.", "abilities": true },
-    { "key": "held", "name": "Held", "description": "What is held.", "forms": ["widget"] } ] }`,
+    { "key": "held", "name": "Held", "description": "What is held.", "forms": ["widget"], "others_may_choose": false } ] }`,
 		"guide.md": "# QA input\n",
 		"catalogue/e1.json": `{ "id": "e1", "name": "E1", "description": "A widget.",
   "form": "widget", "values": { "hotel": 3 } }`,

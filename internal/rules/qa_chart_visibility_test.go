@@ -13,10 +13,10 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-const qaCVFormatWant = `this loader reads format_version "6", which declares every property under ` +
+const qaCVFormatWant = `this loader reads format_version "7", which declares every property under ` +
 	`"properties", a "category" among their types, writes every ability as a ` +
 	`"targeting" and a "procedure" of steps, keeps its charts under "charts", ` +
-	`and has each chart state its "visibility" ` +
+	`has each chart state its "visibility", and has each place of items state "others_may_choose" ` +
 	`(docs/adr/012-the-rules-contract.md)`
 
 const qaCVUnset = `must be set, "seen" or "dm": a chart states who reads its rows`
@@ -79,7 +79,7 @@ func qaCVWrite(t *testing.T, version, chart string) string {
 
 func qaCVLoadChart(t *testing.T, visibility string) *rules.Chart {
 	t.Helper()
-	rs, err := rules.Load(qaCVWrite(t, `"6"`, qaCVChart(visibility)))
+	rs, err := rules.Load(qaCVWrite(t, `"7"`, qaCVChart(visibility)))
 	if err != nil {
 		t.Fatalf("Load with %s: %v", visibility, err)
 	}
@@ -117,7 +117,7 @@ func TestQACVAChartWithNoVisibilityIsRefused(t *testing.T) {
 		"quoted":       {`"visibility": "se\"en",`, `must be "seen" or "dm", got "se\"en"`},
 	}
 	for name, tc := range cases {
-		rs, err := rules.Load(qaCVWrite(t, `"6"`, qaCVChart(tc.member)))
+		rs, err := rules.Load(qaCVWrite(t, `"7"`, qaCVChart(tc.member)))
 		if err == nil {
 			t.Errorf("%s: loaded, Visibility %q; want a refusal", name, rs.Charts["ledger"].Visibility)
 			continue
@@ -145,7 +145,7 @@ func TestQACVAVisibilityOfAnotherTypeIsRefused(t *testing.T) {
 		"object": `"visibility": { "seen": true },`,
 	}
 	for name, member := range cases {
-		rs, err := rules.Load(qaCVWrite(t, `"6"`, qaCVChart(member)))
+		rs, err := rules.Load(qaCVWrite(t, `"7"`, qaCVChart(member)))
 		if err == nil {
 			t.Errorf("%s: loaded, Visibility %q; want a refusal", name, rs.Charts["ledger"].Visibility)
 			continue
@@ -210,8 +210,8 @@ func TestQACVRowsWrittenAreTheRowsAsTheFileWritesThem(t *testing.T) {
 	}
 }
 
-// VTT-1431
-func TestQACVFormatFiveIsRefusedInTheWordsOfSix(t *testing.T) {
+// VTT-1507
+func TestQACVFormatFiveIsRefusedInTheWordsOfSeven(t *testing.T) {
 	for _, chart := range []string{"", qaCVChart(`"visibility": "seen",`)} {
 		_, err := rules.Load(qaCVWrite(t, `"5"`, chart))
 		if err == nil {
@@ -226,22 +226,22 @@ func TestQACVFormatFiveIsRefusedInTheWordsOfSix(t *testing.T) {
 	}
 }
 
-// VTT-1431
-func TestQACVFormatSixLoads(t *testing.T) {
+// VTT-1507
+func TestQACVFormatSevenLoads(t *testing.T) {
 	for _, chart := range []string{"", qaCVChart(`"visibility": "dm",`)} {
-		rs, err := rules.Load(qaCVWrite(t, `"6"`, chart))
+		rs, err := rules.Load(qaCVWrite(t, `"7"`, chart))
 		if err != nil {
-			t.Fatalf("format 6: %v", err)
+			t.Fatalf("format 7: %v", err)
 		}
-		if rs.FormatVersion != "6" {
-			t.Errorf("FormatVersion = %q, want 6", rs.FormatVersion)
+		if rs.FormatVersion != "7" {
+			t.Errorf("FormatVersion = %q, want 7", rs.FormatVersion)
 		}
 	}
 }
 
-// VTT-1431
+// VTT-1507
 func TestQACVEveryOtherFormatIsRefused(t *testing.T) {
-	worded := []string{`"7"`, `"06"`, `"6.0"`, `" 6"`, `"4"`, `"1"`, `""`, `"six"`}
+	worded := []string{`"8"`, `"6"`, `"07"`, `"7.0"`, `" 7"`, `"4"`, `"1"`, `""`, `"seven"`}
 	for _, version := range worded {
 		_, err := rules.Load(qaCVWrite(t, version, ""))
 		if err == nil {
@@ -254,7 +254,7 @@ func TestQACVEveryOtherFormatIsRefused(t *testing.T) {
 			}
 		}
 	}
-	for _, version := range []string{`6`, `5`, `null`, `["6"]`, `true`} {
+	for _, version := range []string{`7`, `5`, `null`, `["7"]`, `true`} {
 		_, err := rules.Load(qaCVWrite(t, version, ""))
 		if err == nil {
 			t.Errorf("format_version %s loaded, want a refusal", version)
@@ -274,7 +274,7 @@ func TestQACVAVisibilityWrittenTwiceIsRefused(t *testing.T) {
 		"twice alike":  `"visibility": "seen", "visibility": "seen",`,
 	}
 	for name, member := range cases {
-		rs, err := rules.Load(qaCVWrite(t, `"6"`, qaCVChart(member)))
+		rs, err := rules.Load(qaCVWrite(t, `"7"`, qaCVChart(member)))
 		if err == nil {
 			t.Errorf("%s: loaded, Visibility %q; want a refusal", name, rs.Charts["ledger"].Visibility)
 			continue
@@ -300,13 +300,13 @@ func TestQACVAFieldSpelledOtherwiseIsRefused(t *testing.T) {
 	}
 	for field, member := range cases {
 		for _, after := range []string{"", " }"} {
-			_, err := rules.Load(qaCVWrite(t, `"6"`, qaCVChart(member)+after))
+			_, err := rules.Load(qaCVWrite(t, `"7"`, qaCVChart(member)+after))
 			want := `field "` + field + `": ` + holds
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("%s, then %q: got %v, want %q", field, after, err, want)
 			}
 		}
-		_, err := rules.Load(qaCVWrite(t, `"6"`, qaCVChart(member)))
+		_, err := rules.Load(qaCVWrite(t, `"7"`, qaCVChart(member)))
 		want := `field "` + field + `": ` + holds
 		if err == nil || !strings.Contains(err.Error(), qaCVChartFile) ||
 			!strings.Contains(err.Error(), want) {

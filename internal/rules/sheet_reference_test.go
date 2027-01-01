@@ -15,7 +15,7 @@ func referenceRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := placesManifest(t, func(m map[string]any) {
 		m["places"] = append(asList(m["places"]), placeDoc{"key": "hook", "name": "Hook",
-			"description": "Holds a crate once.", "forms": []any{"crate"}})
+			"description": "Holds a crate once.", "forms": []any{"crate"}, "others_may_choose": false})
 	})
 	catalogue := filepath.Join(dir, "catalogue")
 	writeJSONFile(t, filepath.Join(catalogue, "echo.json"),
@@ -50,7 +50,7 @@ func expectReferenceFault(t *testing.T, got, want *rules.SheetFault) {
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestReferenceFaultReadsAReferenceAgainstTheCatalogueAndItsPlace(t *testing.T) {
 	cases := []struct {
 		name string
@@ -101,7 +101,7 @@ func runSheetReferenceCases(t *testing.T, cases []sheetReferenceCase) {
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestSheetReferenceFaultAnswersTheFirstReferenceThatDoesNotFitInByteOrder(t *testing.T) {
 	runSheetReferenceCases(t, []sheetReferenceCase{
 		{name: "a sheet holding none fits"},

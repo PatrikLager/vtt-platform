@@ -29,7 +29,7 @@ const quWait = 10 * time.Second
 
 var quRulesetFiles = map[string]string{
 	"ruleset.json": `{
-  "id": "qa-ur", "name": "QA UR", "format_version": "6", "version": "1",
+  "id": "qa-ur", "name": "QA UR", "format_version": "7", "version": "1",
   "properties": [
     { "key": "quebec", "type": "number", "name": "Quebec", "description": "Both forms list it." },
     { "key": "romeo", "type": "number", "name": "Romeo", "description": "Both forms list it." },
@@ -45,10 +45,10 @@ var quRulesetFiles = map[string]string{
   ],
   "places": [
     { "key": "mike", "name": "Mike", "description": "Copies of both.", "forms": ["zulu", "yankee"],
-      "copies": true },
+      "copies": true, "others_may_choose": false },
     { "key": "kilo", "name": "Kilo", "description": "A yankee once.", "forms": ["yankee"],
-      "states": ["lima"] },
-    { "key": "oscar", "name": "Oscar", "description": "A zulu once.", "forms": ["zulu"] },
+      "states": ["lima"], "others_may_choose": false },
+    { "key": "oscar", "name": "Oscar", "description": "A zulu once.", "forms": ["zulu"], "others_may_choose": false },
     { "key": "november", "name": "November", "description": "Abilities.", "abilities": true }
   ]
 }`,

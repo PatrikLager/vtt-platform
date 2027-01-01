@@ -261,7 +261,7 @@ func TestATieBetweenResourcesIsChecked(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			manifest := fmt.Sprintf(`{"id":%q,"name":"T","format_version":%q,"version":"1","properties":[%s]}`,
-				filepath.Base(dir), "6", strings.Join(c.props, ","))
+				filepath.Base(dir), "7", strings.Join(c.props, ","))
 			for file, text := range map[string]string{"ruleset.json": manifest, "guide.md": "words"} {
 				if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o600); err != nil {
 					t.Fatal(err)

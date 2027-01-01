@@ -25,9 +25,9 @@
     "format_version": {
       "type": "string",
       "enum": [
-        "6"
+        "7"
       ],
-      "description": "Only \"6\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"6\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
+      "description": "Only \"7\" is accepted by this loader. Any other value, a retired format's among them, is refused with what format \"7\" holds (docs/adr/012-the-rules-contract.md). See ability.schema.json for an ability's targeting and procedure, and procedure.schema.json for a step and for the procedures/*.json abilities share."
     },
     "version": {
       "type": "string",
@@ -218,6 +218,27 @@
               "minLength": 1
             },
             "description": "Optional. Keys of declared number and category properties, each listed once: the properties an entry of this form carries. A number may be one written per value of a category. A form may list none."
+          },
+          "tally": {
+            "type": "object",
+            "required": [
+              "name",
+              "description"
+            ],
+            "additionalProperties": false,
+            "description": "Optional. What the table calls the number each item of this form keeps of its own on a sheet, such as what one that runs out has left. Every reference to an entry of the form states that number, 0 included and never below 0, and a reference to an entry of a form without one states none.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The number's display name."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What the number is at the table, for a player and for the agent."
+              }
+            }
           }
         }
       }
@@ -240,7 +261,8 @@
           {
             "description": "A place of entries: it names at least one form.",
             "required": [
-              "forms"
+              "forms",
+              "others_may_choose"
             ],
             "properties": {
               "abilities": {
@@ -256,6 +278,11 @@
             "required": [
               "abilities"
             ],
+            "not": {
+              "required": [
+                "others_may_choose"
+              ]
+            },
             "properties": {
               "abilities": {
                 "const": true
@@ -308,6 +335,10 @@
               "minLength": 1
             },
             "description": "Optional. The states a reference in the place may be in, one at a time, each listed once. A place may name none, and a reference in it then has no state. At most 128 bytes of UTF-8 per state."
+          },
+          "others_may_choose": {
+            "type": "boolean",
+            "description": "Whether an ability may have a player's character choose among what lies here on another character's sheet. It bounds that choice and nothing else: the sheet's own character, the DM and every creature the DM runs choose among all of it. A place of entries states it, true or false, and a place that holds abilities does not."
           }
         }
       }

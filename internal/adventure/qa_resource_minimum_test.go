@@ -18,7 +18,7 @@ func qartPool(t *testing.T, pool string) ([]*vttv1.Envelope, error) {
 	t.Helper()
 	dir := t.TempDir()
 	for name, body := range map[string]string{
-		"rs/ruleset.json": `{ "id": "qart", "name": "QART", "format_version": "6", "version": "1", "properties": [
+		"rs/ruleset.json": `{ "id": "qart", "name": "QART", "format_version": "7", "version": "1", "properties": [
 			{ "key": "alfa", "type": "resource", "name": "Alfa", "description": "A pool.", "thresholds": [] } ] }`,
 		"rs/guide.md": "# QART\n",
 		"adv/adventure.json": `{ "id": "qart-adv", "name": "QART", "format_version": "1", "ruleset": "qart",

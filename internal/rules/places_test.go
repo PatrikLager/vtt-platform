@@ -15,12 +15,12 @@ type placeDoc = map[string]any
 
 func mikePlace() placeDoc {
 	return placeDoc{"key": "mike", "name": "Mike", "description": "An invented place holding copies.",
-		"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}}
+		"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "copies": true, "states": []any{"lima", "oscar"}}
 }
 
 func kiloPlace() placeDoc {
 	return placeDoc{"key": "kilo", "name": "Kilo", "description": "An invented place holding an entry once.",
-		"forms": []any{"yankee"}}
+		"forms": []any{"yankee"}, "others_may_choose": false}
 }
 
 func mikeAsLoaded() rules.Place {
@@ -369,7 +369,7 @@ func TestACaseVariantOfPlacesIsReadAsPlaces(t *testing.T) {
 	dir := placesManifest(t, func(m map[string]any) {
 		delete(m, "places")
 		m["Places"] = []any{placeDoc{"KEY": "mike", "Name": "Mike", "DESCRIPTION": "An invented place holding copies.",
-			"Forms": []any{"zulu", "yankee"}, "COPIES": true, "States": []any{"lima", "oscar"}}}
+			"Forms": []any{"zulu", "yankee"}, "COPIES": true, "States": []any{"lima", "oscar"}, "Others_May_Choose": false}}
 		m["sheet"] = placesSheet(sheetDoc{"name": "Carried", "PLACES": []any{"mike"}})
 	})
 	rs := expectLoadedPlaces(t, dir, []rules.Place{mikeAsLoaded()})
@@ -499,7 +499,7 @@ func TestTheSchemaDescribesEveryPlaceField(t *testing.T) {
 		t.Errorf("a place is %v with additionalProperties %v, want an object admitting no other field", item["type"], item["additionalProperties"])
 	}
 	fields := asMap(item["properties"])
-	want := []string{"key", "name", "description", "forms", "abilities", "copies", "states"}
+	want := []string{"key", "name", "description", "forms", "abilities", "copies", "states", "others_may_choose"}
 	if len(fields) != len(want) {
 		t.Errorf("a place holds %d fields, the format defines %v", len(fields), want)
 	}
@@ -524,14 +524,17 @@ func TestTheSchemaDescribesEveryPlaceField(t *testing.T) {
 	if asMap(fields["copies"])["type"] != "boolean" {
 		t.Errorf("place copies = %v, want a boolean", fields["copies"])
 	}
+	if asMap(fields["others_may_choose"])["type"] != "boolean" {
+		t.Errorf("place others_may_choose = %v, want a boolean", fields["others_may_choose"])
+	}
 	var req []string
 	for _, r := range asList(item["required"]) {
 		req = append(req, r.(string))
 	}
 	req = append(req, requiredOf(placeArm(t, item, false))...)
 	slices.Sort(req)
-	if !slices.Equal(req, []string{"description", "forms", "key", "name"}) {
-		t.Errorf("a place of entries requires %v, want key, name, description and forms", req)
+	if !slices.Equal(req, []string{"description", "forms", "key", "name", "others_may_choose"}) {
+		t.Errorf("a place of entries requires %v, want key, name, description, forms and others_may_choose", req)
 	}
 
 	sheet, _ := schemaField(t, "ruleset.schema.json", "sheet")

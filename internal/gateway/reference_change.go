@@ -155,7 +155,7 @@ func referenceSheetFault(cmd *vttv1.ClientCommand, st *engine.State, rs *rules.R
 	if !holds {
 		return nil
 	}
-	r := &vttv1.Reference{EntryId: was.GetEntryId(), Place: rc.GetPlace(), State: rc.GetState()}
+	r := &vttv1.Reference{EntryId: was.GetEntryId(), Place: rc.GetPlace(), State: rc.GetState(), Tally: rc.Tally}
 	if f := rs.ReferenceFault(rc.GetReferenceId(), r); f != nil {
 		return referenceChangeFault("change_reference", rc.GetActorId(), f.Field, f.Reason)
 	}

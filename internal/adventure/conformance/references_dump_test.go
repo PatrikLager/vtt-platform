@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/adventure/conformance"
 )
@@ -49,10 +51,10 @@ func decodeJSON(t *testing.T, s string) any {
 func TestADumpWritesTheReferencesAnActorHolds(t *testing.T) {
 	got := dumpedActor(t, map[string]*vttv1.Reference{
 		"r-one": {EntryId: "echo", Place: "mike", State: "lima"},
-		"r-two": {EntryId: "delta", Place: "kilo"},
+		"r-two": {EntryId: "delta", Place: "kilo", Tally: proto.Int32(0)},
 	})["references"]
 	want := decodeJSON(t, `{"r-one": {"entry_id": "echo", "place": "mike", "state": "lima"},
-		"r-two": {"entry_id": "delta", "place": "kilo"}}`)
+		"r-two": {"entry_id": "delta", "place": "kilo", "tally": 0}}`)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("references dumped as %v, want %v", got, want)
 	}
@@ -113,9 +115,9 @@ func referencesFixture(t *testing.T) (adventureDir, rulesetsRoot string) {
 	}
 	manifest["places"] = []any{
 		map[string]any{"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-			"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
+			"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "copies": true, "states": []any{"lima", "oscar"}},
 		map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
-			"forms": []any{"yankee"}},
+			"forms": []any{"yankee"}, "others_may_choose": false},
 	}
 	writeJSONValue(t, filepath.Join(rulesetDir, "ruleset.json"), manifest)
 	for _, e := range []struct{ id, form string }{{"echo", "zulu"}, {"delta", "yankee"}} {

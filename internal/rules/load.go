@@ -13,12 +13,12 @@ import (
 	"sort"
 )
 
-// formatVersion is the one format_version Load reads (VTT-1431).
-const formatVersion = "6"
+// formatVersion is the one format_version Load reads (VTT-1507).
+const formatVersion = "7"
 
 // formatVersionWant ends every refusal of a format_version, and tells the
-// author what to do (VTT-1431).
-const formatVersionWant = `this loader reads format_version "6", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, keeps its charts under "charts", and has each chart state its "visibility" (docs/adr/012-the-rules-contract.md)`
+// author what to do (VTT-1507).
+const formatVersionWant = `this loader reads format_version "7", which declares every property under "properties", a "category" among their types, writes every ability as a "targeting" and a "procedure" of steps, keeps its charts under "charts", has each chart state its "visibility", and has each place of items state "others_may_choose" (docs/adr/012-the-rules-contract.md)`
 
 // maxIDBytes mirrors internal/engine's bound on an id (SPEC-018).
 const maxIDBytes = 128
@@ -130,6 +130,10 @@ type formJSON struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Properties  []string `json:"properties"`
+	Tally       *struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	} `json:"tally"`
 }
 
 type placeJSON struct {
@@ -140,6 +144,8 @@ type placeJSON struct {
 	Abilities   bool     `json:"abilities"`
 	Copies      bool     `json:"copies"`
 	States      []string `json:"states"`
+	// A pointer, so that false is told apart from no field (VTT-1504).
+	OthersMayChoose *bool `json:"others_may_choose"`
 }
 
 type sheetPageJSON struct {
@@ -216,7 +222,7 @@ type loadedManifest struct {
 	chartFiles    map[string]string
 }
 
-// checkFormatVersion refuses any format_version but formatVersion (VTT-1431).
+// checkFormatVersion refuses any format_version but formatVersion (VTT-1507).
 // It reads the field alone, before the shape is decoded, so that a ruleset
 // in a retired format is told what to do rather than which field is unknown.
 func checkFormatVersion(path string, written json.RawMessage) error {
@@ -354,14 +360,24 @@ func loadForms(path string, raw []formJSON, props []Property) ([]Form, error) {
 			}
 			listed[key] = true
 		}
-		forms = append(forms, Form(f))
+		form := Form{Key: f.Key, Name: f.Name, Description: f.Description, Properties: f.Properties}
+		if f.Tally != nil {
+			if f.Tally.Name == "" {
+				return nil, fieldErr(path, field+".tally.name", fmt.Sprintf("form %q: must not be empty", f.Key))
+			}
+			if f.Tally.Description == "" {
+				return nil, fieldErr(path, field+".tally.description", fmt.Sprintf("form %q: must not be empty", f.Key))
+			}
+			form.Tally = &FormTally{Name: f.Tally.Name, Description: f.Tally.Description}
+		}
+		forms = append(forms, form)
 	}
 	return forms, nil
 }
 
 // loadPlaces checks each place against the forms declared beside it and
 // returns them in order, or nil when there are none (VTT-1015, VTT-1016,
-// VTT-1076, VTT-1077).
+// VTT-1076, VTT-1077, VTT-1504).
 func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 	declared := map[string]bool{}
 	for _, f := range forms {
@@ -390,6 +406,12 @@ func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 		if !p.Abilities && len(p.Forms) == 0 {
 			return nil, fieldErr(path, field+".forms", fmt.Sprintf("place %q: must name a form", p.Key))
 		}
+		if p.Abilities && p.OthersMayChoose != nil {
+			return nil, fieldErr(path, field+".others_may_choose", fmt.Sprintf("place %q: holds abilities, which nobody chooses among; leave it out", p.Key))
+		}
+		if !p.Abilities && p.OthersMayChoose == nil {
+			return nil, fieldErr(path, field+".others_may_choose", fmt.Sprintf("place %q: must state whether others may choose among what lies there, true or false", p.Key))
+		}
 		listed := map[string]bool{}
 		for j, key := range p.Forms {
 			ffield := fmt.Sprintf("%s.forms[%d]", field, j)
@@ -415,7 +437,7 @@ func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 		// Keep these copied: no form or no state holds nil, written [] or not.
 		places = append(places, Place{Key: p.Key, Name: p.Name, Description: p.Description,
 			Forms: append([]string(nil), p.Forms...), Abilities: p.Abilities, Copies: p.Copies,
-			States: append([]string(nil), p.States...)})
+			States: append([]string(nil), p.States...), OthersMayChoose: !p.Abilities && *p.OthersMayChoose})
 	}
 	return places, nil
 }

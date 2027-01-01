@@ -31,7 +31,7 @@ const (
 	qadcStowed = `"forms": [{"key": "kilo", "name": "K", "description": "k", ` +
 		`"properties": ["golf"]}], ` +
 		`"places": [{"key": "pack", "name": "P", "description": "p", ` +
-		`"forms": ["kilo"], "copies": true}],`
+		`"forms": ["kilo"], "others_may_choose": false, "copies": true}],`
 )
 
 func qadcDerived(key string, parts ...string) string {
@@ -60,7 +60,7 @@ func qadcWrite(t *testing.T, rs qadcRuleset) string {
 		}
 	}
 	write("ruleset.json", `{"id": "qadc", "name": "QADC", `+
-		`"format_version": "6", "version": "1", `+rs.extra+
+		`"format_version": "7", "version": "1", `+rs.extra+
 		` "properties": [`+strings.Join(rs.props, ", ")+`]}`)
 	write("guide.md", "# QADC\n")
 	write("procedures/contest.json", `{"id": "contest", `+

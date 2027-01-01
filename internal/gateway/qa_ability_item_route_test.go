@@ -39,11 +39,11 @@ const qaIRManifestAdditions = `{
   ],
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds copies of both.",
-     "forms": ["zulu", "yankee"], "copies": true},
+     "forms": ["zulu", "yankee"], "copies": true, "others_may_choose": false},
     {"key": "november", "name": "November",
      "description": "Holds abilities.", "abilities": true},
     {"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.",
-     "forms": ["yankee"], "states": ["lima"]},
+     "forms": ["yankee"], "states": ["lima"], "others_may_choose": false},
     {"key": "tango", "name": "Tango",
      "description": "Holds copies of abilities.", "abilities": true,
      "forms": [], "copies": true}

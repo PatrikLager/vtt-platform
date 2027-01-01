@@ -15,7 +15,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-const qachManifest = `{ "id": "qach", "name": "QA charts", "format_version": "6", "version": "1",
+const qachManifest = `{ "id": "qach", "name": "QA charts", "format_version": "7", "version": "1",
   "properties": [
     { "key": "golf", "type": "number", "name": "Golf", "description": "A number." },
     { "key": "kilo", "type": "resource", "name": "Kilo", "description": "A resource.",
@@ -40,7 +40,7 @@ const qachManifest = `{ "id": "qach", "name": "QA charts", "format_version": "6"
     "properties": ["tango", "uniform"] } ],
   "places": [
     { "key": "moves", "name": "Moves", "description": "What is known.", "abilities": true },
-    { "key": "held", "name": "Held", "description": "What is held.", "forms": ["widget"] } ] }`
+    { "key": "held", "name": "Held", "description": "What is held.", "forms": ["widget"], "others_may_choose": false } ] }`
 
 func qachPut(t *testing.T, dir string, files map[string]string) {
 	t.Helper()

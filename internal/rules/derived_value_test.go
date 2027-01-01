@@ -58,9 +58,9 @@ func valueRuleset(t *testing.T, derived ...map[string]any) *rules.Ruleset {
 	}
 	m["places"] = []any{
 		placeDoc{"key": "mike", "name": "Mike", "description": "Holds copies of zulu.",
-			"forms": []any{"zulu"}, "copies": true, "states": []any{"lima", "papa"}},
+			"forms": []any{"zulu"}, "others_may_choose": false, "copies": true, "states": []any{"lima", "papa"}},
 		placeDoc{"key": "oscar", "name": "Oscar", "description": "Holds copies of zulu too.",
-			"forms": []any{"zulu"}, "copies": true},
+			"forms": []any{"zulu"}, "others_may_choose": false, "copies": true},
 	}
 	writeJSONFile(t, path, m)
 	writeCatalogue(t, dir, map[string]entryDoc{

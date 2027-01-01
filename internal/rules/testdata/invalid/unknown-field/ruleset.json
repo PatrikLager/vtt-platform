@@ -1,7 +1,7 @@
 {
   "id": "test-ruleset",
   "name": "Test Ruleset",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "unexpected_field": true,
   "properties": [

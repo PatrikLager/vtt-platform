@@ -60,7 +60,7 @@ func qadrWrite(t *testing.T, props []qadrProp) string {
 	manifest := map[string]any{
 		"id":             "qadr",
 		"name":           "QADR",
-		"format_version": "6",
+		"format_version": "7",
 		"version":        "1",
 		"properties":     list,
 	}

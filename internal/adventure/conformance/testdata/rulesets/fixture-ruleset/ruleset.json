@@ -1,7 +1,7 @@
 {
   "id": "fixture-ruleset",
   "name": "Fixture Ruleset",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     {

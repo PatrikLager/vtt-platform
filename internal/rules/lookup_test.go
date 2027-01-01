@@ -47,7 +47,7 @@ func lookupRuleset(t *testing.T, ability, values string, edit func(m map[string]
 		m["forms"] = []any{formDoc{"key": "oscar", "name": "Oscar", "description": "The fixture's oscar.",
 			"properties": []any{"heft", "kilo", "quebec"}}}
 		m["places"] = []any{propDoc{"key": "mike", "name": "Mike", "description": "Holds an oscar.",
-			"forms": []any{"oscar"}}}
+			"forms": []any{"oscar"}, "others_may_choose": false}}
 		back := m["sheet"].([]any)[1].(map[string]any)
 		back["sections"] = append(back["sections"].([]any), propDoc{"name": "Stores", "places": []any{"mike"}})
 		if edit != nil {

@@ -19,7 +19,7 @@ import (
 // Keep victor declared before uniform, which it reads, and each list of parts
 // out of name order: a sort or an evaluation order must show as a wrong answer.
 const derivedReadManifest = `{
-  "id": "derived-read", "name": "Derived Read", "format_version": "6", "version": "1",
+  "id": "derived-read", "name": "Derived Read", "format_version": "7", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "A number no form lists."},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "What whiskey divides by."},
@@ -36,7 +36,7 @@ const derivedReadManifest = `{
   ],
   "forms": [{"key": "zulu", "name": "Zulu", "description": "A form.", "properties": ["quebec"]}],
   "places": [{"key": "mike", "name": "Mike", "description": "Holds copies of zulu.",
-    "forms": ["zulu"], "copies": true}]
+    "forms": ["zulu"], "copies": true, "others_may_choose": false}]
 }`
 
 func derivedReadRuleset(t *testing.T) *rules.Ruleset {

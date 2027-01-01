@@ -56,7 +56,7 @@ func qadvDerivedProps(ds []qadvDerived) []any {
 func qadvPlace(key string, states []string, forms ...string) map[string]any {
 	p := map[string]any{
 		"key": key, "name": "N " + key, "description": "D " + key,
-		"forms": forms, "copies": true,
+		"forms": forms, "copies": true, "others_may_choose": false,
 	}
 	if states != nil {
 		p["states"] = states
@@ -80,7 +80,7 @@ func qadvManifest(first, last []qadvDerived) map[string]any {
 		}
 	}
 	return map[string]any{
-		"id": "qadv", "name": "QADV", "format_version": "6", "version": "1",
+		"id": "qadv", "name": "QADV", "format_version": "7", "version": "1",
 		"properties": props,
 		"forms":      []any{form("zulu", "quebec"), form("yankee", "papa")},
 		"places": []any{

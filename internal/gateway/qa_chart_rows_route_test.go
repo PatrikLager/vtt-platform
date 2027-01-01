@@ -22,7 +22,7 @@ const qaCRGuideMark = "qa-cr-guide-mark-umbrageous"
 const qaCRManifest = `{
   "id": "qa-cr",
   "name": "QA CR",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     { "key": "heft", "type": "number", "name": "Heft", "description": "The fixture's heft." },

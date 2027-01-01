@@ -47,11 +47,11 @@ func qaplForms() []any {
 func qaplPlaces() []any {
 	return []any{
 		qaplObj{"key": "mike", "name": "Mike ñ", "description": "Where a mike rests, for the table.",
-			"forms": []any{"yankee", "zulu", "xray"}, "copies": true, "states": []any{"oscar", "lima"}},
+			"forms": []any{"yankee", "zulu", "xray"}, "others_may_choose": false, "copies": true, "states": []any{"oscar", "lima"}},
 		qaplObj{"key": "kilo", "name": "Kilo", "description": "Where a kilo rests.",
-			"forms": []any{"zulu"}},
+			"forms": []any{"zulu"}, "others_may_choose": false},
 		qaplObj{"key": "november", "name": "November", "description": "Where a november rests.",
-			"forms": []any{"xray", "yankee"}, "copies": false, "states": []any{}},
+			"forms": []any{"xray", "yankee"}, "others_may_choose": false, "copies": false, "states": []any{}},
 	}
 }
 
@@ -902,7 +902,7 @@ func TestQAPLASectionNamingNoDeclaredPlaceIsRefused(t *testing.T) {
 		t.Helper()
 		m := qaplManifest(t, true)
 		m["places"] = append(m["places"].([]any), qaplObj{"key": "juliett", "name": "Juliett",
-			"description": "Where a juliett rests.", "forms": []any{"zulu"}})
+			"description": "Where a juliett rests.", "forms": []any{"zulu"}, "others_may_choose": false})
 		qaplSection(m, 1, 2)["places"] = []any{"kilo", key}
 		_, path, err := qaplLoad(t, m, nil)
 		return path, err
@@ -1082,12 +1082,12 @@ func TestQAPLTheSchemaDescribesPlaces(t *testing.T) {
 	}
 	fields := qaplAt(t, item, "properties")
 	if got := qaplKeys(fields); !qaplSameStrings(got, "abilities", "copies", "description", "forms", "key", "name",
-		"states") {
+		"others_may_choose", "states") {
 		t.Errorf("a place's fields %q", got)
 	}
 	entries := placeArm(t, item, false)
 	if got := append(qaplRequired(item), qaplRequired(entries)...); !qaplSameStrings(got, "description", "key", "name",
-		"forms") {
+		"forms", "others_may_choose") {
 		t.Errorf("a place of entries' required fields %q", got)
 	}
 	for _, f := range []string{"key", "name", "description"} {

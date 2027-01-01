@@ -110,15 +110,21 @@ func (rs *Ruleset) SheetSpendFault(refs map[string]*vttv1.Reference, resources [
 }
 
 // ReferenceFault answers the first way r, the reference under id, does not
-// fit rs, its ability or else its entry, place and form read before its state,
-// or nil (VTT-1080).
+// fit rs, its ability or else its entry, place and form read before its state
+// and its state before its tally, or nil (VTT-1496).
 func (rs *Ruleset) ReferenceFault(id string, r *vttv1.Reference) *SheetFault {
 	p := rs.Place(r.GetPlace())
 	if p != nil && p.Abilities {
 		if _, held := rs.Compiled[r.GetEntryId()]; !held {
 			return referenceFault(id, fmt.Sprintf("names ability %q, which the ruleset does not hold", r.GetEntryId()))
 		}
-		return stateFault(id, r.GetState(), p)
+		if f := stateFault(id, r.GetState(), p); f != nil {
+			return f
+		}
+		if r.Tally != nil {
+			return referenceFault(id, fmt.Sprintf("states a tally, and place %q holds abilities, which have none", p.Key))
+		}
+		return nil
 	}
 	entry, held := rs.Catalogue[r.GetEntryId()]
 	if !held {
@@ -130,7 +136,34 @@ func (rs *Ruleset) ReferenceFault(id string, r *vttv1.Reference) *SheetFault {
 	if !slices.Contains(p.Forms, entry.Form) {
 		return referenceFault(id, fmt.Sprintf("names entry %q of form %q, which place %q does not hold", entry.ID, entry.Form, p.Key))
 	}
-	return stateFault(id, r.GetState(), p)
+	if f := stateFault(id, r.GetState(), p); f != nil {
+		return f
+	}
+	return tallyFault(id, r.Tally, rs.form(entry.Form))
+}
+
+func (rs *Ruleset) form(key string) *Form {
+	for i := range rs.Forms {
+		if rs.Forms[i].Key == key {
+			return &rs.Forms[i]
+		}
+	}
+	return nil
+}
+
+// tallyFault refuses a tally an item of form f must not state, or must (VTT-1496).
+func tallyFault(id string, tally *int32, f *Form) *SheetFault {
+	kept := f != nil && f.Tally != nil
+	if tally != nil && !kept {
+		return referenceFault(id, "states a tally, and its entry's form keeps none")
+	}
+	if tally == nil && kept {
+		return referenceFault(id, fmt.Sprintf("states no tally, and form %q keeps one, %q: state it, 0 included", f.Key, f.Tally.Name))
+	}
+	if kept && *tally < 0 {
+		return referenceFault(id, fmt.Sprintf("states %q as %d, and it is never below 0", f.Tally.Name, *tally))
+	}
+	return nil
 }
 
 func stateFault(id, state string, p *Place) *SheetFault {
@@ -149,7 +182,7 @@ func stateFault(id, state string, p *Place) *SheetFault {
 // SheetReferenceFault answers the first of refs, in byte order of their ids,
 // that ReferenceFault refuses, then the first naming an entry or ability an
 // earlier one names in the same place, when that place holds each once, or nil
-// (VTT-1080, VTT-1038, VTT-1155).
+// (VTT-1496, VTT-1038, VTT-1155).
 func (rs *Ruleset) SheetReferenceFault(refs map[string]*vttv1.Reference) *SheetFault {
 	ids := slices.Sorted(maps.Keys(refs))
 	for _, id := range ids {

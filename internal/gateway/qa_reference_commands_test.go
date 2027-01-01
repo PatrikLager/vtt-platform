@@ -32,7 +32,7 @@ func qarc2RulesetFiles(version string) map[string]string {
 		"ruleset.json": `{
   "id": "qa-rc2",
   "name": "QA RC2",
-  "format_version": "6",
+  "format_version": "7",
   "version": "` + version + `",
   "properties": [
     {"key": "tally", "type": "number", "name": "Tally",
@@ -49,9 +49,9 @@ func qarc2RulesetFiles(version string) map[string]string {
   "places": [
     {"key": "mike", "name": "Mike", "description": "Holds copies.",
      "forms": ["zulu", "yankee"], "copies": true,
-     "states": ["lima", "oscar"]},
+     "states": ["lima", "oscar"], "others_may_choose": false},
     {"key": "kilo", "name": "Kilo", "description": "Holds once.",
-     "forms": ["zulu"]},
+     "forms": ["zulu"], "others_may_choose": false},
     {"key": "november", "name": "November", "description": "Holds abilities.",
      "abilities": true}
   ]

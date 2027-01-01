@@ -66,7 +66,7 @@ func (q qamsRuleset) manifest() qamsObj {
 		if len(forms) == 0 {
 			p["abilities"] = true
 		} else {
-			p["forms"] = forms
+			p["forms"], p["others_may_choose"] = forms, false
 		}
 		return p
 	}
@@ -75,7 +75,7 @@ func (q qamsRuleset) manifest() qamsObj {
 			"description": "D " + key, "properties": []string{lists}}
 	}
 	return qamsObj{
-		"id": "qams", "name": "QAMS", "format_version": "6", "version": "1",
+		"id": "qams", "name": "QAMS", "format_version": "7", "version": "1",
 		"properties": []qamsObj{
 			qamsWords("alfa", "number"), qamsWords("bravo", "number"),
 			qamsWords("quebec", "number"), qamsWords("papa", "number"),

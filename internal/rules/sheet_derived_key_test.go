@@ -11,7 +11,7 @@ import (
 func derivedKeyRuleset(t *testing.T) *rules.Ruleset {
 	t.Helper()
 	dir := t.TempDir()
-	manifest := `{"id":"derived-keys","name":"Derived Keys","format_version":"6","version":"1","properties":[
+	manifest := `{"id":"derived-keys","name":"Derived Keys","format_version":"7","version":"1","properties":[
 	{"key":"quebec","type":"number","name":"Quebec","description":"A number zulu lists."},
 	{"key":"sierra","type":"number","name":"Sierra","description":"A number no form lists."},
 	{"key":"tango","type":"resource","name":"Tango","description":"A resource."},

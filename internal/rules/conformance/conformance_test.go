@@ -53,18 +53,8 @@ func TestRunSmokeFailure(t *testing.T) {
 	if !strings.Contains(err.Error(), "big-move") {
 		t.Errorf("Run(minimal-smoke-fail) error = %q, want it to name the failing ability %q", err.Error(), "big-move")
 	}
-	// Naming the ability is NOT enough, and asserting only that was a hollow
-	// test: this fixture produces an error mentioning "big-move" by at least
-	// two different routes. If the fixture actor's resource max stops coming
-	// from default_max_expr and falls back to fixtureResourceFallbackMax
-	// (1000), big-move's cost of 5 becomes payable, the smoke pass SUCCEEDS,
-	// and Run then fails further on with `has no golden scenario` — still
-	// naming big-move, still "passing" this test, with the thing it exists to
-	// prove no longer happening at all. Four surviving mutants in
-	// buildResources lived behind exactly that gap.
-	//
-	// Keep "can spend 1": 1 is focus's default_max_expr, and no fallback or clamp
-	// produces it.
+	// Keep "can spend 1": 1 is focus's default_max_expr. A maximum that falls back
+	// makes the use payable, and Run then fails later, still naming big-move.
 	for _, want := range []string{
 		"failed to resolve against the generated fixture actor",
 		"insufficient",

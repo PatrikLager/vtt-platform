@@ -35,7 +35,7 @@ func qaicNumber(key string) qaicObj {
 
 func qaicManifest() qaicObj {
 	return qaicObj{
-		"id": "qaic", "name": "QA item conformance", "format_version": "6", "version": "1",
+		"id": "qaic", "name": "QA item conformance", "format_version": "7", "version": "1",
 		"properties": []any{
 			qaicNumber("def"), qaicNumber("sierra"), qaicNumber("quebec"), qaicNumber("romeo"),
 			qaicObj{"key": "pool", "type": "resource", "name": "Pool",
@@ -49,9 +49,9 @@ func qaicManifest() qaicObj {
 		},
 		"places": []any{
 			qaicObj{"key": "mike", "name": "Mike", "description": "The fixture's mike.",
-				"forms": []string{"zulu", "yankee"}, "copies": true},
+				"forms": []string{"zulu", "yankee"}, "others_may_choose": false, "copies": true},
 			qaicObj{"key": "kilo", "name": "Kilo", "description": "The fixture's kilo.",
-				"forms": []string{"yankee"}, "states": []string{"lima"}},
+				"forms": []string{"yankee"}, "others_may_choose": false, "states": []string{"lima"}},
 			qaicObj{"key": "november", "name": "November",
 				"description": "The fixture's november.", "abilities": true},
 		},

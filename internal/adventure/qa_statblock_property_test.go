@@ -17,7 +17,7 @@ type qaPFAdvDoc = map[string]any
 const qaPFAdvManifest = `{
   "id": "qa-pf-adv",
   "name": "QA Statblock Ruleset",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     {"key": "vim", "type": "number", "name": "Zeal", "description": "Eagerness to act."},

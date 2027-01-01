@@ -2,7 +2,7 @@
   "id": "test-ruleset",
   "name": "Test Ruleset",
   "free_usage_name": "Freely",
-  "format_version": "6",
+  "format_version": "7",
   "version": "1",
   "properties": [
     {
@@ -52,6 +52,15 @@
       "properties": [
         "heft"
       ]
+    },
+    {
+      "key": "vial",
+      "name": "Vial",
+      "description": "The fixture's vial, which keeps a tally.",
+      "tally": {
+        "name": "Drops",
+        "description": "How many drops the vial has left."
+      }
     }
   ],
   "places": [
@@ -66,7 +75,8 @@
       "states": [
         "stacked",
         "loose"
-      ]
+      ],
+      "others_may_choose": false
     },
     {
       "key": "hook",
@@ -74,7 +84,8 @@
       "description": "The fixture's hook, which holds a crate once.",
       "forms": [
         "crate"
-      ]
+      ],
+      "others_may_choose": false
     },
     {
       "key": "november",

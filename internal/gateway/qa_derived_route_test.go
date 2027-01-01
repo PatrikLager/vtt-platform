@@ -33,7 +33,7 @@ const (
 
 // Keep zulu before victor and whiskey before foxtrot: each reads the later one.
 const qadr8Manifest = `{
-  "id": "qa-derived", "name": "QA Derived", "format_version": "6", "version": "1",
+  "id": "qa-derived", "name": "QA Derived", "format_version": "7", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "A number."},
     {"key": "bravo", "type": "number", "name": "Bravo", "description": "A number."},
@@ -66,11 +66,11 @@ const qadr8Manifest = `{
      "properties": ["echo"]}],
   "places": [
     {"key": "whiskey_place", "name": "Whiskey place", "description": "QA entries.",
-     "forms": ["echo_form"], "copies": true}]
+     "forms": ["echo_form"], "copies": true, "others_may_choose": false}]
 }`
 
 const qadr8PlainManifest = `{
-  "id": "qa-plain", "name": "QA Plain", "format_version": "6", "version": "1",
+  "id": "qa-plain", "name": "QA Plain", "format_version": "7", "version": "1",
   "properties": [
     {"key": "alfa", "type": "number", "name": "Alfa", "description": "A number."},
     {"key": "quebec", "type": "resource", "name": "Quebec", "description": "Pool."}

@@ -56,7 +56,7 @@ func qareFiles(version string) map[string]string {
 	return map[string]string{
 		"guide.md": "# Relay\n",
 		"ruleset.json": `{"id": "qa-relay", "name": "QA Relay",
-  "format_version": "6", "version": "` + version + `",
+  "format_version": "7", "version": "` + version + `",
   "properties": [
     {"key": "knack", "type": "number", "name": "Knack", "description": "k"},
     {"key": "charge", "type": "resource", "name": "Charge",

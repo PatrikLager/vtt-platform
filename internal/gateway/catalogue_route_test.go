@@ -15,14 +15,15 @@ import (
 // Keep the forms and the tool's properties out of key order, or a sort passes
 // for the declared order (VTT-1004).
 const catalogueRouteManifest = `{
-  "id": "catalogue-route", "name": "Catalogue Route", "format_version": "6", "version": "1",
+  "id": "catalogue-route", "name": "Catalogue Route", "format_version": "7", "version": "1",
   "properties": [
     {"key": "reach", "type": "number", "name": "Reach", "description": "How far the thing reaches."},
     {"key": "heft", "type": "number", "name": "Heft", "description": "How heavy the thing is."}
   ],
   "forms": [
     {"key": "tool", "name": "Tool", "description": "A thing held to work with.", "properties": ["reach", "heft"]},
-    {"key": "charm", "name": "Charm", "description": "A thing worn for luck."}
+    {"key": "charm", "name": "Charm", "description": "A thing worn for luck.",
+     "tally": {"name": "Wishes", "description": "How many it grants."}}
   ]
 }`
 
@@ -42,7 +43,8 @@ var catalogueRouteEntries = []string{
 
 const catalogueRouteWantForms = `[
   {"key": "tool", "name": "Tool", "description": "A thing held to work with.", "properties": ["reach", "heft"]},
-  {"key": "charm", "name": "Charm", "description": "A thing worn for luck.", "properties": []}
+  {"key": "charm", "name": "Charm", "description": "A thing worn for luck.", "properties": [],
+   "tally": {"name": "Wishes", "description": "How many it grants."}}
 ]`
 
 const catalogueRouteWantCatalogue = `[
@@ -88,7 +90,7 @@ func decodedJSON(t *testing.T, raw []byte) any {
 	return v
 }
 
-// VTT-1004
+// VTT-1004 VTT-1512
 func TestEveryRoleReadsTheFormsInTheirDeclaredOrder(t *testing.T) {
 	rs := catalogueRouteRuleset(t)
 	keys := make([]string, 0, len(rs.Forms))

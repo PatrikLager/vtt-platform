@@ -11,7 +11,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules/conformance"
 )
 
-const qachManifest = `{ "id": "qach", "name": "QA charts", "format_version": "6", "version": "1",
+const qachManifest = `{ "id": "qach", "name": "QA charts", "format_version": "7", "version": "1",
   "properties": [
     { "key": "golf", "type": "number", "name": "Golf", "description": "A number." },
     { "key": "kilo", "type": "resource", "name": "Kilo", "description": "A resource.",

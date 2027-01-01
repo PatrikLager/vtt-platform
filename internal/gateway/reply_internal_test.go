@@ -59,7 +59,7 @@ func askingRuleset(t *testing.T, version string) *rules.Ruleset {
 	}
 	files := map[string]string{
 		"guide.md": "# Asking\n",
-		"ruleset.json": `{"id": "asking", "name": "Asking", "format_version": "6", "version": "` + version + `", "aim_by_team": true,
+		"ruleset.json": `{"id": "asking", "name": "Asking", "format_version": "7", "version": "` + version + `", "aim_by_team": true,
 			"properties": [` + strings.Join([]string{prop("alfa", "number"), prop("victor", "resource"), prop("whiskey", "resource")}, ", ") + `],
 			"places": [{"key": "november", "name": "November", "description": "The fixture's abilities.", "abilities": true}]}`,
 	}

@@ -22,7 +22,7 @@ func abilityReferenceRuleset(t *testing.T) *rules.Ruleset {
 			"name": "Tango", "description": "What india spends.", "thresholds": []any{}})
 		m["forms"] = []any{map[string]any{"key": "yankee", "name": "Yankee", "description": "An invented form."}}
 		m["places"] = []any{
-			map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": []any{"yankee"}},
+			map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds a yankee once.", "forms": []any{"yankee"}, "others_may_choose": false},
 			map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 		}
 	})

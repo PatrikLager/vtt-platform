@@ -33,9 +33,9 @@ func referenceRulesetDir(t *testing.T) string {
 		map[string]any{"key": "yankee", "name": "Yankee", "description": "Another invented form."})
 	m["places"] = []any{
 		map[string]any{"key": "mike", "name": "Mike", "description": "Holds either form, more than once.",
-			"forms": []any{"zulu", "yankee"}, "copies": true, "states": []any{"lima", "oscar"}},
+			"forms": []any{"zulu", "yankee"}, "others_may_choose": false, "copies": true, "states": []any{"lima", "oscar"}},
 		map[string]any{"key": "kilo", "name": "Kilo", "description": "Holds the second form once.",
-			"forms": []any{"yankee"}},
+			"forms": []any{"yankee"}, "others_may_choose": false},
 		map[string]any{"key": "november", "name": "November", "description": "Holds abilities.", "abilities": true},
 	}
 	delete(m, "sheet")
@@ -119,6 +119,40 @@ func TestACampaignWhoseActorsReferencesFitIsServed(t *testing.T) {
 	_, closeFn, err := composeServer(dir, "127.0.0.1:0", referenceRulesetDir(t), "")
 	if err != nil {
 		t.Fatalf("a campaign whose references fit was refused: %v", err)
+	}
+	if err := closeFn(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// VTT-1496
+func TestACampaignWhoseItemStatesNoTallyItsFormKeepsIsNotServed(t *testing.T) {
+	rulesetDir := referenceRulesetDir(t)
+	path := filepath.Join(rulesetDir, "ruleset.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const plain = `"description":"An invented form."`
+	if !strings.Contains(string(raw), plain) {
+		t.Fatalf("the fixture's form is not written %s", plain)
+	}
+	tallied := strings.Replace(string(raw), plain, plain+`,"tally":{"name":"Drops","description":"D"}`, 1)
+	if err := os.WriteFile(path, []byte(tallied), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	zero := int32(0)
+	item := func(tally *int32) *vttv1.Actor {
+		return &vttv1.Actor{ActorId: "fit", References: map[string]*vttv1.Reference{
+			"a": {EntryId: "echo", Place: "mike", State: "lima", Tally: tally}}}
+	}
+	want := `actor "fit": references: reference "a" states no tally, and form "zulu" keeps one, "Drops": state it, 0 included`
+	if msg := referenceRefused(t, writeFitCampaign(t, item(nil)), rulesetDir); !strings.Contains(msg, want) {
+		t.Errorf("error = %q, want it to say %q", msg, want)
+	}
+	_, closeFn, err := composeServer(writeFitCampaign(t, item(&zero)), "127.0.0.1:0", rulesetDir, "")
+	if err != nil {
+		t.Fatalf("a campaign whose item states its tally as 0 was refused: %v", err)
 	}
 	if err := closeFn(); err != nil {
 		t.Fatal(err)

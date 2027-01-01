@@ -17,7 +17,7 @@ import (
 
 // Keep golf's values out of key order, or a reader that sorts them passes.
 const chartRouteManifest = `{
-  "id": "chart-route", "name": "Chart Route", "format_version": "6", "version": "1",
+  "id": "chart-route", "name": "Chart Route", "format_version": "7", "version": "1",
   "properties": [
     {"key": "golf", "type": "category", "ordered": true, "name": "Golf", "description": "An ordered category.",
      "values": [{"key": "kilo", "name": "Kilo"}, {"key": "alfa", "name": "Alfa"}, {"key": "echo", "name": "Echo"}]},

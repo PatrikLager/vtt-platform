@@ -174,9 +174,11 @@ func qaaiBaseManifest(m qaaiDoc) {
 	mike := qaaiNamed("mike")
 	mike["forms"] = []any{"zulu", "yankee"}
 	mike["copies"] = true
+	mike["others_may_choose"] = false
 	kilo := qaaiNamed("kilo")
 	kilo["forms"] = []any{"yankee"}
 	kilo["states"] = []any{"lima"}
+	kilo["others_may_choose"] = false
 	november := qaaiNamed("november")
 	november["abilities"] = true
 	m["places"] = []any{mike, kilo, november}

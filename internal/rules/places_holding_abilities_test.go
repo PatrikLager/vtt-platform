@@ -36,7 +36,7 @@ func abilitiesReferenceRuleset(t *testing.T, november placeDoc) *rules.Ruleset {
 	t.Helper()
 	dir := placesManifest(t, func(m map[string]any) {
 		m["places"] = append(asList(m["places"]), placeDoc{"key": "hook", "name": "Hook",
-			"description": "Holds a crate once.", "forms": []any{"crate"}}, november)
+			"description": "Holds a crate once.", "forms": []any{"crate"}, "others_may_choose": false}, november)
 	})
 	catalogue := filepath.Join(dir, "catalogue")
 	writeJSONFile(t, filepath.Join(catalogue, "echo.json"),
@@ -253,7 +253,7 @@ func TestAPlaceOfEntriesNoSectionShowsIsRefusedBesideOneHoldingAbilities(t *test
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestReferenceFaultReadsAReferenceInAPlaceHoldingAbilitiesAsNamingAnAbility(t *testing.T) {
 	stated := novemberPlace()
 	stated["states"] = []any{"lima", "oscar"}
@@ -293,7 +293,7 @@ func TestReferenceFaultReadsAReferenceInAPlaceHoldingAbilitiesAsNamingAnAbility(
 	}
 }
 
-// VTT-1080
+// VTT-1496
 func TestSheetReferenceFaultReadsEachReferenceByWhatItsPlaceHolds(t *testing.T) {
 	rs := abilitiesReferenceRuleset(t, novemberPlace())
 	for _, c := range []sheetReferenceCase{
@@ -393,9 +393,9 @@ func TestTheSchemaDescribesAPlaceThatHoldsAbilities(t *testing.T) {
 		t.Errorf("a place's oneOf holds %d arms, want one for each kind of place", n)
 	}
 	entries := placeArm(t, item, false)
-	if got := requiredOf(entries); !slices.Equal(got, []string{"forms"}) ||
+	if got := requiredOf(entries); !slices.Equal(got, []string{"forms", "others_may_choose"}) ||
 		asMap(asMap(entries["properties"])["forms"])["minItems"] != float64(1) {
-		t.Errorf("a place of entries' arm = %v, want it to require at least one form", entries)
+		t.Errorf("a place of entries' arm = %v, want it to require at least one form and others_may_choose", entries)
 	}
 	held := placeArm(t, item, true)
 	if got := requiredOf(held); !slices.Equal(got, []string{"abilities"}) ||

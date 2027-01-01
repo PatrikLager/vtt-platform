@@ -200,7 +200,11 @@ type SheetSection struct {
 type Form struct {
 	Key, Name, Description string
 	Properties             []string
+	// Tally names the number each item of the form holds, nil when it holds none.
+	Tally *FormTally
 }
+
+type FormTally struct{ Name, Description string }
 
 // Place is where a sheet holds references to abilities when Abilities, else to
 // entries of the forms it lists, each once unless Copies, in one of States when
@@ -211,6 +215,8 @@ type Place struct {
 	Abilities              bool
 	Copies                 bool
 	States                 []string
+	// OthersMayChoose is false where Abilities, which no file may state (VTT-1504).
+	OthersMayChoose bool
 }
 
 // Place returns the place rs declares under key, or nil.

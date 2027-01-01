@@ -302,6 +302,7 @@ type referenceJSON struct {
 	EntryID string `json:"entry_id"`
 	Place   string `json:"place"`
 	State   string `json:"state"`
+	Tally   *int32 `json:"tally"`
 }
 
 // loadActors decodes every actors/*.json file in file-name order, which Compile
@@ -493,7 +494,7 @@ func actorReferences(path string, raw map[string]*referenceJSON) (map[string]Ref
 func wireReferences(references map[string]Reference) map[string]*vttv1.Reference {
 	out := make(map[string]*vttv1.Reference, len(references))
 	for id, r := range references {
-		out[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State}
+		out[id] = &vttv1.Reference{EntryId: r.EntryID, Place: r.Place, State: r.State, Tally: r.Tally}
 	}
 	return out
 }

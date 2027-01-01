@@ -154,14 +154,22 @@ type placeJSON struct {
 	Abilities   bool     `json:"abilities"`
 	Copies      bool     `json:"copies"`
 	States      []string `json:"states"`
+	// Keep the pointer: a place holding abilities states neither (VTT-1512).
+	OthersMayChoose *bool `json:"othersMayChoose,omitempty"`
 }
 
 // VTT-1004
 type formJSON struct {
-	Key         string   `json:"key"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Properties  []string `json:"properties"`
+	Key         string         `json:"key"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Properties  []string       `json:"properties"`
+	Tally       *formTallyJSON `json:"tally,omitempty"`
+}
+
+type formTallyJSON struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 // VTT-1005 VTT-1425
@@ -362,10 +370,14 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for _, f := range rs.Forms {
-			out.Forms = append(out.Forms, formJSON{
+			served := formJSON{
 				Key: f.Key, Name: f.Name, Description: f.Description,
 				Properties: append([]string{}, f.Properties...),
-			})
+			}
+			if f.Tally != nil {
+				served.Tally = &formTallyJSON{Name: f.Tally.Name, Description: f.Tally.Description}
+			}
+			out.Forms = append(out.Forms, served)
 		}
 		for _, e := range rs.Catalogue {
 			served := entryJSON{
@@ -386,10 +398,15 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 		slices.SortFunc(out.Charts, func(a, b chartJSON) int { return strings.Compare(a.ID, b.ID) })
 
 		for _, p := range rs.Places {
-			out.Places = append(out.Places, placeJSON{
+			served := placeJSON{
 				Key: p.Key, Name: p.Name, Description: p.Description, Forms: append([]string{}, p.Forms...),
 				Abilities: p.Abilities, Copies: p.Copies, States: append([]string{}, p.States...),
-			})
+			}
+			if !p.Abilities {
+				may := p.OthersMayChoose
+				served.OthersMayChoose = &may
+			}
+			out.Places = append(out.Places, served)
 		}
 	}
 	writeJSON(w, out)
