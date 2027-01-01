@@ -720,7 +720,7 @@ func TestQASRTheRulesetDeclaresD21sThreePlaces(t *testing.T) {
 		}, "the places' shapes are")
 	})
 	t.Run("a place given a state", func(t *testing.T) {
-		faulted(t, func(v any) any { qasrPlaceAt(v, 0)["states"] = []any{"qasr-state"}; return v }, "names states")
+		faulted(t, func(v any) any { qasrPlaceAt(v, 1)["states"] = []any{"qasr-state"}; return v }, "names states")
 	})
 	t.Run("the three-form place loses a form", func(t *testing.T) {
 		faulted(t, func(v any) any {

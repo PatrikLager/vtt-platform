@@ -4260,6 +4260,14 @@
           "entry_id": "crossbow-shot",
           "place": "powers"
         },
+        "disarm": {
+          "entry_id": "disarm",
+          "place": "powers"
+        },
+        "draw-weapon": {
+          "entry_id": "draw-weapon",
+          "place": "powers"
+        },
         "hunters-flurry": {
           "entry_id": "hunters-flurry",
           "place": "powers"

@@ -1,0 +1,31 @@
+{
+  "name": "a-blade-changes-hands",
+  "ruleset": "dnd45e-minimal",
+  "maps": "scenarios/maps",
+  "participants": [{"name": "dm", "role": "dm"}, {"name": "fighter", "role": "spectator"}],
+  "steps": [
+    {"by": "dm", "command": {"startSession": {"name": "A Blade Changes Hands"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"loadMap": {"mapId": "scn-tavern"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addTeam": {"teamId": "cast", "name": "The Cast"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addTeam": {"teamId": "rivals", "name": "The Rivals", "stances": [{"teamId": "cast", "stance": "STANCE_ENEMY"}]}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-lera", "name": "Lera", "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast", "attributes": {"str": 4, "dex": 2, "con": 3, "base_ac": 11, "fort": 15, "ref": 13, "will": 12}, "resources": {"hp": {"current": 28, "max": 28}}, "references": {"longsword": {"entryId": "longsword", "place": "wielded"}, "crossbow": {"entryId": "crossbow", "place": "carried"}, "draw-weapon": {"entryId": "draw-weapon", "place": "powers"}, "disarm": {"entryId": "disarm", "place": "powers"}, "longsword-strike": {"entryId": "longsword-strike", "place": "powers"}}}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addActor": {"actor": {"actorId": "act-vex", "name": "Vex", "kind": "ACTOR_KIND_NON_PARTY", "teamId": "rivals", "attributes": {"str": 1, "dex": 3, "con": 1, "base_ac": 1, "fort": 1, "ref": 1, "will": 1}, "resources": {"hp": {"current": 30, "max": 30}, "temp_hp": {"current": 3, "max": 3}}, "references": {"scimitar": {"entryId": "scimitar", "place": "wielded"}, "leather-armor": {"entryId": "leather-armor", "place": "worn"}}}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"grantActorControl": {"actorId": "act-lera", "participantId": "{{id:fighter}}", "kind": "ACTOR_KIND_PARTY_MEMBER"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"placeToken": {"tokenId": "tok-lera", "sceneId": "scn-tavern", "actorId": "act-lera", "position": {"x": 0, "y": 0}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"placeToken": {"tokenId": "tok-vex", "sceneId": "scn-tavern", "actorId": "act-vex", "position": {"x": 1, "y": 0}}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-lera", "abilityId": "draw-weapon", "targetIds": ["act-lera"]}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "referenceId": "longsword"}}}, "expect": {"deniedContaining": "That is not one of the choices."}},
+    {"by": "fighter", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "referenceId": "crossbow"}}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-lera", "abilityId": "longsword-strike", "targetIds": ["act-vex"], "referenceId": "longsword"}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-lera", "abilityId": "disarm", "targetIds": ["act-vex"], "referenceId": "longsword"}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "referenceId": "leather-armor"}}}, "expect": {"deniedContaining": "That is not one of the choices."}},
+    {"by": "fighter", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "referenceId": "scimitar"}}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"useAbility": {"actorId": "act-lera", "abilityId": "draw-weapon", "targetIds": ["act-lera"]}}, "expect": {"ok": true}},
+    {"by": "fighter", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "referenceId": "scimitar"}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"endSession": {}}, "expect": {"ok": true}}
+  ],
+  "probes": [
+    {"sessionCount": {"open": 0, "total": 1}},
+    {"resourceAt": {"actorId": "act-vex", "resource": "temp_hp", "value": 0}}
+  ]
+}

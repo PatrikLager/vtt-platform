@@ -1,0 +1,39 @@
+{
+  "name": "draw-weapon-nothing-carried",
+  "ability_id": "draw-weapon",
+  "scene": "goblin-fight",
+  "actors": [
+    {
+      "id": "fighter",
+      "x": 0,
+      "y": 0,
+      "references": {
+        "longsword": {
+          "entry_id": "longsword",
+          "place": "wielded"
+        },
+        "spare": {
+          "entry_id": "leather-armor",
+          "place": "carried"
+        }
+      }
+    }
+  ],
+  "actor_id": "fighter",
+  "target_ids": [
+    "fighter"
+  ],
+  "rolls": [],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "fighter",
+      "ability_id": "draw-weapon",
+      "target_ids": [
+        "fighter"
+      ],
+      "rolls": [],
+      "outcome_summary": "Draw Weapon on fighter"
+    }
+  ]
+}

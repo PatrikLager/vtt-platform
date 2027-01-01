@@ -4281,6 +4281,14 @@
             "entryId": "crossbow-shot",
             "place": "powers"
           },
+          "disarm": {
+            "entryId": "disarm",
+            "place": "powers"
+          },
+          "draw-weapon": {
+            "entryId": "draw-weapon",
+            "place": "powers"
+          },
           "hunters-flurry": {
             "entryId": "hunters-flurry",
             "place": "powers"
@@ -4390,7 +4398,7 @@
     "participantId": "p-dm",
     "rulesetNamed": {
       "rulesetId": "dnd45e-minimal",
-      "version": "5",
+      "version": "6",
       "name": "D\u0026D 4.5e (Minimal)"
     }
   },

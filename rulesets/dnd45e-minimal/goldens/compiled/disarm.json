@@ -1,0 +1,75 @@
+{
+  "id": "disarm",
+  "name": "Disarm",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 0,
+    "max_targets": 1,
+    "range_from": "reach",
+    "aim_at": [
+      "neutral",
+      "enemy"
+    ]
+  },
+  "item": {
+    "place": "wielded",
+    "form": "melee_weapon"
+  },
+  "noticed": true,
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "weapon-attack",
+          "as": "strike",
+          "result": "struck",
+          "steps": [
+            {
+              "roll": "1d20 + @caster.str + @item.proficiency",
+              "as": "attack"
+            },
+            {
+              "compare": "attack",
+              "is": "at_least",
+              "against": "@target.ref",
+              "then": "hit",
+              "else": "miss",
+              "as": "struck"
+            },
+            {
+              "outcome": "struck",
+              "from": "attack"
+            }
+          ]
+        },
+        {
+          "branch": "strike",
+          "arms": {
+            "hit": [
+              {
+                "as": "taken",
+                "input": "item",
+                "ask": "caster",
+                "question": "Which weapon do you take?",
+                "sheet": "target",
+                "places": [
+                  "wielded"
+                ]
+              },
+              {
+                "effect": "move_item",
+                "item": "taken",
+                "place": "carried",
+                "to": "caster"
+              }
+            ],
+            "miss": []
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,266 @@
+{
+  "Actors": {
+    "act-lera": {
+      "actor_id": "act-lera",
+      "name": "Lera",
+      "attributes": {
+        "base_ac": 11,
+        "con": 3,
+        "dex": 2,
+        "fort": 15,
+        "ref": 13,
+        "str": 4,
+        "will": 12
+      },
+      "resources": {
+        "hp": {
+          "current": 28,
+          "max": 28
+        }
+      },
+      "controller_id": "p-fighter",
+      "controller_ids": [
+        "p-fighter"
+      ],
+      "kind": 1,
+      "references": {
+        "crossbow": {
+          "entry_id": "crossbow",
+          "place": "wielded"
+        },
+        "disarm": {
+          "entry_id": "disarm",
+          "place": "powers"
+        },
+        "draw-weapon": {
+          "entry_id": "draw-weapon",
+          "place": "powers"
+        },
+        "longsword": {
+          "entry_id": "longsword",
+          "place": "wielded"
+        },
+        "longsword-strike": {
+          "entry_id": "longsword-strike",
+          "place": "powers"
+        },
+        "scimitar": {
+          "entry_id": "scimitar",
+          "place": "wielded"
+        }
+      },
+      "team_id": "cast"
+    },
+    "act-vex": {
+      "actor_id": "act-vex",
+      "name": "Vex",
+      "attributes": {
+        "base_ac": 1,
+        "con": 1,
+        "dex": 3,
+        "fort": 1,
+        "ref": 1,
+        "str": 1,
+        "will": 1
+      },
+      "resources": {
+        "hp": {
+          "current": 28,
+          "max": 30
+        },
+        "temp_hp": {
+          "max": 3
+        }
+      },
+      "kind": 2,
+      "references": {
+        "leather-armor": {
+          "entry_id": "leather-armor",
+          "place": "worn"
+        }
+      },
+      "team_id": "rivals"
+    }
+  },
+  "Conditions": {},
+  "Notes": {},
+  "RulesetID": "dnd45e-minimal",
+  "RulesetName": "D\u0026D 4.5e (Minimal)",
+  "RulesetVersion": "6",
+  "Scenes": {
+    "scn-tavern": {
+      "ID": "scn-tavern",
+      "Name": "The Rusty Flagon",
+      "GridWidth": 5,
+      "GridHeight": 5,
+      "Tiles": {
+        "0,0": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "0,1": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "0,2": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "0,3": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "0,4": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "1,0": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "1,1": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "1,2": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "1,3": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "1,4": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "2,0": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "2,1": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "2,2": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "2,3": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "2,4": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "3,0": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "3,1": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "3,2": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "3,3": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "3,4": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "4,0": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "4,1": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "4,2": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "4,3": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        },
+        "4,4": {
+          "Kind": "floor",
+          "Material": "wood",
+          "Art": ""
+        }
+      },
+      "Objects": [],
+      "OpenDoors": {}
+    }
+  },
+  "Sessions": [
+    {
+      "ID": "sess-1",
+      "Name": "A Blade Changes Hands",
+      "StartSeq": 1,
+      "EndSeq": 27
+    }
+  ],
+  "Teams": {
+    "cast": {
+      "Name": "The Cast",
+      "Stances": {
+        "rivals": 1
+      }
+    },
+    "rivals": {
+      "Name": "The Rivals",
+      "Stances": {
+        "cast": 1
+      }
+    }
+  },
+  "Tokens": {
+    "tok-lera": {
+      "ID": "tok-lera",
+      "SceneID": "scn-tavern",
+      "ActorID": "act-lera",
+      "X": 0,
+      "Y": 0
+    },
+    "tok-vex": {
+      "ID": "tok-vex",
+      "SceneID": "scn-tavern",
+      "ActorID": "act-vex",
+      "X": 1,
+      "Y": 0
+    }
+  },
+  "headSequence": 27
+}

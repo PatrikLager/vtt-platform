@@ -3,14 +3,14 @@
   "name": "D&D 4.5e (Minimal)",
   "free_usage_name": "At will",
   "format_version": "7",
-  "version": "5",
+  "version": "6",
   "aim_by_team": true,
   "properties": [
     {
       "key": "str",
       "type": "number",
       "name": "Strength",
-      "description": "The melee attack and damage stat: the longsword and the staggering blow."
+      "description": "The melee attack and damage stat: the longsword, the staggering blow and the disarm."
     },
     {
       "key": "dex",
@@ -56,7 +56,7 @@
       "key": "ref",
       "type": "number",
       "name": "Reflex",
-      "description": "A defense declared for later powers; nothing attacks it yet."
+      "description": "The defense a disarm attacks instead of Armor Class."
     },
     {
       "key": "will",
@@ -105,6 +105,7 @@
       "type": "resource",
       "name": "Hit points",
       "description": "A creature's hit points; every statblock sets their current value and maximum. At half or below the creature is bloodied, at zero it is dying, and healing clears each again.",
+      "buffer": "temp_hp",
       "thresholds": [
         {
           "when": "max(0, ^hp - #hp * 2 + 1)",
@@ -117,6 +118,13 @@
           "remove_when_false": true
         }
       ]
+    },
+    {
+      "key": "temp_hp",
+      "type": "resource",
+      "name": "Temporary hit points",
+      "description": "Hit points a creature loses before its own. A blow takes from them first and the rest from its hit points, and healing gives none back. A creature whose sheet holds none has none.",
+      "thresholds": []
     },
     {
       "key": "flurry_uses",
@@ -168,7 +176,7 @@
         "ranged_weapon"
       ],
       "copies": true,
-      "others_may_choose": false
+      "others_may_choose": true
     },
     {
       "key": "worn",
@@ -205,7 +213,8 @@
         {
           "name": "Hit points",
           "values": [
-            "hp"
+            "hp",
+            "temp_hp"
           ]
         },
         {

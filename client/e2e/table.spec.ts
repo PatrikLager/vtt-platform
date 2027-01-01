@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { asDM } from "./as-dm";
 import { fixture } from "./setup";
 
 // End-to-end against the SHIPPED binary: embedded client, wire, HTTP
@@ -364,6 +365,35 @@ test("a player's ability reaches the creature they aim it at", async ({ page, br
   await page.mouse.move(0, 0);
   await expect(disc.locator(".token-card")).toBeVisible();
   await page.screenshot(shot("08-player-ability-resolved"));
+});
+
+// After "a player's ability reaches the creature they aim it at", whose grant
+// this test reads. It leaves the crossbow where it found it, in hand.
+// VTT-1459 VTT-1500
+test("a player draws a weapon their character carries, and the sheet says so", async ({ page, browser }) => {
+  const dmCtx = await browser.newContext();
+  const dm = await dmCtx.newPage();
+  await openAs(dm, "dm");
+  await asDM(dm, tokens.dm, [
+    { changeReference: { actorId: "act-fighter", referenceId: "crossbow", place: "carried" } },
+  ]);
+  await openAs(page, "player");
+  const panel = page.locator(".player");
+  await panel.locator("button.chip", { hasText: "Human Fighter" }).click();
+  await panel.locator(".tabs .tab", { hasText: "Character" }).click();
+  await expect(panel.locator(".sheet")).toContainText("Crossbow (Carried)", { timeout: 10_000 });
+  await panel.locator(".tabs .tab", { hasText: "In play" }).click();
+  await panel.locator("button.chip", { hasText: "Draw Weapon" }).click();
+  await panel.locator('[data-action="use-ability"]', { hasText: "Human Fighter" }).click();
+
+  const asked = page.locator(".question");
+  await expect(asked.locator(".wording")).toHaveText("Which weapon do you draw?", { timeout: 10_000 });
+  await asked.getByRole("button", { name: "Crossbow" }).click();
+  await expect(asked).toHaveCount(0, { timeout: 10_000 });
+  await panel.locator(".tabs .tab", { hasText: "Character" }).click();
+  await expect(panel.locator(".sheet")).toContainText("Crossbow (Wielded)", { timeout: 10_000 });
+  await expectNoRefusal(page, "draw a weapon");
+  await dmCtx.close();
 });
 
 // After "a DM starts a session and loads an adventure" and "a player's ability

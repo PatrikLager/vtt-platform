@@ -62,33 +62,42 @@ or the command is refused.
   statblock here names a reference). `add_reference` adds one
   to a creature already in play.
 - **Changing.** `change_reference` moves a reference to another place: send
-  the place it moves to, as a crossbow drawn from `carried` into `wielded`. The
+  the place it moves to, as a longsword from `wielded` into `carried`. The
   reference keeps its entry; to swap a longsword for a scimitar,
   `remove_reference` the one and `add_reference` the other.
 - **Removing.** `remove_reference` takes one off the sheet.
 
-No player is sent a message of any of these changes: whoever is sent the
-sheet sees it there, once you make it. Narrate it if the table should know.
+Two abilities move a weapon in play: `draw-weapon` takes a weapon from
+`carried` into `wielded`, and `disarm` takes one from the target's `wielded` to
+the user's `carried`. Nothing here lies on a floor: a weapon is on somebody's
+sheet or it is gone.
+
+No player is sent a message of a reference you add, change or remove: whoever
+is sent the sheet sees it there, once you make it. Narrate it if the table
+should know. A use of `draw-weapon` or `disarm` is told as any use is; among
+the players, which weapon is told to the one who chose it.
 
 ### Attacking with a weapon
 
 Each attack draws the weapon it is made with from `wielded`:
-`longsword-strike`, `staggering-blow` and `goblin-scimitar` a
+`longsword-strike`, `staggering-blow`, `disarm` and `goblin-scimitar` a
 `melee_weapon`, and `crossbow-shot`, `goblin-shortbow` and `hunters-flurry`
-a `ranged_weapon`. `rally` draws none. `get_ruleset` answers, for each
+a `ranged_weapon`. `rally` draws none, and `draw-weapon`, which readies a
+weapon, none. `get_ruleset` answers, for each
 ability, the place and the form of the item it draws.
 
 A `use_ability` of an attack names, as `referenceId`, the reference on the
-caster's sheet to the weapon it is made with: one in `wielded` whose entry
-is of the form the attack draws, such as the fighter's `longsword` for
+caster's sheet to the weapon it is made with: one in `wielded` whose entry is
+of the form the attack draws, such as the fighter's `longsword` for
 `longsword-strike`. The attack then rolls `1d20`, the caster's stat and that
-weapon's proficiency bonus, deals the weapon's damage dice and what the
-power adds, and reaches as far as the weapon does: a melee weapon its
-`reach`, a ranged one its `range`. `use_ability` refuses, appending nothing,
-an attack that names no reference, a reference the sheet does not hold, one
-in another place, or one whose entry is of the other form, and a `rally`
-that names a reference at all. A creature wielding two weapons of one form
-makes the attack with whichever one the use names.
+weapon's proficiency bonus, deals the weapon's damage dice and what the power
+adds (a `disarm` deals no damage), and reaches as far as the weapon does: a
+melee weapon its `reach`, a ranged one its `range`. `use_ability` refuses,
+appending nothing, an attack that names no reference, a reference the sheet
+does not hold, one in another place, or one whose entry is of the other form,
+and a `rally` or a `draw-weapon` that names a reference at all. A creature
+wielding two weapons of one form makes the attack with whichever one the use
+names.
 
 ### Armor Class
 
@@ -104,6 +113,14 @@ which `add_reference`, `change_reference` and `remove_reference` change.
 `get_derived_values` answers a creature's Armor Class with its
 two parts, "Base" and "Armor", and a player's sheet draws the same under
 "Defenses".
+
+### Temporary hit points
+
+`temp_hp` stands before `hp`: a blow takes from it first and the rest from
+`hp`, and a `rally` raises `hp` alone. `bloodied` and `dying` go by `hp` alone,
+whatever `temp_hp` stands at. Nothing here gives any: a creature has them when
+`add_actor` or its statblock puts them among its `resources`, as `"temp_hp":
+{"current": 5, "max": 5}`, and none when its sheet holds no `temp_hp`.
 
 ## Conditions
 
@@ -140,15 +157,15 @@ engine backup.
 An ability's `targeting` says how far it reaches and how many it may be aimed
 at; a weapon attack's range is `@item.reach` or `@item.range`, the reach or
 range of the weapon it is made with. Its `procedure` is a list of steps, run
-top to bottom. A `roll` rolls an expression and keeps the total under a name;
-a `compare` holds a kept number against another and keeps the label of the
-side it fell on; an `outcome` puts that label on record for the target; a
-`branch` runs the steps under the label a comparison kept and no others; an
-`effect` changes a resource or puts on or takes off a condition; `each` runs
+top to bottom. A `roll` rolls an expression and keeps the total under a name; a
+`compare` holds a kept number against another and keeps the label of the side
+it fell on; an `outcome` puts that label on record for the target; a `branch`
+runs the steps under the label a comparison kept and no others; an `effect`
+changes a resource or an item, or puts on or takes off a condition; `each` runs
 its steps once for every target; a `call` runs a shared procedure with the
-values the ability hands it. A later step reads a kept total as `$name`,
-except under a `compare`'s `against`: what a number is compared against reads
-a sheet's numbers and literals only, and a ruleset in which an ability runs an
+values the ability hands it. A later step reads a kept total as `$name`, except
+under a `compare`'s `against`: what a number is compared against reads a
+sheet's numbers and literals only, and a ruleset in which an ability runs an
 `against` that reads a `$name`, in its own steps or in a procedure it calls,
 does not load. A procedure no ability calls is checked for the shape of its
 steps, its `{placeholders}`, its calls being declared and its calls making no
@@ -189,17 +206,17 @@ attack-roll-against-a-defense idea in its own words.
   least that and `miss` otherwise. Its result is that label, which the
   ability calling it branches on. Every attack in this slice —
   goblin-scimitar, goblin-shortbow, longsword-strike, crossbow-shot,
-  hunters-flurry and staggering-blow — calls this SAME procedure, so they
+  hunters-flurry, staggering-blow and disarm — calls this SAME procedure, so they
   differ only in which stat and which defense they hand it. This is the
   ruleset's biggest single piece of reuse: one roll shape for every attack.
-- **weapon-damage** (`amount`: expr) — rolls `amount` and subtracts the
-  total from the target's `hp`. Called under the `hit` label by every
-  attack but `hunters-flurry`, each handing it the dice of the weapon it is
-  made with, `(@item.damage_dice)d(@item.damage_die)`, plus what the power
-  adds (a flat `+ 2` for a goblin's baked-in damage bonus, a caster-scoped
-  `+ @caster.str` for a PC's weapon swing, and so on).
+- **weapon-damage** (`amount`: expr) — rolls `amount` and subtracts the total
+  from the target's `hp`. Called under the `hit` label by every attack but
+  `hunters-flurry` and `disarm`, each handing it the dice of the weapon it is
+  made with, `(@item.damage_dice)d(@item.damage_die)`, plus what the power adds
+  (a flat `+ 2` for a goblin's baked-in damage bonus, a caster-scoped `+
+  @caster.str` for a PC's weapon swing, and so on).
 
-Three abilities write steps of their own beside these. `hunters-flurry`
+Five abilities write steps of their own beside these. `hunters-flurry`
 rolls its damage before it branches, so a hit subtracts the total and a
 MISS still subtracts `half` of the same total — it is the one power in this
 slice whose arrows still graze on a miss. `staggering-blow` applies `dazed`
@@ -211,7 +228,11 @@ much they rally back, whether that recipient is the caster themselves or an
 ally standing next to them. This is a raw positive `hp` change, not a
 healing-surge system (out of scope for this slice) — just morale recovery
 that can push a bloodied or dying creature back over those thresholds,
-removing the condition automatically.
+removing the condition automatically. `disarm` asks its user, under `hit`,
+which weapon the target wields to take, and moves it; a target that wields
+nothing loses nothing. `draw-weapon` asks its user which weapon to draw and
+moves it to `wielded`, with no roll, and asks nothing of one who carries no
+weapon.
 
 ### Caster vs. target scoping
 
@@ -406,7 +427,7 @@ no change of a sheet, not even its own cost. The reply carries it on from
 there, no die is rolled again, and the changes land together when the last
 question has its reply. What an `input` reads of a sheet it reads as the
 use's own cost and earlier steps will have left it, as any step does, though
-`get_state` shows the sheet unchanged until then. An `input` is one of six
+`get_state` shows the sheet unchanged until then. An `input` is one of seven
 kinds.
 
 `one` is a choice of one of its `options`. Its `as` keeps the `label` of the
@@ -495,24 +516,166 @@ is otherwise as `one` is:
   "as": "shout" }
 ```
 
+`item` is an item on the `sheet` of the `caster` or the `target`, in one of
+`places` and, when `forms` is written, of one of those forms. What its `as`
+keeps is read by an effect that changes items alone. Asked of a player's
+character about another's sheet, it offers only what lies in a place others may
+choose from, and nothing when that character does not perceive the other. Its
+place and its form here are the ones "Buffers, spills and items" declares:
+
+```json
+{ "input": "item", "ask": "caster", "question": "Which flask do you grab?",
+  "sheet": "target", "places": ["satchel"], "forms": ["flask"], "as": "grabbed" }
+```
+
 No expression of an `input` holds a die or a reading. An `input` with nothing
 to offer asks nothing, and the use goes on: `one`, `ruling` and `number` keep
-their `none`, every option of a `several` keeps `left`, and an `each` over the
-`chosen` of a `target` runs no lap. A `several` whose every offered option
+their `none`, every option of a `several` keeps `left`, an `each` over the
+`chosen` of a `target` runs no lap, and an effect on the item of an `item`
+changes nothing. A `several` whose every offered option
 costs more than its budget still asks.
 
 While a question is open the table waits: no command changes the board or a
 sheet, yours included. Talk, notes, sessions and who plays whom go on.
 `get_state` holds the open use under `Waiting`, with its `use_id` and the
-question with its `ordinal`, and `reply_to_question` names both, in `useId`
-and in `given`, beside the one field the question asks for: `option`,
-`options`, `number`, `targetId` or `text`. A reply after which a later step
-refuses the use is refused, and the question stays open. A question asked of
-a character is replied to by a player who controls it, by the DM or by the
-agent, and one asked of the DM by the DM or the agent. `break_off_use` ends
-the use with nothing changed.
+question with its `ordinal`, and `reply_to_question` names both, in `useId` and
+in `given`, beside the one field the question asks for: `option`, `options`,
+`number`, `targetId`, `text` or `referenceId`. A reply after which a later step
+refuses the use is refused, and the question stays open. A question asked of a
+character is replied to by a player who controls it, by the DM or by the agent,
+and one asked of the DM by the DM or the agent. `break_off_use` ends the use
+with nothing changed.
 
-No ability of this ruleset asks.
+Two abilities of this ruleset ask, each its user: `draw-weapon` which weapon to
+draw, and `disarm`, on a hit, which weapon to take.
+
+## Buffers, spills and items
+
+`hp` has `temp_hp` as its buffer, and `draw-weapon` and `disarm` change items.
+The rest of this section says how the format writes them. Its examples are no
+shipped ruleset's.
+
+A resource may name another as its `buffer` and another as what it
+`spills_into`, each by its key. A lowering of a resource takes from its buffer
+first, down to the buffer's minimum, and the rest from the resource; a raising
+and an ability's cost leave the buffer alone. What a change cannot take at the
+resource's minimum or maximum is asked of the one it spills into, as a change
+of its own. A buffer a sheet does not hold takes nothing, and a use that would
+spill into a resource the sheet does not hold is refused. A resource's minimum
+is 0 unless a sheet states another as `min`, beside its `current` and `max`.
+
+```json
+[ { "key": "vigor", "type": "resource", "name": "Vigor",
+    "description": "How much a creature can take.",
+    "buffer": "ward", "spills_into": "strain", "thresholds": [] },
+  { "key": "ward", "type": "resource", "name": "Ward",
+    "description": "What is lost before any vigor is.", "thresholds": [] },
+  { "key": "strain", "type": "resource", "name": "Strain",
+    "description": "What is lost once no vigor is left.", "thresholds": [] },
+  { "key": "burn", "type": "number", "name": "Burn",
+    "description": "How hard what a flask holds burns." } ]
+```
+
+A use's `resourceChanged` states as `delta` what was asked of that resource and
+as `changed` what it came to. One that took from a buffer names the resource it
+was taken for as `bufferOf`, and one that spilled over names the resource it
+came from as `spilledFrom`. The resource a step names is always stated, with a
+`delta` of 0 when its buffer took all of it.
+
+A form may keep a `tally`: a number each item of it holds of its own on a
+sheet, such as how many gulps a flask has left. Every reference to an entry of
+such a form states its tally wherever it enters a sheet, 0 included, and a
+reference to any other states none. An ability's `usage` may spend the tally of
+the item it is used through, and a use the item has too little left for is
+refused. Its steps read what that item has left as `#item.tally`.
+
+```json
+{ "key": "flask", "name": "Flask",
+  "description": "Something drunk from or thrown.",
+  "properties": ["burn"],
+  "tally": { "name": "Gulps", "description": "How many gulps it has left." } }
+```
+
+```json
+{ "id": "firewater", "name": "Firewater",
+  "description": "A flask of something that should not be drunk.",
+  "form": "flask", "values": { "burn": 2 } }
+```
+
+A place of items states `others_may_choose`, `true` or `false`, and has no
+default. It settles one thing: whether a player's character may be asked to
+choose among what lies there on another's sheet. The sheet's own character, the
+DM and a creature the DM plays choose among all of it.
+
+```json
+{ "key": "satchel", "name": "Satchel",
+  "description": "What a creature has within reach.",
+  "forms": ["flask"], "copies": true, "others_may_choose": true }
+```
+
+Four effects change items. `change_item` puts one in a `place` of its sheet,
+sets its `state` or adds `by` to its tally. `move_item` puts one on the sheet
+of the `caster` or the `target`, in a `place`, with the tally it has.
+`remove_item` takes one away. `add_item` puts a new one of an `entry` on a
+sheet, with a `tally` where its form keeps one. The `item` the first three
+change is `used`, the one the use goes through, or the name an `item` input
+keeps. A change that does not fit the sheet it lands on, as a second copy in a
+place that holds each once, refuses the whole use. An added item's reference id
+is its entry's. An item that lands on a sheet already holding its id gets that
+id followed by `-2`, or the next number free.
+
+This ruleset declares a `sheet`, so each place of items, and each way an ability
+is paid for, stands in a section of a page of it. A ruleset that leaves one out
+does not load. For the examples here:
+
+```json
+{ "name": "Belongings", "sections": [
+  { "name": "Within reach", "places": ["satchel"] },
+  { "name": "Spends the flask", "abilities": ["tally"] } ] }
+```
+
+```json
+{ "id": "top-up", "name": "Top Up", "description": "Fill a flask by a gulp.",
+  "usage": "at_will", "item": { "place": "satchel", "form": "flask" },
+  "aim_at": ["own_team"], "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [ { "effect": "change_item", "item": "used", "by": "1" } ] }
+```
+
+```json
+{ "id": "hurl", "name": "Hurl", "description": "Throw a flask, and all it holds.",
+  "usage": { "tally": { "cost": 1 } },
+  "item": { "place": "satchel", "form": "flask" },
+  "aim_at": ["enemy"], "targeting": { "range": 3, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "effect": "resource_change", "resource": "vigor",
+        "by": "0 - @item.burn * (#item.tally + 1)", "on": "target" },
+      { "effect": "add_item", "entry": "firewater", "place": "satchel",
+        "tally": "1", "on": "target" } ] },
+    { "effect": "remove_item", "item": "used" } ] }
+```
+
+An ability in which anyone but its target chooses from the target's sheet
+states `noticed`, and no other ability does. `true` tells the one it is used on
+of the use as of any other. `false` sends that one's log nothing of it, whether
+it succeeds or fails: only the sheet changes. But a question asked of that one,
+or asked before a reply names it, is sent to it, and so is that question's end.
+Either way the question and its reply say which item was chosen to the DM, the
+agent and the one asked alone. A member of the party is sent the sheet of each
+other member it sees, and so what one of them has taken. Say more yourself if
+the table should know.
+
+```json
+{ "id": "filch", "name": "Filch",
+  "description": "Take something from a creature's satchel, unseen.",
+  "usage": "at_will", "noticed": false,
+  "aim_at": ["neutral", "enemy"], "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [ { "each": "target", "steps": [
+    { "input": "item", "ask": "caster", "question": "What do you take?",
+      "sheet": "target", "places": ["satchel"], "as": "taken" },
+    { "effect": "move_item", "item": "taken", "to": "caster",
+      "place": "satchel" } ] } ] }
+```
 
 ## Abilities
 
@@ -562,6 +725,13 @@ target unless it says otherwise.
   a healing-surge system — just morale recovery that can push a bloodied or
   dying creature back over those thresholds, removing the condition
   automatically.
+- **Disarm** — range `@item.reach`; `weapon-attack` with `str` against `ref`;
+  on a hit, its user chooses a weapon the target wields and it goes to the
+  user's `carried`: no damage. The one disarmed is told of the use as of any
+  other (`noticed` is `true`), not which weapon went; its sheet shows that. It
+  attacks with what it still wields.
+- **Draw Weapon** — range 0, no roll: its user chooses a weapon it carries,
+  which goes to `wielded`. A weapon taken by a `disarm` is drawn the same way.
 
 ### Whom an ability may be aimed at
 
@@ -573,6 +743,8 @@ anyone on another team, as the two teams stand. `get_ruleset` answers the
 list as each ability's `aimAt`.
 
 - Every attack above may be aimed at `enemy` and `neutral`.
+- **Draw Weapon** may be aimed at `own_team`, and reaches 0 squares: aim it at
+  its user.
 - **Rally** may be aimed at `own_team` and `allied`.
 
 A DM's or an agent's use at any other target is refused, and the refusal
@@ -739,6 +911,8 @@ shortbow and its scimitar, so it makes `goblin-shortbow` through
                  "chainmail": {"entryId": "chainmail", "place": "worn"},
                  "crossbow": {"entryId": "crossbow", "place": "wielded"},
                  "crossbow-shot": {"entryId": "crossbow-shot", "place": "powers"},
+                 "disarm": {"entryId": "disarm", "place": "powers"},
+                 "draw-weapon": {"entryId": "draw-weapon", "place": "powers"},
                  "hunters-flurry": {"entryId": "hunters-flurry", "place": "powers"},
                  "longsword-strike": {"entryId": "longsword-strike", "place": "powers"},
                  "rally": {"entryId": "rally", "place": "powers"},
@@ -746,16 +920,16 @@ shortbow and its scimitar, so it makes `goblin-shortbow` through
 }
 ```
 
-**Ability lists:** the statblock holds crossbow-shot, hunters-flurry,
-longsword-strike, rally and staggering-blow by reference in `powers`;
-`use_ability` refuses it any other. It wields its longsword and its
-crossbow: `longsword-strike` and `staggering-blow` go through `longsword`,
-`crossbow-shot` and `hunters-flurry` through `crossbow`, and `rally` through
-none. The `flurry_uses` **resource** is what `hunters-flurry` actually
-spends, and a sheet holds it exactly while it holds `hunters-flurry` by
-reference in `powers`: `add_actor` refuses a sheet holding either without
-the other. The Human Fighter above is the only statblock in this guide that
-needs it; neither goblin statblock carries `flurry_uses`.
+**Ability lists:** the statblock holds crossbow-shot, disarm, draw-weapon,
+hunters-flurry, longsword-strike, rally and staggering-blow by reference in
+`powers`; `use_ability` refuses it any other. It wields its longsword and its
+crossbow: `longsword-strike`, `staggering-blow` and `disarm` go through
+`longsword`, `crossbow-shot` and `hunters-flurry` through `crossbow`, and
+`rally` and `draw-weapon` through none. The `flurry_uses` **resource** is what
+`hunters-flurry` actually spends, and a sheet holds it exactly while it holds
+`hunters-flurry` by reference in `powers`: `add_actor` refuses a sheet holding
+either without the other. The Human Fighter above is the only statblock in this
+guide that needs it; neither goblin statblock carries `flurry_uses`.
 
 ## Combat setup sequence
 
@@ -852,7 +1026,7 @@ array, even for a single target or a self-cast (`rally` on the caster is
 still `"targetIds": ["act-fighter"]`, not a bare string). `referenceId` is
 optional in the schema and an attack needs it: the reference to the weapon
 it is made with (see "Attacking with a weapon" above); leave it out for
-`rally`:
+`rally` and `draw-weapon`:
 
 ```json
 {"actorId": "act-fighter", "abilityId": "longsword-strike", "referenceId": "longsword", "targetIds": ["act-cutter"]}
@@ -864,7 +1038,7 @@ it is made with (see "Attacking with a weapon" above); leave it out for
 one field the question asks for, as "Questions" lists them:
 
 ```json
-{"useId": "<the open use's id>", "given": {"ordinal": 1, "option": "shaken"}}
+{"useId": "<the open use's id>", "given": {"ordinal": 1, "referenceId": "crossbow"}}
 ```
 
 ### break_off_use
@@ -914,18 +1088,21 @@ nothing more recent exists elsewhere. If `headSequence` looks behind what
 you expect, wait and re-read — do not treat a low `headSequence` as
 "nothing has happened yet."
 
-`use_ability`'s own result carries a `sequence` too — the new batch's
-FIRST event, but as a protojson STRING (`"sequence": "42"`), not the plain
-number `get_events_since`'s `afterSequence` argument wants; convert it
-before you pass it on. And because `afterSequence` is exclusive
-(strictly-greater-than, not "starting at"), passing that sequence value
-straight through SKIPS the batch's own first event — call
-`get_events_since` with `afterSequence` one LESS than the returned
-sequence to read the batch from its true start. Expect the whole batch
-back together (the default `limit` of 50 comfortably covers a single
+`use_ability`'s own result carries a `sequence` too — the new batch's FIRST
+event, but as a protojson STRING (`"sequence": "42"`), not the plain number
+`get_events_since`'s `afterSequence` argument wants; convert it before you pass
+it on. And because `afterSequence` is exclusive (strictly-greater-than, not
+"starting at"), passing that sequence value straight through SKIPS the batch's
+own first event — call `get_events_since` with `afterSequence` one LESS than
+the returned sequence to read the batch from its true start. Expect the whole
+batch back together (the default `limit` of 50 comfortably covers a single
 ability's handful of events): the testimony event first (`AbilityUsed`,
-carrying the rolls), then its `ResourceChanged`/`ConditionApplied`
-effects — the same order "A worked example" above walks through.
+carrying the rolls), then its `ResourceChanged`/`ConditionApplied` effects —
+the same order "A worked example" above walks through. A use that asks appends
+a `UseAsked` and none of these. The first use under a ruleset, or a new version
+of it, has a `RulesetNamed` before the rest. The reply that ends it appends
+`UseReplied`, then `AbilityUsed` and its effects, an item's among them:
+`ReferenceChanged`, `ReferenceRemoved`, `ReferenceAdded`.
 
 ## Demo runbook
 

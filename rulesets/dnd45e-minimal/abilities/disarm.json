@@ -1,0 +1,23 @@
+{
+  "id": "disarm",
+  "name": "Disarm",
+  "description": "Strike with a melee weapon you wield at what a creature within its reach holds, rolling Strength against its Reflex; on a hit you take a weapon it wields, one you choose, and carry it.",
+  "usage": "at_will",
+  "noticed": true,
+  "item": { "place": "wielded", "form": "melee_weapon" },
+  "aim_at": ["neutral", "enemy"],
+  "targeting": { "range": "@item.reach", "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "weapon-attack", "with": { "attack_stat": "str", "defense": "ref" }, "as": "strike" },
+      { "branch": "strike", "arms": {
+        "hit": [
+          { "input": "item", "ask": "caster", "question": "Which weapon do you take?",
+            "sheet": "target", "places": ["wielded"], "as": "taken" },
+          { "effect": "move_item", "item": "taken", "to": "caster", "place": "carried" }
+        ],
+        "miss": []
+      } }
+    ] }
+  ]
+}

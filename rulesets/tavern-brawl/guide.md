@@ -9,7 +9,7 @@ resolve `use_ability` commands against it.
 Every ability below is a targeting and a procedure: the steps a use runs, in
 the order they are written. The steps abilities share stand in this
 ruleset's OWN `procedures/`, borrowed from no other ruleset. See "Procedures"
-below for what a step is and for the one this ruleset shares; see
+below for what a step is and for the two this ruleset shares; see
 "Abilities" for what each ability runs.
 
 ## Properties
@@ -49,11 +49,11 @@ at. Its `procedure` is a list of steps, run top to bottom. A `roll` rolls an
 expression and keeps the total under a name; a `compare` holds a kept number
 against another and keeps the label of the side it fell on; an `outcome` puts
 that label on record for the target; a `branch` runs the steps under the label
-a comparison kept and no others; an `effect` changes a resource or puts on or
-takes off a condition; `each` runs its steps once for every target; a `call`
-runs a shared procedure with the values the ability hands it. A later step
-reads a kept total as `$name`, except under a `compare`'s `against`: what a
-number is compared against reads a sheet's numbers and literals only, and a
+a comparison kept and no others; an `effect` changes a resource or an item, or
+puts on or takes off a condition; `each` runs its steps once for every target;
+a `call` runs a shared procedure with the values the ability hands it. A later
+step reads a kept total as `$name`, except under a `compare`'s `against`: what
+a number is compared against reads a sheet's numbers and literals only, and a
 ruleset in which an ability runs an `against` that reads a `$name`, in its own
 steps or in a procedure it calls, does not load. A procedure no ability calls
 is checked for the shape of its steps, its `{placeholders}`, its calls being
@@ -284,7 +284,7 @@ no change of a sheet, not even its own cost. The reply carries it on from
 there, no die is rolled again, and the changes land together when the last
 question has its reply. What an `input` reads of a sheet it reads as the
 use's own cost and earlier steps will have left it, as any step does, though
-`get_state` shows the sheet unchanged until then. An `input` is one of six
+`get_state` shows the sheet unchanged until then. An `input` is one of seven
 kinds.
 
 `one` is a choice of one of its `options`. Its `as` keeps the `label` of the
@@ -373,25 +373,156 @@ is otherwise as `one` is:
   "as": "shout" }
 ```
 
+`item` is an item on the `sheet` of the `caster` or the `target`, in one of
+`places` and, when `forms` is written, of one of those forms. What its `as`
+keeps is read by an effect that changes items alone. Asked of a player's
+character about another's sheet, it offers only what lies in a place others may
+choose from, and nothing when that character does not perceive the other. Its
+place and its form here are the ones "Buffers, spills and items" declares:
+
+```json
+{ "input": "item", "ask": "caster", "question": "Which flask do you grab?",
+  "sheet": "target", "places": ["satchel"], "forms": ["flask"], "as": "grabbed" }
+```
+
 No expression of an `input` holds a die or a reading. An `input` with nothing
 to offer asks nothing, and the use goes on: `one`, `ruling` and `number` keep
-their `none`, every option of a `several` keeps `left`, and an `each` over the
-`chosen` of a `target` runs no lap. A `several` whose every offered option
+their `none`, every option of a `several` keeps `left`, an `each` over the
+`chosen` of a `target` runs no lap, and an effect on the item of an `item`
+changes nothing. A `several` whose every offered option
 costs more than its budget still asks.
 
 While a question is open the table waits: no command changes the board or a
 sheet, yours included. Talk, notes, sessions and who plays whom go on.
 `get_state` holds the open use under `Waiting`, with its `use_id` and the
-question with its `ordinal`, and `reply_to_question` names both, in `useId`
-and in `given`, beside the one field the question asks for: `option`,
-`options`, `number`, `targetId` or `text`. A reply after which a later step
-refuses the use is refused, and the question stays open. A question asked of
-a character is replied to by a player who controls it, by the DM or by the
-agent, and one asked of the DM by the DM or the agent. `break_off_use` ends
-the use with nothing changed.
+question with its `ordinal`, and `reply_to_question` names both, in `useId` and
+in `given`, beside the one field the question asks for: `option`, `options`,
+`number`, `targetId`, `text` or `referenceId`. A reply after which a later step
+refuses the use is refused, and the question stays open. A question asked of a
+character is replied to by a player who controls it, by the DM or by the agent,
+and one asked of the DM by the DM or the agent. `break_off_use` ends the use
+with nothing changed.
 
 One ability of this ruleset asks: **Tackle** asks its user, on a hit, which
 of two results the target suffers.
+
+## Buffers, spills and items
+
+No resource of this ruleset has a buffer or a spill, and no sheet of it holds
+items. The format holds both, and this section says how they are written. Its
+examples are no shipped ruleset's.
+
+A resource may name another as its `buffer` and another as what it
+`spills_into`, each by its key. A lowering of a resource takes from its buffer
+first, down to the buffer's minimum, and the rest from the resource; a raising
+and an ability's cost leave the buffer alone. What a change cannot take at the
+resource's minimum or maximum is asked of the one it spills into, as a change
+of its own. A buffer a sheet does not hold takes nothing, and a use that would
+spill into a resource the sheet does not hold is refused. A resource's minimum
+is 0 unless a sheet states another as `min`, beside its `current` and `max`.
+
+```json
+[ { "key": "vigor", "type": "resource", "name": "Vigor",
+    "description": "How much a creature can take.",
+    "buffer": "ward", "spills_into": "strain", "thresholds": [] },
+  { "key": "ward", "type": "resource", "name": "Ward",
+    "description": "What is lost before any vigor is.", "thresholds": [] },
+  { "key": "strain", "type": "resource", "name": "Strain",
+    "description": "What is lost once no vigor is left.", "thresholds": [] },
+  { "key": "burn", "type": "number", "name": "Burn",
+    "description": "How hard what a flask holds burns." } ]
+```
+
+A use's `resourceChanged` states as `delta` what was asked of that resource and
+as `changed` what it came to. One that took from a buffer names the resource it
+was taken for as `bufferOf`, and one that spilled over names the resource it
+came from as `spilledFrom`. The resource a step names is always stated, with a
+`delta` of 0 when its buffer took all of it.
+
+A form may keep a `tally`: a number each item of it holds of its own on a
+sheet, such as how many gulps a flask has left. Every reference to an entry of
+such a form states its tally wherever it enters a sheet, 0 included, and a
+reference to any other states none. An ability's `usage` may spend the tally of
+the item it is used through, and a use the item has too little left for is
+refused. Its steps read what that item has left as `#item.tally`.
+
+```json
+{ "key": "flask", "name": "Flask",
+  "description": "Something drunk from or thrown.",
+  "properties": ["burn"],
+  "tally": { "name": "Gulps", "description": "How many gulps it has left." } }
+```
+
+```json
+{ "id": "firewater", "name": "Firewater",
+  "description": "A flask of something that should not be drunk.",
+  "form": "flask", "values": { "burn": 2 } }
+```
+
+A place of items states `others_may_choose`, `true` or `false`, and has no
+default. It settles one thing: whether a player's character may be asked to
+choose among what lies there on another's sheet. The sheet's own character, the
+DM and a creature the DM plays choose among all of it.
+
+```json
+{ "key": "satchel", "name": "Satchel",
+  "description": "What a creature has within reach.",
+  "forms": ["flask"], "copies": true, "others_may_choose": true }
+```
+
+Four effects change items. `change_item` puts one in a `place` of its sheet,
+sets its `state` or adds `by` to its tally. `move_item` puts one on the sheet
+of the `caster` or the `target`, in a `place`, with the tally it has.
+`remove_item` takes one away. `add_item` puts a new one of an `entry` on a
+sheet, with a `tally` where its form keeps one. The `item` the first three
+change is `used`, the one the use goes through, or the name an `item` input
+keeps. A change that does not fit the sheet it lands on, as a second copy in a
+place that holds each once, refuses the whole use. An added item's reference id
+is its entry's. An item that lands on a sheet already holding its id gets that
+id followed by `-2`, or the next number free.
+
+```json
+{ "id": "top-up", "name": "Top Up", "description": "Fill a flask by a gulp.",
+  "usage": "at_will", "item": { "place": "satchel", "form": "flask" },
+  "aim_at": ["own_team"], "targeting": { "range": 0, "max_targets": 1 },
+  "procedure": [ { "effect": "change_item", "item": "used", "by": "1" } ] }
+```
+
+```json
+{ "id": "hurl", "name": "Hurl", "description": "Throw a flask, and all it holds.",
+  "usage": { "tally": { "cost": 1 } },
+  "item": { "place": "satchel", "form": "flask" },
+  "aim_at": ["enemy"], "targeting": { "range": 3, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "effect": "resource_change", "resource": "vigor",
+        "by": "0 - @item.burn * (#item.tally + 1)", "on": "target" },
+      { "effect": "add_item", "entry": "firewater", "place": "satchel",
+        "tally": "1", "on": "target" } ] },
+    { "effect": "remove_item", "item": "used" } ] }
+```
+
+An ability in which anyone but its target chooses from the target's sheet
+states `noticed`, and no other ability does. `true` tells the one it is used on
+of the use as of any other. `false` sends that one's log nothing of it, whether
+it succeeds or fails: only the sheet changes. But a question asked of that one,
+or asked before a reply names it, is sent to it, and so is that question's end.
+Either way the question and its reply say which item was chosen to the DM, the
+agent and the one asked alone. A member of the party is sent the sheet of each
+other member it sees, and so what one of them has taken. Say more yourself if
+the table should know.
+
+```json
+{ "id": "filch", "name": "Filch",
+  "description": "Take something from a creature's satchel, unseen.",
+  "usage": "at_will", "noticed": false,
+  "aim_at": ["neutral", "enemy"], "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [ { "each": "target", "steps": [
+    { "input": "item", "ask": "caster", "question": "What do you take?",
+      "sheet": "target", "places": ["satchel"], "as": "taken" },
+    { "effect": "move_item", "item": "taken", "to": "caster",
+      "place": "satchel" } ] } ] }
+```
 
 ## Abilities
 

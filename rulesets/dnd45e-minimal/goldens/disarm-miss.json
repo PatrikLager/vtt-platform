@@ -1,0 +1,77 @@
+{
+  "name": "disarm-miss",
+  "ability_id": "disarm",
+  "scene": "goblin-fight",
+  "actors": [
+    {
+      "id": "fighter",
+      "x": 0,
+      "y": 0,
+      "attributes": {
+        "str": 4
+      },
+      "references": {
+        "longsword": {
+          "entry_id": "longsword",
+          "place": "wielded"
+        }
+      }
+    },
+    {
+      "id": "goblin",
+      "x": 1,
+      "y": 0,
+      "attributes": {
+        "ref": 14
+      },
+      "references": {
+        "scimitar": {
+          "entry_id": "scimitar",
+          "place": "wielded"
+        },
+        "shortbow": {
+          "entry_id": "shortbow",
+          "place": "wielded"
+        }
+      }
+    }
+  ],
+  "actor_id": "fighter",
+  "reference_id": "longsword",
+  "target_ids": [
+    "goblin"
+  ],
+  "rolls": [
+    {
+      "results": [
+        6
+      ]
+    }
+  ],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "fighter",
+      "ability_id": "disarm",
+      "target_ids": [
+        "goblin"
+      ],
+      "rolls": [
+        {
+          "expression": "1d20 + @caster.str + @item.proficiency",
+          "results": [
+            6
+          ],
+          "total": 13
+        }
+      ],
+      "outcome_summary": "Disarm on goblin: miss, rolled 13",
+      "compared": [
+        {
+          "target_id": "goblin",
+          "total": 14
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "name": "temporary-hit-points-take-all",
+  "ability_id": "longsword-strike",
+  "scene": "goblin-fight",
+  "actors": [
+    {
+      "id": "fighter",
+      "x": 0,
+      "y": 0,
+      "attributes": {
+        "str": 4
+      },
+      "references": {
+        "longsword": {
+          "entry_id": "longsword",
+          "place": "wielded"
+        }
+      }
+    },
+    {
+      "id": "goblin",
+      "x": 1,
+      "y": 0,
+      "attributes": {
+        "base_ac": 15
+      },
+      "resources": {
+        "hp": {
+          "current": 20,
+          "max": 20
+        },
+        "temp_hp": {
+          "current": 5,
+          "max": 5
+        }
+      }
+    }
+  ],
+  "actor_id": "fighter",
+  "reference_id": "longsword",
+  "target_ids": [
+    "goblin"
+  ],
+  "rolls": [
+    {
+      "results": [
+        10
+      ]
+    },
+    {
+      "results": [
+        1
+      ]
+    }
+  ],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "fighter",
+      "ability_id": "longsword-strike",
+      "target_ids": [
+        "goblin"
+      ],
+      "rolls": [
+        {
+          "expression": "1d20 + @caster.str + @item.proficiency",
+          "results": [
+            10
+          ],
+          "total": 17
+        },
+        {
+          "expression": "((@item.damage_dice)d(@item.damage_die) + @caster.str)",
+          "results": [
+            1
+          ],
+          "total": 5
+        }
+      ],
+      "outcome_summary": "Longsword Strike on goblin: hit, rolled 17",
+      "compared": [
+        {
+          "target_id": "goblin",
+          "total": 15
+        }
+      ]
+    },
+    {
+      "type": "ResourceChanged",
+      "actor_id": "goblin",
+      "resource": "temp_hp",
+      "delta": -5,
+      "new_value": 0,
+      "reason": "ability:longsword-strike:hit",
+      "buffer_of": "hp"
+    },
+    {
+      "type": "ResourceChanged",
+      "actor_id": "goblin",
+      "resource": "hp",
+      "delta": 0,
+      "new_value": 20,
+      "reason": "ability:longsword-strike:hit"
+    }
+  ]
+}

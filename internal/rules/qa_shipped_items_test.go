@@ -324,24 +324,37 @@ func (fx *qasiFixture) observe(t *testing.T, refs map[string]*vttv1.Reference, a
 	if au == nil || len(au.GetOutcomes()) != 1 {
 		t.Fatalf("%s through %s: first event %v", ability, ref, u.events[0])
 	}
-	if len(u.roller.calls) != 2 || u.roller.calls[0] != [2]int{1, 20} {
-		t.Fatalf("%s through %s rolled %v; want the resolution die, then the item's dice", ability, ref, u.roller.calls)
+	harms := qasiHarms(fx.rs.Compiled[ability])
+	if calls := u.roller.calls; len(calls) == 0 || calls[0] != [2]int{1, 20} || (len(calls) == 2) != harms || len(calls) > 2 {
+		t.Fatalf("%s through %s rolled %v; want the resolution die, then the item's dice if it harms (%t)", ability, ref, calls, harms)
 	}
 	delta, n := 0, 0
 	for _, e := range u.events {
 		if rc := e.GetResourceChanged(); rc != nil && rc.GetActorId() == qasiTarget {
-			delta, n = int(rc.GetDelta()), n+1
+			if rc.GetBufferOf() != "" {
+				delta += int(rc.GetChanged())
+				continue
+			}
+			delta, n = delta+int(rc.GetDelta()), n+1
 		}
 	}
-	if n != 1 {
-		t.Fatalf("%s through %s changed the target %d times; want one change", ability, ref, n)
+	if (n == 1) != harms || n > 1 {
+		t.Fatalf("%s through %s changed the target %d times; want one change if it harms (%t)", ability, ref, n, harms)
 	}
-	return qasiSeen{
+	seen := qasiSeen{
 		bonus: int(au.GetOutcomes()[0].GetTotal()) - qasiD20 - qasiStat,
-		dice:  u.roller.calls[1],
-		added: -delta - u.roller.sums[1],
 		reach: fx.reach(t, refs, ability, ref),
 	}
+	if harms {
+		seen.dice, seen.added = u.roller.calls[1], -delta-u.roller.sums[1]
+	}
+	return seen
+}
+
+func qasiHarms(cp *rules.CompiledPower) bool {
+	return slices.ContainsFunc(stepsOf[rules.EffectStep](cp), func(e rules.EffectStep) bool {
+		return e.Effect == rules.EffectResourceChange
+	})
 }
 
 func qasiKeyOf(values map[string]int, v int) string {
@@ -386,7 +399,7 @@ func qasiRefused(t *testing.T, u qasiUse, ability, ref, why string) {
 
 type qasiRoles struct{ bonus, count, sides, reach string }
 
-// VTT-1143
+// VTT-1519
 func TestQASIEachItemAbilityReadsItsBonusDiceAndReachFromTheEntryItGoesThrough(t *testing.T) {
 	fx := qasiLoad(t)
 	refs := fx.sheet(true)
@@ -400,13 +413,14 @@ func TestQASIEachItemAbilityReadsItsBonusDiceAndReachFromTheEntryItGoesThrough(t
 			mine := fx.invented[cp.Item.Form]
 			vals := fx.rs.Catalogue[mine].Values
 			s := fx.observe(t, refs, id, qasiRef(cp.Item.Place, mine))
-			r := qasiRoles{
-				qasiKeyOf(vals, s.bonus), qasiKeyOf(vals, s.dice[0]),
-				qasiKeyOf(vals, s.dice[1]), qasiKeyOf(vals, s.reach),
+			r := qasiRoles{bonus: qasiKeyOf(vals, s.bonus), reach: qasiKeyOf(vals, s.reach)}
+			keys := []string{r.bonus, r.reach}
+			if qasiHarms(cp) {
+				r.count, r.sides = qasiKeyOf(vals, s.dice[0]), qasiKeyOf(vals, s.dice[1])
+				keys = append(keys, r.count, r.sides)
 			}
-			keys := []string{r.bonus, r.count, r.sides, r.reach}
-			if slices.Contains(keys, "") || len(slices.Compact(slices.Sorted(slices.Values(keys)))) != 4 {
-				t.Fatalf("through %s %v: bonus %d, dice %dd%d, reach %d; want four values of the entry, each its own key",
+			if slices.Contains(keys, "") || len(slices.Compact(slices.Sorted(slices.Values(keys)))) != len(keys) {
+				t.Fatalf("through %s %v: bonus %d, dice %dd%d, reach %d; want values of the entry, each its own key",
 					mine, vals, s.bonus, s.dice[0], s.dice[1], s.reach)
 			}
 			found[id] = r
@@ -445,7 +459,7 @@ func qasiRolesAgree(t *testing.T, fx *qasiFixture, found map[string]qasiRoles) {
 		if i == 0 {
 			first = r
 		}
-		if r.bonus != first.bonus || r.count != first.count || r.sides != first.sides {
+		if r.bonus != first.bonus || r.count != "" && (r.count != first.count || r.sides != first.sides) {
 			t.Errorf("%s reads bonus, count and die from %v; %s from %v", id, r, qasiSorted(found)[0], first)
 		}
 		if k, ok := reachOf[form]; ok && k != r.reach {
@@ -468,7 +482,7 @@ func qasiRolesAgree(t *testing.T, fx *qasiFixture, found map[string]qasiRoles) {
 	}
 }
 
-// VTT-1143
+// VTT-1519
 func TestQASIAnItemAbilityReadsTheEntryAndNothingElseOfTheSheet(t *testing.T) {
 	fx := qasiLoad(t)
 	full := fx.sheet(true)
@@ -499,7 +513,7 @@ func TestQASIAnItemAbilityReadsTheEntryAndNothingElseOfTheSheet(t *testing.T) {
 	}
 }
 
-// VTT-1143 VTT-1090 VTT-1144
+// VTT-1519 VTT-1090 VTT-1144
 func TestQASIAnItemAbilityThroughNoFittingReferenceIsRefused(t *testing.T) {
 	fx := qasiLoad(t)
 	refs := fx.sheet(true)
@@ -539,7 +553,7 @@ func TestQASIAnItemAbilityThroughNoFittingReferenceIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1143 VTT-1090
+// VTT-1519 VTT-1090
 func TestQASIAnAbilityThatNamesNoItemReadsNothingOfOne(t *testing.T) {
 	fx := qasiLoad(t)
 	full, bare := fx.sheet(true), fx.sheet(false)
@@ -554,10 +568,11 @@ func TestQASIAnAbilityThatNamesNoItemReadsNothingOfOne(t *testing.T) {
 			if cp.Targeting.RangeFrom != "" {
 				t.Errorf("Targeting.RangeFrom %q for an ability that names no item", cp.Targeting.RangeFrom)
 			}
+			chooses := slices.ContainsFunc(stepsOf[rules.InputStep](cp), func(s rules.InputStep) bool { return s.Input == "item" })
 			reached := 0
-			for d := 1; d <= qasiReachCap; d++ {
+			for d := 0; d <= qasiReachCap; d++ {
 				a, b := fx.use(full, id, "", d), fx.use(bare, id, "", d)
-				if (a.err == nil) != (b.err == nil) || !qasiSameBatch(a.events, b.events) {
+				if (a.err == nil) != (b.err == nil) || !chooses && !qasiSameBatch(a.events, b.events) {
 					t.Errorf("at %d squares the use changes with the entries the sheet holds: %v / %v", d, a.err, b.err)
 				}
 				if a.err == nil {
@@ -579,7 +594,7 @@ func TestQASIAnAbilityThatNamesNoItemReadsNothingOfOne(t *testing.T) {
 	}
 }
 
-// VTT-1143
+// VTT-1519
 func TestQASIEveryResolvingAbilityNamesItsItemDrawnFromOnePlaceOfEveryDrawnForm(t *testing.T) {
 	rs := qasiLoadShipped(t)
 	place := ""
@@ -623,8 +638,8 @@ func TestQASIEveryResolvingAbilityNamesItsItemDrawnFromOnePlaceOfEveryDrawnForm(
 	if len(abilities) != 1 || abilities[0].Copies || len(abilities[0].Forms) != 0 {
 		t.Errorf("places holding abilities %+v; D14 has one, each ability once", abilities)
 	}
-	if rs.Version != "5" {
-		t.Errorf("version %q, want 5", rs.Version)
+	if rs.Version != "6" {
+		t.Errorf("version %q, want 6", rs.Version)
 	}
 	other, err := rules.Load(qasiNoForms)
 	if err != nil {
@@ -869,7 +884,7 @@ func qasiGuideUse(t *testing.T, rs *rules.Ruleset, st *engine.State, a *vttv1.Ac
 		t.Errorf("%s: the guide says %s goes through %q; it names item %v", a.GetActorId(), id, ref, cp.Item)
 		return
 	}
-	cmd := &vttv1.UseAbility{ActorId: a.GetActorId(), AbilityId: id, TargetIds: []string{target}, ReferenceId: ref}
+	cmd := &vttv1.UseAbility{ActorId: a.GetActorId(), AbilityId: id, TargetIds: []string{qasiAimed(cp, a, target)}, ReferenceId: ref}
 	if _, err := rules.Resolve(rs, st, cmd, &qasiRoller{top: true}); err != nil {
 		t.Errorf("%s: %s through %q, as the guide says: %v", a.GetActorId(), id, ref, err)
 	}
@@ -1027,7 +1042,7 @@ func qasiActorOf(t *testing.T, path string) *vttv1.Actor {
 	return a
 }
 
-// VTT-1143
+// VTT-1519
 func TestQASIAdventureActorsUseEveryAbilityTheyHoldThroughTheirSheet(t *testing.T) {
 	rs := qasiLoadShipped(t)
 	actors := qasiAdventureActors(t, rs)
@@ -1063,6 +1078,13 @@ func TestQASIAdventureActorsUseEveryAbilityTheyHoldThroughTheirSheet(t *testing.
 	}
 }
 
+func qasiAimed(cp *rules.CompiledPower, a *vttv1.Actor, target string) string {
+	if cp.Targeting.Range == 0 && cp.Targeting.RangeFrom == "" {
+		return a.GetActorId()
+	}
+	return target
+}
+
 func qasiUsable(rs *rules.Ruleset, st *engine.State, a *vttv1.Actor, id, target string) int {
 	cands := []string{""}
 	if rs.Compiled[id].Item != nil {
@@ -1070,7 +1092,8 @@ func qasiUsable(rs *rules.Ruleset, st *engine.State, a *vttv1.Actor, id, target 
 	}
 	ok := 0
 	for _, ref := range cands {
-		cmd := &vttv1.UseAbility{ActorId: a.GetActorId(), AbilityId: id, TargetIds: []string{target}, ReferenceId: ref}
+		aimed := []string{qasiAimed(rs.Compiled[id], a, target)}
+		cmd := &vttv1.UseAbility{ActorId: a.GetActorId(), AbilityId: id, TargetIds: aimed, ReferenceId: ref}
 		if _, err := rules.Resolve(rs, st, cmd, &qasiRoller{top: true}); err == nil {
 			ok++
 		}

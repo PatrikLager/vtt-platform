@@ -23,11 +23,12 @@ var guideInputSentences = []struct {
 	{"how a number is kept", []string{"`number`", "`at_least`", "`at_most`", "`$name`", "`none`"}},
 	{"how a target is bounded", []string{"`target`", "`range`", "`among`", "`others`", "`any`", "`aim_at`"}},
 	{"who rules", []string{"`ruling`", "DM"}},
+	{"which items are offered", []string{"`item`", "`sheet`", "`places`", "`forms`"}},
 	{"what reads typed text", []string{"`text`", "no step reads it"}},
 	{"how a question is replied to", []string{"`Waiting`", "`reply_to_question`", "`useId`", "`given`", "`break_off_use`"}},
 }
 
-var inputKinds = []string{"number", "one", "ruling", "several", "target", "text"}
+var inputKinds = []string{"item", "number", "one", "ruling", "several", "target", "text"}
 
 // guideInputs answers each input step the guide writes, by its kind, and the
 // laps over a chosen target.
@@ -71,11 +72,8 @@ func shippedInputGuideFaults(t *testing.T, dir string, rs *rules.Ruleset) []stri
 		steps = append(steps, inputs[kind]...)
 	}
 	steps = append(steps, laps...)
-	cp := t.TempDir()
-	if err := os.CopyFS(cp, os.DirFS(dir)); err != nil {
-		t.Fatal(err)
-	}
-	ability := `{"id": "asking", "name": "Asking", "description": "Asks.", "usage": "at_will", "aim_at": ["enemy"],
+	cp := withTheGuidesDeclarations(t, dir, rs.Guide)
+	ability := `{"id": "asking", "name": "Asking", "description": "Asks.", "usage": "at_will", "noticed": true, "aim_at": ["enemy"],
 		"targeting": {"range": 1, "max_targets": 1}, "procedure": [{"each": "target", "steps": [` + strings.Join(steps, ",") + `]}]}`
 	if err := os.WriteFile(filepath.Join(cp, "abilities", "asking.json"), []byte(ability), 0o600); err != nil {
 		t.Fatal(err)
@@ -109,7 +107,7 @@ func TestTheGuideCheckSeesAnInputSentenceDropped(t *testing.T) {
 			"`ruling`":          {"zz", "no paragraph says who rules"},
 			"no step reads it":  {"zz", "no paragraph says what reads typed text"},
 			"`break_off_use`":   {"zz", "no paragraph says how a question is replied to"},
-			`"input": "ruling"`: {"zz", "the guide writes an input of [number one several target text]"},
+			`"input": "ruling"`: {"zz", "the guide writes an input of [item number one several target text]"},
 			`"each": "chosen"`:  {"zz", "the guide writes no lap over a chosen target"},
 			`"budget": "3"`:     {`"purse": "3"`, "the steps the guide writes do not load"},
 			`"from": "second"`:  {`"from": "third"`, "the steps the guide writes do not load"},

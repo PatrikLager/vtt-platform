@@ -248,7 +248,7 @@ func TestQAAimShippedRulesetsStateTheirLists(t *testing.T) {
 			"sober-up": friendly, "fists": all, "chair-swing": all,
 			"splash-of-water": all, "mug-volley": all, "barge": all, "tackle": all,
 		},
-		"dnd45e-minimal": {"rally": friendly},
+		"dnd45e-minimal": {"rally": friendly, "draw-weapon": {"own_team"}},
 	} {
 		rs, err := rules.Load(filepath.Join(qaAimShipped, dir))
 		if err != nil {

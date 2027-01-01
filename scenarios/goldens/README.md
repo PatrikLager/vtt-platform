@@ -174,24 +174,28 @@ broken off while it waits. `{{use}}` in a step's command stands for the id of
 the use that asked last, and the step fails when none has. The recording
 names each use `use-N` in the order it first appears.
 
-`adventure-night`, `toy-brawl`, `door-watch` and `tackle-question` roll dice,
-and are here because their event
-streams are shape-STABLE: **the same events in the same order every run, with
-only the roll values differing.** That invariant is the claim; a line count is
-not, and one used to stand here as if it were ("208 = 208 and 178 = 178",
-measured across repeated captures before 2026-08-25). It was falsified by an
-edit that had nothing to do with dice — `toy-brawl/stream.json` went 202 to 279
-lines on 2026-09-01 when its scene declared its terrain, and 279 to 304 on
-2026-09-02 when that terrain arrived from a map file and every tile gained the
-`material` its tile name carries. Compare a fresh capture
-against the committed file, which is what the drift gate does; do not compare
-either against a number written here. The drift gate masks dice-decided fields — `results`,
-`total`, `outcomeSummary`, `delta`, `newValue`, `outcome`, and the `value` of
-each of a use's `operands` and of its parts — on BOTH sides of
-its comparison, so everything else is still checked: event order, sequences,
-which events are emitted, and every non-dice field. The committed streams keep
-their REAL dice, because the fold gate needs them to reproduce the
-hand-derived state.
+`a-blade-changes-hands` holds the items and the tied resources: a weapon drawn
+through a question, a blow that takes temporary hit points before its target's
+own, a weapon taken from another's sheet through a question and then drawn.
+Every attack in it hits whatever the die shows.
+
+`adventure-night`, `toy-brawl`, `door-watch`, `tackle-question` and
+`a-blade-changes-hands` roll dice, and are here because their event streams are
+shape-STABLE: **the same events in the same order every run, with only the roll
+values differing.** That invariant is the claim; a line count is not, and one
+used to stand here as if it were ("208 = 208 and 178 = 178", measured across
+repeated captures before 2026-08-25). It was falsified by an edit that had
+nothing to do with dice — `toy-brawl/stream.json` went 202 to 279 lines on
+2026-09-01 when its scene declared its terrain, and 279 to 304 on 2026-09-02
+when that terrain arrived from a map file and every tile gained the `material`
+its tile name carries. Compare a fresh capture against the committed file, which
+is what the drift gate does; do not compare either against a number written
+here. The drift gate masks dice-decided fields — `results`, `total`,
+`outcomeSummary`, `delta`, `newValue`, `changed`, `outcome`, and the `value` of
+each of a use's `operands` and of its parts — on BOTH sides of its comparison,
+so everything else is still checked: event order, sequences, which events are
+emitted, and every non-dice field. The committed streams keep their REAL dice,
+because the fold gate needs them to reproduce the hand-derived state.
 
 That masking was verified not to have neutered the gate: changing a non-dice
 field fails two scenarios, and suppressing `conditionApplied` fails the one

@@ -13,7 +13,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/rules"
 )
 
-// VTT-1143 VTT-1144
+// VTT-1519 VTT-1144
 const itemRuleset = "dnd45e-minimal"
 
 type rollRecorder struct{ rolls [][2]int }
@@ -85,6 +85,13 @@ func probedKey(form *rules.Form, v int) string {
 }
 
 type itemRoles struct{ bonus, count, sides, reach string }
+
+func (r itemRoles) agree(o itemRoles) bool {
+	if r.count == "" || o.count == "" {
+		r.count, r.sides, o.count, o.sides = "", "", "", ""
+	}
+	return r == o
+}
 
 func (r itemRoles) String() string {
 	return fmt.Sprintf("bonus %q, die count %q, die sides %q, reach %q", r.bonus, r.count, r.sides, r.reach)
@@ -174,6 +181,15 @@ func rollFaults(rs *rules.Ruleset, cp *rules.CompiledPower, roll *rules.Expr, fo
 	return faults, key
 }
 
+func harms(cp *rules.CompiledPower) bool {
+	found := false
+	walkSteps(cp.Procedure, func(s rules.Step) {
+		e, ok := s.(rules.EffectStep)
+		found = found || (ok && e.Effect == rules.EffectResourceChange)
+	})
+	return found
+}
+
 func damageFaults(rs *rules.Ruleset, cp *rules.CompiledPower, damage []rules.RollStep, form *rules.Form) ([]string, string, string) {
 	id := cp.ID
 	item := itemValues(form, probe)
@@ -197,7 +213,7 @@ func damageFaults(rs *rules.Ruleset, cp *rules.CompiledPower, damage []rules.Rol
 			counts[n], sides[d] = true, true
 		}
 	}
-	if len(damage) == 0 {
+	if len(damage) == 0 && harms(cp) {
 		faults = append(faults, fmt.Sprintf("ability %q: rolls no damage of its item", id))
 	}
 	if len(counts) > 1 || len(sides) > 1 {
@@ -241,7 +257,7 @@ func roleFaults(id string, r itemRoles) []string {
 	return faults
 }
 
-// Keep an attack meaning an ability whose outcome states a roll (VTT-1143).
+// Keep an attack meaning an ability whose outcome states a roll (VTT-1519).
 func attackFaults(rs *rules.Ruleset, compiled map[string]*rules.CompiledPower) []string {
 	var faults []string
 	attacks := 0
@@ -278,9 +294,9 @@ func attackFaults(rs *rules.Ruleset, compiled map[string]*rules.CompiledPower) [
 			roles.reach = cp.Targeting.RangeFrom
 		}
 		faults = append(faults, roleFaults(id, roles)...)
-		if first, ok := byForm[form.Key]; !ok {
+		if first, ok := byForm[form.Key]; !ok || first.roles.count == "" && first.roles.agree(roles) {
 			byForm[form.Key] = held{id, roles}
-		} else if first.roles != roles {
+		} else if !first.roles.agree(roles) {
 			faults = append(faults, fmt.Sprintf("ability %q reads its %q as %v, and ability %q of the same form as %v",
 				id, form.Key, roles, first.id, first.roles))
 		}
@@ -330,7 +346,7 @@ func wantFault(t *testing.T, faults []string, want string) {
 	t.Errorf("no fault holds %q; faults: %q", want, faults)
 }
 
-// VTT-1143
+// VTT-1519
 func TestEveryShippedAttackNamesItsItemAndReadsItsBonusDiceAndReachFromIt(t *testing.T) {
 	rs := loadItemRuleset(t)
 	for _, f := range attackFaults(rs, rs.Compiled) {
@@ -338,7 +354,7 @@ func TestEveryShippedAttackNamesItsItemAndReadsItsBonusDiceAndReachFromIt(t *tes
 	}
 }
 
-// VTT-1143
+// VTT-1519
 func TestTheAttackCheckSeesANumberWhereTheItemHasTheValue(t *testing.T) {
 	rs := loadItemRuleset(t)
 	id := firstAttack(t, rs)
@@ -384,7 +400,8 @@ func TestTheAttackCheckSeesANumberWhereTheItemHasTheValue(t *testing.T) {
 	})
 	t.Run("no damage rolled", func(t *testing.T) {
 		wantFault(t, with(func(cp *rules.CompiledPower) {
-			cp.Procedure = []rules.Step{attack[0], rules.OutcomeStep{From: attack[0].As}}
+			cp.Procedure = []rules.Step{attack[0], rules.OutcomeStep{From: attack[0].As},
+				rules.EffectStep{Effect: rules.EffectResourceChange}}
 		}), "rolls no damage of its item")
 	})
 	t.Run("a reach of its own", func(t *testing.T) {

@@ -1,0 +1,35 @@
+{
+  "id": "draw-weapon",
+  "name": "Draw Weapon",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 0,
+    "max_targets": 1,
+    "aim_at": [
+      "own_team"
+    ]
+  },
+  "procedure": [
+    {
+      "as": "drawn",
+      "input": "item",
+      "ask": "caster",
+      "question": "Which weapon do you draw?",
+      "sheet": "caster",
+      "places": [
+        "carried"
+      ],
+      "forms": [
+        "melee_weapon",
+        "ranged_weapon"
+      ]
+    },
+    {
+      "effect": "change_item",
+      "item": "drawn",
+      "place": "wielded"
+    }
+  ]
+}
