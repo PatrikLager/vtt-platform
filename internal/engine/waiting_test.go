@@ -113,7 +113,7 @@ func TestTheLongestQuestionFolds(t *testing.T) {
 	long := func(n int) string { return string(make([]byte, n)) }
 	asked := proto.Clone(log[3]).(*vttv1.Envelope)
 	u := asked.GetUseAsked()
-	u.UseId, u.Question.Wording = long(128), long(256)
+	u.UseId, u.SoFar.AbilityId, u.Question.Wording = long(128), long(128), long(256)
 	u.Question.Options[0].Label, u.Question.Options[0].Name = long(128), long(256)
 	text := long(8192)
 	foldQuestions(t, append(append([]*vttv1.Envelope{}, log[:3]...), asked,

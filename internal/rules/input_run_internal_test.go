@@ -342,6 +342,9 @@ func TestAReplyOutsideTheQuestionIsRefusedInPlainWords(t *testing.T) {
 	}
 	a := askingTable(t, map[string]string{golfFile: golf(`[` + askSeveral + `]`)}).use("foxtrot")
 	a.reply(options("push", "daze"))
+	a = askingTable(t, map[string]string{golfFile: golf(`[` + strings.Replace(askSeveral, `"budget": "3"`, `"budget": "0 - 1"`, 1) + `]`)}).use("foxtrot")
+	a.refuses(options("push"), "That costs more than there is to spend.")
+	a.reply(options())
 	a = askingTable(t, map[string]string{golfFile: golf(`[` + askText + `]`)}).use("foxtrot")
 	a.reply(typed(strings.Repeat("x", maxTextBytes)))
 }
