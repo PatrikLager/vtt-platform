@@ -315,8 +315,8 @@ func (s EffectStep) change(r *resolveState) error {
 	if err != nil {
 		return err
 	}
-	if _, held := r.st.Actors[actor].GetResources()[s.Resource]; !held {
-		return fmt.Errorf("rules: resolve: actor %q has no resource %q required by ability %q", actor, s.Resource, r.abilityID)
+	if !r.holds(actor, s.Resource) {
+		return r.noResource(actor, s.Resource)
 	}
 	step := fmt.Sprintf("resource_change on %q", s.Resource)
 	delta, _, err := r.evalStep(step, s.By)
@@ -326,12 +326,13 @@ func (s EffectStep) change(r *resolveState) error {
 	if _, err := r.fits(step, "delta", delta); err != nil {
 		return err
 	}
-	left := r.applyDelta(actor, s.Resource, delta)
-	if _, err := r.fits(step, "new_value", left); err != nil {
+	made, err := r.change(actor, s.Resource, "", delta)
+	if err != nil {
 		return err
 	}
-	r.done.events = append(r.done.events,
-		resourceChangedEnvelope(actor, s.Resource, delta, left, r.reason()))
+	for _, rc := range made {
+		r.done.events = append(r.done.events, resourceChangedEnvelope(rc, r.reason()))
+	}
 	return nil
 }
 

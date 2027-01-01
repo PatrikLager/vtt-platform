@@ -295,6 +295,7 @@ type resourceValJSON struct {
 	// Keep this a pointer: a current left out must be seen (VTT-670).
 	Current *int32 `json:"current"`
 	Max     *int32 `json:"max"`
+	Min     *int32 `json:"min"`
 }
 
 type referenceJSON struct {
@@ -525,8 +526,14 @@ func actorValues(path string, raw actorJSON) (map[string]int32, map[string]Resou
 		if rv.Max != nil {
 			val.Max = *rv.Max
 		}
+		if rv.Min != nil {
+			val.Min = *rv.Min
+		}
 		if val.Max > 0 && val.Current > val.Max {
 			return nil, nil, fieldErr(path, fmt.Sprintf("resources.%s.current", name), fmt.Sprintf("must not exceed max (%d > %d)", val.Current, val.Max))
+		}
+		if val.Current < val.Min {
+			return nil, nil, fieldErr(path, fmt.Sprintf("resources.%s.current", name), fmt.Sprintf("must not be below min (%d < %d)", val.Current, val.Min))
 		}
 		resources[name] = val
 	}

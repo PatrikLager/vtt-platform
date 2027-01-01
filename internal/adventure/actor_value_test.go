@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
+	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 	"github.com/PatrikLager/vtt-platform/internal/adventure"
+	"github.com/PatrikLager/vtt-platform/internal/engine"
 )
 
 // writeBraceGuard rewrites testdata/valid's brace-guard.json in a copy of the
@@ -106,6 +110,50 @@ func TestAnActorsFirstUndeclaredKeyIsNamedOnRepeatedLoads(t *testing.T) {
 		_, err := adventure.Load(dir, rs)
 		if err == nil || !strings.Contains(err.Error(), `references undeclared property "alpha"`) {
 			t.Fatalf("error = %v, want the undeclared property \"alpha\" named", err)
+		}
+	}
+}
+
+func compiledFocus(t *testing.T, adv *adventure.Adventure) *vttv1.Resource {
+	t.Helper()
+	envs, _, err := adventure.Compile(adv, engine.NewState())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range envs {
+		if a := e.GetActorAdded().GetActor(); a.GetActorId() == "brace-guard" {
+			return a.GetResources()["focus"]
+		}
+	}
+	t.Fatal("no ActorAdded of brace-guard")
+	return nil
+}
+
+// VTT-1493
+func TestAnAdventuresResourceCarriesItsMinimum(t *testing.T) {
+	rs := loadFixtureRuleset(t)
+	attributes := `{"vim": 10, "vigor": 10, "brace": 14}`
+	for _, c := range []struct {
+		resources string
+		want      *vttv1.Resource
+	}{
+		{`{"focus": {"current": -3, "max": 10, "min": -3}}`, &vttv1.Resource{Current: -3, Max: 10, Min: -3}},
+		{`{"focus": {"current": 4, "min": 2}}`, &vttv1.Resource{Current: 4, Min: 2}},
+		{`{"focus": {"current": 1, "min": 2}}`, nil},
+		{`{"focus": {"current": -1, "max": 10}}`, nil},
+	} {
+		adv, err := adventure.Load(writeBraceGuard(t, attributes, c.resources), rs)
+		if c.want == nil {
+			if err == nil || !strings.Contains(err.Error(), `field "resources.focus.current": must not be below min`) {
+				t.Errorf("%s: Load = %v, want the current refused", c.resources, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", c.resources, err)
+		}
+		if got := compiledFocus(t, adv); !proto.Equal(got, c.want) {
+			t.Errorf("%s: the compiled actor holds %v, want %v", c.resources, got, c.want)
 		}
 	}
 }

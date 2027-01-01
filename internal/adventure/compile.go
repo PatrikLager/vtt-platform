@@ -172,7 +172,7 @@ func buildActor(a AdventureActor) *vttv1.Actor {
 	}
 	res := make(map[string]*vttv1.Resource, len(a.Resources))
 	for k, v := range a.Resources {
-		res[k] = &vttv1.Resource{Current: v.Current, Max: v.Max}
+		res[k] = &vttv1.Resource{Current: v.Current, Max: v.Max, Min: v.Min}
 	}
 	var perValue map[string]*vttv1.PerValue
 	for key, numbers := range a.PerValue {

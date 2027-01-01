@@ -324,8 +324,8 @@ fixture actor's resource max silently falling back to 1000 instead of the
 declared 1, the ability became affordable, the smoke pass SUCCEEDED, and Run
 failed later with `has no golden scenario` — still naming big-move, still
 green. The P4 proof harness's own proof was unpinned by a substring match.
-The test now pins the reason: `insufficient`, and `have 1, need 5`, where 1 is
-the value only `default_max_expr` can produce.
+The test now pins the reason: `insufficient`, and `can spend 1`, where 1 is the value only
+`default_max_expr` can produce.
 
 Two needed new fixtures, both recording behaviour that had never been
 exercised:

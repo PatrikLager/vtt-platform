@@ -140,6 +140,16 @@
             },
             "description": "A resource only: conditions that follow its value."
           },
+          "buffer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A resource only. Optional: the key of a resource the ruleset declares, before this one or after it, that a lowering of this one takes from first, down to that one's minimum. A buffer may have a buffer, which goes first. Raising this one, and an ability's cost, leave the buffer as it is, and so does a sheet that does not hold it. No resource leads back to itself by buffers and spills."
+          },
+          "spills_into": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A resource only. Optional: the key of a resource the ruleset declares, before this one or after it, that is asked for what a change of this one cannot take at its minimum or maximum, as a change of its own. What this one cannot take as another's buffer goes to that other instead. A use that would spill into one the sheet does not hold is refused. No resource leads back to itself by buffers and spills."
+          },
           "parts": {
             "type": "array",
             "minItems": 1,

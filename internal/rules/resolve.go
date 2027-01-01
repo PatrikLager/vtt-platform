@@ -71,8 +71,12 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, h
 
 	events := []*vttv1.Envelope{abilityUsedEnvelope(used)}
 	if lu := ability.Usage.Limited; lu != nil {
-		left := use.applyDelta(casterID, lu.Resource, -lu.Cost)
-		events = append(events, resourceChangedEnvelope(casterID, lu.Resource, -lu.Cost, left, fmt.Sprintf("ability:%s:usage", ability.ID)))
+		// Land the cost alone: a buffer does not pay it (VTT-1489).
+		spent, err := use.land(casterID, lu.Resource, -lu.Cost)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, resourceChangedEnvelope(spent, fmt.Sprintf("ability:%s:usage", ability.ID)))
 	}
 	done, err := use.perform(ability.Procedure)
 	if errors.Is(err, errAsked) {
@@ -128,8 +132,8 @@ func (r *resolveState) afforded(ability *CompiledPower, caster *vttv1.Actor) err
 	if !ok {
 		return fmt.Errorf("rules: resolve: actor %q has no resource %q required by ability %q's usage cost", r.casterID, lu.Resource, ability.ID)
 	}
-	if int(held.GetCurrent()) < lu.Cost {
-		return fmt.Errorf("rules: resolve: actor %q has insufficient %q to use ability %q (have %d, need %d)", r.casterID, lu.Resource, ability.ID, held.GetCurrent(), lu.Cost)
+	if left := int(held.GetCurrent()) - int(held.GetMin()); left < lu.Cost {
+		return fmt.Errorf("rules: resolve: actor %q has insufficient %q to use ability %q (can spend %d, needs %d)", r.casterID, lu.Resource, ability.ID, left, lu.Cost)
 	}
 	return nil
 }
@@ -233,22 +237,116 @@ func (r *resolveState) maxResource(actorID, name string) int {
 	return int(r.st.Actors[actorID].GetResources()[name].GetMax())
 }
 
-// applyDelta answers the resource's value after delta. Keep the clamp the
-// one engine.Apply makes for ResourceChanged: the fold recomputes it.
-func (r *resolveState) applyDelta(actorID, name string, delta int) int {
-	nv := r.currentResource(actorID, name) + delta
-	if nv < 0 {
-		nv = 0
+func (r *resolveState) minResource(actorID, name string) int {
+	return int(r.st.Actors[actorID].GetResources()[name].GetMin())
+}
+
+func (r *resolveState) holds(actorID, resource string) bool {
+	_, held := r.st.Actors[actorID].GetResources()[resource]
+	return held
+}
+
+func (r *resolveState) noResource(actorID, resource string) error {
+	return fmt.Errorf("rules: resolve: actor %q has no resource %q required by ability %q", actorID, resource, r.abilityID)
+}
+
+// tiesOf is the definition of the resource name, an empty one for a resource
+// the ruleset does not declare.
+func (r *resolveState) tiesOf(name string) ResourceDef {
+	if p := r.rs.Property(name); p != nil && p.Resource != nil {
+		return *p.Resource
 	}
-	if upper := r.maxResource(actorID, name); upper > 0 && nv > upper {
-		nv = upper
+	return ResourceDef{}
+}
+
+// land changes one resource by delta, its buffer and its spill left out. Keep the
+// clamp the one engine.Apply makes for ResourceChanged: the fold recomputes it.
+func (r *resolveState) land(actorID, name string, delta int) (*vttv1.ResourceChanged, error) {
+	was := r.currentResource(actorID, name)
+	nv := max(was+delta, r.minResource(actorID, name))
+	if upper := r.maxResource(actorID, name); upper > 0 {
+		nv = min(nv, upper)
+	}
+	step := fmt.Sprintf("resource_change on %q", name)
+	asked, err := r.fits(step, "delta", delta)
+	if err != nil {
+		return nil, err
+	}
+	stands, err := r.fits(step, "new_value", nv)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.fits(step, "changed", nv-was)
+	if err != nil {
+		return nil, err
 	}
 	key := resKey{actorID, name}
 	if _, seen := r.running[key]; !seen {
 		r.changedOrder = append(r.changedOrder, key)
 	}
 	r.running[key] = nv
-	return nv
+	return &vttv1.ResourceChanged{ActorId: actorID, Resource: name, Delta: asked, NewValue: stands, Changed: &changed}, nil
+}
+
+// drain lowers struck's buffer and, before it, the buffer's own, each down to
+// its minimum, and answers the entries and what of delta is left (VTT-1489).
+func (r *resolveState) drain(actorID, buffer, struck string, delta int) ([]*vttv1.ResourceChanged, int, error) {
+	if buffer == "" || delta >= 0 {
+		return nil, delta, nil
+	}
+	made, left, err := r.drain(actorID, r.tiesOf(buffer).Buffer, struck, delta)
+	if err != nil {
+		return nil, 0, err
+	}
+	room := r.currentResource(actorID, buffer) - r.minResource(actorID, buffer)
+	if left == 0 || room <= 0 || !r.holds(actorID, buffer) {
+		return made, left, nil
+	}
+	share, err := r.land(actorID, buffer, left)
+	if err != nil {
+		return nil, 0, err
+	}
+	share.BufferOf = struck
+	return append(made, share), min(left+room, 0), nil
+}
+
+// beyond is what of asked a change of changed did not take, never more than asked
+// and never of the other sign: a value that stood outside its bounds is moved
+// further than asked, or the other way.
+func beyond(asked, changed int) int {
+	if asked < 0 {
+		return min(asked-min(changed, 0), 0)
+	}
+	return max(asked-max(changed, 0), 0)
+}
+
+// change asks delta of one resource: its buffers first when it is lowered, then
+// the resource, then what it spills into for the rest, as a change of its own.
+// It answers every entry made, in that order (VTT-1489, VTT-1490).
+func (r *resolveState) change(actorID, name, from string, delta int) ([]*vttv1.ResourceChanged, error) {
+	if !r.holds(actorID, name) {
+		return nil, r.noResource(actorID, name)
+	}
+	ties := r.tiesOf(name)
+	made, left, err := r.drain(actorID, ties.Buffer, name, delta)
+	if err != nil {
+		return nil, err
+	}
+	own, err := r.land(actorID, name, left)
+	if err != nil {
+		return nil, err
+	}
+	own.SpilledFrom = from
+	made = append(made, own)
+	rest := beyond(left, int(own.GetChanged()))
+	if rest == 0 || ties.SpillsInto == "" {
+		return made, nil
+	}
+	onward, err := r.change(actorID, ties.SpillsInto, name, rest)
+	if err != nil {
+		return nil, err
+	}
+	return append(made, onward...), nil
 }
 
 // actorSheet is one actor's sheet at one point of a use: what an expression
@@ -700,11 +798,6 @@ func toInt32Slice(in []int) []int32 {
 // write false Delta testimony into the append-only log. Bounding here keeps
 // every emitted value honest — and keeps the pairing with engine.Apply's
 // int64 clamp exact.
-//
-// The usage-spend ResourceChanged is deliberately NOT routed through here:
-// its delta is -cost and its new_value is current-cost, and Resolve's own
-// insufficient-resource guard already proved cost <= current, where current
-// is an int32 — so both provably fit int32 and cannot overflow.
 func int32Checked(v int, what string) (int32, error) {
 	if v < math.MinInt32 || v > math.MaxInt32 {
 		return 0, fmt.Errorf("rules: resolve: %s value %d is outside the int32 wire range [%d, %d]", what, v, math.MinInt32, math.MaxInt32)
@@ -718,16 +811,9 @@ func abilityUsedEnvelope(au *vttv1.AbilityUsed) *vttv1.Envelope {
 	return &vttv1.Envelope{Payload: &vttv1.Envelope_AbilityUsed{AbilityUsed: au}}
 }
 
-func resourceChangedEnvelope(actorID, resource string, delta, newValue int, reason string) *vttv1.Envelope {
-	return &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: &vttv1.ResourceChanged{
-		// #nosec G115 -- callers guarantee int32 range, and the two paths do
-		// it differently: the outcome path routes both values through
-		// int32Checked immediately before calling (EffectStep.change); the
-		// usage-spend path is deliberately exempt because cost <= current is
-		// already proven by the insufficient-resource guard and current is an
-		// int32 (see int32Checked's doc comment).
-		ActorId: actorID, Resource: resource, Delta: int32(delta), NewValue: int32(newValue), Reason: reason,
-	}}}
+func resourceChangedEnvelope(rc *vttv1.ResourceChanged, reason string) *vttv1.Envelope {
+	rc.Reason = reason
+	return &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: rc}}
 }
 
 func conditionAppliedEnvelope(actorID, conditionID, source string) *vttv1.Envelope {

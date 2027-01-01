@@ -22,7 +22,7 @@
 //	  "scene": "tavern",                  // optional, defaults to "scene"
 //	  "actors": [
 //	    {"id": "brawler", "x": 0, "y": 0, "attributes": {"brawn": 3},
-//	     "resources": {"drink": {"current": 0, "max": 3}},
+//	     "resources": {"drink": {"current": 0, "max": 3, "min": 0}},  // min optional
 //	     "references": {"...": {"entry_id": "...", "place": "...", "state": "..."}},  // optional
 //	     "categories": {"...": "..."}, "per_value": {"...": {"...": 0}}}  // optional
 //	  ],
@@ -50,7 +50,9 @@
 //	     "compared": [{"target_id": "...", "total": 0}],
 //	     "lookups": [{"chart": "...", "word": "...", "numbers": {"...": 0}}]},
 //	    {"type": "ResourceChanged", "actor_id": "...", "resource": "...",
-//	     "delta": 0, "new_value": 0, "reason": "..."},
+//	     "delta": 0, "new_value": 0, "reason": "...",
+//	     "changed": 0,                     // optional: the whole delta when left out
+//	     "buffer_of": "...", "spilled_from": "..."},  // each optional
 //	    {"type": "ConditionApplied", "actor_id": "...",
 //	     "condition_id": "...", "source": "..."},
 //	    {"type": "ConditionRemoved", "actor_id": "...",
@@ -541,20 +543,21 @@ type goldenReference struct {
 }
 
 type goldenResource struct {
-	Current, Max int32
+	Current, Max, Min int32
 }
 
 func (r *goldenResource) UnmarshalJSON(data []byte) error {
 	var obj struct {
 		Current int32 `json:"current"`
 		Max     int32 `json:"max"`
+		Min     int32 `json:"min"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&obj); err != nil {
 		return err
 	}
-	r.Current, r.Max = obj.Current, obj.Max
+	r.Current, r.Max, r.Min = obj.Current, obj.Max, obj.Min
 	return nil
 }
 
@@ -580,6 +583,9 @@ type goldenEvent struct {
 	Resource       string            `json:"resource"`
 	Delta          int32             `json:"delta"`
 	NewValue       int32             `json:"new_value"`
+	Changed        *int32            `json:"changed"`
+	BufferOf       string            `json:"buffer_of"`
+	SpilledFrom    string            `json:"spilled_from"`
 	Reason         string            `json:"reason"`
 	ConditionID    string            `json:"condition_id"`
 	Source         string            `json:"source"`
@@ -641,7 +647,7 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 	for i, a := range g.Actors {
 		resources := make(map[string]*vttv1.Resource, len(a.Resources))
 		for name, r := range a.Resources {
-			resources[name] = &vttv1.Resource{Current: r.Current, Max: r.Max}
+			resources[name] = &vttv1.Resource{Current: r.Current, Max: r.Max, Min: r.Min}
 		}
 		references := make(map[string]*vttv1.Reference, len(a.References))
 		for id, r := range a.References {
@@ -807,6 +813,16 @@ func compareRoll(i int, got *vttv1.AbilityUsed_Roll, want goldenEventRoll) error
 	return nil
 }
 
+func sameChange(rc *vttv1.ResourceChanged, w goldenEvent) bool {
+	made := w.Delta
+	if w.Changed != nil {
+		made = *w.Changed
+	}
+	return rc.ActorId == w.ActorID && rc.Resource == w.Resource && rc.Delta == w.Delta &&
+		rc.NewValue == w.NewValue && rc.Reason == w.Reason && rc.Changed != nil && *rc.Changed == made &&
+		rc.BufferOf == w.BufferOf && rc.SpilledFrom == w.SpilledFrom
+}
+
 func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 	switch w.Type {
 	case "AbilityUsed":
@@ -843,7 +859,7 @@ func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 			return fmt.Errorf("payload = %T, want ResourceChanged", env.Payload)
 		}
 		rc := p.ResourceChanged
-		if rc.ActorId != w.ActorID || rc.Resource != w.Resource || rc.Delta != w.Delta || rc.NewValue != w.NewValue || rc.Reason != w.Reason {
+		if !sameChange(rc, w) {
 			return fmt.Errorf("ResourceChanged = %+v, want %+v", rc, w)
 		}
 		return nil

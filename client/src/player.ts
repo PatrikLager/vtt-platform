@@ -288,7 +288,7 @@ export function affordable(ability: Ability, actor: Actor): boolean {
   // A resource the actor does not have is NOT free — treating it as zero-cost
   // would offer an ability the server is certain to reject.
   if (!res) return false;
-  return res.current >= (ability.usage.cost ?? 0);
+  return res.current - (res.min ?? 0) >= (ability.usage.cost ?? 0);
 }
 
 /**

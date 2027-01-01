@@ -487,6 +487,20 @@ test("an unaffordable ability is shown but DISABLED, not hidden", () => {
   expect(btn.title).toContain("not enough");
 });
 
+// VTT-844
+test("a cost is judged by what stands above the resource's minimum", () => {
+  const surge = (min: number, current: number) => {
+    const st = world();
+    st.Actors["a1"]!.resources["vigor"] = { current, max: 10, min };
+    const cost: Ability = { id: "surge", name: "Surge", range: 1, maxTargets: 1, usage: { kind: "resource", resource: "vigor", cost: 2 } };
+    return Array.from(panel(st, [cost]).node.querySelectorAll("button")).find((b) => b.textContent === "Surge")!;
+  };
+  for (const [min, current, can] of [[-5, 1, true], [-1, 1, true], [0, 1, false], [2, 3, false], [2, 4, true]] as const) {
+    const btn = surge(min, current);
+    expect([min, current, btn.disabled, btn.title.endsWith("not enough")]).toEqual([min, current, !can, !can]);
+  }
+});
+
 test("arming an ability lists the targets in range", () => {
   const { node } = panel(world(), [atWill], { selectedActorId: "a1", selectedAbilityId: "swing" });
   expect(node.textContent).toContain("Targets (range 2)");
@@ -2653,4 +2667,23 @@ test("the Story and the Events panel name a condition gained and lost by the win
   const story = root.querySelector(".feed")?.textContent ?? "";
   for (const line of want) expect(story).toContain(line);
   expect(story).not.toContain("gained dazed");
+});
+
+// VTT-1495
+test("the Events panel says what a use asked of a resource, what it came to and for which other", () => {
+  const props: Property[] = [
+    { key: "vigor", type: "resource", name: "Vigor Points", description: "D" },
+    { key: "ward", type: "resource", name: "Ward", description: "D" },
+  ];
+  const line = (value: Partial<{ resource: string; delta: number; newValue: number; changed: number; bufferOf: string; spilledFrom: string }>) =>
+    describeEvent(env(1, { case: "resourceChanged", value: create(ResourceChangedSchema, { actorId: "a1", resource: "vigor", ...value }) }),
+      namer(world(), [], false, [], props));
+  expect(line({ delta: -3, newValue: 4, changed: -3 })).toBe("Lera Vigor Points → 4 (-3)");
+  expect(line({ delta: 5, newValue: 7, changed: 2 })).toBe("Lera Vigor Points → 7 (+2 of +5 asked)");
+  expect(line({ delta: 0, newValue: 7, changed: 0 })).toBe("Lera Vigor Points → 7 (0)");
+  expect(line({ resource: "ward", delta: -9, changed: -4, bufferOf: "vigor" }))
+    .toBe("Lera Ward → 0 (-4 of -9 asked, taken for Vigor Points)");
+  expect(line({ resource: "ward", delta: -2, newValue: 1, changed: -2, spilledFrom: "vigor" }))
+    .toBe("Lera Ward → 1 (-2, spilled from Vigor Points)");
+  expect(line({ delta: -3, newValue: 4 })).toBe("Lera Vigor Points → 4");
 });

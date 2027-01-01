@@ -166,6 +166,9 @@ type propertyJSON struct {
 	// A pointer, so that a number property carrying "thresholds": [] is
 	// told apart from one that omits the key (VTT-615).
 	Thresholds *[]thresholdJSON `json:"thresholds"`
+	// Pointers, so that "" is told apart from no field (VTT-1491).
+	Buffer     *string `json:"buffer"`
+	SpillsInto *string `json:"spills_into"`
 	// Test this for nil, never for length: an empty list is refused (VTT-1167).
 	Parts *[]partJSON `json:"parts"`
 	// Pointers, so that false, [] and "" are told apart from no field (VTT-1405).
@@ -280,6 +283,9 @@ func loadManifest(path string) (*loadedManifest, error) {
 		props = append(props, prop)
 	}
 	if err := checkPer(path, props); err != nil {
+		return nil, err
+	}
+	if err := checkTies(path, props); err != nil {
 		return nil, err
 	}
 	// Keep the charts before checkPartRefs: a part may read one.
@@ -502,7 +508,8 @@ func loadProperty(path, field string, p propertyJSON) (Property, error) {
 }
 
 // wordFields refuses what only a category carries on a property that is kind,
-// and per on one that is no number (VTT-1405, VTT-1408).
+// per on one that is no number, and buffer and spills_into on one that is no
+// resource (VTT-1405, VTT-1408, VTT-1491).
 func wordFields(path, field string, p propertyJSON, kind string) error {
 	if p.Ordered != nil {
 		return fieldErr(path, field+".ordered", fmt.Sprintf("property %q is %s; only a category carries this field", p.Key, kind))
@@ -512,6 +519,12 @@ func wordFields(path, field string, p propertyJSON, kind string) error {
 	}
 	if p.Per != nil && p.Type != PropertyNumber {
 		return fieldErr(path, field+".per", fmt.Sprintf("property %q is %s; only a number carries this field", p.Key, kind))
+	}
+	if p.Buffer != nil && p.Type != PropertyResource {
+		return fieldErr(path, field+".buffer", fmt.Sprintf("property %q is %s; only a resource carries this field", p.Key, kind))
+	}
+	if p.SpillsInto != nil && p.Type != PropertyResource {
+		return fieldErr(path, field+".spills_into", fmt.Sprintf("property %q is %s; only a resource carries this field", p.Key, kind))
 	}
 	return nil
 }
@@ -525,6 +538,8 @@ func loadCategory(path, field string, p propertyJSON, prop Property) (Property, 
 	}{
 		{"default_max_expr", "a resource", p.DefaultMaxExpr != nil},
 		{"thresholds", "a resource", p.Thresholds != nil},
+		{"buffer", "a resource", p.Buffer != nil},
+		{"spills_into", "a resource", p.SpillsInto != nil},
 		{"parts", "a derived property", p.Parts != nil},
 		{"per", "a number", p.Per != nil},
 	} {
@@ -578,6 +593,55 @@ func checkPer(path string, props []Property) error {
 		}
 		if types[p.Per] != PropertyCategory {
 			return fieldErr(path, field, fmt.Sprintf("property %q: names %s property %q; a number is written per value of a category", p.Key, types[p.Per], p.Per))
+		}
+	}
+	return nil
+}
+
+// ties are the fields of def that name another resource.
+func (def *ResourceDef) ties() []struct{ field, to string } {
+	return []struct{ field, to string }{{"buffer", def.Buffer}, {"spills_into", def.SpillsInto}}
+}
+
+// checkTies holds each buffer and each spills_into to a resource props declares,
+// and refuses one that leads back to its own resource (VTT-1491).
+func checkTies(path string, props []Property) error {
+	types, edges := map[string]string{}, map[string][]string{}
+	for _, p := range props {
+		types[p.Key] = p.Type
+		if p.Resource == nil {
+			continue
+		}
+		for _, tie := range p.Resource.ties() {
+			if tie.to != "" {
+				edges[p.Key] = append(edges[p.Key], tie.to)
+			}
+		}
+	}
+	// Judge every name before any ring: a ring is walked over names declared.
+	for i, p := range props {
+		if p.Resource == nil {
+			continue
+		}
+		for _, tie := range p.Resource.ties() {
+			field := fmt.Sprintf("properties[%d].%s", i, tie.field)
+			if tie.to != "" && types[tie.to] == "" {
+				return fieldErr(path, field, fmt.Sprintf("property %q: names %q, which no property declares", p.Key, tie.to))
+			}
+			if tie.to != "" && types[tie.to] != PropertyResource {
+				return fieldErr(path, field, fmt.Sprintf("property %q: names %s property %q, and only a resource is taken from or spilled into", p.Key, types[tie.to], tie.to))
+			}
+		}
+	}
+	for i, p := range props {
+		if p.Resource == nil {
+			continue
+		}
+		for _, tie := range p.Resource.ties() {
+			if tie.to == p.Key || reached(tie.to, edges)[p.Key] {
+				return fieldErr(path, fmt.Sprintf("properties[%d].%s", i, tie.field), fmt.Sprintf(
+					"property %q: names %q, and buffers and spills lead from there back to %q", p.Key, tie.to, p.Key))
+			}
 		}
 	}
 	return nil
@@ -813,9 +877,9 @@ func nameOutsideAStep(path, field string, e *Expr) error {
 	return nil
 }
 
-// loadResourceDef parses a resource property's default maximum and
-// thresholds. Both are single-actor positions: a scoped ref has no second
-// actor to read here, so it is refused at load.
+// loadResourceDef parses a resource property's default maximum, ties and
+// thresholds. A default maximum and a threshold are single-actor positions: a
+// scoped ref has no second actor to read here, so it is refused at load.
 func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 	def := &ResourceDef{}
 	if p.DefaultMaxExpr != nil {
@@ -846,6 +910,18 @@ func loadResourceDef(path, field string, p propertyJSON) (*ResourceDef, error) {
 		}
 		def.DefaultMaxExpr = e
 		def.DefaultMaxExprSrc = *p.DefaultMaxExpr
+	}
+	for _, tie := range []struct {
+		field    string
+		from, to *string
+	}{{"buffer", p.Buffer, &def.Buffer}, {"spills_into", p.SpillsInto, &def.SpillsInto}} {
+		if tie.from == nil {
+			continue
+		}
+		if *tie.from == "" {
+			return nil, fieldErr(path, field+"."+tie.field, fmt.Sprintf("property %q: must not be empty", p.Key))
+		}
+		*tie.to = *tie.from
 	}
 	if p.Thresholds == nil {
 		return def, nil

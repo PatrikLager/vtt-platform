@@ -148,9 +148,10 @@ func (rs *Ruleset) Property(key string) *Property {
 // ResourceDef is what a resource property carries beyond its words.
 // DefaultMaxExpr is nil when the manifest omits default_max_expr.
 type ResourceDef struct {
-	DefaultMaxExpr    *Expr
-	DefaultMaxExprSrc string
-	Thresholds        []Threshold
+	DefaultMaxExpr     *Expr
+	DefaultMaxExprSrc  string
+	Thresholds         []Threshold
+	Buffer, SpillsInto string
 }
 
 // Threshold fires apply_condition when When evaluates non-zero (true) and

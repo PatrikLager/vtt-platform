@@ -359,7 +359,8 @@
       "resource": "drink",
       "delta": 1,
       "newValue": 1,
-      "reason": "ability:fists:hit"
+      "reason": "ability:fists:hit",
+      "changed": 1
     }
   },
   {

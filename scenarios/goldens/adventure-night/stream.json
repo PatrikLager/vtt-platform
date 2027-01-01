@@ -4439,7 +4439,8 @@
       "resource": "hp",
       "delta": 6,
       "newValue": 28,
-      "reason": "ability:rally:effect"
+      "reason": "ability:rally:effect",
+      "changed": 0
     }
   }
 ]

@@ -177,7 +177,7 @@ func goldenDirs(t *testing.T) []string {
 // the corpus README carried the same pair and the same rot. Compare a fresh
 // capture against the committed file — which is exactly what the test above
 // does — never against a number written in a comment.
-var diceFields = []string{"results", "total", "outcomeSummary", "delta", "newValue", "outcome"}
+var diceFields = []string{"results", "total", "outcomeSummary", "delta", "newValue", "changed", "outcome"}
 
 // maskDice replaces dice-decided values with a constant, recursively.
 func maskDice(t *testing.T, raw []byte) []byte {

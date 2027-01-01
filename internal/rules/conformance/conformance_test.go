@@ -63,17 +63,12 @@ func TestRunSmokeFailure(t *testing.T) {
 	// prove no longer happening at all. Four surviving mutants in
 	// buildResources lived behind exactly that gap.
 	//
-	// So pin the REASON. "have 1" is the whole point: 1 is focus's
-	// default_max_expr, and no fallback or clamp can produce it.
-	// "have 1" is the load-bearing half: 1 is focus's default_max_expr, and no
-	// fallback (1000) or clamp (MaxInt32) can produce it. The cost is NOT
-	// asserted — it comes straight off the ability manifest, no mutation here
-	// can move it, and pinning it would couple this test to resolve.go's exact
-	// "(have %d, need %d)" phrasing for nothing.
+	// Keep "can spend 1": 1 is focus's default_max_expr, and no fallback or clamp
+	// produces it.
 	for _, want := range []string{
 		"failed to resolve against the generated fixture actor",
 		"insufficient",
-		"have 1",
+		"can spend 1",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("Run(minimal-smoke-fail) error = %q, want it to contain %q — the smoke pass must fail "+

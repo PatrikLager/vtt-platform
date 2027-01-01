@@ -147,7 +147,7 @@ func envAbilityUsed(au *vttv1.AbilityUsed) *vttv1.Envelope {
 }
 func envResourceChanged(actorID, resource string, delta, newValue int32, reason string) *vttv1.Envelope {
 	return &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: &vttv1.ResourceChanged{
-		ActorId: actorID, Resource: resource, Delta: delta, NewValue: newValue, Reason: reason,
+		ActorId: actorID, Resource: resource, Delta: delta, NewValue: newValue, Changed: &delta, Reason: reason,
 	}}}
 }
 func envConditionApplied(actorID, conditionID, source string) *vttv1.Envelope {

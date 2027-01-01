@@ -391,13 +391,17 @@ func (tb *qaCreatureTable) worldThrough(seq int64) []*vttv1.Envelope {
 
 func (tb *qaCreatureTable) sessionID(name string) string {
 	tb.t.Helper()
-	for _, e := range qaCreatureEvents(tb.dm.snapshot(0)) {
-		if ss := e.GetSessionStarted(); ss != nil && ss.GetName() == name {
-			return e.GetSessionId()
+	id := ""
+	tb.dm.waitFor(0, "world SessionStarted "+name, func(fs []*vttv1.ServerFrame) bool {
+		for _, e := range qaCreatureEvents(fs) {
+			if ss := e.GetSessionStarted(); ss != nil && ss.GetName() == name {
+				id = e.GetSessionId()
+				return true
+			}
 		}
-	}
-	tb.t.Fatalf("no world SessionStarted %q", name)
-	return ""
+		return false
+	})
+	return id
 }
 
 func (tb *qaCreatureTable) narrate(text string) int64 {

@@ -150,10 +150,10 @@ type AdventureActor struct {
 	PerValue   map[string]map[string]int32
 }
 
-// ResourceVal is one named resource pool's starting current/max, before
+// ResourceVal is one named resource pool's starting current and bounds, before
 // Compile turns it into a *vttv1.Resource on the compiled Actor.
 type ResourceVal struct {
-	Current, Max int32
+	Current, Max, Min int32
 }
 
 // Reference is one reference an actor holds, under its id, before Compile turns

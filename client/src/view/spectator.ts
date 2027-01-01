@@ -9,7 +9,7 @@ import type { Participant } from "../session";
 import {
   AbilityUsed_Operand_Kind, AbilityUsed_Operand_Scope, ActorKind, NoteVisibility,
   type AbilityUsed, type AbilityUsed_Lookup, type AbilityUsed_Operand, type AbilityUsed_Reading, type AbilityUsed_Roll,
-  type Envelope, type Given, type UseAsked,
+  type Envelope, type Given, type ResourceChanged, type UseAsked,
 } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, CatalogueEntry, ChartDef, ConditionDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
@@ -109,6 +109,17 @@ function el(tag: string, cls?: string, text?: string): HTMLElement {
   return n;
 }
 
+const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
+
+// What a use asked and what it came to; a change that states neither says nothing.
+function changeOf(c: ResourceChanged, names: Namer): string {
+  if (c.changed === undefined) return "";
+  const asked = c.changed === c.delta ? "" : ` of ${signed(c.delta)} asked`;
+  const tie = c.bufferOf !== "" ? `, taken for ${names.resource(c.bufferOf)}`
+    : c.spilledFrom !== "" ? `, spilled from ${names.resource(c.spilledFrom)}` : "";
+  return ` (${signed(c.changed)}${asked}${tie})`;
+}
+
 /** describe is a short, human label for an event, naming as names does (VTT-476). */
 export function describe(e: Envelope, names: Namer): string {
   const p = e.payload;
@@ -140,7 +151,7 @@ export function describe(e: Envelope, names: Namer): string {
     case "conditionRemoved":
       return `${names.actor(p.value.actorId)} lost ${names.condition(p.value.conditionId)}`;
     case "resourceChanged":
-      return `${names.actor(p.value.actorId)} ${names.resource(p.value.resource)} → ${p.value.newValue}`;
+      return `${names.actor(p.value.actorId)} ${names.resource(p.value.resource)} → ${p.value.newValue}${changeOf(p.value, names)}`;
     case "abilityUsed":
       return abilityLine(p.value, names);
     case "resourceAdded":

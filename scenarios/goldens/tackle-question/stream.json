@@ -412,7 +412,8 @@
       "resource": "drink",
       "delta": 2,
       "newValue": 2,
-      "reason": "ability:tackle:soak"
+      "reason": "ability:tackle:soak",
+      "changed": 2
     }
   },
   {

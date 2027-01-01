@@ -144,14 +144,6 @@ internal/rules  expr.go  CONDITIONALS_BOUNDARY  offset=14  nth=1  copies=1
     `arity.min > 0 && len(args) < arity.min` -> `>= 0`. parseFuncCall seeds args with `first` before this check, so len(args) >= 1 always and the guarded `len(args) < 0` is unreachable. NOTE both `len(args) < arity.min` siblings on this line are NOT equivalent and both ARE killed, but by DIFFERENT cases, and the distinction is the point: max/min have min 2, so the negation `>=` dies to max(1) (1 >= 2 is false, so the mutant accepts a call the original rejects) while the boundary `<=` survives max(1) -- 1 < 2 and 1 <= 2 both error -- and dies only to the two-argument cases, where 2 < 2 is false and 2 <= 2 is not.
 
 internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=7  nth=1  copies=1
-    code: if nv < 0 {
-    applyDelta's `nv < 0 { nv = 0 }` -> `<=`. At nv == 0 the branch assigns 0, the value it already holds.
-
-internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=59  nth=1  copies=1
-    code: if upper := r.maxResource(actorID, name); upper > 0 && nv > upper {
-    `nv > upper` -> `>=` in the same clamp. At nv == upper the branch assigns upper, the value it already holds. NOTE the `upper > 0` guard earlier on this line is NOT equivalent and IS killed -- max 0 means UNLIMITED, and `>= 0` makes it clamp to zero instead.
-
-internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=7  nth=1  copies=1
     code: if dx < 0 {
     chebyshevDistance's `dx < 0 { dx = -dx }` -> `<=`. At dx == 0 the branch assigns -0, and -0 == 0 for ints. NOTE the CONDITIONALS_NEGATION sibling is NOT equivalent and IS killed.
 
