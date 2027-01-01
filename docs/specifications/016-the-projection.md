@@ -13,7 +13,8 @@ Accepted. Implemented by `internal/perceive/projection.go` (`Eyes`,
 `sortedSceneIDsUnion`, `noteTransitions`, `introduce`, `hideTokensOf`,
 `withdraw`, `actorBelief`, `heldResource`, `heldReference`, `heldAs`,
 `beliefOf`, `correct`, `statusFrames`, `resourceFrames`, `referenceFrames`,
-`sameSet`, `forwardable`), over
+`sameSet`, `forwardable`, `cutQuestion`,
+`questionTransitions`), over
 `internal/sight`'s `VisibleFrom` and `engine.IsPartyMember`; called from
 `internal/campaign/fanout.go` (`loadCharacterLogsLocked`, `fanOutLocked`,
 `restartDecisionsLocked`, `opening`; SPEC-021) for the character logs, from
@@ -45,7 +46,9 @@ through the harness in `viewer_test.go`, by
 `companion_sheet_test.go`, `team_seat_test.go` and `qa_actor_team_test.go`.
 `cutUse` is held by
 `internal/perceive/ability_cut_internal_test.go` and `qa_use_cut_test.go`,
-and through a seat by `internal/gateway/ability_record_test.go`.
+and through a seat by `internal/gateway/ability_record_test.go`; what a log
+is sent of a question, by `internal/perceive/question_test.go` and
+`qa_question_sent_test.go`.
 
 ## Principles served
 
@@ -360,75 +363,73 @@ so these frames are how a door opened before a viewer had eyes reaches its
 board. `squareKey` builds the key `sight.VisibleFrom` builds, column then row.
 
 **How each payload is ruled.** `classify` runs before `transitions`, so the
-board, roster and `sighted` it reads are the viewer's before the event, and
-the look is the one after it. It forwards `SessionStarted`, `SessionEnded`,
+board, roster and `sighted` it reads are the viewer's before the event, and the
+look is the one after it. It forwards `SessionStarted`, `SessionEnded`,
 `RulesetNamed` and `NarrationAdded` whatever the eyes see, so every active
-character log is written them (VTT-362, VTT-363, VTT-980); which ruleset
-the log names is told to the table, by the owner's ruling of 2026-11-23
-(SPEC-026); narration is addressed to the table, and
-`add_narration` is open to the player, the DM and the agent (SPEC-013). A line
-out of character names its sender in `as`, by display name and never by
-participant id, so every active character log is sent who said it, by the
-owner's ruling "Namn: (( text ))" of 2026-10-26; a player's line in character
-names the party member it speaks as, and the DM's and the agent's carries the
-`as` they gave, empty for plain narration. It forwards a `WhisperAdded` when
-the look's `eyes` hold its `from_actor_id` or one of its `to_actor_ids`, and
-withholds it otherwise, so a whisper is written into the character logs it
-names and no other character log (VTT-582, VTT-583), by the owner's ruling
-B-2 of 2026-10-22; who may append one is SPEC-013's. It
-withholds `SceneCreated`, `ActorAdded` and `TokenPlaced`, which `transitions`
-introduces; `TokenRemoved`, since `transitions` sends a viewer that held the
-token a `TokenHidden` once `st` no longer has it; `TokenHidden` and
-`SceneSeen`, which no command appends to the world (`grep -rn
+character log is written them (VTT-362, VTT-363, VTT-980); which ruleset the
+log names is told to the table, by the owner's ruling of 2026-11-23 (SPEC-026);
+narration is addressed to the table, and `add_narration` is open to the player,
+the DM and the agent (SPEC-013). A line out of character names its sender in
+`as`, by display name and never by participant id, so every active character
+log is sent who said it, by the owner's ruling "Namn: (( text ))" of
+2026-10-26; a player's line in character names the party member it speaks as,
+and the DM's and the agent's carries the `as` they gave, empty for plain
+narration. It forwards a `WhisperAdded` when the look's `eyes` hold its
+`from_actor_id` or one of its `to_actor_ids`, and withholds it otherwise, so a
+whisper is written into the character logs it names and no other character log
+(VTT-582, VTT-583), by the owner's ruling B-2 of 2026-10-22; who may append one
+is SPEC-013's. It withholds `SceneCreated`, `ActorAdded` and `TokenPlaced`,
+which `transitions` introduces; `TokenRemoved`, since `transitions` sends a
+viewer that held the token a `TokenHidden` once `st` no longer has it;
+`TokenHidden` and `SceneSeen`, which no command appends to the world (`grep -rn
 'Envelope_TokenHidden{\|Envelope_SceneSeen{'` over the non-test Go under
 `internal/` and `cmd/` prints `projection.go` and, for a resume's
-`TokenHidden`, `internal/campaign/fanout.go`); `AdventureLoaded`, a no-op
-for `engine.Apply` whose batch's events are each projected on their own; and
+`TokenHidden`, `internal/campaign/fanout.go`); `AdventureLoaded`, a no-op for
+`engine.Apply` whose batch's events are each projected on their own; and
 `TeamAdded`, `StanceChanged` and the logged `ActorTeamChanged`, so a log is
-sent no team and no stance, and holds none (VTT-1286, VTT-1287; SPEC-030),
-and learns of a change of team from `transitions` alone. It
-forwards `NoteUpserted` when its visibility is `NOTE_VISIBILITY_PUBLIC` and
-withholds it for every other value, `NOTE_VISIBILITY_UNSPECIFIED` included, so
-a note recorded without a visibility is DM-only. It withholds `NoteDeleted`:
-`noteTransitions` sends a viewer that holds the note the same bare
-`NoteDeleted` a note made secret gets, and a viewer that does not hold it
-nothing, since its fold would refuse the deletion and a key the viewer does
-not hold is the DM's. It forwards `TokenMoved` when the token was on the board
-before the event and is in the look after it, since a move names both its
-ends. What `Event` sends of it carries no `reason` (`forwardable`), which its
-issuer wrote and the DM and the agent read in the log. It forwards
-`DoorOpened` and `DoorClosed` when `canSeeSquare` finds the square in the
-look and the actor the event names, if any, is in `sighted` (`doorAct`,
-VTT-869). It forwards `AttackRolled` (attacker and target), `AbilityUsed` (actor
-and targets), `ActorControlGranted`, `ActorControlRevoked`, `ConditionApplied`
-and `ConditionRemoved` when every non-empty actor id named is in `sighted`, so
-when the viewer saw each of them before the event; what an event brings into
-sight arrives by introduction or by correction instead. It forwards a
-`ResourceChanged`, a `ResourceAdded`, a `ResourceRemoved`, a
-`ReferenceAdded`, a `ReferenceRemoved` and a `ReferenceChanged` on that test
-only when the look's `party` holds the actor it names (`sheetActor`), so a
-log is written no creature's sheet change, a log whose eyes see the creature
-included (VTT-466, VTT-486, VTT-779, VTT-1032). So the changed party
-member's own log is forwarded each of its reference events, a reference to
-an ability included, and the resource event that comes in one batch with an
-ability's addition or removal (SPEC-028), as is a log whose eyes saw it
-before the event, unless that log's decision starts empty at the event, and
-a log that did not see it is forwarded none and is brought to its resources
-and its references by a correction at its next sight (VTT-779, VTT-780,
-VTT-1164). It forwards a
-`TokenDescribed` when the token was on the board before the event, is in the
-look after it, and its name or notes differ from what the viewer's fold holds
-of it (`tokenText`); a rewrite of a token out of sight reaches the viewer as
-the token's present name and notes when it next comes into sight (VTT-467).
-What `Event` sends of a `ResourceChanged`, a `ConditionApplied` or a
-`ConditionRemoved` carries no `reason` or `source` (`forwardable`): the cause
-names an ability, a threshold or a hand, and an ability's user may be an actor
-the viewer does not see. It forwards `ActorRemoved` when the actor it names is
-in `sighted`, so when the viewer saw the actor before the event; a viewer that
-did not see it keeps it, gone, and a fold that never held it would refuse its
-removal. Every other payload, and an envelope with none, is `unrecognised`;
-`TestEveryEnvelopePayloadArmHasAnExplicitRuling` walks the envelope's oneof
-and fails on a payload `classify` answers `unrecognised`.
+sent no team and no stance, and holds none (VTT-1286, VTT-1287; SPEC-030), and
+learns of a change of team from `transitions` alone. It forwards `NoteUpserted`
+when its visibility is `NOTE_VISIBILITY_PUBLIC` and withholds it for every
+other value, `NOTE_VISIBILITY_UNSPECIFIED` included, so a note recorded without
+a visibility is DM-only. It withholds `NoteDeleted`: `noteTransitions` sends a
+viewer that holds the note the same bare `NoteDeleted` a note made secret gets,
+and a viewer that does not hold it nothing, since its fold would refuse the
+deletion and a key the viewer does not hold is the DM's. It forwards
+`TokenMoved` when the token was on the board before the event and is in the
+look after it, since a move names both its ends. What `Event` sends of it
+carries no `reason` (`forwardable`), which its issuer wrote and the DM and the
+agent read in the log. It forwards `DoorOpened` and `DoorClosed` when
+`canSeeSquare` finds the square in the look and the actor the event names, if
+any, is in `sighted` (`doorAct`, VTT-869). It forwards `AttackRolled` (attacker
+and target), `AbilityUsed` (actor, targets and chosen actors),
+`ActorControlGranted`, `ActorControlRevoked`, `ConditionApplied` and
+`ConditionRemoved` when every non-empty actor id named is in `sighted`, so when
+the viewer saw each of them before the event; what an event brings into sight
+arrives by introduction or by correction instead. It forwards a
+`ResourceChanged`, a `ResourceAdded`, a `ResourceRemoved`, a `ReferenceAdded`,
+a `ReferenceRemoved` and a `ReferenceChanged` on that test only when the look's
+`party` holds the actor it names (`sheetActor`), so a log is written no
+creature's sheet change, a log whose eyes see the creature included (VTT-466,
+VTT-486, VTT-779, VTT-1032). So the changed party member's own log is forwarded
+each of its reference events, a reference to an ability included, and the
+resource event that comes in one batch with an ability's addition or removal
+(SPEC-028), as is a log whose eyes saw it before the event, unless that log's
+decision starts empty at the event, and a log that did not see it is forwarded
+none and is brought to its resources and its references by a correction at its
+next sight (VTT-779, VTT-780, VTT-1164). It forwards a `TokenDescribed` when
+the token was on the board before the event, is in the look after it, and its
+name or notes differ from what the viewer's fold holds of it (`tokenText`); a
+rewrite of a token out of sight reaches the viewer as the token's present name
+and notes when it next comes into sight (VTT-467). What `Event` sends of a
+`ResourceChanged`, a `ConditionApplied` or a `ConditionRemoved` carries no
+`reason` or `source` (`forwardable`): the cause names an ability, a threshold
+or a hand, and an ability's user may be an actor the viewer does not see. It
+forwards `ActorRemoved` when the actor it names is in `sighted`, so when the
+viewer saw the actor before the event; a viewer that did not see it keeps it,
+gone, and a fold that never held it would refuse its removal. Every other
+payload, and an envelope with none, is `unrecognised`;
+`TestEveryEnvelopePayloadArmHasAnExplicitRuling` walks the envelope's oneof and
+fails on a payload `classify` answers `unrecognised`.
 
 **What a log holds of a use.** `Event` hands `cutUse` the copy `forwardable`
 made of an `AbilityUsed`, and the look's `party`. `cutUse` empties `compared`,
@@ -460,6 +461,25 @@ event it was copied from
 (`TestACutUseKeepsEveryOtherFieldAndTheEventItWasCutFrom`). The world log
 holds the whole record, and a DM and an agent are sent it
 (`TestTheDMAndTheAgentAreSentAUsesWholeRecord`, SPEC-015).
+
+**What a log holds of a question.** `classify` forwards a `UseAsked` as it does
+an `AbilityUsed`, on the actor, the targets and every actor chosen so far
+(VTT-1453), and a `UseReplied` and a `UseBrokenOff` to a log whose fold holds
+that use's question and to no other, whatever it sees (VTT-1455). A reply's
+chosen actor the log does not see is cut from it. A reply names the option
+chosen also to a log that was not sent the options. `cutQuestion` gives
+`so_far` to `cutUse` and leaves the question whole for the log of the character
+asked, but for offered actors it does not see. From any other log it cuts the
+actors offered and `aims_at_enemy` (VTT-1464), `conditions`, each figure with
+an operand `operandWithheld` withholds, and every option when a condition has
+such an operand, since what is missing among them tells its value (VTT-1454).
+`classify` withholds a `QuestionClosed`, which no command appends to the world.
+
+After a cause of any kind `questionTransitions` brings a log's question to the
+world's. A log that holds one the world no longer waits on, and is not being
+told its end by that cause, is sent a `QuestionClosed`; a log that sees
+everyone the open use names and does not hold its question is sent that
+`UseAsked`, cut the same way (VTT-1456).
 
 **A perch.** `Perch` moves the projection to the eyes it is handed, rebuilds
 its memory from the viewer's fold as `Event` does, and returns `transitions`
@@ -620,10 +640,12 @@ A client author, and whoever changes the code, are bound by these:
   or module data, is brought to its references by a correction.
 - In a character log, an entry with no event id is the projection's own (an
   introduction and the bare `ActorRemoved` before one, a correction, a
-  token's departure or arrival, a door's correction, a `SceneSeen` or a
-  note's bare `NoteDeleted`) or an opening's or a resume's entry (SPEC-021);
+  token's departure or arrival, a door's correction, a `SceneSeen`, a
+  note's bare `NoteDeleted`, a `QuestionClosed` or a `UseAsked` sent late) or an
+  opening's or a resume's entry (SPEC-021);
   one with an event id is the event less its issuer and its cause, a
-  whisper's other recipients, and what `cutUse` removes of a use.
+  whisper's other recipients, what `cutUse` removes of a use and `cutQuestion`
+  of a question, and a reply's chosen actor the log does not see.
 - A change undone while the viewer did not see the actor sends nothing when
   it comes into sight.
 - A party member removed while a log's character did not see it stays on that
@@ -697,5 +719,6 @@ VTT-478, VTT-481, VTT-486, VTT-488, VTT-582, VTT-583, VTT-584, VTT-658,
 VTT-660, VTT-664, VTT-779, VTT-780, VTT-781, VTT-782, VTT-793, VTT-796,
 VTT-869, VTT-870, VTT-980, VTT-1032, VTT-1033, VTT-1035, VTT-1069, VTT-1152,
 VTT-1153, VTT-1164, VTT-1246, VTT-1248, VTT-1250, VTT-1251, VTT-1286,
-VTT-1287, VTT-1288, VTT-1289, VTT-1290, VTT-1291, VTT-1292, VTT-1398,
-VTT-1402, VTT-1422, VTT-1423, VTT-1424, VTT-1430.
+VTT-1287, VTT-1288, VTT-1289, VTT-1290, VTT-1291, VTT-1292, VTT-1398, VTT-1402,
+VTT-1422, VTT-1423, VTT-1424, VTT-1430, VTT-1453, VTT-1454, VTT-1455, VTT-1456,
+VTT-1464.

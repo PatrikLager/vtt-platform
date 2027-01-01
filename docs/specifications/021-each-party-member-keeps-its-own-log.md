@@ -106,18 +106,18 @@ keeps what it has and is written nothing. When the actor is a party member
 again, the log resumes without a second opening (VTT-982). Its first entries
 end the session it holds open if the world, before the resuming event, holds
 another or none, and start the world's open session, with its id and name, if
-the log holds none or another; sessions that opened and closed during the
-pause are not in the log. Then, when that world names a ruleset and the log's
-fold names none or another id or version, a `RulesetNamed` of the world's
-(SPEC-026); a fold that names the world's id and version is written none,
-and keeps the name it holds. Then a `TokenHidden` for every token the log
-holds, by id. Its decision starts from nothing seen, so the frames for the
-resuming
-event place what it sees on its present square and correct each held actor in
-sight, or withdraw and introduce afresh one that is reshaped (SPEC-016). A
-new actor added under an old id continues that id's log, and is withdrawn and
-introduced afresh, or corrected, by the comparison SPEC-016 states (VTT-1422,
-VTT-1152).
+the log holds none or another; sessions that opened and closed during the pause
+are not in the log. Then, when that world names a ruleset and the log's fold
+names none or another id or version, a `RulesetNamed` of the world's
+(SPEC-026); a fold that names the world's id and version is written none, and
+keeps the name it holds. Then a `TokenHidden` for every token the log holds, by
+id. Its decision starts from nothing seen, so the frames for the resuming event
+place what it sees on its present square and correct each held actor in sight,
+or withdraw and introduce afresh one that is reshaped (SPEC-016). A new actor
+added under an old id continues that id's log, and is withdrawn and introduced
+afresh, or corrected, by the comparison SPEC-016 states (VTT-1422, VTT-1152). A
+question that closed during the pause is closed in the log, and one the world
+waits on is told it, by the rule of SPEC-016 (VTT-1455, VTT-1456).
 
 **A creature a player runs.** By the owner's rulings, of 2026-08-23 for a
 creature charmed into a player's service and of 2026-10-19 for one they summon
@@ -296,4 +296,4 @@ VTT-324, VTT-325, VTT-326, VTT-327, VTT-328, VTT-329, VTT-330, VTT-331,
 VTT-332, VTT-333, VTT-334, VTT-335, VTT-336, VTT-337, VTT-353, VTT-354,
 VTT-355, VTT-356, VTT-357, VTT-371, VTT-372, VTT-373, VTT-390, VTT-391,
 VTT-392, VTT-909, VTT-931, VTT-980, VTT-981, VTT-982, VTT-1036, VTT-1288,
-VTT-1289.
+VTT-1289, VTT-1455, VTT-1456.

@@ -83,6 +83,15 @@ A player's use at a target the eyes judging their moves do not see never
 reaches the check: SPEC-013's sight gate answers it first, as a target id
 that names no actor (VTT-1307).
 
+**An actor chosen by a question.** A `target` input states its own `aim_at`
+under a ruleset that sorts aim by team, held by `loadAimAt` as an ability's is.
+Whom it offers is judged by the same two rules: the relation for the DM and a
+creature, the own team alone for a player's character of the caster's team. A
+player's character of another team is offered every actor in reach it perceives
+and its player refused none for a team, since a name left out would tell how
+that team stands to the caster's (VTT-1469, VTT-1470, SPEC-035). What the DM or
+the agent replies is accepted by the relation, whoever is asked.
+
 **The read surface.** The ruleset route answers `aimByTeam`, true or false,
 and `aimAt` for each ability it answers under a ruleset that sorts aim by
 team (VTT-1308); no ability answers one otherwise. The `get_ruleset` tool hands
@@ -124,5 +133,5 @@ ability's relations under "Whom an ability may be aimed at".
 
 ## Requirements
 
-VTT-1297, VTT-1298, VTT-1299, VTT-1300, VTT-1301, VTT-1302, VTT-1303,
-VTT-1304, VTT-1305, VTT-1306, VTT-1307, VTT-1308, VTT-1315, VTT-1316.
+VTT-1297, VTT-1298, VTT-1299, VTT-1300, VTT-1301, VTT-1302, VTT-1303, VTT-1304,
+VTT-1305, VTT-1306, VTT-1307, VTT-1308, VTT-1315, VTT-1316, VTT-1469, VTT-1470.

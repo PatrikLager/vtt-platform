@@ -12,7 +12,9 @@ Accepted. Implemented by `internal/engine/apply.go` (the const block with
 `controlTarget`, `keyLength` for an actor's keys and, through `categoryWords`
 and `perValueWords`, for the words its categories and its numbers per value
 hold, and the `ReferenceAdded`, `ReferenceRemoved` and `ReferenceChanged`
-arms, which bound no field of a reference) and its TypeScript mirror
+arms, which bound no field of a reference), `internal/engine/waiting.go`
+(`openQuestion`, for a question and its use, and `replyToQuestion`, for a reply's
+text) and its TypeScript mirror
 `client/src/fold.ts` (`checkLen`, `checkKeys` for an actor's keys and
 `checkWords` for the words its categories and its numbers per value hold, the
 same arms, the control arms through `requireControlTarget`, and the
@@ -98,6 +100,12 @@ same bound.
 | `NarrationAdded.text` | 8192 (`maxTextBytes`) | no |
 | `NarrationAdded.as` | 256 (`maxNarrationAsBytes`) | yes |
 | `WhisperAdded.text` | 8192 (`maxTextBytes`) | no |
+| `UseReplied`'s `Given.text` | 8192 (`maxTextBytes`) | yes |
+| `UseAsked`'s `Question.wording` | 256 (`maxNameBytes`) | no |
+| `UseAsked`'s `Question.Option.name` | 256 (`maxNameBytes`) | yes |
+| `UseAsked`'s `Question.Option.label` | 128 (`maxIDBytes`) | yes |
+| `UseAsked.use_id` | 128 (`maxIDBytes`) | no |
+| `UseAsked`'s `AbilityUsed.ability_id` | 128 (`maxIDBytes`) | no |
 | `TokenMoved.reason` | 256 (`maxMoveReasonBytes`) | yes |
 | `SessionStarted.name` | 256 (`maxNameBytes`) | yes |
 | `SceneCreated.name` | 256 (`maxNameBytes`) | yes |
@@ -170,32 +178,32 @@ each with no bound on its length. Every other text has no bound of its own in
 the fold, and what holds each is below.
 
 **A text outside the table has no bound of its own, by decision.** A field
-joins the table when one of two things is shown. The first is that a role
-other than the DM and the agent can put text it chose into the field in the
-log, other than an id that `engine.Apply` or `Resolve` requires to name
-something already folded or declared by the loaded ruleset. The second is,
-by a test or a recipe, that a value of the field written for play rather
-than built to reach a limit, by a command or a file, breaks a frame, a view
-or a refusal that a participant other than its writer receives; a file's
-writer is whoever installs it. The DM, the agent and whoever installs a file
-are trusted with a text's length as they are with its content. A field whose
-value becomes a key of a field the table bounds carries that bound, without
-either test, from the change that adds the field: `ResourceAdded.resource`
-becomes a key of `Actor.resources`, and were it longer than an `ActorAdded`
-lets those keys be, the world could hold an actor whose `ActorAdded`,
-carrying the whole sheet into a character log, both folds refuse. A field
-whose value the server copies from a file whose loader holds the same bound
-carries that bound, without either test, from the change that adds the
-field's event: `RulesetNamed`'s ruleset id, version and name are copied
-from the served ruleset's manifest, which `checkManifestBounds` holds to
-`maxIDBytes`, `maxIDBytes` and `maxNameBytes` (SPEC-024), so the entry
-naming a served ruleset folds (SPEC-026). No field
-outside the table meets the first: each of SPEC-013's player cells puts text
-it chose into the log only as a field of the table or as an id that
-`engine.Apply` or `Resolve` looks up, `add_whisper`'s text as a field of the
-table and its whisperer as such an id, also where `Resolve` copies that id
-into another field of `AbilityUsed` or a reason, and the spectator's one cell,
-`set_viewpoint`, appends nothing. What holds each text instead:
+joins the table when one of two things is shown. The first is that a role other
+than the DM and the agent can put text it chose into the field in the log,
+other than an id that `engine.Apply` or `Resolve` requires to name something
+already folded or declared by the loaded ruleset, or an option's label the open
+question offers. The second is, by a test or a recipe, that a value of the
+field written for play rather than built to reach a limit, by a command or a
+file, breaks a frame, a view or a refusal that a participant other than its
+writer receives; a file's writer is whoever installs it. The DM, the agent and
+whoever installs a file are trusted with a text's length as they are with its
+content. A field whose value becomes a key of a field the table bounds carries
+that bound, without either test, from the change that adds the field:
+`ResourceAdded.resource` becomes a key of `Actor.resources`, and were it longer
+than an `ActorAdded` lets those keys be, the world could hold an actor whose
+`ActorAdded`, carrying the whole sheet into a character log, both folds refuse.
+A field whose value the server copies from a file whose loader holds the same
+bound carries that bound, without either test, from the change that adds the
+field's event: `RulesetNamed`'s ruleset id, version and name are copied from
+the served ruleset's manifest, which `checkManifestBounds` holds to
+`maxIDBytes`, `maxIDBytes` and `maxNameBytes` (SPEC-024), so the entry naming a
+served ruleset folds (SPEC-026). No field outside the table meets the first:
+each of SPEC-013's player cells puts text it chose into the log only as a field
+of the table or as an id or an option's label that `engine.Apply`, `Resolve` or
+`Continue` looks up, `add_whisper`'s text as a field of the table and its
+whisperer as such an id, also where `Resolve` copies that id into another field
+of `AbilityUsed` or a reason, and the spectator's one cell, `set_viewpoint`,
+appends nothing. What holds each text instead:
 
 | Field | What holds it |
 |---|---|
@@ -211,6 +219,9 @@ into another field of `AbilityUsed` or a reason, and the spectator's one cell,
 | `AbilityUsed.Operand.word` | `Resolve` writes a category's value as a sheet or a catalogue entry holds it, the value a number written per value was read for, or the label a lookup's key was given by; both folds bound a sheet's category values and per-value words at `maxIDBytes`, `internal/rules/load.go` bounds a category's value keys there, and `checkLabel` a label |
 | `AbilityUsed.Lookup.chart`, `AbilityUsed.Lookup.Key.name`, `AbilityUsed.Lookup.Key.word`, `AbilityUsed.Lookup.word`, `AbilityUsed.Lookup.Number.name`, `AbilityUsed.Lookup.target_id` | `Resolve` writes the chart's id, each key's name and each number's name as the chart declares them, which `writtenName` in `internal/rules/chart.go` bounds at `maxIDBytes`; a key's word as the first row says of an operand's, or as one of the chart's own words, which `writtenName` bounds; the answer's word, which `checkLabel` bounds; and the lap's target, the id of a folded actor, or none |
 | `AbilityUsed.reference_id`, `AbilityUsed.entry_id` | `Resolve` writes the first only when the acting actor's sheet holds a reference of that id, and the second from that reference's entry, which it requires the catalogue to hold; so the first has the bounds of the `Actor.references` keys' row, and `internal/rules/load.go` bounds the second at `maxIDBytes` |
+| `UseReplied.use_id`, `UseBrokenOff.use_id`, `QuestionClosed.use_id`, `AbilityUsed.use_id` | the folds refuse an end of any but the open question, so each of the first three equals a `UseAsked.use_id`; `Continue` copies the last from it |
+| `Given.option`, `Given.options`, `Given.name`, `Given.chosen_names`, `Given.target_id`, `AbilityUsed.chosen_target_ids` | `Continue` accepts an option the question offers and an actor the fold holds, and writes the names from the question (SPEC-035) |
+| `Question.name`, `Question.asked_actor_id`, `Question.about_target_id`, `Question.target_ids` | `ResolveSeen` and `Continue` write the first from the name a compiled step binds, which no loader bounds, and the others from folded actors |
 | `TileRef.kind`, `TileRef.material` | `BuildSceneCreated` writes them from `StandardTile`'s vocabulary |
 | `TileRef.art`, `SceneObject.art` | `BuildSceneCreated` writes an art id only when `internal/artlib` resolves it, and `isArtID` refuses one longer than `maxArtIDLen` |
 | `SceneCreated.tiles` keys | `BuildSceneCreated` writes a key only for a square of the grid |
@@ -386,4 +397,4 @@ and no test requires it.
 VTT-264, VTT-265, VTT-266, VTT-274, VTT-275, VTT-276, VTT-277, VTT-278,
 VTT-279, VTT-281, VTT-282, VTT-285, VTT-286, VTT-289, VTT-290, VTT-291,
 VTT-292, VTT-293, VTT-294, VTT-296, VTT-297, VTT-585, VTT-586, VTT-624,
-VTT-770, VTT-866, VTT-972, VTT-974, VTT-1022, VTT-1343, VTT-1421.
+VTT-770, VTT-866, VTT-972, VTT-974, VTT-1022, VTT-1343, VTT-1421, VTT-1463.

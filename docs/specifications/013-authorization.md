@@ -18,6 +18,8 @@ Accepted. Implemented by `internal/gateway/authz.go` (`commandRoles`,
 `internal/gateway/convert.go` (`ToEvent`, `voice`),
 `internal/gateway/ruleset.go` (`handleUseAbility`'s refusal of a use the
 sheet does not hold by reference, and `rulesetNamed`),
+`internal/gateway/reply.go` (`whileWaiting`, `mayReply`, `handleReply`,
+`handleBreakOff`),
 `internal/gateway/reference_change.go` (`validateAddReference`,
 `handleReferenceChange`, `handleRemoveReference`, `removalBatch`,
 `orphanedBy`, `abilityOf`, `appendChange`, `referenceSheetFault`,
@@ -64,7 +66,8 @@ refusal of a use, `rules.Ruleset.AimFault` for a use's targets by team
 `qa_door_square_test.go`, `door_opener_test.go`, `qa_door_opener_gate_test.go`,
 `qa_door_tool_claims_test.go` and `qa_door_opener_test.go`, and by
 `internal/engine/terrain_test.go` and
-`cmd/vtt/scenario_goldens_test.go`.
+`cmd/vtt/scenario_goldens_test.go`; the wait and a reply by
+`internal/gateway/reply_internal_test.go` and `qa_reply_test.go`.
 
 ## Principles served
 
@@ -132,6 +135,8 @@ may issue it:
 | `add_team` | yes | yes | no | no |
 | `set_stance` | yes | yes | no | no |
 | `set_actor_team` | yes | yes | no | no |
+| `reply_to_question` | yes | yes | `mayReply` | no |
+| `break_off_use` | yes | yes | no | no |
 
 A player cell names the `playerRules` entry that decides it; every other
 "yes" is the whole of the role's answer from the table. The DM and the agent
@@ -167,6 +172,19 @@ snapshot counts them among its controllers, and a spectator otherwise
 (VTT-891). Every cell, check and rule below reads the role so judged, and
 `authorize` hands `handleCommand` the participant with that role, so its
 gates, its handlers and `ToEvent`'s `actor_role` read it too (VTT-892).
+
+**The wait.** While the snapshot holds an open question, a command
+`whileWaiting` in `internal/gateway/reply.go` does not carry out is refused
+with `engine.ErrWaiting`'s one sentence, whoever sends it. It is read right
+after `authorize`, so a command its sender's role may not issue is refused as
+that (VTT-1479). Which commands go on, and what the campaign refuses beside it,
+are SPEC-035's.
+
+**A reply.** `mayReply` passes a player who controls the actor the open
+question asks. To every other player it answers one sentence, whether no
+question is open, another's is or the DM's is, so a refusal tells nobody which
+(VTT-1481). `handleReply` and `handleBreakOff` then judge what is given as
+SPEC-035 states.
 
 **Refusal by default.** `Authorize` refuses when `commandRoles` holds no row
 for the name or the row holds no cell for the participant's role
@@ -228,11 +246,11 @@ player cell has an entry and every entry a player cell; while the two agree no
 command reaches the missing-rule arm through `Authorize`, and
 `AuthorizeUndecidedForTest` in `export_test.go` reaches it directly.
 
-**The rules.** Each reads the snapshot's `Tokens` and `Actors` and nothing
-else, and `Authorize` performs no I/O: `authz.go` and `viewpoint.go` reach
-`internal/identity` for its types and role constants and `internal/engine`
-for `State` and `IsPartyMember`, and call nothing that reads a file, the
-network or the identity database.
+**The rules.** Each reads the snapshot's `Tokens` and `Actors`, and `mayReply`
+its `Waiting`, and nothing else, and `Authorize` performs no I/O: `authz.go`
+and `viewpoint.go` reach `internal/identity` for its types and role constants
+and `internal/engine` for `State` and `IsPartyMember`, and call nothing that
+reads a file, the network or the identity database.
 
 - `move_token`: `authorizeTokenOwnership` refuses a token the snapshot does
   not hold, and a token whose actor the snapshot does not hold or whose actor
@@ -244,6 +262,7 @@ network or the identity database.
   other than the player's own, then asks `authorizeActorOwnership`, so a
   player revokes only control they hold, and a revoke of control never held
   is refused here rather than appended by the fold as a change to nothing.
+- `reply_to_question`: `mayReply`, above.
 - `open_door` and `close_door`: `mayWorkDoor` accepts when a token on the
   command's scene, whose actor the player `controls`, stands at most one
   square from the door on each axis (`abs(dx) <= 1 && abs(dy) <= 1`), so the
@@ -294,8 +313,8 @@ it is nil, which it is for a poisoned campaign; otherwise it asks `Authorize`
 against that snapshot and refuses with the error's text. `handleCommand` then
 runs, in this order, and stops at the first refusal:
 
-1. for a player's `move_token` whose token the snapshot holds, the move gate
-   below;
+1. while a question is open, the wait above, and then, for a player's
+   `move_token` whose token the snapshot holds, the move gate below;
 2. for a player's `use_ability`, the sight gate below;
 3. for an `open_door` or a `close_door`, from any role, the door gate below;
 4. `validateForm`, the validators below, one switch on the command's arm:
@@ -314,7 +333,8 @@ runs, in this order, and stops at the first refusal:
    then `teamRefusal`, which answers an `add_team`, a `set_stance`, a
    `set_actor_team` and an `add_actor` whose teams the campaign refuses
    (SPEC-030), and nothing for any other command;
-6. the dispatch of `use_ability`; of `add_reference`, `change_reference`
+6. the dispatch of `use_ability`, `reply_to_question` and `break_off_use`,
+   through `handleUse`; of `add_reference`, `change_reference`
    and `remove_reference`, through `handleSheetChange`; and of
    `load_adventure`, `load_map`, `remove_actor`, `remove_participant`,
    `promote_participant`, `set_join_door` and `rotate_join_link`, to their
@@ -391,7 +411,7 @@ agent and a player alike. Next it asks `Ruleset.AimFault`, which under a
 ruleset that sorts aim by team judges each target by how it stands to the
 acting actor, a player's use by the own team alone (SPEC-031), and refuses
 likewise; only then does
-it call `rules.Resolve`.
+it call `rules.ResolveSeen`.
 `UseFault` answers, first, a use of an ability the actor's sheet holds by
 no reference in a place that holds abilities (`AbilitiesOf` of its
 references), as `gateway: use_ability: actor "<id>" does not name ability
@@ -557,7 +577,8 @@ fold, are SPEC-028's.
 
 **What is dispatched, and what becomes one envelope.** `use_ability`
 (`handleUseAbility`), the sheet's refusal above aside, and `load_adventure`
-(`handleLoadAdventure`) are SPEC-012's; `load_map` (`handleLoadMap`) is
+(`handleLoadAdventure`) are SPEC-012's; `reply_to_question` (`handleReply`) and
+`break_off_use` (`handleBreakOff`) are SPEC-035's; `load_map` (`handleLoadMap`) is
 SPEC-014's; `remove_actor` (`handleRemoveActor`) is SPEC-017's;
 `remove_participant` (`handleRemoval`) is SPEC-009's; `add_reference` and
 `change_reference` (`handleReferenceChange`) and `remove_reference`
@@ -703,5 +724,6 @@ VTT-677, VTT-867, VTT-868, VTT-880, VTT-891, VTT-892, VTT-894, VTT-895,
 VTT-899, VTT-900, VTT-906, VTT-913, VTT-915, VTT-924, VTT-925, VTT-926,
 VTT-927, VTT-928, VTT-1049, VTT-1090, VTT-1103, VTT-1110, VTT-1111,
 VTT-1112, VTT-1113, VTT-1114, VTT-1127, VTT-1128, VTT-1129, VTT-1130,
-VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1147, VTT-1148, VTT-1150,
-VTT-1163, VTT-1273, VTT-1274, VTT-1275, VTT-1406, VTT-1412.
+VTT-1132, VTT-1133, VTT-1134, VTT-1135, VTT-1147, VTT-1148, VTT-1150, VTT-1163,
+VTT-1273, VTT-1274, VTT-1275, VTT-1406, VTT-1412, VTT-1448, VTT-1449, VTT-1450,
+VTT-1479, VTT-1481.

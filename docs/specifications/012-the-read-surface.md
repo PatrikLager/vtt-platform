@@ -468,9 +468,10 @@ files, `os.` is called only in `handleArtFile`, and of its calls into
 `mapdef`, `adventure`, `artlib` and `rules`, only `mapdef.LoadInstalled`,
 `mapdef.Compile` and `adventure.Compile` read a file.
 
-**The two commands that spend it.** `handleCommand` runs `authorize`, which
+**The commands that spend it.** `handleCommand` runs `authorize`, which
 takes `st := s.campaign.State()`, and passes that snapshot to
-`handleUseAbility` (`rules.Resolve(s.ruleset, st, cmd, s.roller)`, once the
+`handleUseAbility`
+(`rules.ResolveSeen(s.ruleset, st, cmd, s.roller, seesThrough(st))`, once the
 sheet's refusal and the aim check (SPEC-013, SPEC-031) have passed) or
 `handleLoadAdventure`
 (`adventure.Compile(adv, st)`). `handleUseAbility` then puts first in the
@@ -490,7 +491,7 @@ failure is an ok=false `CommandResult` on a connection that stays open: no
 ruleset (`gateway: no ruleset loaded`), the sheet's refusal of a use
 (SPEC-013), a use aimed at a target its ability may not be aimed at
 (SPEC-031), no adventures (`gateway: no adventures available`), an unknown
-adventure id, a command `rules.Resolve` refuses, a compile collision, an
+adventure id, a command `rules.ResolveSeen` refuses, a compile collision, an
 `AppendBatch` refusal. That the sheet's refusal leaves the connection
 usable is held by
 `TestAUseTheCastersSheetDoesNotNameIsRefusedForEveryRole`, whose next
@@ -498,6 +499,9 @@ command is answered at the next sequence, and by `qaUseStillUsable` in
 `internal/gateway/qa_use_unnamed_test.go`. Authorization ran in
 `handleCommand` before either handler, so nothing from here on is an
 authorization question.
+
+A `reply_to_question` spends the ruleset and the roller too: `handleReply`
+hands both to `rules.Continue` (SPEC-035).
 
 **The note-key residue.** `adventure.Compile` runs `checkCollisions` against
 the snapshot `authorize` took, and `campaign.AppendBatch` re-folds the batch

@@ -204,48 +204,78 @@ value it carries, so an empty one clears its text (VTT-479; "Ja, ett eget
 kommando", the owner's ruling of 2026-10-24). An omitted text and an emptied
 one are the same bytes, so `describe_token`'s tool requires all five fields.
 
-`AbilityUsed.outcomes` (field 6) holds one `Outcome` for each `outcome` step
-a use ran, in the order run: the target it was run for, the label the step's
-name holds and the number it was stated from, and nothing of what that number was
+`AbilityUsed.outcomes` (field 6) holds one `Outcome` for each `outcome` step a
+use ran, in the order run: the target it was run for, the label the step's name
+holds and the number it was stated from, and nothing of what that number was
 compared with (VTT-1344). A use that runs no such step carries none.
-`outcome_summary` is written beside it from the same outcomes: for each
-target in the use's order, joined by `; `, `<ability> on <target>: <label>,
-rolled <number>` for each outcome stated for it, or `<ability> on <target>`
-for a target with none, the ability by its display name and the target by its
-id. It holds nothing of what a number was compared with (VTT-1357, by the
-owner's ruling of 2026-12-27).
+`outcome_summary` is written beside it from the same outcomes: for each target
+in the use's order and then each actor chosen by a reply that the use did not
+name, joined by `; `, `<ability> on <target>: <label>, rolled <number>` for
+each outcome stated for it, or `<ability> on <target>` for a target with none,
+the ability by its display name and the target by its id. It holds nothing of
+what a number was compared with (VTT-1486, by the owner's ruling of
+2026-12-27).
 
-`AbilityUsed` also records how each total was reached. A `Roll` carries
-`sides` (field 4), the size of the die that showed each of its `results`;
-`target_id` (field 5), the target it was made for, empty for one made outside
-an `each` over targets (SPEC-032); `operands` (field 6); and `readings` (field
-7), one `Reading` for each reading of its dice a step made: its `expression`
-as the ruleset wrote it with a call's values spliced in, its `value`, the
-`target_id` of the lap it was made in, empty outside an `each` over targets,
-and the `operands` its condition read. An `Operand` is one value an expression
-read: its `scope` (the caster's sheet, the target's or the item's, or none of
-them for a number an earlier step of the use bound and for the label a
-lookup's key was given by), its `kind` (a number, a resource's current value
-or its maximum, a category, or none for such a bound number and such a
-label), its `key`, its `value` and, for a derived value alone, its `parts`,
-each a `name` and a `value`. Its `word` (field 6) is the value a category
-held, the value a number written per value of a category was read for, or the
-label a lookup's key was given by, and its `word_scope` (field 7) is the
-scope that word was read from when a category read gave it, and none
-otherwise. `compared` (field 7) holds a `Roll` for each number a `let` step
-bound, for each number a `compare` step compared against and for each
-category a `compare` step read, none of them with a die. `reference_id`
-(field 8) and `entry_id` (field 9) name the reference a use drew and the
-catalogue entry it named, both empty for an ability that draws none.
-`lookups` (field 10) holds one `Lookup` for each `lookup` step a use ran, in
-the order run (VTT-1419): its `chart`, its `keys`, its `word`, its `numbers`,
-each a `name` and a `value`, every number of the answer in the chart's order,
-and its `target_id`, the lap's target, empty outside a lap. A `Key` carries
-its `name`, its `number` for a number key and its `word` for any other, and
-the `operands` it read, in the order read. Which step of a use writes what in
-`rolls`, `outcomes` and `compared` is SPEC-032's, what a `lookup` step writes
-SPEC-034's, what `Resolve` writes of the reference is SPEC-028's, and what a
-player or a spectator is sent of them is SPEC-016's.
+`AbilityUsed` also records how each total was reached. A `Roll` carries `sides`
+(field 4), the size of the die that showed each of its `results`; `target_id`
+(field 5), the target it was made for, empty for one made outside a lap that
+has a target (SPEC-032); `operands` (field 6); and `readings` (field 7), one
+`Reading` for each reading of its dice a step made: its `expression` as the
+ruleset wrote it with a call's values spliced in, its `value`, the `target_id`
+of the lap it was made in, empty outside a lap that has a target, and the
+`operands` its condition read. An `Operand` is one value an expression read:
+its `scope` (the caster's sheet, the target's or the item's, or none of them
+for a number an earlier step of the use bound and for the label a lookup's key
+was given by), its `kind` (a number, a resource's current value or its maximum,
+a category, or none for such a bound number and such a label), its `key`, its
+`value` and, for a derived value alone, its `parts`, each a `name` and a
+`value`. Its `word` (field 6) is the value a category held, the value a number
+written per value of a category was read for, or the label a lookup's key was
+given by, and its `word_scope` (field 7) is the scope that word was read from
+when a category read gave it, and none otherwise. `compared` (field 7) holds a
+`Roll` for each number a `let` step bound, for each number a `compare` step
+compared against and for each category a `compare` step read, none of them with
+a die. `reference_id` (field 8) and `entry_id` (field 9) name the reference a
+use drew and the catalogue entry it named, both empty for an ability that draws
+none. `lookups` (field 10) holds one `Lookup` for each `lookup` step a use ran,
+in the order run (VTT-1419): its `chart`, its `keys`, its `word`, its
+`numbers`, each a `name` and a `value`, every number of the answer in the
+chart's order, and its `target_id`, the lap's target, empty outside a lap. A
+`Key` carries its `name`, its `number` for a number key and its `word` for any
+other, and the `operands` it read, in the order read. Which step of a use
+writes what in `rolls`, `outcomes` and `compared` is SPEC-032's, what a
+`lookup` step writes SPEC-034's, what `Resolve` writes of the reference is
+SPEC-028's, and what a player or a spectator is sent of them is SPEC-016's.
+
+A use that asked carries `use_id` (field 11), the id every entry of it shares,
+and `chosen_target_ids` (field 12), each actor chosen by a reply, in the order
+chosen; both are empty for a use that asked nothing.
+
+### A use that asks
+
+`UseAsked`, `UseReplied`, `UseBrokenOff` and `QuestionClosed`, arms 47 to 50 of
+`Envelope.payload`, are the life of a question (SPEC-035); the last is the
+projection's alone. `UseAsked` carries `use_id` (field 1), `so_far` (field 2),
+an `AbilityUsed` holding who uses what on whom, every roll so far and each
+actor chosen, and no comparison, outcome or lookup, `given` (field 3), each
+reply so far, and `question` (field 4). `UseReplied` carries `use_id` and
+`given`, and the other two `use_id`.
+
+A `Question` carries its `ordinal`, its `name`, empty for several options, its
+`kind`, its `wording`, `asked_actor_id`, empty for one asked of the DM, the
+`options` offered and no other, each a `label`, a `name` and, where it has one,
+a `cost`, `conditions`, the operands every option's condition read, `budget`,
+`at_least` and `at_most`, `target_ids`, the actors offered, `about_target_id`,
+the lap's target, and `aims_at_enemy`. A cost, a budget and a bound is a
+`Figure`: a `value` and the operands it was worked out from.
+
+`ReplyToQuestion` and `BreakOffUse`, arms 45 and 46 of `ClientCommand.command`,
+name the use, and a reply its `given`: the question's `ordinal` and the one of
+`option`, `options`, `number`, `target_id` and `text` its kind asks for.
+`Given` is flat, with no `oneof`, since a tool requires every member of one.
+Its `name` and `chosen_names` are the server's to write (VTT-1482).
+`reply_to_question`'s tool says which field each kind takes, and `get_state`'s
+which number stands for each kind (VTT-1484).
 
 ### The abilities a sheet holds
 
@@ -629,11 +659,12 @@ player as well, who may revoke only control they themselves hold
 
 ### The commands that yield a batch
 
-`remove_actor`, `load_map`, `remove_participant` and `promote_participant`
-each produce an ordered batch, accepted or rejected atomically through
-`campaign.AppendBatch`; so do `use_ability` and `load_adventure`, whose
-batches are SPEC-012's, and `add_reference`, `change_reference` and
-`remove_reference`, whose batches are above.
+`remove_actor`, `load_map`, `remove_participant` and `promote_participant` each
+produce an ordered batch, accepted or rejected atomically through
+`campaign.AppendBatch`; so do `use_ability` and `load_adventure`, whose batches
+are SPEC-012's, `reply_to_question`, whose batch is SPEC-035's, and
+`add_reference`, `change_reference` and `remove_reference`, whose batches are
+above.
 
 `remove_actor` emits one `TokenRemoved` per token of that actor, in token-id
 order, then the `ActorRemoved`. This is a correctness requirement rather than a
@@ -728,5 +759,5 @@ VTT-561, VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-877, VTT-878,
 VTT-894, VTT-895, VTT-896, VTT-897, VTT-898, VTT-899, VTT-900, VTT-913,
 VTT-926, VTT-1014, VTT-1027, VTT-1091, VTT-1092, VTT-1102, VTT-1106,
 VTT-1108, VTT-1119, VTT-1132, VTT-1133, VTT-1136, VTT-1137, VTT-1138,
-VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1344, VTT-1357,
-VTT-1419.
+VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1344, VTT-1419, VTT-1482,
+VTT-1483, VTT-1484, VTT-1486.

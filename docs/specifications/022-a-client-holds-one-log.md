@@ -8,7 +8,8 @@ Accepted. The browser client implements it in `client/src/wire.ts`,
 `client/src/view/player.ts`, `client/src/view/naming.ts`,
 `client/src/view/grid.ts`, `client/src/view/dm.ts`, `client/src/view/focus.ts`,
 `client/src/view/join.ts`, `client/src/view/doors.ts`,
-`client/src/view/terrain.ts`, `client/src/commands.ts`,
+`client/src/view/terrain.ts`, `client/src/view/question.ts`,
+`client/src/commands.ts`,
 `client/src/player.ts`,
 `client/src/fold.ts`, `client/src/state.ts` and `client/src/style.css`;
 the Go readers in `internal/harness/client.go`, `internal/harness/engine.go`,
@@ -40,7 +41,7 @@ actor, both outside the reason it gives for a log it cannot fold, by
 `client/test/qa-story-mechanical.test.ts`,
 `client/test/qa-reference-events-panel.test.ts`,
 `client/test/sheet-news.test.ts` and `client/test/qa-sheet-news.test.ts`
-(VTT-445 to VTT-448, VTT-810, VTT-812, VTT-818, VTT-820, VTT-823, VTT-984,
+(VTT-445 to VTT-448, VTT-810, VTT-812, VTT-818, VTT-820, VTT-823, VTT-1458,
 VTT-1154), and that
 the Events panel labels a move with its reason, by
 `client/test/spectator-view.test.ts`,
@@ -49,7 +50,7 @@ the Events panel labels a move with its reason, by
 members a `WatchableChanged` names and switch between them, by
 `client/test/app.test.ts`, `client/test/player.test.ts`,
 `client/test/spectator-view.test.ts` and `client/test/qa-switch.test.ts`
-(VTT-403 to VTT-405, VTT-408, VTT-918, VTT-1223); that a window perches
+(VTT-403 to VTT-405, VTT-408, VTT-918, VTT-1472); that a window perches
 exactly while the role the page last read is `spectator`, and a player's is
 drawn the panel whatever its set says, by `client/test/app.test.ts`,
 `client/test/qa-perched-player.test.ts`,
@@ -193,7 +194,7 @@ refuse, by `client/test/aim-by-team.test.ts` and
 `client/test/qa-aim-by-team.test.ts` (VTT-1309);
 that the board marks the tokens an armed pair reaches, and that a target
 button and its token mark each other under the pointer, by
-`client/test/app.test.ts` and `client/test/qa-aim-marks.test.ts` (VTT-1226,
+`client/test/app.test.ts` and `client/test/qa-aim-marks.test.ts` (VTT-1473,
 VTT-1227); that the panel says the next step, by
 `client/test/spectator-view.test.ts` and
 `client/test/qa-panel-next-step.test.ts` (VTT-1228, VTT-1234); that a use of
@@ -395,13 +396,16 @@ Principles 7, 11, 12, 13, 14, 20, 22, 23, 27 and 35 of `docs/blueprint.md`:
   resource, a condition, a catalogue entry and a place its ruleset declares
   by its display name, and `describe` words every payload (VTT-474 to
   VTT-476, VTT-1232, VTT-815, VTT-862, VTT-863, VTT-1030).
-- **14.** With no pair armed, a player's click on a cell holding the watched
-  one's token and no other listed member's sends nothing. The reach mark
+- **14.** With no pair armed, and no token there offered by an open question, a
+  player's click on a cell holding the watched one's token and no other listed
+  member's sends nothing. The reach mark
   and the aim mark are classes on one window's own elements, and the
-  pointer that sets the aim mark sends nothing (VTT-1226, VTT-1227). A
+  pointer that sets the aim mark sends nothing (VTT-1473, VTT-1227). A
   player's use aimed at another actor of the acting actor's team, with an
   ability that may be aimed at an enemy, is sent only once the player has
-  answered a question yes (VTT-1310).
+  answered a question yes (VTT-1310), and so is a player's reply
+  that chooses another actor of the asked character's team where an enemy could
+  be chosen (VTT-1475). Breaking off a use asks first (VTT-1478).
 - **20.** A player's board click on a square the `Visible` their window
   holds for the scene does not name sends nothing, whatever stands on it.
 - **22.** A reload keeps the viewpoint.
@@ -436,7 +440,7 @@ reason it gives for a log it cannot fold (VTT-393; the owner's rulings of
 Every role's window shows the Story, which `renderSpectator` draws with
 `renderFeed` from `buildFeed` (`client/src/view/feed.ts`): the entries of the
 log the window holds that `told` keeps, but the runs `reintroductions` names,
-below (VTT-984).
+below (VTT-1458).
 Only a DM's and an agent's window shows the
 Events panel, by the owner's ruling B-3 of 2026-10-22, and the agent counts as
 the DM there, as it does for the DM's console, by the owner's ruling "Ja, som
@@ -459,7 +463,7 @@ that appends (SPEC-011, VTT-906), and `/api/me` answers a player's or a
 spectator's role from the actors they control (SPEC-012, VTT-889), so the
 role the page reads follows control. While the window
 gives the reason it cannot fold its log, that reason is all `paint` draws, so
-neither the Story nor the panel is shown (VTT-446, VTT-984).
+neither the Story nor the panel is shown (VTT-446, VTT-1458).
 
 The Story is the game's story, and what is mechanical goes to the Events
 panel, by the owner's rulings of 2026-11-16. `told` reads `STORY` in
@@ -468,8 +472,9 @@ a payload added to the contract fails `task client:typecheck` until the
 table says whether the Story draws it. The Story draws a `sessionStarted`, a
 `sessionEnded`, an `actorAdded`, an `actorRemoved`, a `conditionApplied`, a
 `conditionRemoved`, an `abilityUsed`, an `attackRolled`, a `narrationAdded`,
-a `whisperAdded` and a `rulesetNamed` (VTT-984), and an envelope with no
-payload; a `rulesetNamed` with no event id is an opening's or a resume's
+a `whisperAdded`, a `rulesetNamed`, a `useAsked`, a `useReplied`, a
+`useBrokenOff` (VTT-1458) and an envelope with no payload, and no
+`questionClosed`; a `rulesetNamed` with no event id is an opening's or a resume's
 (SPEC-021), and the Story draws it too, by the owner's ruling OD-2 of
 2026-11-23, so a player's window shows which ruleset its log names
 (SPEC-026). It draws no
@@ -803,11 +808,34 @@ agent's window, asks nothing (VTT-1311). Being a party member decides
 nothing here: a party member on another team is asked nothing about, and a
 creature on the acting actor's team is asked about.
 
+**The form of a question.** While the log the window holds has an open
+question, `renderQuestion` in `client/src/view/question.ts` draws it first in
+the panel of a player who watches through the actor asked (VTT-1459) and first
+in the console of the DM and the agent, whoever is asked (VTT-1460); no other
+window shows a way to reply. It says who uses what, whom the question is about,
+its words, and a button for each option or offered actor, a number field with
+the range, or a text field. Several options are chosen, their costs told, and
+sent together. The console also draws "Break off", which asks first (VTT-1478).
+
+An open question for a target takes the board when the door tool is not armed.
+The elements marked are those of the actors offered (VTT-1473), an armed
+ability is disarmed, and a click on a seen square holding exactly one offered
+token replies with its actor (VTT-1474). Every other click keeps its meaning,
+and the server refuses a move in words. In a player's window, choosing another
+of the asked character's own team asks first when the question may be aimed at
+an enemy (VTT-1475).
+
+What is written or chosen is kept for its own question over a repaint and a
+refusal, in `PlayerUIState.reply`, and the next question starts empty
+(VTT-1476). A question is replied to once from a window, and again after a
+refusal or a lost connection; `PlayerUIState.replied` names it by use and
+ordinal, so a late result touches no later question (VTT-1477).
+
 While a pair is armed and the door tool is not, the board's element for
 each token `armedAim` reaches carries the reach mark, the class `aimable`,
 and no other
 token element does (`aimableTokens`, handed to the board as
-`ViewExtras.aimable`; VTT-1226). A target button exists for a reachable
+`ViewExtras.aimable`; VTT-1473). A target button exists for a reachable
 token the board does not draw, and that token has no element to mark.
 `watchAim`, called once for the window's root, keeps what the pointer is
 over in `PlayerUIState.pointed`, and `markAim`, run after every repaint,
@@ -868,37 +896,37 @@ for a point whose column or row lies outside the scene's grid, and
 `renderGrid`'s click handler in `client/src/view/spectator.ts`, which alone
 calls it (`git grep -n 'cellFromPoint(' client/src`) and alone calls the
 board's `onCell` (`git grep -n 'onCell(' client/src`), hands `onCell` only a
-square (VTT-934). A perching
-window's board click sends nothing (the owner's ruling "Bara knappar",
-2026-10-20; `a spectator's clicks on the board send nothing` in
-`client/test/app.test.ts`), and its board shows no door tool
-armed: `paint` hands the board `ui.doorsArmed` as its doors bit, whose one
-writer is `toggleDoors` (`grep -rn 'doorsArmed =' client/src`), which `paint`
-hands to `renderDMConsole` alone, drawn in a DM's or an agent's window, which
-`mayPerch` never perches. The
-current scene is the scene whose id sorts greatest (`currentSceneId` in
-`client/src/view/doors.ts`). `onCell` in `client/src/app.ts` first asks
-`aimedAt` in `client/src/view/player.ts`, in a player's, a DM's and an
-agent's window alike. With an offered pair armed and the door tool not
-armed, a click on a square of the current scene that the window sees and
-that holds exactly one token `armedAim` reaches is sent through `sendAimed`
-as a press of that token's button is, and sends no move and no
-`set_viewpoint` (VTT-1221). That token may be the acting actor's own, or, in
-a player's window, a listed party member's. With such a pair armed and the door tool not armed, a click on a square the
-window does not see, or holding no such token, or more than one, sends
-nothing and leaves the pair armed (VTT-1222).
+square (VTT-934). A perching window's board click sends nothing (the owner's
+ruling "Bara knappar", 2026-10-20; `a spectator's clicks on the board send
+nothing` in `client/test/app.test.ts`), and its board shows no door tool armed:
+`paint` hands the board `ui.doorsArmed` as its doors bit, whose one writer is
+`toggleDoors` (`grep -rn 'doorsArmed =' client/src`), which `paint` hands to
+`renderDMConsole` alone, drawn in a DM's or an agent's window, which `mayPerch`
+never perches. The current scene is the scene whose id sorts greatest
+(`currentSceneId` in `client/src/view/doors.ts`). `onCell` in
+`client/src/app.ts` first asks `offeredAt`, for an open question (above), and
+then `aimedAt` in `client/src/view/player.ts`, in a player's, a DM's and an
+agent's window alike. With an offered pair armed and the door tool not armed, a
+click on a square of the current scene that the window sees and that holds
+exactly one token `armedAim` reaches is sent through `sendAimed` as a press of
+that token's button is, and sends no move and no `set_viewpoint` (VTT-1221).
+That token may be the acting actor's own, or, in a player's window, a listed
+party member's. With such a pair armed and the door tool not armed, a click on
+a square the window does not see, or holding no such token, or more than one,
+sends nothing and leaves the pair armed (VTT-1222).
 
 In a player's window, `playerClickFor` in
-`client/src/view/player.ts` answers a board click with no pair armed, on a
-square of the current scene, in this order. A click on a square the window
+`client/src/view/player.ts` answers a board click that replies to no question, with
+no pair armed, on a square of the current scene, in this order. A click on a
+square the window
 does not see, one the
 `Scene.Visible` it holds for that scene does not name, remembered or never
 seen, sends nothing (VTT-935). A scene the window holds no `Visible` for
-reads as every square seen, as the board draws it (VTT-939, VTT-1223). A
+reads as every square seen, as the board draws it (VTT-939, VTT-1472). A
 click on a seen square holding a token of a listed party member other than
 the one they watch sends `set_viewpoint` naming the lowest such id, a wall,
 a door or scenery on that square notwithstanding
-(VTT-1223). Else a click on a square holding the watched one's token sends
+(VTT-1472). Else a click on a square holding the watched one's token sends
 nothing, and so does one on a square the window holds as a wall, as a door
 its `OpenDoors` does not hold open, or as covered by an object whose
 `BlocksMove` is set (`blocksMove` in `client/src/view/terrain.ts`;
@@ -917,7 +945,8 @@ goes to `moveCommandFor` too, which moves the acting actor's token by the same
 rule (VTT-1162). A click that sends nothing draws nothing either: no
 command reaches the server, so no refusal comes back. A player's board click
 never sends `open_door` or `close_door`, whatever the window's arming bit
-holds: `onCell` hands it to `aimedAt`, whose use `sendAimed` sends, and else
+holds: `onCell` hands it to `offeredAt`, whose token `replyWith` replies with,
+then to `aimedAt`, whose use `sendAimed` sends, and else
 to `playerClickFor` alone, which answers nothing,
 `set_viewpoint` or `moveCommandFor`'s `move_token`; a seen open door
 answers as a square with no door does and a closed one is a square it moves
@@ -1392,80 +1421,84 @@ right-click on a disc is prevented and hands its token's id to
 `ViewExtras.onCardPin`; `paint` keeps the pinned id across paints, and a
 right-click on the pinned disc unpins it.
 
-**The lines.** `describe` in `client/src/view/spectator.ts` words every case
-of `Envelope.payload`, and an envelope with none as "something happened"; it
-has no `default`, so a payload added to the contract fails `task
-client:typecheck` until it is worded (VTT-476). The Events panel's rows are
-`describe`'s words, and for a use `useBreakdown`'s after them (below). The
-Story draws each entry it keeps with `tell`, which words a door naming an
-actor "<actor> opened a door" or "<actor> closed a door", the actor named as
-the window names one, and one naming none "a door opened" or "a door closed",
-naming no square (VTT-871), and every other entry as `describe` does. An
-actor's arrival reads "<actor> is in the party" or "<actor> comes into sight",
-and a door on the Events panel as the Story words it, then " at x,y"
-(VTT-872). A token's placement reads "<token> is at x,y", and a move "<token>
-moved to x,y", with " — " and its reason when it has one (VTT-821), on the
-Events panel alone. An ability's line is "<actor> used <ability>", then, for
-each of its `outcomes` in order, " on <target>: <result>, rolled <total>",
-joined by ";", and with no outcomes " on " and its targets joined by ", ". For
-an ability no list the window has read since it loaded holds, `abilityLine`
-writes "an ability" in place of the ability, in both shapes, and the line
-holds that ability's id nowhere (VTT-1230; the owner's ruling of 2026-12-26).
-One a list holds with an empty name is written by its id (VTT-1231). It never
-reads `outcome_summary`, `rolls`, `lookups` or `compared`, so it shows what
-was rolled and never the total that roll was compared with (VTT-1232, by the owner's
-ruling of 2026-10-24 on the ability's line). On the Events panel alone, which
-a DM's and an agent's window draw, `useBreakdown` writes after that line, each
-led by " | ": "through <entry>" when the use names an entry, the entry as
-`Namer.entry` names it; then each of `rolls` as "<target>: <expression> =
-<total>", the target as the window names an actor, and, when the roll holds a
-die or an operand, " [" and "]" around them joined by "; ", a die as "d<size>
-<result>" and an operand as its sigil ("#" for a current value, "^" for a
-maximum, "~" for a category, else "@"), its scope ("caster.", "target." or
-"item."), its key, then, for an operand that is no category and holds a
-word, "[<word>]", then a space and its value, a category's being the word
-it holds, with a derived value's parts after it as " (<name> <value>, …)",
-and an operand with no scope and no kind, which a read of a bound name is
-(SPEC-032), as "@", its key and its value (`operandText`); then, when the
-roll holds a
-reading, " {" and "}" around its readings joined by "; ", each as its
-expression, " = " and its value, with its operands after it, " (" and ")"
-around them, joined by ", " (`rollLine`, VTT-1400); then each of `lookups`
-as "<chart>: <keys> = <answer>", the chart as `Namer.chart` names it, the
-keys joined by ", ", each its name, a space and the word it was given, else,
-when that is empty, its number, and the answer its word, when it has one,
-then each of its numbers as its name, a space and its value, joined by ", ",
-the whole led by "<target>: " when the lookup names a target, the target as
-the window names an actor (`lookupLine`, VTT-1427), and it writes none of a
-key's operands; then each of `compared` the same way as a roll after "vs "
-(VTT-1249). The Story writes none of it. On the
-Events panel alone, a resource added reads "<actor> now has <resource> at
-<current>" and a resource removed "<actor> no longer has <resource>", the
-resource as `Namer.resource` names it (VTT-814), and a reference added reads
-"<actor> now holds <entry> in <place>", a reference removed "<actor> no longer
-holds <entry> in <place>" and a reference changed "<actor>'s <entry> is now in
-<place>", the entry as `Namer.entry` names it and the place as `Namer.place`
-does, then, for an addition or a change whose state is not empty, "
-(<state>)", the state as written. An addition names the reference it carries,
-a removal the entry and the place `Namer.held` answers for it, and a change
-the entry `Namer.held` answers and the place the change sets; an addition
-carrying no reference and a removal `Namer.held` answers nothing for read the
-reference's id in place of "<entry> in <place>" and its state, and a change
-`Namer.held` answers nothing for reads it in place of "<entry>" (VTT-1030):
-the Story writes nothing from a sheet, by the owner's rulings of 2026-11-16. A
-reference to an ability is worded the same way, its ability named by its id,
-since `Namer.entry` looks it up in the window's catalogue, where no entry
-shares an ability's id (SPEC-027). A whisper reads "The DM whispers to ", its
-`to_actor_ids` named as the window names actors and joined by ", ", then ": "
-and its text, or its `from_actor_id` so named, " whispers to the DM: " and its
-text, and the Story draws it with the class `whisper` (VTT-597). A note's key
-and an adventure's id are shown as the entry names them, a resource as
-`Namer.resource` names it, and a condition as `Namer.condition` names it: a
-`conditionApplied` line reads the actor, ` gained ` and the condition, and a
-`conditionRemoved` line ` lost ` in its place (VTT-863). A `rulesetNamed`
-reads "rules: <name>, version <version>", the ruleset's display name and its
-version as the entry carries them, in the Story and on the Events panel alike
-(VTT-985).
+**The lines.** `describe` in `client/src/view/spectator.ts` words every case of
+`Envelope.payload`, and an envelope with none as "something happened"; it has
+no `default`, so a payload added to the contract fails `task client:typecheck`
+until it is worded (VTT-476). The Events panel's rows are `describe`'s words,
+and for a use, and for a question over what the use has done so far,
+`useBreakdown`'s after them (below). The Story draws each entry it keeps with
+`tell`, which words a door naming an actor "<actor> opened a door" or "<actor>
+closed a door", the actor named as the window names one, and one naming none "a
+door opened" or "a door closed", naming no square (VTT-871), and every other
+entry as `describe` does. An actor's arrival reads "<actor> is in the party" or
+"<actor> comes into sight", and a door on the Events panel as the Story words
+it, then " at x,y" (VTT-872). A token's placement reads "<token> is at x,y",
+and a move "<token> moved to x,y", with " — " and its reason when it has one
+(VTT-821), on the Events panel alone. An ability's line is "<actor> used
+<ability>", then, for each of its `outcomes` in order, " on <target>: <result>,
+rolled <total>", joined by ";", and with no outcomes " on " and its targets
+joined by ", ". For an ability no list the window has read since it loaded
+holds, `abilityLine` writes "an ability" in place of the ability, in both
+shapes, and the line holds that ability's id nowhere (VTT-1230; the owner's
+ruling of 2026-12-26). One a list holds with an empty name is written by its id
+(VTT-1231). It never reads `outcome_summary`, `rolls`, `lookups` or `compared`,
+so it shows what was rolled and never the total that roll was compared with
+(VTT-1232, by the owner's ruling of 2026-10-24 on the ability's line). On the
+Events panel alone, which a DM's and an agent's window draw, `useBreakdown`
+writes after that line, each led by " | ": "through <entry>" when the use names
+an entry, the entry as `Namer.entry` names it; then each of `rolls` as
+"<target>: <expression> = <total>", the target as the window names an actor,
+and, when the roll holds a die or an operand, " [" and "]" around them joined
+by "; ", a die as "d<size> <result>" and an operand as its sigil ("#" for a
+current value, "^" for a maximum, "~" for a category, else "@"), its scope
+("caster.", "target." or "item."), its key, then, for an operand that is no
+category and holds a word, "[<word>]", then a space and its value, a category's
+being the word it holds, with a derived value's parts after it as " (<name>
+<value>, …)", and an operand with no scope and no kind, which a read of a bound
+name is (SPEC-032), as "@", its key and its value (`operandText`); then, when
+the roll holds a reading, " {" and "}" around its readings joined by "; ", each
+as its expression, " = " and its value, with its operands after it, " (" and
+")" around them, joined by ", " (`rollLine`, VTT-1400); then each of `lookups`
+as "<chart>: <keys> = <answer>", the chart as `Namer.chart` names it, the keys
+joined by ", ", each its name, a space and the word it was given, else, when
+that is empty, its number, and the answer its word, when it has one, then each
+of its numbers as its name, a space and its value, joined by ", ", the whole
+led by "<target>: " when the lookup names a target, the target as the window
+names an actor (`lookupLine`, VTT-1427), and it writes none of a key's
+operands; then each of `compared` the same way as a roll after "vs "
+(VTT-1249). The Story writes none of it. On the Events panel alone, a resource
+added reads "<actor> now has <resource> at <current>" and a resource removed
+"<actor> no longer has <resource>", the resource as `Namer.resource` names it
+(VTT-814), and a reference added reads "<actor> now holds <entry> in <place>",
+a reference removed "<actor> no longer holds <entry> in <place>" and a
+reference changed "<actor>'s <entry> is now in <place>", the entry as
+`Namer.entry` names it and the place as `Namer.place` does, then, for an
+addition or a change whose state is not empty, " (<state>)", the state as
+written. An addition names the reference it carries, a removal the entry and
+the place `Namer.held` answers for it, and a change the entry `Namer.held`
+answers and the place the change sets; an addition carrying no reference and a
+removal `Namer.held` answers nothing for read the reference's id in place of
+"<entry> in <place>" and its state, and a change `Namer.held` answers nothing
+for reads it in place of "<entry>" (VTT-1030): the Story writes nothing from a
+sheet, by the owner's rulings of 2026-11-16. A reference to an ability is
+worded the same way, its ability named by its id, since `Namer.entry` looks it
+up in the window's catalogue, where no entry shares an ability's id (SPEC-027).
+A whisper reads "The DM whispers to ", its `to_actor_ids` named as the window
+names actors and joined by ", ", then ": " and its text, or its `from_actor_id`
+so named, " whispers to the DM: " and its text, and the Story draws it with the
+class `whisper` (VTT-597). A note's key and an adventure's id are shown as the
+entry names them, a resource as `Namer.resource` names it, and a condition as
+`Namer.condition` names it: a `conditionApplied` line reads the actor, ` gained
+` and the condition, and a `conditionRemoved` line ` lost ` in its place
+(VTT-863). A `rulesetNamed` reads "rules: <name>, version <version>", the
+ruleset's display name and its version as the entry carries them, in the Story
+and on the Events panel alike (VTT-985).
+
+A use's first question reads as the use's line does, " — ", then "<actor> is
+asked: " and its words, "the DM" for one asked of the DM; a later one the same
+without the use (`askedLine`). A reply reads "the reply: " and the chosen
+options' names, the number, the actor chosen or the text, or "a reply was
+given" when the log holds none of them (`repliedLine`).
 
 **The console's rewrite.** `renderDMConsole` in `client/src/view/dm.ts` draws,
 when the world holds a token, a "Describe tokens" group with one row per token
@@ -1631,19 +1664,18 @@ the control list under "Who controls what" names no team. Held by
 
 **A team in the other views.** `describe` words a `teamAdded` as "team"
 followed by its name and "added"; a `stanceChanged` as the two teams' names,
-"and" between them, followed by "are now" and "enemies", "neutral" or
-"allied"; and an `actorTeamChanged` as the actor's naming followed by "is
-now on" and the team's name, or by "left the team" when it names none, a
-team the window does not hold being "a team". The Story holds none of the
-three (`feed.ts`). A player's and a spectator's log holds no team and no
-stance, and names an
+"and" between them, followed by "are now" and "enemies", "neutral" or "allied";
+and an `actorTeamChanged` as the actor's naming followed by "is now on" and the
+team's name, or by "left the team" when it names none, a team the window does
+not hold being "a team". The Story holds none of the three (`feed.ts`). A
+player's and a spectator's log holds no team and no stance, and names an
 actor's team only when it is the log's own (SPEC-016). A spectator's window
-draws a log that carries teams as it draws
-the same log with every team removed: the Story, the board and the panel.
-So does a player's, apart from the target buttons, the reach marks and the
-question of an armed ability that holds an `aimAt`
-(VTT-1314, `client/test/player-teams.test.ts`). The Events panel is drawn
-for a DM and an agent alone.
+draws a log that carries teams as it draws the same log with every team
+removed: the Story, the board and the panel. So does a player's, apart from the
+target buttons, the reach marks and the question of an armed ability that holds
+an `aimAt`, and the question before a reply (VTT-1475, VTT-1488,
+`client/test/player-teams.test.ts`). The Events panel is drawn for a DM and an
+agent alone.
 
 **The console's roster.** `renderDMConsole` draws "Who may do what" whenever
 the roster was read: one row per participant `/api/participants` answered,
@@ -1934,12 +1966,13 @@ VTT-932, VTT-933, VTT-934, VTT-935, VTT-936, VTT-937, VTT-938, VTT-939,
 VTT-947, VTT-948, VTT-950, VTT-951, VTT-952, VTT-953, VTT-954,
 VTT-955, VTT-956, VTT-957, VTT-958, VTT-959, VTT-960, VTT-961, VTT-962,
 VTT-963, VTT-964, VTT-965, VTT-966, VTT-967, VTT-968, VTT-969, VTT-974,
-VTT-979, VTT-983, VTT-984, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
+VTT-979, VTT-983, VTT-985, VTT-987, VTT-1023, VTT-1024, VTT-1025,
 VTT-1026, VTT-1028, VTT-1030, VTT-1055, VTT-1057, VTT-1058, VTT-1074,
 VTT-1075, VTT-1120, VTT-1121, VTT-1122,
 VTT-1139, VTT-1140, VTT-1154, VTT-1157, VTT-1158, VTT-1159, VTT-1160,
 VTT-1161, VTT-1162, VTT-1165, VTT-1194, VTT-1195, VTT-1196, VTT-1197,
-VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222, VTT-1223,
-VTT-1226, VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
-VTT-1234, VTT-1249, VTT-1295, VTT-1296, VTT-1309, VTT-1310, VTT-1311,
-VTT-1312, VTT-1313, VTT-1314, VTT-1400, VTT-1421, VTT-1426, VTT-1427.
+VTT-1217, VTT-1218, VTT-1219, VTT-1221, VTT-1222,
+VTT-1227, VTT-1228, VTT-1230, VTT-1231, VTT-1232,
+VTT-1234, VTT-1249, VTT-1295, VTT-1296, VTT-1309, VTT-1310, VTT-1311, VTT-1312,
+VTT-1313, VTT-1400, VTT-1421, VTT-1426, VTT-1427, VTT-1458, VTT-1459, VTT-1460,
+VTT-1472, VTT-1473, VTT-1474, VTT-1475, VTT-1476, VTT-1477, VTT-1478, VTT-1488.

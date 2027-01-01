@@ -491,37 +491,39 @@ command named and in `entry_id` the entry that reference names, and for any
 other ability neither (VTT-1245). The contract's fields are SPEC-007's, and
 what a log that is not the world's holds of them is SPEC-016's.
 
-**What a use reads of a sheet.** `Resolve` evaluates every expression of
-a use, a step's and a threshold's `when`, against an `actorSheet` of each actor
-the expression reads, which `resolveState.sheetOf` takes: of the caster,
-and inside a lap over targets of that lap's target, at each step that
-evaluates an expression (`evalStep`); and of the holder of each resource
-that changed, for its thresholds. It reads the sheet in `st` directly, and
-no `actorSheet`, for the rest: whether the caster holds the resource a limited
-ability spends, and its current value against the cost; whether the actor
-of a step's `resource_change` holds the resource it changes; a resource's
-current value and its maximum where a change is applied and clamped
-(`currentResource`, `maxResource`); and the use's reference.
-An `actorSheet` is the actor's sheet as `st` holds
-it, with each resource's current value as the use has left it so far, the
-cost and every earlier step included, and its derived values computed
+**A use that asks.** The steps before a question run as above, on the sheets as
+the use has left them, its cost taken, and the changes are written with the
+last reply (SPEC-035). A reply reads the sheets again as they stand, which no
+command has changed since.
+
+**What a use reads of a sheet.** `Resolve` evaluates every expression of a use,
+a step's and a threshold's `when`, against an `actorSheet` of each actor the
+expression reads, which `resolveState.sheetOf` takes: of the caster, and inside
+a lap that has a target of that target, at each step that evaluates an
+expression (`evalStep`); and of the holder of each resource that changed, for
+its thresholds. It reads the sheet in `st` directly, and no `actorSheet`, for
+the rest: whether the caster holds the resource a limited ability spends, and
+its current value against the cost; whether the actor of a step's
+`resource_change` holds the resource it changes; a resource's current value and
+its maximum where a change is applied and clamped (`currentResource`,
+`maxResource`); and the use's reference. An `actorSheet` is the actor's sheet
+as `st` holds it, with each resource's current value as the use has left it so
+far, the cost and every earlier step included, and its derived values computed
 from that sheet as SPEC-029 states. It hands the evaluator an `EvalContext`
-(SPEC-024) whose `Attrs` are the sheet's attributes with, under each
-derived property's key, the computed total, and no key for one that is
-absent, so a value the sheet itself holds under a derived key is not read
+(SPEC-024) whose `Attrs` are the sheet's attributes with, under each derived
+property's key, the computed total, and no key for one that is absent, so a
+value the sheet itself holds under a derived key is not read
 (`TestAUseReadsTheComputedValueNotASheetsOwnUnderADerivedKey`); whose
-`Resources` are those current values; whose `Maxima` are the maxima
-`st` holds that are above zero; and whose `Categories` and `PerValue` are
-the sheet's categories and its numbers per value (`holdingOf`, SPEC-029).
-So a derived value is computed again at
-each point of a use: one roll is decided against a total that sums over a
-place by where the target's reference sits when the use is made
-(VTT-1184); a step reads a derived value as the resources stand after the
-cost and each earlier step (VTT-1353); and a threshold's `when` reads one
-of the resource's holder as it stands after every change of the use
-(VTT-1185). A `^` reference reads a maximum in a threshold's `when` and in
-a step's expression
-(`TestAMaximumIsReadInAThresholdAndATwoActorExpression`).
+`Resources` are those current values; whose `Maxima` are the maxima `st` holds
+that are above zero; and whose `Categories` and `PerValue` are the sheet's
+categories and its numbers per value (`holdingOf`, SPEC-029). So a derived
+value is computed again at each point of a use: one roll is decided against a
+total that sums over a place by where the target's reference sits when the use
+is made (VTT-1184); a step reads a derived value as the resources stand after
+the cost and each earlier step (VTT-1353); and a threshold's `when` reads one
+of the resource's holder as it stands after every change of the use (VTT-1185).
+A `^` reference reads a maximum in a threshold's `when` and in a step's
+expression (`TestAMaximumIsReadInAThresholdAndATwoActorExpression`).
 
 Before each evaluation, `absentRead` walks the expression's references in the
 order `Expr.ScopedRefs` answers them, a word in brackets and the keys of a

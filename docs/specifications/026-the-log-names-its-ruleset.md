@@ -111,13 +111,14 @@ and name; otherwise nil. It compares neither the name nor any file of the
 ruleset, by the owner's ruling of 2026-11-23 that the version is the
 author's to keep true, so a ruleset served again under the id and the
 version the log last names, its name or its abilities changed, gains no
-entry (VTT-978). `handleUseAbility` and `removalBatch` call it, and `git
-grep -n -E '\.rulesetNamed\(' -- '*.go' ':!*_test.go'` finds no other
+entry (VTT-978). `handleUseAbility` and `removalBatch` write what it
+returns, `handleReply` asks it only whether to refuse a reply (SPEC-035), and
+`git grep -n -E '\.rulesetNamed\(' -- '*.go' ':!*_test.go'` finds no other
 caller:
 - `handleUseAbility`, once the sheet's refusal (SPEC-013), the aim
-  check (SPEC-031) and `rules.Resolve` have passed, puts the entry first in the
-  batch `Resolve`
-  returns, so the use appends in one batch the entry and then the outcome
+  check (SPEC-031) and `rules.ResolveSeen` have passed, puts the entry first in the
+  batch it returns, so the use appends in one batch the entry and then the
+  outcome or the question
   (VTT-975). With no ruleset served the use is refused before anything is
   resolved or written (VTT-132), and a use refused anywhere appends neither.
 - `removalBatch`, for a `remove_reference` that `handleRemoveReference`
@@ -138,20 +139,19 @@ folds whole or not at all, so a use or a removal the fold refuses leaves no
 entry. The result carries the batch's first sequence, which is the entry's
 when one opens the batch (SPEC-007, VTT-137, VTT-1150).
 
-**What writes none.** An `add_reference` and a `change_reference` write
-none, whatever the log names, since what each writes is the DM's, the
-resources an addition carries included (VTT-1135). No other command calls
-`rulesetNamed`, `remove_condition`, `add_actor`, `load_map` and
-`load_adventure` among them, and nothing is written when the server boots:
-`composeServer` reads no ruleset id from the log, and the writers of a
-`RulesetNamed` outside tests are the handlers above, through
-`rulesetNamed`, and the character logs' `opening` and `resume`, through
-`internal/campaign`'s own `rulesetNamed` (`git grep -n
+**What writes none.** An `add_reference` and a `change_reference` write none,
+whatever the log names, since what each writes is the DM's, the resources an
+addition carries included (VTT-1135). No other command writes one,
+`remove_condition`, `add_actor`, `load_map` and `load_adventure` among them,
+and nothing is written when the server boots: `composeServer` reads no ruleset
+id from the log, and the writers of a `RulesetNamed` outside tests are the
+handlers above, through `rulesetNamed`, and the character logs' `opening` and
+`resume`, through `internal/campaign`'s own `rulesetNamed` (`git grep -n
 'Envelope_RulesetNamed{' -- '*.go' ':!*_test.go' ':!contract/gen'`, besides
-`internal/eventgen`'s draw for property tests). So a
-campaign whose log names one ruleset id, served under a ruleset of another
-id whose sheets fit it (SPEC-025), is served (VTT-977), and its next use or
-removal of an ability opens with the entry naming the ruleset served.
+`internal/eventgen`'s draw for property tests). So a campaign whose log names
+one ruleset id, served under a ruleset of another id whose sheets fit it
+(SPEC-025), is served (VTT-977), and its next use or removal of an ability
+opens with the entry naming the ruleset served.
 
 **Two at once.** The comparison reads the snapshot the command was judged
 against, and the fold accepts an entry naming what the state already names.
@@ -192,10 +192,15 @@ call, and the gateway's calls of the campaign's), and a log that
 resumes after one is compared as above, so one whose fold names the world's
 id and version is written no second entry.
 
+A use that asks names its ruleset in the batch of its first question, and no
+entry names another while the question is open. A reply is refused while the
+served id or version is not the log's, so a use ends under the ruleset it began
+under, and the DM may break it off (SPEC-035, VTT-1452).
+
 **How a window words it.** `describe` words it `rules: <name>, version
 <version>`, and every window's Story draws it, with an event id or none;
 the DM's and the agent's Events panel draws it as every entry (SPEC-022,
-VTT-984, VTT-985).
+VTT-1458, VTT-985).
 
 ## Consequences
 
@@ -230,6 +235,6 @@ VTT-984, VTT-985).
 ## Requirements
 
 VTT-970, VTT-971, VTT-972, VTT-974, VTT-975, VTT-976, VTT-977,
-VTT-978, VTT-979, VTT-980, VTT-981, VTT-982, VTT-983, VTT-984, VTT-985,
-VTT-986, VTT-987, VTT-1132, VTT-1133, VTT-1135, VTT-1148, VTT-1149,
-VTT-1150.
+VTT-978, VTT-979, VTT-980, VTT-981, VTT-982, VTT-983, VTT-985,
+VTT-986, VTT-987, VTT-1132, VTT-1133, VTT-1135, VTT-1148, VTT-1149, VTT-1150,
+VTT-1452, VTT-1458.
