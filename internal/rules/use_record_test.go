@@ -270,7 +270,7 @@ func TestAnAbilityWithNoResolutionRecordsNothingCompared(t *testing.T) {
 	}
 }
 
-// VTT-1357
+// VTT-1486
 func TestTheSummaryNamesEachBranchAndRollAndNothingCompared(t *testing.T) {
 	rs := useRuleset{roll: "1d20", vs: "@target.alfa"}.load(t)
 	st := useState(useActor{id: "c1", victor: -1},

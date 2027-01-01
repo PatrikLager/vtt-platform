@@ -599,6 +599,11 @@ character, cannot choose the hidden one either.
   or a lost connection. The result of a reply may arrive after the next
   question, and then it touches neither that question nor what is written for
   it.
+- A lap over a chosen actor has a target, and the summary of a use names each
+  chosen actor after the ones the use named. VTT-1329, VTT-1357 and VTT-1368
+  are false as worded, and VTT-1485, VTT-1486 and VTT-1487 succeed them. What a
+  player is asked before a reply goes by the team held, so VTT-1488 succeeds
+  VTT-1314.
 
 ## For Phase 4a
 

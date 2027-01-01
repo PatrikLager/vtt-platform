@@ -563,7 +563,7 @@ func TestQAURADerivedReadCarriesItsPartsAsTheChangesSoFarLeftThem(t *testing.T) 
 	}
 }
 
-// VTT-1357
+// VTT-1486
 func TestQAURTheSummaryNamesAbilityTargetBranchAndRollAndNoComparedTotal(
 	t *testing.T,
 ) {
@@ -592,7 +592,7 @@ func TestQAURTheSummaryNamesAbilityTargetBranchAndRollAndNoComparedTotal(
 	}
 }
 
-// VTT-1357
+// VTT-1486
 func TestQAURTheSummaryOfOneTargetIsTheRuledLine(t *testing.T) {
 	used := qaurUse(t, "victor", "", []string{"oscar"},
 		map[int][]int{20: {9}})

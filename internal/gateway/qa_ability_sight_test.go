@@ -451,7 +451,7 @@ func TestQAASAPlayersTargetBehindAWallIsRefusedAsIfItNamedNoActor(t *testing.T) 
 	qaasIsUnknownTarget(t, qaasRefusedAsUnknown(t, "pat", "", cmd, "npc-far"), "npc-far")
 }
 
-// VTT-487 VTT-1344 VTT-488 VTT-1357 VTT-1246
+// VTT-487 VTT-1344 VTT-488 VTT-1486 VTT-1246
 func TestQAASAPlayersTargetInSightAndInRangeIsResolved(t *testing.T) {
 	cmd := qaasUse("pc-ash", "shot", "npc-near")
 	r := qaasIssue(t, nil, "pat", "", cmd)
@@ -468,7 +468,7 @@ func TestQAASAPlayersTargetInSightAndInRangeIsResolved(t *testing.T) {
 	o := logged.GetOutcomes()[0]
 	want := fmt.Sprintf("Shot on npc-near: %s, rolled %d", o.GetResult(), o.GetTotal())
 	if got := logged.GetOutcomeSummary(); got != want {
-		t.Errorf("VTT-1357: the log's outcome_summary = %q, want %q", got, want)
+		t.Errorf("VTT-1486: the log's outcome_summary = %q, want %q", got, want)
 	}
 	if got := frame.GetOutcomeSummary(); got != want {
 		t.Errorf("VTT-488: player's outcome_summary = %q, want the log's %q", got, want)

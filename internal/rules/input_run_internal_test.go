@@ -177,13 +177,22 @@ func TestLaterStepsReadWhatWasGiven(t *testing.T) {
 	}
 }
 
-// VTT-1466
+// VTT-1466 VTT-1486 VTT-1487
 func TestAChosenTargetIsNamedByTheUseAndItsOutcomeToldOfIt(t *testing.T) {
 	a := askingTable(t, map[string]string{golfFile: golf(`[` + rollKilo + `, ` + labelLima + `, ` + askTarget +
-		`, {"each": "chosen", "from": "second", "steps": [{"outcome": "lima", "from": "kilo"}]}]`)}, 12).use("foxtrot").reply(chosenTarget("echo"))
+		`, {"each": "chosen", "from": "second", "steps": [{"let": "1", "as": "mike"}, {"roll": "1d20", "as": "november"}, {"outcome": "lima", "from": "kilo"}]}]`)}, 12, 7).use("foxtrot").reply(chosenTarget("echo"))
 	used := a.events[1].GetAbilityUsed()
+	lets, rolls := used.GetCompared(), used.GetRolls()
+	if len(rolls) != 2 || rolls[0].GetTargetId() != "" || rolls[1].GetTargetId() != "echo" || lets[len(lets)-1].GetTargetId() != "echo" {
+		t.Errorf("rolls = %v, compared = %v", rolls, lets)
+	}
 	if !slices.Equal(used.GetChosenTargetIds(), []string{"echo"}) || used.GetOutcomeSummary() != "Golf on foxtrot; Golf on echo: yes, rolled 12" {
 		t.Errorf("used = %v", used)
+	}
+	anyone := strings.Replace(strings.Replace(askTarget, `"range": 1`, `"range": 2`, 1), `"others"`, `"any"`, 1)
+	a = askingTable(t, map[string]string{golfFile: golf(`[` + anyone + `]`)}).use("foxtrot").reply(chosenTarget("foxtrot"))
+	if got := a.events[1].GetAbilityUsed().GetOutcomeSummary(); got != "Golf on foxtrot" {
+		t.Errorf("the summary of a target named and chosen = %q", got)
 	}
 }
 

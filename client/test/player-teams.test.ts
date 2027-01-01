@@ -49,7 +49,7 @@ function drawn(role: Me["role"], teams: boolean): string {
   return root.innerHTML;
 }
 
-// VTT-1314
+// VTT-1488
 test("a player's and a spectator's window draws a log that carries teams as the same log without them", () => {
   const held = fold(log(true)).Actors;
   expect([held["a1"]!.teamId, held["a2"]!.teamId, held["a3"]!.teamId]).toEqual(["pack", "", "band"]);

@@ -675,7 +675,7 @@ func TestAnOutcomeFromANumberThatWasNotRolledIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1329
+// VTT-1485
 func TestTheTargetOutsideAnEachOverTargetsIsRefused(t *testing.T) {
 	reads := func(ref string) string {
 		return "reads " + ref + " outside an each over targets"

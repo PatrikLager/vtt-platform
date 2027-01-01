@@ -298,14 +298,14 @@ function drawn(st: State, log: Envelope[], panel: boolean): { html: string; boar
 }
 
 suite("a player's and a spectator's window draws nothing of a team", () => {
-  // VTT-1314
+  // VTT-1488
   test("QATM the fixture is not degenerate: the two logs differ, and the fold of one holds teams", () => {
     expect(tableLogWithTeams().length).toBe(tableLog().length + 5);
     expect(Object.keys(fold(tableLogWithTeams()).Teams ?? {}).length).toBe(3);
     expect(Object.keys(fold(tableLog()).Teams ?? {}).length).toBe(0);
   });
 
-  // VTT-1314
+  // VTT-1488
   test("QATM a spectator's window draws a log that carries teams as it draws the log without them", () => {
     const withTeams = tableLogWithTeams();
     const without = tableLog();
@@ -320,7 +320,7 @@ suite("a player's and a spectator's window draws nothing of a team", () => {
     }
   });
 
-  // VTT-1314
+  // VTT-1488
   test("QATM a player's window, panel included, draws a log that carries teams as it draws the log without them", () => {
     const withTeams = tableLogWithTeams();
     const without = tableLog();
@@ -334,7 +334,7 @@ suite("a player's and a spectator's window draws nothing of a team", () => {
     }
   });
 
-  // VTT-1314
+  // VTT-1488
   test("QATM a player's panel over a fold that holds teams is the panel over the fold without them", () => {
     const panel = (log: Envelope[]) =>
       renderPlayerPanel(fold(log), ME_PLAYER, [], { selectedActorId: "hero", selectedAbilityId: "", doorsArmed: false }, async () => ok(), () => {}).outerHTML;
@@ -343,7 +343,7 @@ suite("a player's and a spectator's window draws nothing of a team", () => {
     expect(a).toBe(panel(tableLog()));
   });
 
-  // VTT-1314
+  // VTT-1488
   test("QATM the Story of a log that carries teams holds the narrations of the log without them", () => {
     const story = (log: Envelope[]) => buildFeed(log).flatMap((e) => e.narrations.map((n) => `${n.seq}:${n.text}`));
     expect(story(tableLog())).toEqual(["7:The bell rings.", "14:The rat bolts."]);

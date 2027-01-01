@@ -293,7 +293,7 @@ func TestQAASAnAbilityWithoutAResolutionCarriesNoOutcome(t *testing.T) {
 	}
 }
 
-// VTT-1357 VTT-1342
+// VTT-1486 VTT-1342
 func TestQAASTheOutcomeSummaryCarriesNoComparedValue(t *testing.T) {
 	rs := qaasLoad(t)
 	envs, err := rules.Resolve(rs, qaasVolleyState(t), &vttv1.UseAbility{

@@ -963,7 +963,7 @@ func (c *compiler) readDice(field, name string) error {
 
 // expr splices the parameters into src and holds the expression to its
 // place: dice and readings as may says (VTT-1322, VTT-1323, VTT-1393), the
-// target in a lap alone (VTT-1329), every ref and name declared and bound.
+// target in a lap alone (VTT-1485), every ref and name declared and bound.
 func (c *compiler) expr(field, src string, may holds) (*Expr, error) {
 	e, err := Parse(substTemplate(src, c.bindings))
 	if err != nil {

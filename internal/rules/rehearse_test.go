@@ -114,7 +114,7 @@ func TestANumberASheetLacksIsRefusedAfterTheCostAndTheReach(t *testing.T) {
 }
 
 // The summary states each target in the use's order: every outcome stated
-// for it, and the ability alone for a target with none (VTT-1357).
+// for it, and the ability alone for a target with none (VTT-1486).
 func TestTheSummaryStatesEachTargetWithEveryOutcomeOrNone(t *testing.T) {
 	stated := rules.OutcomeStep{Outcome: "struck", From: "attack"}
 	lap := []rules.Step{

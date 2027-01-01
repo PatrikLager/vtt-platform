@@ -713,7 +713,7 @@ func TestQAPSAnOutcomeFromANumberNoRollBoundIsRefused(t *testing.T) {
 	}})
 }
 
-// TestQAPSTheTargetOutsideAnEachOverTargetsIsRefused pins VTT-1329.
+// TestQAPSTheTargetOutsideAnEachOverTargetsIsRefused pins VTT-1485.
 func TestQAPSTheTargetOutsideAnEachOverTargetsIsRefused(t *testing.T) {
 	read := qapsLet("@target.guard", "n") + `,` + qapsGain("$n")
 	change := `{"effect":"resource_change","resource":"pool","by":"1",` +
@@ -1068,7 +1068,7 @@ func TestQAPSOutcomeStatesATargetsLabelAndItsNumber(t *testing.T) {
 	qapsWantTrail(t, evs, "bob pool -2 =298")
 }
 
-// TestQAPSTheSummaryStatesLabelAndNumberAndNothingCompared pins VTT-1357.
+// TestQAPSTheSummaryStatesLabelAndNumberAndNothingCompared pins VTT-1486.
 func TestQAPSTheSummaryStatesLabelAndNumberAndNothingCompared(t *testing.T) {
 	st := qapsWorld(qapsAnn, qapsBob, qapsCy)
 	evs := qapsUse(t, qapsContest("at_least"), st, []int{10, 4}, "bob", "cy")
@@ -1208,7 +1208,7 @@ func TestQAPSASecondLapReadsWhatTheFirstDid(t *testing.T) {
 	qapsWantTrail(t, evs, "ann pool +5 =8", "ann pool +12 =20")
 }
 
-// TestQAPSTheRecordHoldsEachStepRunInTheOrderRun pins VTT-1340 to 1342, VTT-1368.
+// TestQAPSTheRecordHoldsEachStepRunInTheOrderRun pins VTT-1340 to 1342, VTT-1487.
 func TestQAPSTheRecordHoldsEachStepRunInTheOrderRun(t *testing.T) {
 	proc := qapsProc(
 		qapsRoll("1d4", "first"),

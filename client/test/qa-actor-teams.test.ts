@@ -241,7 +241,7 @@ function draw(log: Envelope[], role: "player" | "spectator", extra: ViewExtras =
 }
 
 describe("a player's and a spectator's window", () => {
-  // VTT-1314
+  // VTT-1488
   for (const role of ["player", "spectator"] as const) {
     test(`a ${role}'s window draws a log that carries teams as it draws the same log with every team removed`, () => {
       const withTeams = seatLog(true), without = seatLog(false);
@@ -270,7 +270,7 @@ describe("a player's and a spectator's window", () => {
   }
 
   // Mid-log, at every prefix: the window never draws a team change as it arrives.
-  // VTT-1314
+  // VTT-1488
   test("a player's window draws each prefix of the log as it draws that prefix with its teams removed", () => {
     const flagged = seatLog(true);
     const teamSeqs = new Set([11n, 12n, 14n, 15n]);
