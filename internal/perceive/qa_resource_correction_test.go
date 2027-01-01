@@ -458,7 +458,7 @@ func qaRCIndex(frames []*vttv1.Envelope, desc string) int {
 	return -1
 }
 
-// VTT-779, VTT-781.
+// VTT-779, VTT-1524.
 func TestQARCResourceAddedAndRemovedInSightAreForwardedAlone(t *testing.T) {
 	l := qaRCTable(t, true)
 	l.enter(qaRCMember(qaRCMate, "Mate", map[string]int32{"knack": 2},
@@ -497,7 +497,7 @@ func TestQARCResourceAddedAndRemovedInSightAreForwardedAlone(t *testing.T) {
 	qaRCNoReintro(t, l.sent[start:], qaRCMate)
 }
 
-// VTT-1492, VTT-781, VTT-793; VTT-779 for the frames out of sight.
+// VTT-1492, VTT-1524, VTT-793; VTT-779 for the frames out of sight.
 func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 	l := qaRCTable(t, true)
 	l.enter(qaRCMember(qaRCMate, "Mate", map[string]int32{"knack": 2},
@@ -554,7 +554,7 @@ func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 	qaRCNoReintro(t, l.sent[start:], qaRCMate)
 }
 
-// VTT-781, VTT-1152, VTT-1492, VTT-793, VTT-658.
+// VTT-1524, VTT-1152, VTT-1492, VTT-793, VTT-658.
 func TestQARCHeldUnseenDifferingOnlyInResourcesIsCorrected(t *testing.T) {
 	l := qaRCTable(t, false)
 	start := len(l.sent)
@@ -641,7 +641,7 @@ func TestQARCHeldUnseenWithASheetIsWithdrawnOnlyAtFirstSight(t *testing.T) {
 	}
 }
 
-// VTT-1422, VTT-781, VTT-1492, VTT-793.
+// VTT-1525, VTT-1524, VTT-1492, VTT-793.
 func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	t *testing.T) {
 	sheet := func(res map[string]*vttv1.Resource) *vttv1.Actor {
@@ -690,7 +690,7 @@ func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	}
 }
 
-// VTT-1422, VTT-658: another name is another actor, introduced at its add.
+// VTT-1525, VTT-658: another name is another actor, introduced at its add.
 func TestQARCPartyMemberAddedAgainUnderAnotherNameIsIntroduced(
 	t *testing.T) {
 	l := qaRCTable(t, true)
@@ -891,7 +891,7 @@ func TestQARCKindChangeOutOfSightOfAnActorWithResources(t *testing.T) {
 	}
 }
 
-// VTT-782.
+// VTT-1520.
 func TestQARCResumeComparesThePartyInSightByResources(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -970,7 +970,7 @@ func TestQARCResumeComparesThePartyInSightByResources(t *testing.T) {
 	}
 }
 
-// VTT-658, VTT-781, VTT-1152, VTT-793: a log opened as the fan-out opens one.
+// VTT-658, VTT-1524, VTT-1152, VTT-793: a log opened as the fan-out opens one.
 func TestQARCAnOpenedLogIsBroughtItsResourcesByCorrection(t *testing.T) {
 	l := qaRCTable(t, true)
 	l.enter(qaRCMember(qaRCMate, "Mate", nil, map[string]*vttv1.Resource{

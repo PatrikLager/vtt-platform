@@ -465,7 +465,7 @@ func TestQARTWorkedUses(t *testing.T) {
 	}
 }
 
-// VTT-1495
+// VTT-1495 VTT-1522
 func TestQARTBuffersAndTheStruckAddUpToTheBlow(t *testing.T) {
 	g := qartGraph{buffer: map[string]string{"alfa": "bravo", "bravo": "coral"}}
 	rs := qartLoad(t, g, []string{"alfa"}, -1)
@@ -475,6 +475,9 @@ func TestQARTBuffersAndTheStruckAddUpToTheBlow(t *testing.T) {
 			batch, err := qartUse(rs, qartState(t, nil, h, []int64{blow}), "bo")
 			if err != nil {
 				t.Fatal(err)
+			}
+			if n := len(batch[0].GetAbilityUsed().GetRolls()); n != 0 {
+				t.Errorf("blow %d rolls no die and is in %d rolls", blow, n)
 			}
 			total := int64(0)
 			for _, rc := range qartChanges(batch) {

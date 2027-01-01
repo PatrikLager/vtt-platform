@@ -66,7 +66,7 @@ func sameNumbers(a, b map[string]*vttv1.PerValue) bool {
 	return maps.EqualFunc(a, b, func(x, y *vttv1.PerValue) bool { return maps.Equal(x.GetNumbers(), y.GetNumbers()) })
 }
 
-// VTT-1422, VTT-1423
+// VTT-1525, VTT-1423
 func TestACategoryIsSentAsThatActorsNumbersAre(t *testing.T) {
 	for _, eyes := range everyLog {
 		shown, world, _ := sentThrough(t, eyes, wordedLog())

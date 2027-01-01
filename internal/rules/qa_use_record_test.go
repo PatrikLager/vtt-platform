@@ -360,7 +360,7 @@ func TestQAURAnAbilityWithNoResolutionRecordsNoCompared(t *testing.T) {
 	}
 }
 
-// VTT-1355
+// VTT-1522
 func TestQAURAChangeThatRollsNoDiceRecordsNoRollAndStandsInItsDelta(
 	t *testing.T,
 ) {

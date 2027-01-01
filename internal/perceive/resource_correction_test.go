@@ -52,7 +52,7 @@ func sameLines(a, b []string) bool {
 	return true
 }
 
-// VTT-779 VTT-781
+// VTT-779 VTT-1524
 func TestAResourceAddedOrRemovedInSightIsForwardedAloneAndHeld(t *testing.T) {
 	for name, change := range map[string]proto.Message{
 		"an addition": &vttv1.ResourceAdded{ActorId: "ally", Resource: "focus", Value: &vttv1.Resource{Current: 1, Max: 2}},
@@ -78,7 +78,7 @@ func TestAResourceAddedOrRemovedInSightIsForwardedAloneAndHeld(t *testing.T) {
 	}
 }
 
-// VTT-1492 VTT-781
+// VTT-1492 VTT-1524
 func TestResourcesChangedOutOfSightAreCorrectedAtSightInByteOrderBeforeConditions(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
@@ -120,7 +120,7 @@ func TestAResourceRemovedOutOfSightIsRemovedAtSightAndOneWhoseCurrentMovedIsChan
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
-// VTT-1492 VTT-224 VTT-782
+// VTT-1492 VTT-224 VTT-1520
 func TestACurrentNoResourceChangedCanLandOnIsCorrectedByARemovalAndAnAddition(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "nerve", Value: &vttv1.Resource{Current: 2}})
@@ -141,7 +141,7 @@ func TestACurrentNoResourceChangedCanLandOnIsCorrectedByARemovalAndAnAddition(t 
 	}
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 
-	// VTT-782: held at the world's values, it is sent nothing again and resumes.
+	// VTT-1520: held at the world's values, it is sent nothing again and resumes.
 	tb.step(&vttv1.DoorClosed{SceneId: "s", At: sheetDoor})
 	if got := resourceLines(tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor}), "ally"); len(got) != 0 {
 		t.Errorf("the ally's second return, unchanged, sent %v", got)
@@ -172,26 +172,34 @@ func TestACurrentAtItsMaxOrAtZeroIsCorrectedByOneResourceChanged(t *testing.T) {
 	}
 }
 
-// VTT-1422
+// VTT-1525
 func TestAPartyMemberAddedAgainWithOtherResourcesIsCorrectedNotIntroducedAfresh(t *testing.T) {
-	tb := newSheetTable(t, sheetAlly(t, false, true))
-	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
-	tb.step(&vttv1.DoorClosed{SceneId: "s", At: sheetDoor})
-	tb.step(&vttv1.TokenRemoved{TokenId: "t-ally"})
-	tb.step(&vttv1.ActorRemoved{ActorId: "ally"})
-	again := sheetAlly(t, false, false)
-	again.Resources = map[string]*vttv1.Resource{"focus": {Current: 1, Max: 1}}
-	tb.step(&vttv1.ActorAdded{Actor: again})
-	tb.step(&vttv1.TokenPlaced{TokenId: "t-ally", SceneId: "s", ActorId: "ally", Position: &vttv1.GridPosition{X: 5, Y: 1}})
-	tb.step(&vttv1.ActorControlGranted{ActorId: "ally", ParticipantId: "p-2", Kind: sheetParty})
-	out := tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
-	if n := arrivals(out, "ally"); n != 0 {
-		t.Errorf("the ally added again with other resources sent %d ActorRemoved or ActorAdded: %v", n, shapes(out))
+	for _, c := range []struct {
+		again map[string]*vttv1.Resource
+		want  []string
+	}{
+		{map[string]*vttv1.Resource{"focus": {Current: 1, Max: 1}}, []string{"added focus 1/1", "removed pool"}},
+		{map[string]*vttv1.Resource{"pool": {Current: 5, Max: 9, Min: -2}}, []string{"removed pool", "added pool 5/9"}},
+	} {
+		tb := newSheetTable(t, sheetAlly(t, false, true))
+		tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+		tb.step(&vttv1.DoorClosed{SceneId: "s", At: sheetDoor})
+		tb.step(&vttv1.TokenRemoved{TokenId: "t-ally"})
+		tb.step(&vttv1.ActorRemoved{ActorId: "ally"})
+		again := sheetAlly(t, false, false)
+		again.Resources = c.again
+		tb.step(&vttv1.ActorAdded{Actor: again})
+		tb.step(&vttv1.TokenPlaced{TokenId: "t-ally", SceneId: "s", ActorId: "ally", Position: &vttv1.GridPosition{X: 5, Y: 1}})
+		tb.step(&vttv1.ActorControlGranted{ActorId: "ally", ParticipantId: "p-2", Kind: sheetParty})
+		out := tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+		if n := arrivals(out, "ally"); n != 0 {
+			t.Errorf("the ally added again with other resources sent %d ActorRemoved or ActorAdded: %v", n, shapes(out))
+		}
+		if got, want := resourceLines(out, "ally"), c.want; !sameLines(got, want) {
+			t.Errorf("the ally added again was corrected by %v, want %v", got, want)
+		}
+		sheetHeldAsTheWorldHoldsIt(t, tb)
 	}
-	if got, want := resourceLines(out, "ally"), []string{"added focus 1/1", "removed pool"}; !sameLines(got, want) {
-		t.Errorf("the ally added again was corrected by %v, want %v", got, want)
-	}
-	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
 // VTT-468: nameless, so its name does not already tell the two forms apart.
@@ -228,7 +236,7 @@ func TestACreaturesResourcesChangedOutOfSightAreNotCorrectedAtSight(t *testing.T
 	}
 }
 
-// VTT-782
+// VTT-1520
 func TestAResumeHoldsTheWorldsResourcesAndStartsAfreshFromALaggingSet(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
@@ -247,6 +255,7 @@ func TestAResumeHoldsTheWorldsResourcesAndStartsAfreshFromALaggingSet(t *testing
 		"lacking one":             func(a *vttv1.Actor) { delete(a.Resources, "focus") },
 		"holding one too many":    func(a *vttv1.Actor) { a.Resources["zeal"] = &vttv1.Resource{Current: 1} },
 		"holding another max":     func(a *vttv1.Actor) { a.Resources["focus"] = &vttv1.Resource{Current: 1, Max: 9} },
+		"holding another minimum": func(a *vttv1.Actor) { a.Resources["focus"] = &vttv1.Resource{Current: 1, Max: 2, Min: -3} },
 		"holding another current": func(a *vttv1.Actor) { a.Resources["focus"] = &vttv1.Resource{Current: 0, Max: 2} },
 	} {
 		shown := tb.v.shown.Snapshot()
@@ -272,7 +281,7 @@ func TestAResumeHoldsTheWorldsResourcesAndStartsAfreshFromALaggingSet(t *testing
 	}
 }
 
-// VTT-1492
+// VTT-1492 VTT-1524
 func TestAMinimumIsCorrectedAtSight(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "depth", Value: &vttv1.Resource{Current: 1, Max: 3, Min: -5}})
@@ -286,6 +295,9 @@ func TestAMinimumIsCorrectedAtSight(t *testing.T) {
 	tb.step(&vttv1.ResourceChanged{ActorId: "ally", Resource: "abyss", Delta: -math.MaxInt32, NewValue: 0})
 	tb.step(&vttv1.ResourceChanged{ActorId: "ally", Resource: "abyss", Delta: -9, NewValue: -9})
 	out := tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+	if n := arrivals(out, "ally"); n != 0 {
+		t.Errorf("another minimum sent %d ActorRemoved or ActorAdded: %v", n, shapes(out))
+	}
 	want := []string{"removed abyss", "added abyss -9/0", "changed depth -5", "removed well", "added well 2/0"}
 	if got := resourceLines(out, "ally"); !sameLines(got, want) {
 		t.Errorf("the ally's return sent %v, want %v", got, want)

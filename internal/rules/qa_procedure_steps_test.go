@@ -979,7 +979,7 @@ func TestQAPSRollBindsItsTotalAndIsOneRecordedRoll(t *testing.T) {
 	qapsSame(t, "operands", ops, []string{"SCOPE_CASTER KIND_NUMBER heft 7"})
 }
 
-// TestQAPSLetBindsANumberAndRollsNothing pins VTT-1342 and VTT-1355.
+// TestQAPSLetBindsANumberAndRollsNothing pins VTT-1342 and VTT-1522.
 func TestQAPSLetBindsANumberAndRollsNothing(t *testing.T) {
 	proc := qapsProc(qapsLet("@caster.heft + @caster.tally - 1", "n"),
 		qapsGain("$n"))
@@ -1413,7 +1413,7 @@ func qapsRehearse(t *testing.T, proc string, swing int) (resolved, rehearsed err
 	return resolved, rehearsed
 }
 
-// TestQAPSARehearsalRunsTheArmAUseDoesNotTake pins VTT-1358.
+// TestQAPSARehearsalRunsTheArmAUseDoesNotTake pins VTT-1521.
 func TestQAPSARehearsalRunsTheArmAUseDoesNotTake(t *testing.T) {
 	over := qapsCount("@caster.tally", "2", qapsGain("1"))
 	fine := qapsCount("@caster.tally", "3", qapsGain("1"))
@@ -1463,7 +1463,7 @@ func qapsTwice(under string) string {
 	)
 }
 
-// TestQAPSARehearsedArmLeavesNothingForTheArmTaken pins VTT-1358.
+// TestQAPSARehearsedArmLeavesNothingForTheArmTaken pins VTT-1521.
 func TestQAPSARehearsedArmLeavesNothingForTheArmTaken(t *testing.T) {
 	after := qapsCount("#caster.pool - 98", "4", qapsGain("1"))
 	leak := qapsGain("100")
@@ -1484,7 +1484,7 @@ func TestQAPSARehearsedArmLeavesNothingForTheArmTaken(t *testing.T) {
 	}
 }
 
-// TestQAPSARehearsalOfARefusedUseIsRefusedTheSame pins VTT-1358.
+// TestQAPSARehearsalOfARefusedUseIsRefusedTheSame pins VTT-1521.
 func TestQAPSARehearsalOfARefusedUseIsRefusedTheSame(t *testing.T) {
 	proc := qapsProc(qapsCount("@caster.tally", "2", qapsGain("1")))
 	resolved, rehearsed := qapsRehearse(t, proc, 4)

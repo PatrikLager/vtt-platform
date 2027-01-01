@@ -563,7 +563,7 @@ func TestQAURAReferenceOutsideAPlaceHoldingAbilitiesHoldsNoAbility(t *testing.T)
 	}
 }
 
-// VTT-1104, VTT-1090.
+// VTT-1523, VTT-1090.
 func TestQAURAnItemAbilityResolvesThroughEachFittingReference(t *testing.T) {
 	f := quSetUp(t, nil, []*vttv1.Actor{
 		quPartyMember("ac-alpha", map[string]*vttv1.Reference{

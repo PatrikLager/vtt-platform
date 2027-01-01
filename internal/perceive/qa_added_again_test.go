@@ -295,7 +295,7 @@ func TestQAAddedAgainAMemberAddedAgainUnderAnotherNameIsWithdrawnAtOnce(t *testi
 	}
 }
 
-// VTT-1422
+// VTT-1525
 func TestQAAddedAgainAMemberAddedAgainWithOtherAttributesIsIntroducedAfresh(t *testing.T) {
 	tb := qabcNewTable(t, "A")
 	tb.step(qabcScene())

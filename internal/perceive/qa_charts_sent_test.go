@@ -133,7 +133,7 @@ func TestQACHASeatIsSentCategoriesExactlyWithThatActorsNumbers(t *testing.T) {
 	qachSentWith(t, tb, "counted", qachSheet("counted", party, 0, "", 40))
 }
 
-// VTT-1422
+// VTT-1525
 func TestQACHAnActorAddedAgainWithAnotherCategoryAloneIsSentAsItNowIs(t *testing.T) {
 	party := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 	again := map[string]*vttv1.Actor{

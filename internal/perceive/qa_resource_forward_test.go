@@ -278,7 +278,7 @@ func qaRFHasTokenPlaced(frames []*vttv1.Envelope, token string) bool {
 	return false
 }
 
-// VTT-779 VTT-781 VTT-224: what hero's log is forwarded of mate's resource events
+// VTT-779 VTT-1524 VTT-224: what hero's log is forwarded of mate's resource events
 // folds, with no withdrawal or introduction of mate, and the log then holds
 // mate's resources as the world does.
 // SPEC-016 "A character log folds in the order it is written".

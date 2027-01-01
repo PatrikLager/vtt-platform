@@ -122,7 +122,7 @@ func TestARollReadingNothingCarriesNoOperand(t *testing.T) {
 }
 
 // A change's amount stands in its ResourceChanged and in no roll.
-// VTT-1355
+// VTT-1522
 func TestAChangeThatRollsNoDiceRecordsNoRoll(t *testing.T) {
 	rs := useRuleset{deltas: []string{"0 - @caster.alfa", "3"}}.load(t)
 	st := useState(useActor{id: "c1", numbers: map[string]int32{"alfa": 2}, victor: -1},

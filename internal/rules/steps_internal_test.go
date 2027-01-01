@@ -455,7 +455,7 @@ func TestABranchRunsTheArmOfTheLabelItsNameHoldsAndNoOther(t *testing.T) {
 		append(labelled(t, "3", "golf"), BranchStep{Branch: "golf", Arms: arms[:1]})...)
 }
 
-// VTT-1358
+// VTT-1521
 func TestARehearsalInsideAnArmRunsOnlyThatArmOfABranchOnTheSameName(t *testing.T) {
 	faulty := change(t, "whiskey", "1 / (#caster.whiskey - #caster.whiskey)", ScopeCaster)
 	inner := func(none, some []Step) BranchStep {

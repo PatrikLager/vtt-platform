@@ -36,7 +36,7 @@ func armsState() *engine.State {
 
 const armsZero = `ability "probe" resource_change on "vigor": rules: expr: division by zero`
 
-// VTT-1358
+// VTT-1521
 func TestARehearsalRunsTheArmAUseDoesNotTake(t *testing.T) {
 	rs := armsRuleset(t, rules.Usage{AtWill: true},
 		change(t, "vigor", "1"), change(t, "vigor", "1 / (#target.vigor - #target.vigor)"))
@@ -48,7 +48,7 @@ func TestARehearsalRunsTheArmAUseDoesNotTake(t *testing.T) {
 	wantErr(t, err, armsZero)
 }
 
-// VTT-1358
+// VTT-1521
 func TestARehearsalRunsTheArmAUseTakes(t *testing.T) {
 	rs := armsRuleset(t, rules.Usage{AtWill: true},
 		change(t, "vigor", "1 / (#target.vigor - #target.vigor)"), nil)
@@ -57,7 +57,7 @@ func TestARehearsalRunsTheArmAUseTakes(t *testing.T) {
 }
 
 // The miss arm leaves vigor at 3, where the hit arm would divide by zero: the
-// hit arm must read the vigor the miss arm never touched (VTT-1358).
+// hit arm must read the vigor the miss arm never touched (VTT-1521).
 func TestARehearsedArmLeavesNothingForTheArmTaken(t *testing.T) {
 	rs := armsRuleset(t, rules.Usage{AtWill: true},
 		change(t, "vigor", "1 / (3 - #target.vigor)"), change(t, "vigor", "3"))
@@ -67,7 +67,7 @@ func TestARehearsedArmLeavesNothingForTheArmTaken(t *testing.T) {
 	}
 }
 
-// VTT-1358
+// VTT-1521
 func TestARehearsalOfAUseThatIsRefusedIsRefusedTheSame(t *testing.T) {
 	rs := armsRuleset(t, rules.Usage{AtWill: true}, nil, nil)
 	err := rules.Rehearse(rs, armsState(), useAbility("a", "probe", "ghost"), &queueRoller{})

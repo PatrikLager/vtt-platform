@@ -168,7 +168,7 @@ func runItems(t *testing.T, cases map[string]itemCase) {
 
 func tallyCost(n int) itemDoc { return itemDoc{"tally": itemDoc{"cost": n}} }
 
-// VTT-1499
+// VTT-1499 VTT-1523
 func TestAUseSpendsItsItem(t *testing.T) {
 	still := drinkBy("0 * #item.tally")
 	runItems(t, map[string]itemCase{
@@ -249,7 +249,7 @@ func TestALaterStepReadsTheChangedItems(t *testing.T) {
 	}
 }
 
-// VTT-1501
+// VTT-1501 VTT-1521
 func TestRehearsingLeavesAnItemChangeThatDoesNotFitUndone(t *testing.T) {
 	full := map[string]*vttv1.Reference{"x": drops("echo", "lone", "", 1)}
 	for name, steps := range map[string][]any{

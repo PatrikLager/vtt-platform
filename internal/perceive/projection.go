@@ -217,7 +217,7 @@ func (pr *Projection) recall(shown, st *engine.State) {
 	for id, a := range shown.Actors {
 		pr.actors[id] = true
 		pr.belief[id] = beliefOf(a, shown.Conditions[id])
-		// Mark gone only an actor the world added again as another (VTT-1422, VTT-1152).
+		// Mark gone only an actor the world added again as another (VTT-1525, VTT-1152).
 		if w, ok := st.Actors[id]; ok {
 			if !sameIncarnation(a, shownWith(w, engine.IsPartyMember(a))) && !sameIncarnation(a, unseenAs(w)) {
 				pr.gone[id] = true
@@ -245,7 +245,7 @@ func trueKeys(m map[string]bool) map[string]bool {
 	return out
 }
 
-// VTT-1422
+// VTT-1525
 func sameIncarnation(a, b *vttv1.Actor) bool {
 	if a.GetName() != b.GetName() || a.GetModuleId() != b.GetModuleId() ||
 		!proto.Equal(a.GetModuleData(), b.GetModuleData()) ||

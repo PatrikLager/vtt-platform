@@ -237,7 +237,7 @@ func TestEachRoleIsRefusedEachWayAUsesReferenceDoesNotFitAnAbilityTheSheetHolds(
 	}
 }
 
-// VTT-1104
+// VTT-1523
 func TestAUseResolvesThroughEachFittingReferenceAndIsRefusedOnceItIsRemovedOrMoved(t *testing.T) {
 	f := byRefTable(t, byRefSheet, true)
 	dm := f.dial(f.dmToken, 0)

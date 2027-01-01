@@ -1150,7 +1150,7 @@ func TestQACreatureTheDefaultIsTheFirstPartyMemberById(t *testing.T) {
 	}
 }
 
-// VTT-1422 VTT-982 VTT-321 VTT-326
+// VTT-1525 VTT-982 VTT-321 VTT-326
 func TestQACreatureAnActorAddedAgainAsItIsNow(t *testing.T) {
 	tb, _, _, pID := qaCreatureRunning(t)
 	tb.dm.mustOK(qaCreatureRemove(qaCreatureGoblin))
@@ -1170,6 +1170,6 @@ func TestQACreatureAnActorAddedAgainAsItIsNow(t *testing.T) {
 		}
 	}
 	if last.GetName() != "Goblin Reborn" || last.GetAttributes()["str"] != 9 {
-		t.Errorf("VTT-1422: after its return the log last introduced the goblin as %v, want the actor added again", last)
+		t.Errorf("VTT-1525: after its return the log last introduced the goblin as %v, want the actor added again", last)
 	}
 }

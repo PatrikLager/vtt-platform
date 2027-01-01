@@ -20,9 +20,9 @@ func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) (
 	return resolve(rs, st, cmd, rng, terms{})
 }
 
-// Rehearse refuses the use Resolve refuses, and the use any arm of a branch
-// it does not take would refuse too (VTT-1349), once for each option of the
-// input that has the most of them (VTT-1457).
+// Rehearse refuses the use Resolve refuses, but for an item that does not fit
+// (VTT-1521), and the use any arm of a branch would refuse (VTT-1349), once for
+// each option of the input that has the most of them (VTT-1457).
 func Rehearse(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) error {
 	most := 1
 	for take := 0; take < most; take++ {
@@ -259,7 +259,7 @@ type resolveState struct {
 	// firstKnown is each chosen item as known first met it, by its index in
 	// items. Leave it shared in apart: known rewrites an index before it is read.
 	firstKnown map[int]*lostItem
-	// inArmOf is the names whose branch an arm is running for (VTT-1358).
+	// inArmOf is the names whose branch an arm is running for (VTT-1521).
 	inArmOf map[string]bool
 }
 

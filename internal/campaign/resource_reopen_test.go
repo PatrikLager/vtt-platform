@@ -7,7 +7,7 @@ import (
 	vttv1 "github.com/PatrikLager/vtt-platform/contract/gen/go/vtt/v1"
 )
 
-// VTT-781 VTT-782
+// VTT-1524 VTT-1520
 func TestACampaignReopenedAfterResourcesAddedAndRemovedResumesEveryLog(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "campaign")
 	c := openAt(t, dir)
