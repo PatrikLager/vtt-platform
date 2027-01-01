@@ -3754,7 +3754,7 @@ test("a player's move moves the character they watch", async () => {
   s?.close();
 });
 
-// VTT-393 VTT-445 VTT-446 VTT-984
+// VTT-393 VTT-445 VTT-446 VTT-1458
 test("no role's window shows a log sequence number", async () => {
   const seqs = [7001, 7002, 7003, 7004, 7005, 7006];
   const shows = (t: string, n: number) =>
@@ -4079,7 +4079,7 @@ const storyRows = (r: HTMLElement) => Array.from(r.querySelectorAll(".feed .mech
 /** What the Story draws of seedTable's log: its scene, grant and token's placing are not drawn. */
 const SEEDED_STORY = ["session started — Night", "Lera comes into sight"];
 
-// VTT-445 VTT-984
+// VTT-445 VTT-1458
 test("a player's and a spectator's window draws no Events panel, and its Story draws the game's lines it was sent", async () => {
   const own: Record<string, string> = { player: ".player", spectator: ".perch" };
   for (const role of ["player", "spectator"]) {
@@ -4095,7 +4095,7 @@ test("a player's and a spectator's window draws no Events panel, and its Story d
   }
 });
 
-// VTT-445 VTT-984
+// VTT-445 VTT-1458
 test("a page whose /api/me answers no role draws no Events panel, and its Story draws the game's lines it was sent", async () => {
   localStorage.setItem("vtt.token", "tok");
   stubMetadata({});
@@ -4163,6 +4163,12 @@ const EVERY_KIND: [Frame, string, string | null][] = [
   [{ doorOpened: { sceneId: "s1", at: { x: 3, y: 1 } } }, "a door opened at 3,1", "a door opened"],
   [{ doorClosed: { sceneId: "s1", at: { x: 3, y: 1 } } }, "a door closed at 3,1", "a door closed"],
   [{ whisperAdded: { text: "psst", toActorIds: ["a1"] } }, "The DM whispers to Lera: psst", "The DM whispers to Lera: psst"],
+  [{ useAsked: { useId: "u1", soFar: { actorId: "a1", abilityId: "poke", targetIds: ["a2"] }, question: { ordinal: 1, wording: "What follows?", askedActorId: "a1" } } },
+    "Lera used an ability on Bram — Lera is asked: What follows?", "Lera used an ability on Bram — Lera is asked: What follows?"],
+  [{ useReplied: { useId: "u1", given: { ordinal: 1, chosenNames: ["A shove"] } } }, "the reply: A shove", "the reply: A shove"],
+  [{ useAsked: { useId: "u2", soFar: { actorId: "a1", abilityId: "poke", targetIds: ["a2"] }, question: { ordinal: 1, wording: "What follows?" } } },
+    "Lera used an ability on Bram — the DM is asked: What follows?", "Lera used an ability on Bram — the DM is asked: What follows?"],
+  [{ useBrokenOff: { useId: "u2" } }, "the ability was broken off", "the ability was broken off"],
   [{ sessionEnded: {} }, "session ended", "session ended"],
 ];
 
@@ -4194,7 +4200,7 @@ const EVERY_KIND_BARE: [Frame, string][] = [
 
 const storyLines = (r: HTMLElement) => Array.from(r.querySelectorAll(".feed .beat p"), (n) => n.textContent);
 
-// VTT-1154 VTT-810 VTT-818 VTT-871 VTT-820 VTT-984 VTT-823 VTT-446 VTT-447 VTT-985
+// VTT-1154 VTT-810 VTT-818 VTT-871 VTT-820 VTT-1458 VTT-823 VTT-446 VTT-447 VTT-985
 // VTT-1030 VTT-1230
 test("every role's Story draws what happens in the game and no mechanical entry, and the DM's and the agent's Events panel draws each", async () => {
   for (const role of ["dm", "agent", "player", "spectator"]) {

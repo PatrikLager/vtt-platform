@@ -1,6 +1,6 @@
 // The Story's beats (SPEC-022). Keep an anchored narration in the beat of the
 // events its range names, and leave out the runs reintroductions names and
-// every entry told() refuses (VTT-984). Leave them out here alone: the fold,
+// every entry told() refuses (VTT-1458). Leave them out here alone: the fold,
 // the namer and the Events panel are handed the whole log.
 
 import type { Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
@@ -8,7 +8,7 @@ import type { Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
 type Kind = NonNullable<Envelope["payload"]["case"]>;
 
 // Decide here whether the Story draws each kind the contract adds.
-// VTT-1154 VTT-810 VTT-818 VTT-984 VTT-823
+// VTT-1154 VTT-810 VTT-818 VTT-1458 VTT-823
 const STORY: Record<Kind, boolean> = {
   sessionStarted: true,
   sessionEnded: true,
@@ -21,6 +21,9 @@ const STORY: Record<Kind, boolean> = {
   narrationAdded: true,
   whisperAdded: true,
   rulesetNamed: true,
+  useAsked: true,
+  useReplied: true,
+  useBrokenOff: true,
   doorOpened: true,
   doorClosed: true,
   resourceChanged: false,
@@ -44,6 +47,7 @@ const STORY: Record<Kind, boolean> = {
   teamAdded: false,
   stanceChanged: false,
   actorTeamChanged: false,
+  questionClosed: false,
 };
 
 export interface Narration {
@@ -126,7 +130,7 @@ export function buildFeed(whole: Envelope[]): FeedEntry[] {
     .sort((a, b) => (a.seq < b.seq ? -1 : a.seq > b.seq ? 1 : 0));
 }
 
-// VTT-820 VTT-984
+// VTT-820 VTT-1458
 function told(e: Envelope): boolean {
   const kind = e.payload.case;
   if (kind === undefined) return true;
@@ -134,7 +138,7 @@ function told(e: Envelope): boolean {
   return STORY[kind] && (!door || e.eventId !== "");
 }
 
-// Find the runs in the whole log, before told() leaves an entry out (VTT-984).
+// Find the runs in the whole log, before told() leaves an entry out (VTT-1458).
 function reintroductions(log: readonly Envelope[]): Set<Envelope> {
   const out = new Set<Envelope>();
   for (let i = 0; i + 1 < log.length; i++) {

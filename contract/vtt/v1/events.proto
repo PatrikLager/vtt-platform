@@ -628,7 +628,92 @@ message AbilityUsed {
   }
   // One per lookup step the ability ran, in the order the steps ran.
   repeated Lookup lookups = 10;
+  // The use's own id, empty for a use that asked nothing.
+  string use_id = 11;
+  // The actors chosen in reply to a question of the use, in the order chosen.
+  // Never forward the entry to a log that did not see each of them (SPEC-016).
+  repeated string chosen_target_ids = 12;
 }
+// What a participant gives in reply to a question of a use.
+message Given {
+  // The ordinal of the question this replies to.
+  int32 ordinal = 1;
+  // The name the ruleset binds the reply to, which the server writes.
+  string name = 2;
+  // The label of the one option chosen, for KIND_ONE and KIND_RULING.
+  optional string option = 3;
+  // The label of each option chosen, for KIND_SEVERAL.
+  repeated string options = 4;
+  optional int32 number = 5;
+  optional string target_id = 6;
+  optional string text = 7;
+  // The name of each option chosen, which the server writes: a log may hold a
+  // question without its options.
+  repeated string chosen_names = 8;
+}
+// What a use asks a participant before it goes on.
+message Question {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_ONE = 1;
+    KIND_SEVERAL = 2;
+    KIND_NUMBER = 3;
+    KIND_TARGET = 4;
+    KIND_RULING = 5;
+    KIND_TEXT = 6;
+  }
+  // A number of the question and each value it was read from.
+  message Figure {
+    int32 value = 1;
+    repeated AbilityUsed.Operand operands = 2;
+  }
+  message Option {
+    string label = 1;
+    string name = 2;
+    // Set for KIND_SEVERAL alone.
+    Figure cost = 3;
+  }
+  // Which input of the use this is, counted from 1 over each it reached, one
+  // that had nothing to offer and asked nothing among them.
+  int32 ordinal = 1;
+  // The name the reply is bound to, empty for KIND_SEVERAL.
+  string name = 2;
+  Kind kind = 3;
+  string wording = 4;
+  // The actor asked, empty for a question to the DM.
+  string asked_actor_id = 5;
+  // The options offered, and no other. Never forward them to a log that
+  // may not hold each value in conditions (SPEC-016).
+  repeated Option options = 6;
+  // Each value an option's condition read, offered or not.
+  repeated AbilityUsed.Operand conditions = 7;
+  Figure budget = 8;
+  Figure at_least = 9;
+  Figure at_most = 10;
+  // The actors offered for KIND_TARGET. Forward them to the log of the
+  // character asked alone, and there never one it does not see.
+  repeated string target_ids = 11;
+  // The target of the lap the question was asked in, empty outside one.
+  string about_target_id = 12;
+}
+// A use stopped at a question, and the table waits for the reply.
+message UseAsked {
+  string use_id = 1;
+  // The use as far as it ran: who uses what on whom, and every die rolled.
+  AbilityUsed so_far = 2;
+  // The replies to the use's earlier questions, in order.
+  repeated Given given = 3;
+  Question question = 4;
+}
+// A reply the open question took.
+message UseReplied {
+  string use_id = 1;
+  Given given = 2;
+}
+// The DM or the agent ended a use that waited, and no effect of it was written.
+message UseBrokenOff { string use_id = 1; }
+// The question a log holds is no longer open. Only the projection issues it.
+message QuestionClosed { string use_id = 1; }
 message ResourceChanged {
   string actor_id = 1;
   string resource = 2;
@@ -843,5 +928,10 @@ message Envelope {
     TeamAdded team_added = 44;
     StanceChanged stance_changed = 45;
     ActorTeamChanged actor_team_changed = 46;
+    // A use that asks, its replies and its end (SPEC-007).
+    UseAsked use_asked = 47;
+    UseReplied use_replied = 48;
+    UseBrokenOff use_broken_off = 49;
+    QuestionClosed question_closed = 50;
   }
 }

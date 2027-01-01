@@ -5,7 +5,7 @@
 // types, whose keys are snake_case and whose empty values vanish; a nil
 // Sessions slice marshals as null.
 
-import type { ActorKind, NoteVisibility, Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
+import type { ActorKind, NoteVisibility, Stance, UseAsked } from "../../contract/gen/ts/vtt/v1/events_pb";
 
 /**
  * Tile mirrors internal/engine's Tile: one square's terrain, translated out
@@ -221,6 +221,8 @@ export interface State {
   RulesetName?: string;
   /** The teams the log holds, by id; absent while it holds none (SPEC-030). */
   Teams?: Record<string, Team>;
+  /** The use that waits for a reply, absent while none does. */
+  Waiting?: UseAsked;
 }
 
 /** Team mirrors engine.Team: each pair's stance is written under both teams. */

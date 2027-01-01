@@ -1,0 +1,99 @@
+{
+  "Actors": {
+    "act-crate": {
+      "actor_id": "act-crate",
+      "name": "Crate",
+      "kind": 2
+    },
+    "act-lera": {
+      "actor_id": "act-lera",
+      "name": "Lera",
+      "kind": 1
+    }
+  },
+  "Conditions": {},
+  "Notes": {},
+  "Scenes": {},
+  "Sessions": [
+    {
+      "ID": "sess-1",
+      "Name": "Night",
+      "StartSeq": 1,
+      "EndSeq": 0
+    }
+  ],
+  "Tokens": {},
+  "Waiting": {
+    "use_id": "use-1",
+    "so_far": {
+      "actor_id": "act-lera",
+      "ability_id": "shove",
+      "target_ids": [
+        "act-crate"
+      ],
+      "rolls": [
+        {
+          "expression": "1d20 + @caster.brawn",
+          "results": [
+            14
+          ],
+          "total": 16,
+          "sides": [
+            20
+          ],
+          "target_id": "act-crate",
+          "operands": [
+            {
+              "scope": 1,
+              "kind": 1,
+              "key": "brawn",
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "use_id": "use-1"
+    },
+    "given": [
+      {
+        "ordinal": 1,
+        "name": "followed",
+        "option": "spill",
+        "chosen_names": [
+          "Spill their drink"
+        ]
+      },
+      {
+        "ordinal": 9,
+        "name": "z",
+        "options": [
+          "a",
+          "b"
+        ],
+        "number": 0,
+        "target_id": "act-crate",
+        "text": ""
+      }
+    ],
+    "question": {
+      "ordinal": 2,
+      "name": "spent",
+      "kind": 3,
+      "wording": "How much?",
+      "asked_actor_id": "act-lera",
+      "at_least": {},
+      "at_most": {
+        "value": 3,
+        "operands": [
+          {
+            "scope": 1,
+            "kind": 1,
+            "key": "stamina",
+            "value": 3
+          }
+        ]
+      }
+    }
+  },
+  "headSequence": 6
+}

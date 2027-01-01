@@ -1,0 +1,202 @@
+[
+  {
+    "eventId": "evt-1",
+    "sequence": "1",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "sessionStarted": {
+      "name": "Night"
+    }
+  },
+  {
+    "eventId": "evt-2",
+    "sequence": "2",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-lera",
+        "name": "Lera",
+        "kind": "ACTOR_KIND_PARTY_MEMBER"
+      }
+    }
+  },
+  {
+    "eventId": "evt-3",
+    "sequence": "3",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-crate",
+        "name": "Crate",
+        "kind": "ACTOR_KIND_NON_PARTY"
+      }
+    }
+  },
+  {
+    "eventId": "evt-4",
+    "sequence": "4",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "useAsked": {
+      "useId": "use-1",
+      "soFar": {
+        "actorId": "act-lera",
+        "abilityId": "shove",
+        "targetIds": [
+          "act-crate"
+        ],
+        "useId": "use-1",
+        "rolls": [
+          {
+            "expression": "1d20 + @caster.brawn",
+            "results": [
+              14
+            ],
+            "total": 16,
+            "sides": [
+              20
+            ],
+            "targetId": "act-crate",
+            "operands": [
+              {
+                "scope": "SCOPE_CASTER",
+                "kind": "KIND_NUMBER",
+                "key": "brawn",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "question": {
+        "ordinal": 1,
+        "name": "followed",
+        "kind": "KIND_ONE",
+        "wording": "What does the <blow> do?",
+        "askedActorId": "act-lera",
+        "aboutTargetId": "act-crate",
+        "options": [
+          {
+            "label": "down",
+            "name": "Knock them down"
+          },
+          {
+            "label": "spill",
+            "name": "Spill their drink"
+          }
+        ],
+        "conditions": [
+          {
+            "scope": "SCOPE_TARGET",
+            "kind": "KIND_NUMBER",
+            "key": "drink",
+            "value": 0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "eventId": "evt-5",
+    "sequence": "5",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "useReplied": {
+      "useId": "use-1",
+      "given": {
+        "ordinal": 1,
+        "name": "followed",
+        "option": "spill",
+        "chosenNames": [
+          "Spill their drink"
+        ]
+      }
+    }
+  },
+  {
+    "eventId": "evt-6",
+    "sequence": "6",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "useAsked": {
+      "useId": "use-1",
+      "soFar": {
+        "actorId": "act-lera",
+        "abilityId": "shove",
+        "targetIds": [
+          "act-crate"
+        ],
+        "useId": "use-1",
+        "rolls": [
+          {
+            "expression": "1d20 + @caster.brawn",
+            "results": [
+              14
+            ],
+            "total": 16,
+            "sides": [
+              20
+            ],
+            "targetId": "act-crate",
+            "operands": [
+              {
+                "scope": "SCOPE_CASTER",
+                "kind": "KIND_NUMBER",
+                "key": "brawn",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "given": [
+        {
+          "ordinal": 1,
+          "name": "followed",
+          "option": "spill",
+          "chosenNames": [
+            "Spill their drink"
+          ]
+        },
+        {
+          "ordinal": 9,
+          "name": "z",
+          "number": 0,
+          "text": "",
+          "targetId": "act-crate",
+          "options": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "question": {
+        "ordinal": 2,
+        "name": "spent",
+        "kind": "KIND_NUMBER",
+        "wording": "How much?",
+        "askedActorId": "act-lera",
+        "atLeast": {},
+        "atMost": {
+          "value": 3,
+          "operands": [
+            {
+              "scope": "SCOPE_CASTER",
+              "kind": "KIND_NUMBER",
+              "key": "stamina",
+              "value": 3
+            }
+          ]
+        }
+      }
+    }
+  }
+]

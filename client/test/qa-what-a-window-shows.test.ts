@@ -661,6 +661,13 @@ function everyCase(): Record<PayloadCase, Envelope> {
       teamA: "team-pack", teamB: "team-band", stance: Stance.ENEMY } } }),
     actorTeamChanged: env({ payload: { case: "actorTeamChanged", value: {
       actorId: "act-c1", teamId: "team-pack" } } }),
+    useAsked: env({ payload: { case: "useAsked", value: { useId: "use-9",
+      soFar: { actorId: "act-p1", abilityId: "strike", targetIds: ["act-c1"] },
+      question: { ordinal: 1, wording: "What follows?", askedActorId: "act-c1" } } } }),
+    useReplied: env({ payload: { case: "useReplied", value: { useId: "use-9",
+      given: { ordinal: 1, targetId: "act-c1" } } } }),
+    useBrokenOff: env({ payload: { case: "useBrokenOff", value: { useId: "use-9" } } }),
+    questionClosed: env({ payload: { case: "questionClosed", value: { useId: "use-9" } } }),
   };
 }
 

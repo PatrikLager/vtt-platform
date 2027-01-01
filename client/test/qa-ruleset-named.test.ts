@@ -281,14 +281,14 @@ function draw(log: Envelope[], dm: boolean, ticker: boolean): HTMLElement {
 
 const inFeed = (log: Envelope[]): Envelope[] => buildFeed(log).flatMap((e) => e.events);
 
-group("qaRN: VTT-984 the Story shows every rulesetNamed entry", () => {
+group("qaRN: VTT-1458 the Story shows every rulesetNamed entry", () => {
   const first = rn(10, ID, VERSION, NAME);
   const second = rn(11, "other-rules", "3.0.1", "Other Rules", "");
   const log = [...prefix(), first, second];
 
   test("qaRN: buildFeed keeps a rulesetNamed with an event id and one with none", () => {
     const kept = inFeed(log);
-    // VTT-984
+    // VTT-1458
     expect(kept).toContain(first);
     expect(kept).toContain(second);
   });
@@ -296,7 +296,7 @@ group("qaRN: VTT-984 the Story shows every rulesetNamed entry", () => {
   for (const r of ROLES) {
     test(`qaRN: ${r.label}: the Story draws both rulesetNamed lines`, () => {
       const story = section(draw(log, r.dm, r.ticker), "Story");
-      // VTT-984
+      // VTT-1458
       expect(story).not.toBeNull();
       const text = story!.textContent ?? "";
       for (const s of ["Plain Rules", VERSION, "Other Rules", "3.0.1"]) expect(text).toContain(s);
@@ -325,7 +325,7 @@ group("qaRN: VTT-984 the Story shows every rulesetNamed entry", () => {
     const named = rn(13, ID, VERSION, NAME, "");
     const cond = bareCondition(14);
     const kept = inFeed(withRun([remove, add, named, cond]));
-    // VTT-984
+    // VTT-1458
     expect(kept).toContain(named);
     expect(kept).toContain(cond);
     expect(kept).not.toContain(remove);
@@ -337,7 +337,7 @@ group("qaRN: VTT-984 the Story shows every rulesetNamed entry", () => {
     const named = rn(12, ID, VERSION, NAME, "");
     const add = bareAdd(13);
     const kept = inFeed(withRun([remove, named, add]));
-    // VTT-984
+    // VTT-1458
     expect(kept).toContain(remove);
     expect(kept).toContain(named);
     expect(kept).toContain(add);

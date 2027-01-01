@@ -122,6 +122,12 @@ func TestResourceAddedEnvelopeRoundTrip(t *testing.T) {
 func TestResourceRemovedEnvelopeRoundTrip(t *testing.T) {
 	roundTrip(t, "resource_removed_envelope.json", &vttv1.Envelope{})
 }
+func TestAUseThatAsksRoundTrips(t *testing.T) {
+	for _, f := range []string{"use_asked_envelope.json", "use_replied_envelope.json", "use_broken_off_envelope.json", "question_closed_envelope.json"} {
+		roundTrip(t, f, &vttv1.Envelope{})
+	}
+}
+
 func TestRulesetNamedEnvelopeRoundTrip(t *testing.T) {
 	roundTrip(t, "ruleset_named_envelope.json", &vttv1.Envelope{})
 }

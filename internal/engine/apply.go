@@ -560,6 +560,18 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		}
 		return nil // testimony, not state — meaning arrives via the ResourceChanged/ConditionApplied/ConditionRemoved events in the same batch (ruleset-interpreter spec §3)
 
+	case *vttv1.Envelope_UseAsked:
+		return openQuestion(st, p.UseAsked)
+
+	case *vttv1.Envelope_UseReplied:
+		return replyToQuestion(st, p.UseReplied)
+
+	case *vttv1.Envelope_UseBrokenOff:
+		return closeQuestion(st, p.UseBrokenOff.GetUseId())
+
+	case *vttv1.Envelope_QuestionClosed:
+		return closeQuestion(st, p.QuestionClosed.GetUseId())
+
 	case *vttv1.Envelope_AdventureLoaded:
 		if len(p.AdventureLoaded.AdventureId) == 0 || len(p.AdventureLoaded.AdventureId) > maxIDBytes {
 			return fmt.Errorf("engine: adventure id must be 1-%d bytes, got %d", maxIDBytes, len(p.AdventureLoaded.AdventureId))

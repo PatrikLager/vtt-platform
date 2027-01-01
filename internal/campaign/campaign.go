@@ -242,6 +242,9 @@ func (c *Campaign) appendLocked(envs []*vttv1.Envelope) (int64, error) {
 		// env unstamped: the store requires Sequence 0 and stamps it itself.
 		clone := proto.Clone(env).(*vttv1.Envelope)
 		clone.Sequence = c.head + int64(i) + 1
+		if err := engine.MayLandWhileWaiting(snap, clone); err != nil {
+			return 0, err
+		}
 		if err := engine.Apply(snap, clone); err != nil {
 			return 0, err
 		}

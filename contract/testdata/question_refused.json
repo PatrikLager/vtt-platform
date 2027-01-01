@@ -1,0 +1,723 @@
+{
+  "whileOpen": [
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-2",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useReplied": {
+        "useId": "use-2",
+        "given": {
+          "ordinal": 2
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useReplied": {
+        "useId": "use-1",
+        "given": {
+          "ordinal": 1
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useReplied": {
+        "useId": "use-1"
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useReplied": {
+        "useId": "use-1",
+        "given": {
+          "ordinal": 2,
+          "text": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useBrokenOff": {
+        "useId": "use-2"
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "questionClosed": {
+        "useId": "use-2"
+      }
+    }
+  ],
+  "whileNone": [
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera"
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "down",
+              "name": "Knock them down"
+            },
+            {
+              "label": "spill",
+              "name": "Spill their drink"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "a",
+              "name": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useAsked": {
+        "useId": "use-1",
+        "soFar": {
+          "actorId": "act-lera",
+          "abilityId": "shove",
+          "targetIds": [
+            "act-crate"
+          ],
+          "useId": "use-1",
+          "rolls": [
+            {
+              "expression": "1d20 + @caster.brawn",
+              "results": [
+                14
+              ],
+              "total": 16,
+              "sides": [
+                20
+              ],
+              "targetId": "act-crate",
+              "operands": [
+                {
+                  "scope": "SCOPE_CASTER",
+                  "kind": "KIND_NUMBER",
+                  "key": "brawn",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "question": {
+          "ordinal": 1,
+          "name": "followed",
+          "kind": "KIND_ONE",
+          "wording": "What does the <blow> do?",
+          "askedActorId": "act-lera",
+          "aboutTargetId": "act-crate",
+          "options": [
+            {
+              "label": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+              "name": "a"
+            }
+          ],
+          "conditions": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "drink",
+              "value": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useReplied": {
+        "useId": "use-1",
+        "given": {
+          "ordinal": 1
+        }
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useReplied": {}
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useBrokenOff": {
+        "useId": "use-1"
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "useBrokenOff": {}
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "questionClosed": {
+        "useId": "use-1"
+      }
+    },
+    {
+      "eventId": "evt-7",
+      "sequence": "7",
+      "sessionId": "sess-1",
+      "actorRole": "dm",
+      "participantId": "p-dm",
+      "questionClosed": {}
+    }
+  ]
+}

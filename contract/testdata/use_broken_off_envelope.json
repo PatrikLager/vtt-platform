@@ -1,0 +1,10 @@
+{
+  "eventId": "evt-9",
+  "sequence": "9",
+  "sessionId": "sess-1",
+  "actorRole": "dm",
+  "participantId": "p-dm",
+  "useBrokenOff": {
+    "useId": "use-2"
+  }
+}

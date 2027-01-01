@@ -2,6 +2,7 @@
 package perceive
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
@@ -62,6 +63,8 @@ type Projection struct {
 	gone map[string]bool
 	// Re-introduce a reshaped actor only in sight: unseen, it waits (VTT-481, VTT-664).
 	reshaped map[string]bool
+	// The question the viewer holds, nil for none.
+	question *vttv1.UseAsked
 	// Set only by Opening, which perches through no eyes for a log's team.
 	openingTeam string
 }
@@ -124,6 +127,12 @@ func (pr *Projection) Event(eyes Eyes, env *vttv1.Envelope, shown, st *engine.St
 		if u := f.GetAbilityUsed(); u != nil {
 			cutUse(u, now.party)
 		}
+		if ua := f.GetUseAsked(); ua != nil {
+			cutQuestion(ua, now)
+		}
+		if g := f.GetUseReplied().GetGiven(); g != nil && !now.sees[g.GetTargetId()] {
+			g.TargetId = nil
+		}
 		out = append(out, f)
 	}
 	return out
@@ -182,6 +191,7 @@ func (pr *Projection) recall(shown, st *engine.State) {
 	pr.seen, pr.doors = map[string]map[string]bool{}, map[string]map[string]bool{}
 	pr.notes, pr.belief, pr.gone = map[string]bool{}, map[string]actorBelief{}, map[string]bool{}
 	pr.tokenActor, pr.tokenText, pr.reshaped = map[string]string{}, map[string][2]string{}, map[string]bool{}
+	pr.question = shown.Waiting
 	for id, sc := range shown.Scenes {
 		pr.scenes[id] = true
 		if lit := trueKeys(sc.Visible); len(lit) > 0 {
@@ -480,6 +490,7 @@ func (pr *Projection) transitions(cause *vttv1.Envelope, seq int64, now sightVie
 	}
 
 	pr.sighted = now.sees
+	out = append(out, pr.questionTransitions(cause, seq, now, st)...)
 	return append(out, pr.noteTransitions(seq, st)...)
 }
 
@@ -592,7 +603,7 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 		// (TestARemovedTokenReachesAPlayerOnlyAsHidden).
 		return withheld
 
-	case *vttv1.Envelope_TokenHidden, *vttv1.Envelope_SceneSeen:
+	case *vttv1.Envelope_TokenHidden, *vttv1.Envelope_SceneSeen, *vttv1.Envelope_QuestionClosed:
 		// Withhold: only the projection issues these.
 		return withheld
 
@@ -627,9 +638,13 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 	case *vttv1.Envelope_AttackRolled:
 		return passIf(saw(p.AttackRolled.GetAttackerId(), p.AttackRolled.GetTargetId()))
 
-	case *vttv1.Envelope_AbilityUsed:
-		return passIf(saw(append([]string{p.AbilityUsed.GetActorId()},
-			p.AbilityUsed.GetTargetIds()...)...))
+	case *vttv1.Envelope_AbilityUsed, *vttv1.Envelope_UseAsked:
+		return passIf(saw(slices.Concat(namedBy(env.GetAbilityUsed()), namedBy(env.GetUseAsked().GetSoFar()))...))
+
+	// Forward the end of a question to every log that holds it, seen or not
+	// (VTT-1455).
+	case *vttv1.Envelope_UseReplied, *vttv1.Envelope_UseBrokenOff:
+		return passIf(pr.holdsQuestion(cmp.Or(env.GetUseReplied().GetUseId(), env.GetUseBrokenOff().GetUseId())))
 
 	case *vttv1.Envelope_ActorControlGranted:
 		return passIf(saw(p.ActorControlGranted.GetActorId()))
@@ -645,11 +660,8 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 		id := sheetActor(env)
 		return passIf(now.party[id] && saw(id))
 
-	case *vttv1.Envelope_ConditionApplied:
-		return passIf(saw(p.ConditionApplied.GetActorId()))
-
-	case *vttv1.Envelope_ConditionRemoved:
-		return passIf(saw(p.ConditionRemoved.GetActorId()))
+	case *vttv1.Envelope_ConditionApplied, *vttv1.Envelope_ConditionRemoved:
+		return passIf(saw(env.GetConditionApplied().GetActorId(), env.GetConditionRemoved().GetActorId()))
 
 	case *vttv1.Envelope_ActorRemoved:
 		// Forward only to a seat that saw the actor before the event; one that did
@@ -831,6 +843,40 @@ func (pr *Projection) noteTransitions(seq int64, st *engine.State) []*vttv1.Enve
 			Payload: &vttv1.Envelope_NoteDeleted{NoteDeleted: &vttv1.NoteDeleted{Key: key}}})
 	}
 	return out
+}
+
+func namedBy(u *vttv1.AbilityUsed) []string {
+	return slices.Concat([]string{u.GetActorId()}, u.GetTargetIds(), u.GetChosenTargetIds())
+}
+
+func (pr *Projection) holdsQuestion(useID string) bool {
+	return pr.question != nil && pr.question.GetUseId() == useID
+}
+
+// questionTransitions brings the question this viewer holds to the one the
+// world waits on (VTT-1455, VTT-1456). Skip what cause, which Event passes only
+// when it forwards it, is about to say.
+func (pr *Projection) questionTransitions(cause *vttv1.Envelope, seq int64, now sightView, st *engine.State) []*vttv1.Envelope {
+	held, open := pr.question, st.Waiting
+	if held.GetUseId() == open.GetUseId() && held.GetQuestion().GetOrdinal() == open.GetQuestion().GetOrdinal() {
+		return nil
+	}
+	var out []*vttv1.Envelope
+	if held != nil && cause.GetUseReplied() == nil && cause.GetUseBrokenOff() == nil {
+		out = append(out, &vttv1.Envelope{Sequence: seq, Payload: &vttv1.Envelope_QuestionClosed{
+			QuestionClosed: &vttv1.QuestionClosed{UseId: held.GetUseId()}}})
+	}
+	sees := func(id string) bool { return now.sees[id] }
+	if open == nil || cause.GetUseAsked() != nil || !all(namedBy(open.GetSoFar()), sees) {
+		return out
+	}
+	late := proto.Clone(open).(*vttv1.UseAsked)
+	cutQuestion(late, now)
+	return append(out, &vttv1.Envelope{Sequence: seq, Payload: &vttv1.Envelope_UseAsked{UseAsked: late}})
+}
+
+func all(ids []string, ok func(string) bool) bool {
+	return !slices.ContainsFunc(ids, func(id string) bool { return !ok(id) })
 }
 
 // introduce sends the viewer an actor it does not hold, shownAs's form if seen
@@ -1155,6 +1201,39 @@ func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 		r.Sides = nil
 		return len(r.GetResults()) == 0
 	})
+}
+
+// cutQuestion leaves in ua what a log seeing now may hold of an open question
+// (VTT-1454). Hand it a clone, as cutUse. Keep a figure whole for the character
+// asked: it cannot reply within a bound it does not know.
+func cutQuestion(ua *vttv1.UseAsked, now sightView) {
+	cutUse(ua.GetSoFar(), now.party)
+	q := ua.GetQuestion()
+	q.TargetIds = slices.DeleteFunc(q.GetTargetIds(), func(id string) bool { return !now.sees[id] })
+	if now.eyes[q.GetAskedActorId()] {
+		return
+	}
+	// VTT-1464. Who is offered tells how two teams stand (SPEC-031).
+	q.TargetIds = nil
+	byParty, onParty := now.party[ua.GetSoFar().GetActorId()], now.party[q.GetAboutTargetId()]
+	withheld := func(ops []*vttv1.AbilityUsed_Operand) bool {
+		return slices.ContainsFunc(ops, func(o *vttv1.AbilityUsed_Operand) bool { return operandWithheld(o, byParty, onParty) })
+	}
+	shown := func(f *vttv1.Question_Figure) *vttv1.Question_Figure {
+		if withheld(f.GetOperands()) {
+			return nil
+		}
+		return f
+	}
+	q.Budget, q.AtLeast, q.AtMost = shown(q.GetBudget()), shown(q.GetAtLeast()), shown(q.GetAtMost())
+	// Withhold the options with the condition: one missing tells its value.
+	if withheld(q.GetConditions()) {
+		q.Options = nil
+	}
+	q.Conditions = nil
+	for _, o := range q.GetOptions() {
+		o.Cost = shown(o.GetCost())
+	}
 }
 
 // SPEC-016, VTT-1430. Judge word_scope as well: the word is that scope's.

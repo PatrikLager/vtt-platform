@@ -714,6 +714,9 @@ func statesEqual(a, b *engine.State) bool {
 	if a.RulesetID != b.RulesetID || a.RulesetVersion != b.RulesetVersion || a.RulesetName != b.RulesetName {
 		return false
 	}
+	if !proto.Equal(a.Waiting, b.Waiting) {
+		return false
+	}
 	if !reflect.DeepEqual(a.Teams, b.Teams) {
 		return false
 	}

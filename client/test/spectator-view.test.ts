@@ -13,6 +13,7 @@ import {
   WhisperAddedSchema, ResourceAddedSchema, ResourceRemovedSchema,
   RulesetNamedSchema, ReferenceAddedSchema, ReferenceRemovedSchema, ReferenceChangedSchema,
   TeamAddedSchema, StanceChangedSchema, ActorTeamChangedSchema, type Envelope,
+  UseAskedSchema, UseRepliedSchema, UseBrokenOffSchema, QuestionClosedSchema,
 } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { renderSpectator, describe as describeEvent, CELL, boardCamera, paneSize,
   DEFAULT_PANE_W, DEFAULT_PANE_H, type ViewExtras } from "../src/view/spectator";
@@ -206,6 +207,11 @@ function storyWorld(): State {
 }
 const STORY = namer(storyWorld(), [], false, [{ id: "cleave", name: "Cleave" }]);
 
+const asked = (question: { askedActorId?: string }, given: { ordinal: number }[] = []) => create(UseAskedSchema, { useId: "u", given,
+  soFar: { actorId: "act-ama", abilityId: "poke", targetIds: ["act-gob"] }, question: { ordinal: 1, wording: "What follows?", ...question } });
+const replied = (given: { chosenNames?: string[]; number?: number; targetId?: string; text?: string }) =>
+  create(UseRepliedSchema, { useId: "u", given });
+
 // VTT-476 VTT-475 VTT-1230 VTT-1231 VTT-1232 VTT-816 VTT-814 VTT-821 VTT-985
 test("describe renders a real label for every event kind, not the fallback", () => {
   const gob = { actorId: "act-gob" };
@@ -305,6 +311,16 @@ test("describe renders a real label for every event kind, not the fallback", () 
       "Ama is now on The Raiders"],
     [env(45, { case: "actorTeamChanged", value: create(ActorTeamChangedSchema, { actorId: "act-gob" }) }),
       "a hunched goblin left the team"],
+    [env(46, { case: "useAsked", value: asked({ askedActorId: "act-gob" }) }),
+      "Ama used an ability on a hunched goblin — a hunched goblin is asked: What follows?"],
+    [env(47, { case: "useAsked", value: asked({}, [{ ordinal: 1 }]) }), "the DM is asked: What follows?"],
+    [env(48, { case: "useReplied", value: replied({ chosenNames: ["A shove", "A trip"] }) }), "the reply: A shove, A trip"],
+    [env(49, { case: "useReplied", value: replied({ number: 0 }) }), "the reply: 0"],
+    [env(50, { case: "useReplied", value: replied({ targetId: "act-gob" }) }), "the reply: a hunched goblin"],
+    [env(51, { case: "useReplied", value: replied({ text: "Halt!" }) }), "the reply: Halt!"],
+    [env(52, { case: "useReplied", value: replied({}) }), "a reply was given"],
+    [env(53, { case: "useBrokenOff", value: create(UseBrokenOffSchema, { useId: "u" }) }), "the ability was broken off"],
+    [env(54, { case: "questionClosed", value: create(QuestionClosedSchema, { useId: "u" }) }), "the question is closed"],
   ];
 
   for (const [e, want] of cases) {
@@ -314,6 +330,16 @@ test("describe renders a real label for every event kind, not the fallback", () 
   for (const f of EnvelopeSchema.oneofs.find((o) => o.name === "payload")!.fields) {
     expect(covered.has(f.localName as Envelope["payload"]["case"])).toBe(true);
   }
+});
+
+test("the Events panel writes the dice a use has rolled behind its question, and the Story does not", () => {
+  const log = [env(1, { case: "useAsked", value: create(UseAskedSchema, { useId: "u", soFar: { actorId: "act-ama", abilityId: "poke",
+    targetIds: ["act-gob"], rolls: [{ expression: "1d20", results: [14], sides: [20], total: 14, targetId: "act-gob" }] },
+    question: { ordinal: 1, wording: "What follows?" } }) })];
+  const root = render(storyWorld(), log, { ticker: true, dm: true });
+  const line = "Ama used an ability on Goblin Cutter — the DM is asked: What follows?";
+  expect(Array.from(root.querySelectorAll(".feed .mechanical"), (n) => n.textContent)).toEqual([line]);
+  expect(Array.from(root.querySelectorAll(".ticker .tick"), (n) => n.textContent)).toEqual([`${line} | Goblin Cutter: 1d20 = 14 [d20 14]`]);
 });
 
 const useOf = (seq: number, abilityId: string, outcomes: { targetId: string; result: string; total: number }[]) =>
@@ -356,7 +382,7 @@ test("the Story and the Events panel write an ability for a use no list holds, a
   }
 });
 
-// VTT-984 VTT-985
+// VTT-1458 VTT-985
 test("the Story and the Events panel word a rulesetNamed by the ruleset's name and its version, with an event id or none", () => {
   const named = (eventId: string, seq: number, version: string) => create(EnvelopeSchema, {
     eventId, sequence: BigInt(seq),
@@ -1608,7 +1634,7 @@ test("the ticker section carries its class, and headings carry none", () => {
   for (const h of Array.from(root.querySelectorAll("h2"))) expect(h.className).toBe("");
 });
 
-// VTT-445 VTT-984
+// VTT-445 VTT-1458
 test("a window not asked for the Events panel draws none, and its Story still draws the game's lines", () => {
   // More entries than the Events panel shows, so a bounded Story goes red.
   const log = Array.from({ length: 45 }, (_, i) =>
@@ -1622,7 +1648,7 @@ test("a window not asked for the Events panel draws none, and its Story still dr
     .toEqual(log.map((e) => describeEvent(e, names)));
 });
 
-// VTT-984 VTT-810 VTT-818
+// VTT-1458 VTT-810 VTT-818
 test("at a companion's first sight the Story draws no line for its run, its control or its arrival", () => {
   // The log's own entries carry no event id; what it forwards from the world does.
   const own = (seq: number, payload: Envelope["payload"]): Envelope =>
@@ -1647,7 +1673,7 @@ test("at a companion's first sight the Story draws no line for its run, its cont
   expect(root.querySelector('[data-token-id="t2"]')).not.toBeNull();
 });
 
-// VTT-1154 VTT-810 VTT-984
+// VTT-1154 VTT-810 VTT-1458
 test("a party member corrected at its first sight draws no line of its sheet or its control, and the Events panel draws each", () => {
   // The log's own entries carry no event id; what it forwards from the world does.
   const own = (seq: number, payload: Envelope["payload"]): Envelope =>

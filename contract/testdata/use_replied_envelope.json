@@ -1,0 +1,20 @@
+{
+  "eventId": "evt-8",
+  "sequence": "8",
+  "sessionId": "sess-1",
+  "actorRole": "dm",
+  "participantId": "p-dm",
+  "useReplied": {
+    "useId": "use-2",
+    "given": {
+      "ordinal": 1,
+      "number": 0,
+      "options": [
+        "push"
+      ],
+      "chosenNames": [
+        "Push"
+      ]
+    }
+  }
+}

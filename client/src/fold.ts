@@ -21,10 +21,12 @@
 // value stored here is a fresh object and no fresh object is falsy. That is
 // true now. It is true because of emptyMap, and it was false before it.
 
+import type { DescField, DescMessage } from "@bufbuild/protobuf";
+
 // ActorKind is imported as a VALUE, not just a type: the grant arm below
 // compares against ACTOR_KIND_UNSPECIFIED, and `v.kind !== 0` would state the
 // same rule in a form no reader can check against the contract.
-import { ActorKind, NoteVisibility, Stance, type Envelope } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, NoteVisibility, Stance, UseAskedSchema, type Envelope } from "../../contract/gen/ts/vtt/v1/events_pb";
 import {
   FoldError,
   emptyMap,
@@ -515,6 +517,31 @@ function apply(st: State, env: Envelope): void {
     case "abilityUsed":
       checkLen("ability id", p.value.abilityId, 1, 128);
       return;
+    case "useAsked": {
+      const v = p.value;
+      checkLen("use id", v.useId, 1, 128);
+      checkLen("ability id", v.soFar?.abilityId ?? "", 1, 128);
+      checkLen("question", v.question?.wording ?? "", 1, 256);
+      for (const o of v.question?.options ?? []) {
+        checkLen("option label", o.label, 0, 128);
+        checkLen("option name", o.name, 0, 256);
+      }
+      if (st.Waiting) throw new FoldError(`use "${v.useId}" asks while use "${st.Waiting.useId}" waits`);
+      st.Waiting = v;
+      return;
+    }
+    case "useReplied": {
+      const g = p.value.given;
+      checkLen("reply text", g?.text ?? "", 0, 8192);
+      const open = st.Waiting?.question?.ordinal;
+      if (st.Waiting && (g?.ordinal ?? 0) !== open) throw new FoldError(`reply to question ${g?.ordinal} while question ${open} is open`);
+      closeQuestion(st, p.value.useId);
+      return;
+    }
+    case "useBrokenOff":
+    case "questionClosed":
+      closeQuestion(st, p.value.useId);
+      return;
     case "teamAdded": {
       const v = p.value;
       const teams = st.Teams ?? emptyMap<Team>();
@@ -607,6 +634,12 @@ function checkKeys(what: string, m: Record<string, unknown>): void {
 function checkWords(what: string, words: readonly string[]): void {
   if (words.includes("")) checkLen(what, "", 1, 128);
   for (const w of words) checkLen(what, w, 0, 128);
+}
+
+// Refuse a use that is not the open one.
+function closeQuestion(st: State, useId: string): void {
+  if (st.Waiting?.useId !== useId) throw new FoldError(`use "${useId}" does not wait`);
+  delete st.Waiting;
 }
 
 function isStance(s: Stance): boolean {
@@ -798,6 +831,7 @@ export function foldToDumpJSON(envelopes: Envelope[]): string {
       if (t.GMNotes) tok["GMNotes"] = t.GMNotes;
       return tok;
     }),
+    Waiting: st.Waiting && messageJSON(UseAskedSchema, st.Waiting as unknown as Record<string, unknown>),
     headSequence: head,
   };
   return encode(out, "").replace(/[<>&\u2028\u2029]/g, goEscape) + "\n";
@@ -843,6 +877,24 @@ function encode(v: unknown, pad: string): string {
 
 function block(open: string, close: string, items: string[], pad: string): string {
   return items.length === 0 ? open + close : `${open}\n${pad}  ${items.join(`,\n${pad}  `)}\n${pad}${close}`;
+}
+
+/**
+ * messageJSON writes a message that holds no map, no oneof and no 64-bit number
+ * as Go's encoding/json writes its generated struct.
+ */
+function messageJSON(schema: DescMessage, m: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of schema.fields) out[f.name] = fieldJSON(f, m[f.localName]);
+  return out;
+}
+
+// Answer undefined for what Go's omitempty leaves out: encode drops it.
+function fieldJSON(f: DescField, v: unknown): unknown {
+  const one = (x: unknown) => (f.message ? messageJSON(f.message, x as Record<string, unknown>) : x);
+  if (Array.isArray(v)) return v.length === 0 ? undefined : v.map(one);
+  const unset = f.proto.proto3Optional ? v === undefined : !v;
+  return unset ? undefined : one(v);
 }
 
 /** Actor as Go's encoding/json emits it: snake_case, omitempty, field order. */

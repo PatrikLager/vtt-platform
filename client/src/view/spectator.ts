@@ -9,7 +9,7 @@ import type { Participant } from "../session";
 import {
   AbilityUsed_Operand_Kind, AbilityUsed_Operand_Scope, ActorKind, NoteVisibility,
   type AbilityUsed, type AbilityUsed_Lookup, type AbilityUsed_Operand, type AbilityUsed_Reading, type AbilityUsed_Roll,
-  type Envelope,
+  type Envelope, type Given, type UseAsked,
 } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, CatalogueEntry, ChartDef, ConditionDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
@@ -185,6 +185,14 @@ export function describe(e: Envelope, names: Namer): string {
       return `note "${p.value.key}" updated`;
     case "noteDeleted":
       return `note "${p.value.key}" withdrawn`;
+    case "useAsked":
+      return askedLine(p.value, names);
+    case "useReplied":
+      return repliedLine(p.value.given, names);
+    case "useBrokenOff":
+      return "the ability was broken off";
+    case "questionClosed":
+      return "the question is closed";
     case "attackRolled":
       return `roll ${p.value.total}`;
     case "adventureLoaded":
@@ -231,6 +239,25 @@ function abilityLine(u: AbilityUsed, names: Namer): string {
   const head = `${names.actor(u.actorId)} used ${what}`;
   if (u.outcomes.length === 0) return `${head} on ${u.targetIds.map((id) => names.actor(id)).join(", ")}`;
   return head + u.outcomes.map((o) => ` on ${names.actor(o.targetId)}: ${o.result}, rolled ${o.total}`).join(";");
+}
+
+function askedLine(a: UseAsked, names: Namer): string {
+  const u = a.soFar, q = a.question;
+  const who = q === undefined || q.askedActorId === "" ? "the DM" : names.actor(q.askedActorId);
+  const asked = `${who} is asked: ${q?.wording ?? ""}`;
+  return u === undefined || a.given.length > 0 ? asked : `${abilityLine(u, names)} — ${asked}`;
+}
+
+// Name nothing for a reply that holds nothing: a target the log does not see
+// was cut from it, or no option was chosen.
+function repliedLine(g: Given | undefined, names: Namer): string {
+  const given = [
+    ...(g?.chosenNames ?? []),
+    ...(g?.number === undefined ? [] : [String(g.number)]),
+    ...(g?.targetId === undefined ? [] : [names.actor(g.targetId)]),
+    ...(g?.text === undefined ? [] : [g.text]),
+  ];
+  return given.length === 0 ? "a reply was given" : `the reply: ${given.join(", ")}`;
 }
 
 const SCOPES: Record<number, string> = {
@@ -597,7 +624,8 @@ function renderTicker(log: Envelope[], names: Namer): HTMLElement {
   wrap.appendChild(el("h2", undefined, "Events"));
   // Keep it bounded: an all-night session is thousands of events.
   for (const e of log.slice(-40).reverse()) {
-    const more = e.payload.case === "abilityUsed" ? useBreakdown(e.payload.value, names) : "";
+    const more = e.payload.case === "abilityUsed" ? useBreakdown(e.payload.value, names)
+      : e.payload.case === "useAsked" && e.payload.value.soFar ? useBreakdown(e.payload.value.soFar, names) : "";
     wrap.appendChild(el("p", "tick", describe(e, names) + more));
   }
   return wrap;

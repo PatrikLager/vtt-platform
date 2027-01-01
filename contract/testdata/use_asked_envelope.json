@@ -1,0 +1,74 @@
+{
+  "eventId": "evt-7",
+  "sequence": "7",
+  "sessionId": "sess-1",
+  "actorRole": "dm",
+  "participantId": "p-dm",
+  "useAsked": {
+    "useId": "use-2",
+    "soFar": {
+      "actorId": "act-lera",
+      "abilityId": "shove",
+      "targetIds": [
+        "act-crate"
+      ],
+      "useId": "use-2",
+      "rolls": [
+        {
+          "expression": "1d20 + @caster.brawn",
+          "results": [
+            14
+          ],
+          "total": 16,
+          "sides": [
+            20
+          ],
+          "targetId": "act-crate",
+          "operands": [
+            {
+              "scope": "SCOPE_CASTER",
+              "kind": "KIND_NUMBER",
+              "key": "brawn",
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "chosenTargetIds": [
+        "act-lera"
+      ]
+    },
+    "given": [
+      {
+        "ordinal": 1,
+        "name": "followed",
+        "option": "spill",
+        "chosenNames": [
+          "Spill their drink"
+        ]
+      }
+    ],
+    "question": {
+      "ordinal": 1,
+      "kind": "KIND_SEVERAL",
+      "wording": "Spend up to three.",
+      "budget": {
+        "value": 3
+      },
+      "options": [
+        {
+          "label": "push",
+          "name": "Push",
+          "cost": {
+            "value": 1
+          }
+        },
+        {
+          "label": "daze",
+          "name": "Daze",
+          "cost": {}
+        }
+      ]
+    }
+  }
+}

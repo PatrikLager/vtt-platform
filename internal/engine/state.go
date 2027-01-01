@@ -143,6 +143,10 @@ type State struct {
 	// Keep `json:",omitempty"`: the dump of a log that adds no team writes
 	// none (SPEC-030).
 	Teams map[string]Team `json:",omitempty"`
+
+	// The use that waits for a reply, nil while none does. Keep
+	// `json:",omitempty"`, as above.
+	Waiting *vttv1.UseAsked `json:",omitempty"`
 }
 
 // Stance is the stance of teams a and b, unspecified when either is not
@@ -244,6 +248,9 @@ func (st *State) Snapshot() *State {
 		out.Notes[k] = v
 	}
 	out.RulesetID, out.RulesetVersion, out.RulesetName = st.RulesetID, st.RulesetVersion, st.RulesetName
+	if st.Waiting != nil {
+		out.Waiting = proto.Clone(st.Waiting).(*vttv1.UseAsked)
+	}
 	for k, v := range st.Teams {
 		out.Teams[k] = Team{Name: v.Name, Stances: maps.Clone(v.Stances)}
 	}
