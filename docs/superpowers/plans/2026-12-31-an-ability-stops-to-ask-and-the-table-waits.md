@@ -169,12 +169,13 @@ What the form is held to:
   object is chosen over a string of its own grammar, so `expr.go` does not
   change. It may stand on an option of `one`, `several` and `ruling`.
 - `budget`, `cost`, `at_least`, `at_most` and both sides of an `if` are
-  expressions with no die and no reading. A cost below zero refuses the use.
+  expressions with no die and no reading. The cost of an option
+  offered refuses the use when it is below zero.
 - `none` on `one` and `ruling` is the label bound when no option is offered. It
   is required when every option has an `if` and refused otherwise. On `number`
-  it is the whole number bound when the range is empty, required unless both
-  bounds are written as integers. Two integers that make an empty range do not
-  load.
+  it is the whole number bound when the range is empty, required when a bound
+  reads a value and refused otherwise. Two bounds that read none and make an
+  empty range do not load.
 - `range` is a whole number or `@item.<key>`, measured from the caster's token.
   `aim_at` is required exactly when the ruleset sorts aim by team. `among` is
   `"others"`, neither the caster nor a target the use named, or `"any"`.
@@ -319,7 +320,10 @@ and
 
 - for a character of the players', those it perceives, and of the teams a
   player may be told of (`ownTeamFault`). Offering a player only enemies would
-  tell how two teams stand, which SPEC-031 withholds;
+  tell how two teams stand, which SPEC-031 withholds. Asked by an ability of
+  another team, its character is offered everyone it perceives, and its player
+  refused nobody for a team: a name left out would tell who stands with the one
+  using it;
 - for the DM or a creature, every one whose relation is in `aim_at`.
 
 `Sees` answers `perceive.SeesActor` through the asked character's own eyes for
@@ -370,12 +374,14 @@ neither of the other two entries would be true to send. No window draws it.
 Neither carries an event id, as nothing `transitions` writes does. Forced by
 G1.
 
-**D11. The smoke pass takes every option.** `Rehearse` runs a use twice, once
-with every number and budget at its low end and once at its high end. An input
-binds a pick and evaluates every `if`, cost, bound and budget. A `branch` on
-what it bound already runs every arm apart (VTT-1358). A chosen target is the
-fixture's target. A golden gains `replies`, a list of objects holding `option`,
-`options`, `number`, `target_id` or `text`; its `want_events` are the last
+**D11. The smoke pass takes every option.** `Rehearse` runs a use once for each
+option of the input that has the most of them, each other input taking its own
+in turn and then its last. A label's `none`, a number's two ends and its `none`,
+and several with nothing chosen are options there. An input evaluates every
+`if`, bound and budget, and the cost of each option whose `if` holds. A chosen
+target is the fixture's target. A golden gains `team` on an actor, `stances`,
+and `replies`, a list of objects holding `option`, `options`, `number`,
+`target_id` or `text`; its `want_events` are the last
 batch, without `UseReplied`. A golden with a reply too few or too many fails.
 
 **D12. The client.** The fold mirrors D6's `Waiting` and refusals. The player's
@@ -485,8 +491,9 @@ drop the asked-log exception; forward `UseReplied` to every log; leave
 Files: `internal/rules/procedure.go`, `format.go`, `steps.go`, `resolve.go`,
 `aim.go`, `reads.go`, new `input.go`, `schema/procedure.schema.json`;
 `internal/rules/conformance/conformance.go`;
-`internal/rules/testdata/proving-grounds`, which gains one ability for each
-kind and each of the three asked; the tests that list `input` as a later step.
+the tests that list `input` as a later step. `testdata/proving-grounds` gains no
+ability: `TestLoadCompilesEachProvingGroundsAbilityIntoItsSteps` pins what it
+holds, so the tests of this task and the next write rulesets of their own.
 
 Tests first: the five the ticket names in `internal/rules`,
 `TestASmokePassTakesEveryOption`, and three more: a rerun hands out recorded
@@ -512,7 +519,7 @@ then answered ok and nothing has changed yet; the question stands in
 ends it. Blueprint 9 and 34 force the middle clause.
 
 Tests first: the eight the ticket names in `internal/gateway`, and
-`TestAnOpenQuestionSurvivesARestart` in `cmd/vtt`, all over the test ruleset.
+`TestAnOpenQuestionSurvivesARestart` in `cmd/vtt`, over rulesets they write.
 `TestNoChangeSlipsInBesideAnOpenQuestion` appends through the campaign after
 judging against a snapshot taken before the question.
 

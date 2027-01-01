@@ -320,7 +320,7 @@ type Condition struct {
 	Description string
 }
 
-// Step is one step of a procedure: one of the ten types below, and no other.
+// Step is one step of a procedure: one of the eleven types below, and no other.
 type Step interface {
 	run(r *resolveState) error
 	reads(into *[]Read)
@@ -455,15 +455,51 @@ type BranchStep struct {
 const (
 	EachTarget = "target"
 	EachCount  = "count"
+	EachChosen = "chosen"
 )
 
 // EachStep runs Steps once per target of the use, in its order, or the value
-// of Times times, which is refused above Ceiling (VTT-1338).
+// of Times times, which is refused above Ceiling (VTT-1338), or for the
+// target the name From holds, when one was chosen.
 type EachStep struct {
 	Each    string
+	From    string
 	Times   *Expr
 	Ceiling int
 	Steps   []Step
+}
+
+// InputStep asks Ask a Question of the kind Input, and binds the reply to As,
+// or to the Label of each option of a several (VTT-1440).
+type InputStep struct {
+	Input, Ask, Question, As string
+	Options                  []InputOption
+	Budget, AtLeast, AtMost  *Expr
+
+	// None and NoneNumber are what is bound when nothing is offered, when the
+	// input can offer nothing (VTT-1446).
+	None       string
+	NoneNumber *int32
+
+	// Range, or the item's value RangeFrom, is counted from the caster.
+	Range     int
+	RangeFrom string
+	Among     string
+	AimAt     []Relation
+}
+
+// InputOption is one option of an input, offered when If holds or is nil.
+type InputOption struct {
+	Label, Name string
+	Cost        *Expr
+	If          *Comparison
+}
+
+// Comparison holds when Value is Is to Against.
+type Comparison struct {
+	Value   *Expr
+	Is      string
+	Against *Expr
 }
 
 // CallStep runs Steps, the procedure Call compiled for this call, with names

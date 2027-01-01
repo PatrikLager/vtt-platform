@@ -37,9 +37,9 @@ func TestQACHLoadReadsFormatSixAndRefusesEveryOther(t *testing.T) {
 	}
 }
 
-// VTT-1415
+// VTT-1439
 func TestQACHAStepTheLoaderDoesNotRunIsStillRefused(t *testing.T) {
-	for _, word := range []string{"input", "opposed", "emit", "delayed", "commit", "area", "table", "chart", "cell"} {
+	for _, word := range []string{"opposed", "emit", "delayed", "commit", "area", "table", "chart", "cell"} {
 		files := qachWith(qachCharts(), "abilities/m.json", qachAbility("m", `{ "each": "target", "steps": [
       { "`+word+`": "two", "keys": { "n": "1", "q": "~target.quebec" }, "word": "w", "numbers": {} } ] }`))
 		qachRefused(t, files, "m.json")

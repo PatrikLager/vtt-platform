@@ -69,7 +69,7 @@
     },
     "step": {
       "type": "object",
-      "description": "Exactly one of the ten steps below, told by the word it holds.",
+      "description": "Exactly one of the eleven steps below, told by the word it holds.",
       "oneOf": [
         {
           "$ref": "#/$defs/roll"
@@ -100,6 +100,9 @@
         },
         {
           "$ref": "#/$defs/lookup"
+        },
+        {
+          "$ref": "#/$defs/input"
         }
       ]
     },
@@ -326,7 +329,7 @@
     },
     "each": {
       "type": "object",
-      "description": "Runs its steps once for each target of the use, or a counted number of times that the ceiling, a whole number of at least 1 written in the file, bounds. A name bound in a lap is read in that lap only.",
+      "description": "Runs its steps once for each target of the use, a counted number of times that the ceiling, a whole number of at least 1 written in the file, bounds, or once for a target an input chose, which is the lap's target then, and not at all when that input asked nothing. A name bound in a lap is read in that lap only.",
       "oneOf": [
         {
           "type": "object",
@@ -364,6 +367,28 @@
             "ceiling": {
               "type": "integer",
               "minimum": 1
+            },
+            "steps": {
+              "$ref": "#/$defs/steps",
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "each",
+            "from",
+            "steps"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "each": {
+              "const": "chosen"
+            },
+            "from": {
+              "$ref": "#/$defs/name",
+              "description": "The name an input \"target\" is bound to."
             },
             "steps": {
               "$ref": "#/$defs/steps",
@@ -434,6 +459,332 @@
           }
         }
       }
+    },
+    "words": {
+      "type": "string",
+      "minLength": 1,
+      "description": "At most 256 bytes of UTF-8. Words the table reads, written as they are: a \"{param}\" placeholder in them is refused."
+    },
+    "whole": {
+      "type": "integer",
+      "minimum": -2147483648,
+      "maximum": 2147483647
+    },
+    "ask": {
+      "type": "string",
+      "enum": [
+        "caster",
+        "target",
+        "dm"
+      ],
+      "description": "Who is asked: the one using the ability, the lap's target, inside an each over targets or a chosen one only, or the DM. Whoever plays the character asked when the reply comes may reply for it, and the DM and the agent for any."
+    },
+    "if": {
+      "type": "object",
+      "description": "One comparison of two expressions, with no die and no reading. An option whose if does not hold is not offered.",
+      "required": [
+        "value",
+        "is",
+        "against"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/expr"
+        },
+        "is": {
+          "type": "string",
+          "enum": [
+            "at_least",
+            "more_than",
+            "at_most",
+            "less_than",
+            "equal"
+          ]
+        },
+        "against": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "label",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "name": {
+          "$ref": "#/$defs/words"
+        },
+        "if": {
+          "$ref": "#/$defs/if"
+        }
+      }
+    },
+    "options": {
+      "type": "array",
+      "minItems": 1,
+      "description": "No label is written twice.",
+      "items": {
+        "$ref": "#/$defs/option"
+      }
+    },
+    "input": {
+      "type": "object",
+      "description": "Stops the use and asks a question. No change of a sheet or a condition is written until the last question of the use is replied to; the table waits until then. An input with nothing to offer asks nothing and the use goes on. Every expression of one holds no die and no reading.",
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "One option. Binds its label, which a branch or a lookup reads.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "options",
+            "as"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "one"
+            },
+            "ask": {
+              "$ref": "#/$defs/ask"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "options": {
+              "$ref": "#/$defs/options"
+            },
+            "none": {
+              "$ref": "#/$defs/label",
+              "description": "The label bound when no option is offered. Required when every option has an if, and refused otherwise."
+            },
+            "as": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "Any number of the options, none included, whose costs are together at most the budget.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "budget",
+            "options"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "several"
+            },
+            "ask": {
+              "$ref": "#/$defs/ask"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "budget": {
+              "$ref": "#/$defs/expr"
+            },
+            "options": {
+              "type": "array",
+              "minItems": 1,
+              "description": "Each option binds, under its own as, \"chosen\" or \"left\", which a branch reads; one not offered is left. No as is written twice, and each is at most 128 bytes.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "as",
+                  "name",
+                  "cost"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "as": {
+                    "$ref": "#/$defs/name"
+                  },
+                  "name": {
+                    "$ref": "#/$defs/words"
+                  },
+                  "cost": {
+                    "$ref": "#/$defs/expr",
+                    "description": "What choosing it takes of the budget. One below zero refuses the use when the option is offered."
+                  },
+                  "if": {
+                    "$ref": "#/$defs/if"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A whole number in a range. Binds it as a let binds one.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "at_least",
+            "at_most",
+            "as"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "number"
+            },
+            "ask": {
+              "$ref": "#/$defs/ask"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "at_least": {
+              "$ref": "#/$defs/expr"
+            },
+            "at_most": {
+              "$ref": "#/$defs/expr"
+            },
+            "none": {
+              "$ref": "#/$defs/whole",
+              "description": "The number bound when the range is empty. Required when a bound reads anything, and refused when both are written out; such a range must not be empty."
+            },
+            "as": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "An actor on the board, and never one a player's character that is asked does not perceive. Binds a target an each \"chosen\" reads.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "range",
+            "among",
+            "as"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "target"
+            },
+            "ask": {
+              "$ref": "#/$defs/ask"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "range": {
+              "description": "In cells, counted from the one using the ability: a whole number, or the item's value \"@item.<key>\" in an ability that names an item.",
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^@item\\.[A-Za-z_][A-Za-z0-9_]*$"
+                }
+              ]
+            },
+            "among": {
+              "type": "string",
+              "enum": [
+                "others",
+                "any"
+              ],
+              "description": "\"others\" is neither the one using the ability nor a target the use named; \"any\" is everyone in range."
+            },
+            "aim_at": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "own_team",
+                  "allied",
+                  "neutral",
+                  "enemy"
+                ]
+              },
+              "description": "Required and refused as an ability's aim_at is (ability.schema.json)."
+            },
+            "as": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "The DM rules between the options. Binds the label ruled, as \"one\" does.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "options",
+            "as"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "ruling"
+            },
+            "ask": {
+              "const": "dm"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "options": {
+              "$ref": "#/$defs/options"
+            },
+            "none": {
+              "$ref": "#/$defs/label",
+              "description": "The label bound when no option is offered. Required when every option has an if, and refused otherwise."
+            },
+            "as": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "Typed text, which the table reads and no step does.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "as"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "text"
+            },
+            "ask": {
+              "$ref": "#/$defs/ask"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "as": {
+              "$ref": "#/$defs/name"
+            }
+          }
+        }
+      ]
     }
   }
 }

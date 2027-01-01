@@ -1699,24 +1699,24 @@ type abilityItemJSON struct {
 
 // loadAimAt checks an ability's aim_at against what the manifest says of
 // aim_by_team, and answers it in relationOrder (VTT-1297, VTT-1298, VTT-1299).
-func loadAimAt(path string, written *[]string, aimByTeam bool) ([]Relation, error) {
+func loadAimAt(path, field string, written *[]string, aimByTeam bool) ([]Relation, error) {
 	if !aimByTeam {
 		if written != nil {
-			return nil, fieldErr(path, "aim_at", `must not be set: the ruleset's manifest does not say "aim_by_team": true`)
+			return nil, fieldErr(path, field, `must not be set: the ruleset's manifest does not say "aim_by_team": true`)
 		}
 		return nil, nil
 	}
 	if written == nil || len(*written) == 0 {
-		return nil, fieldErr(path, "aim_at", "must name at least one of "+relationWords+`: the ruleset's manifest says "aim_by_team": true`)
+		return nil, fieldErr(path, field, "must name at least one of "+relationWords+`: the ruleset's manifest says "aim_by_team": true`)
 	}
 	named := map[Relation]bool{}
 	for _, w := range *written {
 		r := Relation(w)
 		if !slices.Contains(relationOrder, r) {
-			return nil, fieldErr(path, "aim_at", fmt.Sprintf("unknown relation %q: must be one of %s", w, relationWords))
+			return nil, fieldErr(path, field, fmt.Sprintf("unknown relation %q: must be one of %s", w, relationWords))
 		}
 		if named[r] {
-			return nil, fieldErr(path, "aim_at", fmt.Sprintf("names %q twice", w))
+			return nil, fieldErr(path, field, fmt.Sprintf("names %q twice", w))
 		}
 		named[r] = true
 	}

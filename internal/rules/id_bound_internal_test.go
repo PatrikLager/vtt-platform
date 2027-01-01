@@ -14,6 +14,12 @@ func TestTheIDBoundMirrorsEngine(t *testing.T) {
 	}
 }
 
+func TestTheTextBoundMirrorsEngine(t *testing.T) {
+	if maxTextBytes != 8192 {
+		t.Errorf("maxTextBytes = %d, want 8192, internal/engine's bound on a text", maxTextBytes)
+	}
+}
+
 // VTT-1022
 func TestTheSchemasStateTheIDBound(t *testing.T) {
 	want := fmt.Sprintf("At most %d bytes", maxIDBytes)

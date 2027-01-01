@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -14,20 +15,27 @@ import (
 )
 
 // Resolve answers the batch a use appends, or an error and none (SPEC-028).
+// For a use that stops at a question that is one UseAsked (VTT-1441).
 func Resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) ([]*vttv1.Envelope, error) {
-	return resolve(rs, st, cmd, rng, false)
+	return resolve(rs, st, cmd, rng, terms{})
 }
 
 // Rehearse refuses the use Resolve refuses, and the use any arm of a branch
-// it does not take would refuse too (VTT-1349).
+// it does not take would refuse too (VTT-1349), once for each option of the
+// input that has the most of them (VTT-1457).
 func Rehearse(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller) error {
-	_, err := resolve(rs, st, cmd, rng, true)
-	return err
+	most := 1
+	for take := 0; take < most; take++ {
+		if _, err := resolve(rs, st, cmd, rng, terms{rehearsing: true, take: take, most: &most}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Keep SPEC-028's order: the item, the targets, the cost, the reach, then
 // the steps.
-func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, rehearsing bool) ([]*vttv1.Envelope, error) {
+func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, how terms) ([]*vttv1.Envelope, error) {
 	ability, ok := rs.Compiled[cmd.GetAbilityId()]
 	if !ok {
 		return nil, fmt.Errorf("rules: resolve: unknown ability %q", cmd.GetAbilityId())
@@ -43,7 +51,7 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, r
 	}
 	use := &resolveState{
 		rs: rs, st: st, rng: rng, running: map[resKey]int{}, condOverride: map[string]map[string]bool{},
-		abilityID: ability.ID, casterID: casterID, targetIDs: cmd.GetTargetIds(), rehearsing: rehearsing,
+		abilityID: ability.ID, abilityName: ability.Name, casterID: casterID, targetIDs: cmd.GetTargetIds(), terms: how,
 	}
 	used := &vttv1.AbilityUsed{ActorId: casterID, AbilityId: ability.ID, TargetIds: append([]string(nil), use.targetIDs...)}
 	if ability.Item != nil {
@@ -67,6 +75,12 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, r
 		events = append(events, resourceChangedEnvelope(casterID, lu.Resource, -lu.Cost, left, fmt.Sprintf("ability:%s:usage", ability.ID)))
 	}
 	done, err := use.perform(ability.Procedure)
+	if errors.Is(err, errAsked) {
+		used.Rolls, used.ChosenTargetIds = use.done.rolls, use.chosenIDs
+		return []*vttv1.Envelope{{Payload: &vttv1.Envelope_UseAsked{
+			UseAsked: &vttv1.UseAsked{SoFar: used, Question: use.asked},
+		}}}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -75,8 +89,8 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, r
 		return nil, err
 	}
 	used.Rolls, used.Compared, used.Outcomes = done.rolls, done.compared, done.outcomes
-	used.Lookups = done.lookups
-	used.OutcomeSummary = summaryOf(ability.Name, use.targetIDs, done.outcomes)
+	used.Lookups, used.ChosenTargetIds = done.lookups, use.chosenIDs
+	used.OutcomeSummary = summaryOf(ability.Name, appendNew(slices.Clone(use.targetIDs), use.chosenIDs...), done.outcomes)
 	return append(append(events, done.events...), crossed...), nil
 }
 
@@ -185,9 +199,10 @@ type resolveState struct {
 	condOverride map[string]map[string]bool
 
 	// The use a procedure runs as: target and arm are empty outside theirs.
-	abilityID, casterID string
-	targetIDs           []string
-	target, arm         string
+	abilityID, abilityName, casterID string
+
+	targetIDs   []string
+	target, arm string
 
 	// Give a called procedure numbers, labels and dice of its own (VTT-1335).
 	// dice holds, for a name a roll is under, that roll's place in done.rolls.
@@ -196,8 +211,13 @@ type resolveState struct {
 	dice    map[string]int
 	done    record
 
-	// rehearsing is whether a branch also runs the arms it does not take.
-	rehearsing bool
+	// reached counts the inputs met, asked is the question that stopped the
+	// use, and chosen is each chosen target by the name it is bound to.
+	terms
+	reached   int32
+	asked     *vttv1.Question
+	chosen    map[string]string
+	chosenIDs []string
 	// inArmOf is the names whose branch an arm is running for (VTT-1358).
 	inArmOf map[string]bool
 }

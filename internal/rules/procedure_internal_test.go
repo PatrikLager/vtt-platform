@@ -346,10 +346,10 @@ func TestAnAbilityWithComposeIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1415
-func TestAStepThatIsNotOneOfTheTenIsRefused(t *testing.T) {
+// VTT-1439
+func TestAStepThatIsNotOneOfTheElevenIsRefused(t *testing.T) {
 	const none = "holds no step: a step is one of roll, let, compare, bands, outcome, " +
-		"effect, branch, each, call, lookup"
+		"effect, branch, each, call, lookup, input"
 	cases := map[string]refusal{
 		"no step word":  in(`[{"as": "kilo"}]`, "procedure[0]", none),
 		"an empty step": in(`[`+letKilo+`, {}]`, "procedure[1]", none),
@@ -362,7 +362,7 @@ func TestAStepThatIsNotOneOfTheTenIsRefused(t *testing.T) {
 		"in a procedure": in(`[{"call": "oscar", "with": {}}]`, "steps[1]", none).
 			with(oscarFile, called("oscar", `{}`, letKilo+`, {"wait": 1}`, "")).naming(oscarFile),
 	}
-	for _, word := range []string{"input", "opposed", "emit", "delayed", "commit", "area"} {
+	for _, word := range []string{"opposed", "emit", "delayed", "commit", "area"} {
 		cases[word] = in(`[{"`+word+`": "x", "as": "kilo"}]`, "procedure[0]",
 			`holds step "`+word+`", which this loader does not run`)
 	}
@@ -426,7 +426,7 @@ func TestAStepIsHeldToTheFieldsOfItsWord(t *testing.T) {
 			"arms": []}]`, "procedure[2].arms",
 			"must be an object holding a list of steps for each label"),
 		"an each it does not know": in(`[{"each": "pair", "steps": [`+letKilo+`]}]`,
-			"procedure[0].each", `unknown each "pair": must be "target" or "count"`),
+			"procedure[0].each", `unknown each "pair": must be "target", "count" or "chosen"`),
 		"an each over targets with times": in(`[{"each": "target", "times": "2",
 			"steps": [`+letKilo+`]}]`, "procedure[0].times", `is not a field of each "target"`),
 		"an each with no steps": in(`[{"each": "target"}]`, "procedure[0].steps", set),
@@ -1292,7 +1292,7 @@ func TestAnAbilityFileKeepsTheHeadItHadAndItsRelations(t *testing.T) {
 	}
 }
 
-// VTT-1415
+// VTT-1439
 func TestTheSchemaListsTheStepWordsTheLoaderRuns(t *testing.T) {
 	data, err := fs.ReadFile(Schemas, "schema/procedure.schema.json")
 	if err != nil {

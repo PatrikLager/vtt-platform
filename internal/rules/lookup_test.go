@@ -576,3 +576,31 @@ func readWithAWord(t *testing.T) {
 		})
 	}
 }
+
+// VTT-1457
+func TestARehearsalLooksUpEveryLabelOfAnInput(t *testing.T) {
+	const ask = `{"input": "one", "ask": "caster", "question": "How?", "none": "sour", "as": "temper",
+		"options": [{"label": "glad", "name": "Glad", "if": {"value": "1", "is": "equal", "against": "1"}}]}`
+	load := func(divisor string) *rules.Ruleset {
+		rs, err := rules.Load(lookupRuleset(t, probeOf("", `[`+ask+`,
+			{"lookup": "tango", "keys": {"mood": "temper"}, "word": "how", "numbers": {"tally": "n"}},
+			{"let": "1 / (`+divisor+`)", "as": "m"}]`), papaValues, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rs
+	}
+	for _, label := range []string{"glad", "sour"} {
+		answer, err := load("1").Charts["tango"].Lookup([]rules.KeyValue{word(label)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = rules.Rehearse(load(fmt.Sprintf("$n - %d", answer.Numbers[0])), armsState(), useAbility("a", "probe", "b"), &queueRoller{})
+		if err == nil || !strings.Contains(err.Error(), "division by zero") {
+			t.Errorf("a fault the answer to %q alone meets: Rehearse = %v", label, err)
+		}
+	}
+	if err := rules.Rehearse(load("1"), armsState(), useAbility("a", "probe", "b"), &queueRoller{}); err != nil {
+		t.Errorf("Rehearse of a use with no fault = %v", err)
+	}
+}

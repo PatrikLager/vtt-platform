@@ -370,10 +370,10 @@ func TestQAPSAnAbilityWithNoProcedureIsRefused(t *testing.T) {
 	qapsRefuse(t, qapsFiles(`[]`), "probe.json", "procedure")
 }
 
-// TestQAPSAStepOutsideTheNineIsRefused pins VTT-1415.
+// TestQAPSAStepOutsideTheNineIsRefused pins VTT-1439.
 func TestQAPSAStepOutsideTheNineIsRefused(t *testing.T) {
 	words := []string{
-		"input", "opposed", "emit", "delayed", "commit", "area",
+		"opposed", "emit", "delayed", "commit", "area",
 		"wibble",
 	}
 	for _, w := range words {
@@ -1509,7 +1509,7 @@ func TestQAPSEachRollStepRunInALapIsOneRecordedRoll(t *testing.T) {
 		[]string{"1d6|[2]|[6]|2|", "1d6|[5]|[6]|5|", "1d6|[4]|[6]|4|"})
 }
 
-// TestQAPSAStepIsExactlyOneOfTheNineAndHoldsItsOwnFields pins VTT-1363, VTT-1415.
+// TestQAPSAStepIsExactlyOneOfTheNineAndHoldsItsOwnFields pins VTT-1363, VTT-1439.
 func TestQAPSAStepIsExactlyOneOfTheNineAndHoldsItsOwnFields(t *testing.T) {
 	good := qapsProc(qapsRoll("1d4", "n"), qapsGain("$n"))
 	qapsRunCases(t, []qapsCase{

@@ -61,25 +61,29 @@ func (rs *Ruleset) AimFault(st *engine.State, cmd *vttv1.UseAbility, ownTeamAlon
 	if !rs.AimByTeam || !held || acting == nil {
 		return nil
 	}
-	aimAt := c.Targeting.AimAt
 	for _, id := range cmd.GetTargetIds() {
-		target := st.Actors[id]
-		if target == nil {
+		if st.Actors[id] == nil {
 			continue
 		}
-		rel, _ := RelationOf(st, acting.GetActorId(), id)
-		if ownTeamAlone {
-			if fault := ownTeamFault(c.Name, aimAt, rel == OwnTeam); fault != "" {
-				return errors.New(fault)
-			}
-			continue
+		if err := aimFault(st, c.Name, c.Targeting.AimAt, acting.GetActorId(), id, ownTeamAlone); err != nil {
+			return err
 		}
-		if slices.Contains(aimAt, rel) {
-			continue
-		}
-		return errors.New(fullFault(st, c.Name, acting, target, rel))
 	}
 	return nil
+}
+
+func aimFault(st *engine.State, ability string, aimAt []Relation, actingID, targetID string, ownTeamAlone bool) error {
+	rel, _ := RelationOf(st, actingID, targetID)
+	if ownTeamAlone {
+		if fault := ownTeamFault(ability, aimAt, rel == OwnTeam); fault != "" {
+			return errors.New(fault)
+		}
+		return nil
+	}
+	if slices.Contains(aimAt, rel) {
+		return nil
+	}
+	return errors.New(fullFault(st, ability, st.Actors[actingID], st.Actors[targetID], rel))
 }
 
 func ownTeamFault(ability string, aimAt []Relation, own bool) string {

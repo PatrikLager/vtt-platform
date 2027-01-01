@@ -36,6 +36,13 @@
 //	                                       // dice terms takes two), in the
 //	                                       // order the procedure's roll
 //	                                       // steps run
+//	  "replies": [{"option": "..."}],      // optional: one for each question
+//	                                       // the use asks, in order, holding
+//	                                       // option, options, number, target_id
+//	                                       // or text
+//	  "stances": [{"team": "...", "toward": "...", "is": "enemy"}],  // optional:
+//	                                       // how the teams the actors name
+//	                                       // under "team" stand, each way
 //	  "want_error": "",                    // set XOR want_events, never both
 //	  "want_events": [
 //	    {"type": "AbilityUsed", "actor_id": "...", "ability_id": "...",
@@ -54,7 +61,9 @@
 // A golden with want_error set expects Resolve to return a clean error
 // containing that substring and a nil event slice; one with want_events
 // set (want_error empty) expects Resolve to succeed and produce EXACTLY
-// that ordered batch, in the fields compareOneEvent reads.
+// that ordered batch, in the fields compareOneEvent reads. For a use that
+// asks, either is what the last reply answers, the UseReplied left out, and a
+// golden with a reply too few or too many fails.
 package conformance
 
 import (
@@ -486,12 +495,35 @@ type goldenFile struct {
 	TargetIDs   []string          `json:"target_ids"`
 	ReferenceID string            `json:"reference_id"`
 	Rolls       []goldenRoll      `json:"rolls"`
+	Replies     []goldenReply     `json:"replies"`
+	Stances     []goldenStance    `json:"stances"`
 	WantError   string            `json:"want_error"`
 	WantEvents  []goldenEvent     `json:"want_events"`
 }
 
+// goldenReply is one reply to a question, each field as a Given has it.
+type goldenReply struct {
+	Option   *string  `json:"option"`
+	Options  []string `json:"options"`
+	Number   *int32   `json:"number"`
+	TargetID *string  `json:"target_id"`
+	Text     *string  `json:"text"`
+}
+
+// goldenStance is how Team stands toward the other team, and it toward Team.
+type goldenStance struct {
+	Team   string `json:"team"`
+	Toward string `json:"toward"`
+	Is     string `json:"is"`
+}
+
+var stanceWords = map[string]vttv1.Stance{
+	"allied": vttv1.Stance_STANCE_ALLIED, "neutral": vttv1.Stance_STANCE_NEUTRAL, "enemy": vttv1.Stance_STANCE_ENEMY,
+}
+
 type goldenActor struct {
 	ID         string                     `json:"id"`
+	Team       string                     `json:"team"`
 	X          int32                      `json:"x"`
 	Y          int32                      `json:"y"`
 	Attributes map[string]int32           `json:"attributes"`
@@ -540,6 +572,7 @@ type goldenEvent struct {
 	ActorID        string            `json:"actor_id"`
 	AbilityID      string            `json:"ability_id"`
 	TargetIDs      []string          `json:"target_ids"`
+	ChosenIDs      []string          `json:"chosen_target_ids"`
 	Rolls          []goldenEventRoll `json:"rolls"`
 	OutcomeSummary string            `json:"outcome_summary"`
 	Compared       []goldenCompared  `json:"compared"`
@@ -618,7 +651,7 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		for key, numbers := range a.PerValue {
 			perValue[key] = &vttv1.PerValue{Numbers: numbers}
 		}
-		st.Actors[a.ID] = &vttv1.Actor{ActorId: a.ID, Name: a.ID, Attributes: a.Attributes, Resources: resources, References: references,
+		st.Actors[a.ID] = &vttv1.Actor{ActorId: a.ID, Name: a.ID, TeamId: a.Team, Attributes: a.Attributes, Resources: resources, References: references,
 			Categories: a.Categories, PerValue: perValue}
 		tokID := fmt.Sprintf("%s-tok-%d", g.Name, i)
 		st.Tokens[tokID] = engine.Token{ID: tokID, SceneID: scene, ActorID: a.ID, X: a.X, Y: a.Y}
@@ -627,9 +660,34 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		st.Conditions[c.ActorID] = append(st.Conditions[c.ActorID], engine.ActorCondition{ID: c.ConditionID, Source: "golden"})
 	}
 
+	for _, s := range g.Stances {
+		stance, known := stanceWords[s.Is]
+		if !known {
+			return fmt.Errorf(`%s: stance %q: must be one of "allied", "neutral", "enemy"`, g.Name, s.Is)
+		}
+		stand(st, s.Team, s.Toward, stance)
+		stand(st, s.Toward, s.Team, stance)
+	}
+
 	roller := &tableRoller{steps: g.Rolls}
 	cmd := &vttv1.UseAbility{ActorId: g.ActorID, AbilityId: g.AbilityID, TargetIds: g.TargetIDs, ReferenceId: g.ReferenceID}
 	envs, err := rules.Resolve(rs, st, cmd, roller)
+	replied := 0
+	for err == nil && envs[len(envs)-1].GetUseAsked() != nil {
+		asked := envs[len(envs)-1].GetUseAsked()
+		if replied == len(g.Replies) {
+			return fmt.Errorf("%s: the use asks %q, and the golden holds no reply to it", g.Name, asked.GetQuestion().GetWording())
+		}
+		r := g.Replies[replied]
+		replied++
+		given := &vttv1.Given{Option: r.Option, Options: r.Options, Number: r.Number, TargetId: r.TargetID, Text: r.Text}
+		if envs, err = rules.Continue(rs, st, asked, given, roller, nil, false); err == nil {
+			envs = envs[1:]
+		}
+	}
+	if (err == nil || g.WantError != "") && replied != len(g.Replies) {
+		return fmt.Errorf("%s: the golden holds %d replies, and the use asked for %d", g.Name, len(g.Replies), replied)
+	}
 
 	if g.WantError != "" {
 		if err == nil {
@@ -647,6 +705,15 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		return fmt.Errorf("%s: unexpected error: %w", g.Name, err)
 	}
 	return compareEvents(g.Name, envs, g.WantEvents)
+}
+
+func stand(st *engine.State, team, toward string, stance vttv1.Stance) {
+	held := st.Teams[team]
+	if held.Stances == nil {
+		held = engine.Team{Name: team, Stances: map[string]vttv1.Stance{}}
+	}
+	held.Stances[toward] = stance
+	st.Teams[team] = held
 }
 
 // tableRoller replays a golden's recorded roll sequence, one step per Roll
@@ -753,6 +820,9 @@ func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 		}
 		if !equalStrings(au.TargetIds, w.TargetIDs) {
 			return fmt.Errorf("AbilityUsed.TargetIds = %v, want %v", au.TargetIds, w.TargetIDs)
+		}
+		if !equalStrings(au.ChosenTargetIds, w.ChosenIDs) {
+			return fmt.Errorf("AbilityUsed.ChosenTargetIds = %v, want %v", au.ChosenTargetIds, w.ChosenIDs)
 		}
 		if len(au.Rolls) != len(w.Rolls) {
 			return fmt.Errorf("AbilityUsed.Rolls = %v, want %v", au.Rolls, w.Rolls)
@@ -890,6 +960,39 @@ type stepDump struct {
 	Scope    string `json:"scope,omitempty"`
 	Category string `json:"category,omitempty"`
 	Value    string `json:"value,omitempty"`
+
+	inputDump
+}
+
+// inputDump is what an input step holds beside As.
+type inputDump struct {
+	Input    string       `json:"input,omitempty"`
+	Ask      string       `json:"ask,omitempty"`
+	Question string       `json:"question,omitempty"`
+	Options  []optionDump `json:"options,omitempty"`
+	Budget   string       `json:"budget,omitempty"`
+	AtLeast  string       `json:"at_least,omitempty"`
+	AtMost   string       `json:"at_most,omitempty"`
+	None     string       `json:"none,omitempty"`
+	// NoneNumber is a number's none.
+	NoneNumber *int32           `json:"none_number,omitempty"`
+	Range      *int             `json:"range,omitempty"`
+	RangeFrom  string           `json:"range_from,omitempty"`
+	Among      string           `json:"among,omitempty"`
+	AimAt      []rules.Relation `json:"aim_at,omitempty"`
+}
+
+type optionDump struct {
+	Label string  `json:"label"`
+	Name  string  `json:"name"`
+	Cost  string  `json:"cost,omitempty"`
+	If    *ifDump `json:"if,omitempty"`
+}
+
+type ifDump struct {
+	Value   string `json:"value"`
+	Is      string `json:"is"`
+	Against string `json:"against"`
 }
 
 // keyDump is what a lookup gives one key of its chart, in the chart's order:
@@ -1027,12 +1130,32 @@ func toStepDump(step rules.Step) stepDump {
 		return stepDump{Branch: s.Branch, Arms: arms}
 	}
 	if s, ok := step.(rules.EachStep); ok {
-		return stepDump{Each: s.Each, Times: s.Times.String(), Ceiling: s.Ceiling, Steps: toStepDumps(s.Steps)}
+		return stepDump{Each: s.Each, From: s.From, Times: s.Times.String(), Ceiling: s.Ceiling, Steps: toStepDumps(s.Steps)}
 	}
 	if s, ok := step.(rules.CallStep); ok {
 		return stepDump{Call: s.Call, With: s.With, As: s.As, Result: s.Result, Steps: toStepDumps(s.Steps)}
 	}
+	if s, ok := step.(rules.InputStep); ok {
+		return stepDump{As: s.As, inputDump: toInputDump(s)}
+	}
 	return stepDump{}
+}
+
+func toInputDump(s rules.InputStep) inputDump {
+	d := inputDump{Input: s.Input, Ask: s.Ask, Question: s.Question, Budget: s.Budget.String(),
+		AtLeast: s.AtLeast.String(), AtMost: s.AtMost.String(), None: s.None, NoneNumber: s.NoneNumber,
+		RangeFrom: s.RangeFrom, Among: s.Among, AimAt: s.AimAt}
+	if s.Input == rules.InputTarget && s.RangeFrom == "" {
+		d.Range = &s.Range
+	}
+	for _, o := range s.Options {
+		option := optionDump{Label: o.Label, Name: o.Name, Cost: o.Cost.String()}
+		if o.If != nil {
+			option.If = &ifDump{Value: o.If.Value.String(), Is: o.If.Is, Against: o.If.Against.String()}
+		}
+		d.Options = append(d.Options, option)
+	}
+	return d
 }
 
 func toBandDumps(s rules.BandsStep) []bandDump {

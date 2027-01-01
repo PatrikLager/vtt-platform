@@ -11,11 +11,11 @@ import (
 )
 
 // stepWords are the steps this loader runs, in the order a refusal lists them
-// (VTT-1415).
-var stepWords = []string{"roll", "let", "compare", "bands", "outcome", "effect", "branch", "each", "call", "lookup"}
+// (VTT-1439).
+var stepWords = []string{"roll", "let", "compare", "bands", "outcome", "effect", "branch", "each", "call", "lookup", "input"}
 
 // laterStepWords are the steps the rules contract names and no loader runs.
-var laterStepWords = []string{"input", "opposed", "emit", "delayed", "commit", "area"}
+var laterStepWords = []string{"opposed", "emit", "delayed", "commit", "area"}
 
 // fieldSet is the fields a step holds beside its word, and of what a refusal
 // says they are the fields.
@@ -46,13 +46,23 @@ var kindFields = map[string]map[string]fieldSet{
 	"each": {
 		EachTarget: {required: []string{"steps"}},
 		EachCount:  {required: []string{"times", "ceiling", "steps"}},
+		EachChosen: {required: []string{"from", "steps"}},
+	},
+	"input": {
+		InputOne:     {required: []string{"ask", "question", "options", "as"}, optional: []string{"none"}},
+		InputSeveral: {required: []string{"ask", "question", "budget", "options"}},
+		InputNumber:  {required: []string{"ask", "question", "at_least", "at_most", "as"}, optional: []string{"none"}},
+		InputTarget:  {required: []string{"ask", "question", "range", "among", "as"}, optional: []string{"aim_at"}},
+		InputRuling:  {required: []string{"ask", "question", "options", "as"}, optional: []string{"none"}},
+		InputText:    {required: []string{"ask", "question", "as"}},
 	},
 }
 
 // kindWords is how a refusal lists the kinds of a step whose word names one.
 var kindWords = map[string]string{
 	"effect": "must be one of resource_change, apply_condition, remove_condition",
-	"each":   `must be "target" or "count"`,
+	"each":   `must be "target", "count" or "chosen"`,
+	"input":  "must be one of one, several, number, target, ruling, text",
 }
 
 var comparisonWords = []string{AtLeast, MoreThan, AtMost, LessThan, Equal}
@@ -82,6 +92,12 @@ type stepDef struct {
 	with       map[string]string
 	keys       map[string]string
 	numbers    map[string]string
+
+	// What an input alone holds.
+	options    []optionDef
+	reach      json.RawMessage
+	aimAt      *[]string
+	noneNumber *int32
 }
 
 // decodeSteps reads the list of steps under field, which may hold none.
@@ -151,7 +167,7 @@ func decodeStep(path, field string, raw json.RawMessage) (stepDef, error) {
 	return step, nil
 }
 
-// stepWord answers the one step word fields holds (VTT-1415).
+// stepWord answers the one step word fields holds (VTT-1439).
 func stepWord(path, field string, fields map[string]json.RawMessage) (string, error) {
 	var held []string
 	for _, word := range stepWords {
@@ -227,6 +243,9 @@ func (s *stepDef) decodeField(path, field, key string, raw json.RawMessage) erro
 	if key == "numbers" {
 		return stringsField(path, field, raw, &s.numbers, "must be an object holding a name for each number the step takes", "a lookup takes a number once")
 	}
+	if mine, err := s.decodeInputField(path, field, key, raw); mine || err != nil {
+		return err
+	}
 	if s.text[key], err = textField(path, field, raw); err != nil {
 		return err
 	}
@@ -248,16 +267,30 @@ func stringsField(path, field string, raw json.RawMessage, into *map[string]stri
 // to checkLabel.
 func (s *stepDef) checkWord(path, field, key string) error {
 	text := s.text[key]
-	if key == "is" && !slices.Contains(comparisonWords, text) {
-		return fieldErr(path, field, fmt.Sprintf("unknown comparison %q: must be one of %s", text, strings.Join(comparisonWords, ", ")))
+	if key == "is" {
+		return checkComparison(path, field, text)
 	}
 	if key == "on" && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) {
 		return fieldErr(path, field, `must be "caster" or "target"`)
 	}
-	if key == "then" || key == "else" {
-		if err := checkLabel(path, field, text); err != nil {
-			return err
-		}
+	if key == "ask" && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) && text != askDM {
+		return fieldErr(path, field, `must be "caster", "target" or "dm"`)
+	}
+	if key == "among" && text != amongOthers && text != amongAny {
+		return fieldErr(path, field, `must be "others" or "any"`)
+	}
+	if key == "question" {
+		return checkWording(path, field, text)
+	}
+	if key == "then" || key == "else" || key == "none" {
+		return checkLabel(path, field, text)
+	}
+	return nil
+}
+
+func checkComparison(path, field, word string) error {
+	if !slices.Contains(comparisonWords, word) {
+		return fieldErr(path, field, fmt.Sprintf("unknown comparison %q: must be one of %s", word, strings.Join(comparisonWords, ", ")))
 	}
 	return nil
 }
@@ -265,17 +298,24 @@ func (s *stepDef) checkWord(path, field, key string) error {
 // checkLabel refuses a label that is empty, over the id bound, reserved or
 // holding a placeholder (VTT-1343, VTT-1364, VTT-1371).
 func checkLabel(path, field, label string) error {
-	if label == "" {
-		return fieldErr(path, field, mustBeText)
-	}
-	if len(label) > maxIDBytes {
-		return fieldErr(path, field, fmt.Sprintf("must be at most %d bytes, got %d", maxIDBytes, len(label)))
+	if err := checkLabelText(path, field, label); err != nil {
+		return err
 	}
 	if why, reserved := reservedLabels[label]; reserved {
 		return fieldErr(path, field, fmt.Sprintf("%q is reserved (%s) and cannot be a label", label, why))
 	}
 	if placeholderRe.MatchString(label) {
 		return fieldErr(path, field, "holds a {placeholder}, and a label is written as it is")
+	}
+	return nil
+}
+
+func checkLabelText(path, field, label string) error {
+	if label == "" {
+		return fieldErr(path, field, mustBeText)
+	}
+	if len(label) > maxIDBytes {
+		return fieldErr(path, field, fmt.Sprintf("must be at most %d bytes, got %d", maxIDBytes, len(label)))
 	}
 	return nil
 }
@@ -407,6 +447,9 @@ func eachText(field string, steps []stepDef, visit func(field, text string) erro
 					return err
 				}
 			}
+		}
+		if err := s.optionTexts(at, visit); err != nil {
+			return err
 		}
 		if err := eachText(at+".steps", s.steps, visit); err != nil {
 			return err
@@ -659,7 +702,7 @@ func loadAbility(path string, aimByTeam bool) (*abilityDef, error) {
 		return nil, fieldErr(path, "usage", `must be set (either "at_will" or {"limited": {...}})`)
 	}
 	var err error
-	if def.aimAt, err = loadAimAt(path, raw.AimAt, aimByTeam); err != nil {
+	if def.aimAt, err = loadAimAt(path, "aim_at", raw.AimAt, aimByTeam); err != nil {
 		return nil, err
 	}
 	if raw.Targeting == nil {
@@ -715,7 +758,15 @@ const (
 	aNumber nameKind = iota
 	aRolledNumber
 	aLabel
+	aTarget
+	aText
 )
+
+// kindNames is what a name of each kind holds, as a refusal says it.
+var kindNames = map[nameKind]string{
+	aNumber: "a number", aRolledNumber: "a number", aLabel: "a label",
+	aTarget: "a chosen target", aText: "typed text, which no step reads",
+}
 
 // boundName is a name some step bound: what it holds, the labels it can
 // hold, whether only some path to here bound it (somePath), and whether
@@ -785,9 +836,8 @@ func (c *compiler) ability(def *abilityDef) (*CompiledPower, error) {
 // targeting reads a reach, a number or the item's value, and how many
 // targets a use may name.
 func (c *compiler) targeting(raw targetingJSON) (Targeting, error) {
-	const field = "targeting.range"
 	if raw.Range == nil {
-		return Targeting{}, fieldErr(c.path, field, mustBeSet)
+		return Targeting{}, fieldErr(c.path, "targeting.range", mustBeSet)
 	}
 	if raw.MaxTargets == nil {
 		return Targeting{}, fieldErr(c.path, "targeting.max_targets", mustBeSet)
@@ -796,22 +846,28 @@ func (c *compiler) targeting(raw targetingJSON) (Targeting, error) {
 		return Targeting{}, fieldErr(c.path, "targeting.max_targets", "must be at least 1")
 	}
 	out := Targeting{MaxTargets: *raw.MaxTargets}
+	var err error
+	out.Range, out.RangeFrom, err = c.reach("targeting.range", raw.Range)
+	return out, err
+}
+
+// reach reads raw as a number of cells, or the key of the item's value.
+func (c *compiler) reach(field string, raw json.RawMessage) (cells int, from string, err error) {
 	var written string
-	if json.Unmarshal(raw.Range, &written) == nil {
+	if json.Unmarshal(raw, &written) == nil {
 		key, ok := strings.CutPrefix(written, "@item.")
 		if !ok || !isValidIdentName(key) {
-			return Targeting{}, fieldErr(c.path, field, reachWords)
+			return 0, "", fieldErr(c.path, field, reachWords)
 		}
-		out.RangeFrom = key
-		return out, c.scope.reach(c.path, field, key)
+		return 0, key, c.scope.reach(c.path, field, key)
 	}
-	if json.Unmarshal(raw.Range, &out.Range) != nil {
-		return Targeting{}, fieldErr(c.path, field, reachWords)
+	if json.Unmarshal(raw, &cells) != nil {
+		return 0, "", fieldErr(c.path, field, reachWords)
 	}
-	if out.Range < 0 {
-		return Targeting{}, fieldErr(c.path, field, "must not be negative")
+	if cells < 0 {
+		return 0, "", fieldErr(c.path, field, "must not be negative")
 	}
-	return out, nil
+	return cells, "", nil
 }
 
 const reachWords = `must be a whole number, or "@item.<key>" in an ability that names an item`
@@ -856,7 +912,7 @@ func (c *compiler) step(at string, def stepDef) (Step, error) {
 	forms := map[string]func(string, stepDef) (Step, error){
 		"roll": c.roll, "let": c.let, "compare": c.compare, "bands": c.bands,
 		"outcome": c.outcome, "effect": c.effect, "branch": c.branch,
-		"each": c.each, "call": c.call, "lookup": c.lookup,
+		"each": c.each, "call": c.call, "lookup": c.lookup, "input": c.input,
 	}
 	return forms[def.word](at, def)
 }
@@ -887,11 +943,8 @@ func (c *compiler) read(field, name string, want nameKind) (boundName, error) {
 	if held.somePath {
 		return held, fieldErr(c.path, field, fmt.Sprintf("reads %q, which not every path to this step bound", name))
 	}
-	if want == aLabel && held.kind != aLabel {
-		return held, fieldErr(c.path, field, fmt.Sprintf("reads %q as a label, and it holds a number", name))
-	}
-	if want != aLabel && held.kind == aLabel {
-		return held, fieldErr(c.path, field, fmt.Sprintf("reads %q as a number, and it holds a label", name))
+	if kindNames[want] != kindNames[held.kind] {
+		return held, fieldErr(c.path, field, fmt.Sprintf("reads %q as %s, and it holds %s", name, kindNames[want], kindNames[held.kind]))
 	}
 	return held, nil
 }
@@ -1285,6 +1338,13 @@ func (c *compiler) each(at string, def stepDef) (Step, error) {
 		}
 		step.Times = times
 	}
+	if def.kind == EachChosen {
+		step.From = def.text["from"]
+		if _, err := c.read(at+".from", step.From, aTarget); err != nil {
+			return nil, err
+		}
+		c.inLap = true
+	}
 	before := c.names
 	c.names = maps.Clone(before)
 	steps, err := c.steps(at+".steps", def.steps)
@@ -1341,6 +1401,9 @@ func (c *compiler) call(at string, def stepDef) (Step, error) {
 	result, bound := own[procedure.result]
 	if !bound || result.somePath {
 		return nil, fieldErr(c.path, inner+".result", fmt.Sprintf("result %q is not bound on every path of procedure %q", procedure.result, id))
+	}
+	if result.kind == aText {
+		return nil, fieldErr(c.path, inner+".result", fmt.Sprintf("result %q holds %s", procedure.result, kindNames[aText]))
 	}
 	result.dice = false
 	return step, c.bind(at+".as", as, result)
