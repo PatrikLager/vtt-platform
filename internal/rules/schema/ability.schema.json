@@ -21,6 +21,10 @@
       "items": { "type": "string", "enum": ["own_team", "allied", "neutral", "enemy"] },
       "description": "Whom the ability may be aimed at, by how the target's team stands to the team of the actor using it: the actor's own team, the actor itself among it, or a team allied, neutral or enemy to it. Required of every ability, with at least one word and no word twice, in a ruleset whose manifest says \"aim_by_team\": true, and refused in one whose manifest does not; this schema describes one file and cannot hold that tie, which internal/rules/load.go's loadAimAt enforces."
     },
+    "noticed": {
+      "type": "boolean",
+      "description": "Whether the one the ability is used on notices the use. Required of an ability that holds, in its own steps or in a procedure it calls, an item input on the target's sheet that is not asked of the target, and refused of any other; this schema describes one file and cannot hold that tie, which internal/rules/procedure.go enforces. false leaves the use, whatever came of it, out of the log of each character it names but its user, save a question asked of that character and its end (VTT-1506); true sends it there as any other use."
+    },
     "usage": {
       "description": "The bare string \"at_will\", an object spending a declared resource, or an object spending the tally of the item the use goes through, in an ability that names an item whose form keeps one.",
       "oneOf": [

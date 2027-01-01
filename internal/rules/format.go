@@ -79,6 +79,9 @@ type CompiledPower struct {
 	// Item is the item the ability is used with, or nil when it draws none
 	// (VTT-1082).
 	Item *AbilityItem
+	// Noticed is whether the target notices a use in which another than it
+	// chooses an item from its sheet, or nil for an ability with none (VTT-1510).
+	Noticed *bool
 
 	// Procedure is the steps a use of the ability runs, in order (VTT-1317).
 	Procedure []Step
@@ -485,7 +488,7 @@ type EachStep struct {
 }
 
 // InputStep asks Ask a Question of the kind Input, and binds the reply to As,
-// or to the Label of each option of a several (VTT-1440).
+// or to the Label of each option of a several (VTT-1503).
 type InputStep struct {
 	Input, Ask, Question, As string
 	Options                  []InputOption
@@ -501,6 +504,12 @@ type InputStep struct {
 	RangeFrom string
 	Among     string
 	AimAt     []Relation
+
+	// Sheet is whose items are offered, those in Places whose form is in Forms,
+	// or of any form when Forms is empty (VTT-1505).
+	Sheet  Scope
+	Places []string
+	Forms  []string
 }
 
 // InputOption is one option of an input, offered when If holds or is nil.

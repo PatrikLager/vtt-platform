@@ -22,6 +22,8 @@ type record struct {
 // an error and nothing (VTT-1338).
 func (r *resolveState) perform(steps []Step) (record, error) {
 	r.numbers, r.labels, r.dice, r.chosen = map[string]int32{}, map[string]string{}, map[string]int{}, map[string]string{}
+	r.firstKnown = map[int]*lostItem{}
+	r.picked = map[string]int{}
 	if err := r.runAll(steps); err != nil {
 		return record{}, err
 	}
@@ -410,9 +412,10 @@ func (s BranchStep) runArm(r *resolveState, arm Arm) error {
 func (r *resolveState) apart(run func() error) error {
 	kept := *r
 	r.running, r.numbers, r.labels = maps.Clone(kept.running), maps.Clone(kept.numbers), maps.Clone(kept.labels)
-	r.dice, r.chosen = maps.Clone(kept.dice), maps.Clone(kept.chosen)
+	r.dice, r.chosen, r.picked = maps.Clone(kept.dice), maps.Clone(kept.chosen), maps.Clone(kept.picked)
 	r.chosenIDs = slices.Clone(kept.chosenIDs)
 	r.references, r.items = maps.Clone(kept.references), slices.Clone(kept.items)
+	r.entries = slices.Clone(kept.entries)
 	r.changedOrder = slices.Clone(kept.changedOrder)
 	r.condOverride = make(map[string]map[string]bool, len(kept.condOverride))
 	for actor, held := range kept.condOverride {
@@ -473,9 +476,12 @@ func (s EachStep) overTargets(r *resolveState) error {
 
 // Give the steps names of their own and With's rolls (VTT-1335, VTT-1395).
 func (s CallStep) run(r *resolveState) error {
-	numbers, labels, dice, chosen, within := r.numbers, r.labels, r.dice, r.chosen, r.inArmOf
-	restore := func() { r.numbers, r.labels, r.dice, r.chosen, r.inArmOf = numbers, labels, dice, chosen, within }
+	numbers, labels, dice, chosen, picked, within := r.numbers, r.labels, r.dice, r.chosen, r.picked, r.inArmOf
+	restore := func() {
+		r.numbers, r.labels, r.dice, r.chosen, r.picked, r.inArmOf = numbers, labels, dice, chosen, picked, within
+	}
 	r.numbers, r.labels, r.dice, r.chosen, r.inArmOf = map[string]int32{}, map[string]string{}, map[string]int{}, map[string]string{}, nil
+	r.picked = map[string]int{}
 	for name, from := range s.With {
 		at, held := dice[from]
 		if !held {
@@ -485,7 +491,7 @@ func (s CallStep) run(r *resolveState) error {
 		r.dice[name], r.numbers[name] = at, numbers[from]
 	}
 	err := r.runAll(s.Steps)
-	own, ownLabels, ownChosen := r.numbers, r.labels, r.chosen
+	own, ownLabels, ownChosen, ownPicked := r.numbers, r.labels, r.chosen, r.picked
 	restore()
 	if err != nil || s.Result == "" {
 		return err
@@ -500,6 +506,10 @@ func (s CallStep) run(r *resolveState) error {
 	}
 	if id, bound := ownChosen[s.Result]; bound {
 		r.chosen[s.As] = id
+		return nil
+	}
+	if i, bound := ownPicked[s.Result]; bound {
+		r.picked[s.As] = i
 		return nil
 	}
 	return r.refused(fmt.Sprintf("call %q", s.Call), fmt.Errorf("result %q is not bound", s.Result))

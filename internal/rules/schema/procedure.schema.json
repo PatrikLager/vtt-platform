@@ -309,8 +309,8 @@
               "const": "change_item"
             },
             "item": {
-              "const": "used",
-              "description": "The item the use goes through, in an ability that names one."
+              "$ref": "#/$defs/name",
+              "description": "\"used\", the item the use goes through, in an ability that names one, or the name an item input bound, which every path to this step binds. Where that input offered nothing, the step does nothing."
             },
             "place": {
               "type": "string",
@@ -359,8 +359,8 @@
               "const": "move_item"
             },
             "item": {
-              "const": "used",
-              "description": "The item the use goes through, in an ability that names one."
+              "$ref": "#/$defs/name",
+              "description": "\"used\", the item the use goes through, in an ability that names one, or the name an item input bound, which every path to this step binds. Where that input offered nothing, the step does nothing."
             },
             "to": {
               "$ref": "#/$defs/on"
@@ -390,8 +390,8 @@
               "const": "remove_item"
             },
             "item": {
-              "const": "used",
-              "description": "The item the use goes through, in an ability that names one."
+              "$ref": "#/$defs/name",
+              "description": "\"used\", the item the use goes through, in an ability that names one, or the name an item input bound, which every path to this step binds. Where that input offered nothing, the step does nothing."
             }
           },
           "description": "Takes the item off the sheet that holds it."
@@ -917,6 +917,66 @@
             },
             "as": {
               "$ref": "#/$defs/name"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "An item on the sheet of the caster or the target. Binds an item, which an effect that changes items names. Asked of a player's character about another's sheet it offers only items in places that state others_may_choose true, and none when that character does not perceive the other; asked of anyone else, or about the character's own sheet, every item in the places. With nothing to offer it asks nothing.",
+          "required": [
+            "input",
+            "ask",
+            "question",
+            "sheet",
+            "places",
+            "as"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "const": "item"
+            },
+            "ask": {
+              "$ref": "#/$defs/ask"
+            },
+            "question": {
+              "$ref": "#/$defs/words"
+            },
+            "sheet": {
+              "$ref": "#/$defs/on",
+              "description": "Whose sheet holds the items: the caster's, or the target's in an each over targets or over chosen."
+            },
+            "places": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "The keys of the places whose items are offered, each one that holds entries."
+            },
+            "forms": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Optional. Offers items of these forms alone, each one that a place named holds."
+            },
+            "as": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "not": {
+                    "const": "used"
+                  }
+                }
+              ]
             }
           }
         }

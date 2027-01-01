@@ -131,7 +131,7 @@ func qfxRefusals() map[string]qfxRefusal {
 		"change_item": change, "move_item": move, "remove_item": qfxDrop(),
 	} {
 		cases[effect+" with no item"] = qfxRefusal{one(qfxWithout(step, "item")), "item", true}
-		cases[effect+" of another item"] = qfxRefusal{one(qfxWith(step, "item", "whiskey")), "item", true}
+		cases[effect+" of another item"] = qfxRefusal{one(qfxWith(step, "item", "whiskey")), "item", false}
 		cases[effect+" where no item is used"] = qfxRefusal{itemless(step), "item", false}
 	}
 	for effect, c := range map[string]struct {

@@ -320,7 +320,7 @@ func TestAnItemEffectIsHeldToWhatTheRulesetDeclares(t *testing.T) {
 		edit       func(*itemFixture)
 		field, msg string
 	}{
-		"another item":            {with(removeUsed, "item", "other"), nil, at + ".item", `must be "used", the item the use goes through`},
+		"another item":            {with(removeUsed, "item", "other"), nil, at + ".item", `reads "other", which no earlier step on this path bound`},
 		"no item drawn":           {removeUsed, noItem, at + ".item", "names the item used, and the ability names no item"},
 		"no item drawn, a change": {changeUsed(itemDoc{"place": "mike"}), noItem, at + ".item", "names the item used, and the ability names no item"},
 		"no item drawn, a move":   {moveTo("caster", "mike"), noItem, at + ".item", "names the item used, and the ability names no item"},

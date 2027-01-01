@@ -54,3 +54,29 @@ func TestTheFixtureCasterRefersToEachEntryOfAnItemsFormInItsPlaceAsASheetMay(t *
 		t.Fatalf("the fixture draws from %v, want from mike and kilo", met)
 	}
 }
+
+// VTT-1457
+func TestTheFixtureSheetAnItemInputReadsHoldsOneOfEachEntryItCanOffer(t *testing.T) {
+	rs, err := rules.Load(itemEffects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	juliet := rs.Compiled["juliet"]
+	st, _ := buildFixtureState(rs, juliet)
+	tally := fixtureResourceFallbackMax
+	got := st.Actors[fixtureTargetID].GetReferences()
+	if want := (&vttv1.Reference{EntryId: "echo", Place: "mike", Tally: &tally}); len(got) != 1 || !proto.Equal(got[fixtureReferenceID("mike", "echo")], want) {
+		t.Errorf("the target holds %v, want the one zulu alone: %v", got, want)
+	}
+	if held := st.Actors[fixtureCasterID].GetReferences(); len(held) != 0 {
+		t.Errorf("the caster holds %v, and nothing is asked of its sheet", held)
+	}
+	take := juliet.Procedure[0].(rules.EachStep).Steps[0].(rules.CallStep)
+	input := take.Steps[0].(rules.InputStep)
+	input.Forms, input.Sheet = nil, rules.ScopeCaster
+	inArm := &rules.CompiledPower{Procedure: []rules.Step{rules.BranchStep{Arms: []rules.Arm{{Steps: []rules.Step{input}}}}}}
+	st, _ = buildFixtureState(rs, inArm)
+	if held := st.Actors[fixtureCasterID].GetReferences(); len(held) != 2 {
+		t.Errorf("the caster holds %v, want an item of each form the place holds", held)
+	}
+}

@@ -38,8 +38,8 @@
 //	                                       // steps run
 //	  "replies": [{"option": "..."}],      // optional: one for each question
 //	                                       // the use asks, in order, holding
-//	                                       // option, options, number, target_id
-//	                                       // or text
+//	                                       // option, options, number, target_id,
+//	                                       // text or reference_id
 //	  "stances": [{"team": "...", "toward": "...", "is": "enemy"}],  // optional:
 //	                                       // how the teams the actors name
 //	                                       // under "team" stand, each way
@@ -422,8 +422,9 @@ func buildFixtureState(rs *rules.Ruleset, abilities ...*rules.CompiledPower) (*e
 	}
 
 	st.Actors[fixtureCasterID] = &vttv1.Actor{ActorId: fixtureCasterID, Name: fixtureCasterID, Attributes: cloneAttrs(), Resources: buildResources(),
-		References: fixtureReferences(rs, abilities)}
-	st.Actors[fixtureTargetID] = &vttv1.Actor{ActorId: fixtureTargetID, Name: fixtureTargetID, Attributes: cloneAttrs(), Resources: buildResources()}
+		References: fixtureReferences(rs, abilities, rules.ScopeCaster)}
+	st.Actors[fixtureTargetID] = &vttv1.Actor{ActorId: fixtureTargetID, Name: fixtureTargetID, Attributes: cloneAttrs(), Resources: buildResources(),
+		References: fixtureReferences(rs, abilities, rules.ScopeTarget)}
 	for _, a := range st.Actors {
 		a.Categories, a.PerValue = fixtureWords(rs, unheld)
 	}
@@ -432,17 +433,61 @@ func buildFixtureState(rs *rules.Ruleset, abilities ...*rules.CompiledPower) (*e
 	return st, unheld
 }
 
-func fixtureReferences(rs *rules.Ruleset, abilities []*rules.CompiledPower) map[string]*vttv1.Reference {
+// fixtureReferences is the items abilities need on the sheet holder: what the
+// caster draws, and one of each entry an item input can offer, in each place.
+func fixtureReferences(rs *rules.Ruleset, abilities []*rules.CompiledPower, holder rules.Scope) map[string]*vttv1.Reference {
 	refs := map[string]*vttv1.Reference{}
-	for _, cp := range abilities {
-		if cp.Item == nil {
-			continue
+	fill := func(place string, forms []string) {
+		for _, form := range forms {
+			for _, entry := range entriesOf(rs, form) {
+				refs[fixtureReferenceID(place, entry)] = fixtureReference(rs, place, entry)
+			}
 		}
-		for _, entry := range entriesOf(rs, cp.Item.Form) {
-			refs[fixtureReferenceID(cp.Item.Place, entry)] = fixtureReference(rs, cp.Item.Place, entry)
+	}
+	for _, cp := range abilities {
+		if cp.Item != nil && holder == rules.ScopeCaster {
+			fill(cp.Item.Place, []string{cp.Item.Form})
+		}
+		for _, input := range itemInputs(cp.Procedure) {
+			if input.Sheet != holder {
+				continue
+			}
+			for _, place := range input.Places {
+				fill(place, heldOf(rs.Place(place).Forms, input.Forms))
+			}
 		}
 	}
 	return refs
+}
+
+// heldOf is the forms of held that wanted names, or all when it names none.
+func heldOf(held, wanted []string) []string {
+	if len(wanted) == 0 {
+		return held
+	}
+	return slices.DeleteFunc(slices.Clone(held), func(form string) bool { return !slices.Contains(wanted, form) })
+}
+
+// Keep these ifs, never a type switch (tools/mutation-scope.md).
+func itemInputs(steps []rules.Step) []rules.InputStep {
+	var out []rules.InputStep
+	for _, step := range steps {
+		if s, ok := step.(rules.InputStep); ok && s.Input == rules.InputItem {
+			out = append(out, s)
+		}
+		if s, ok := step.(rules.BranchStep); ok {
+			for _, arm := range s.Arms {
+				out = append(out, itemInputs(arm.Steps)...)
+			}
+		}
+		if s, ok := step.(rules.EachStep); ok {
+			out = append(out, itemInputs(s.Steps)...)
+		}
+		if s, ok := step.(rules.CallStep); ok {
+			out = append(out, itemInputs(s.Steps)...)
+		}
+	}
+	return out
 }
 
 // fixtureReference is entry in place, in the place's first state when it names
@@ -526,6 +571,7 @@ type goldenReply struct {
 	Number   *int32   `json:"number"`
 	TargetID *string  `json:"target_id"`
 	Text     *string  `json:"text"`
+	Item     *string  `json:"reference_id"`
 }
 
 // goldenStance is how Team stands toward the other team, and it toward Team.
@@ -707,7 +753,7 @@ func runGolden(g *goldenFile, rs *rules.Ruleset) error {
 		}
 		r := g.Replies[replied]
 		replied++
-		given := &vttv1.Given{Option: r.Option, Options: r.Options, Number: r.Number, TargetId: r.TargetID, Text: r.Text}
+		given := &vttv1.Given{Option: r.Option, Options: r.Options, Number: r.Number, TargetId: r.TargetID, Text: r.Text, ReferenceId: r.Item}
 		if envs, err = rules.Continue(rs, st, asked, given, roller, nil, false); err == nil {
 			envs = envs[1:]
 		}
@@ -968,6 +1014,7 @@ type compiledPowerDump struct {
 	Usage     usageDump     `json:"usage"`
 	Targeting targetingDump `json:"targeting"`
 	Item      *itemDump     `json:"item,omitempty"`
+	Noticed   *bool         `json:"noticed,omitempty"`
 	Procedure []stepDump    `json:"procedure"`
 }
 
@@ -1065,6 +1112,9 @@ type inputDump struct {
 	RangeFrom  string           `json:"range_from,omitempty"`
 	Among      string           `json:"among,omitempty"`
 	AimAt      []rules.Relation `json:"aim_at,omitempty"`
+	Sheet      string           `json:"sheet,omitempty"`
+	Places     []string         `json:"places,omitempty"`
+	Forms      []string         `json:"forms,omitempty"`
 }
 
 type optionDump struct {
@@ -1154,6 +1204,7 @@ func toCompiledPowerDump(cp *rules.CompiledPower) compiledPowerDump {
 		Name:      cp.Name,
 		Usage:     usageDump{AtWill: cp.Usage.AtWill},
 		Targeting: targetingDump{Range: cp.Targeting.Range, MaxTargets: cp.Targeting.MaxTargets, RangeFrom: cp.Targeting.RangeFrom, AimAt: cp.Targeting.AimAt},
+		Noticed:   cp.Noticed,
 		Procedure: toStepDumps(cp.Procedure),
 	}
 	if cp.Usage.Limited != nil {
@@ -1248,6 +1299,9 @@ func toInputDump(s rules.InputStep) inputDump {
 		RangeFrom: s.RangeFrom, Among: s.Among, AimAt: s.AimAt}
 	if s.Input == rules.InputTarget && s.RangeFrom == "" {
 		d.Range = &s.Range
+	}
+	if s.Input == rules.InputItem {
+		d.Sheet, d.Places, d.Forms = scopeWords[s.Sheet], s.Places, s.Forms
 	}
 	for _, o := range s.Options {
 		option := optionDump{Label: o.Label, Name: o.Name, Cost: o.Cost.String()}

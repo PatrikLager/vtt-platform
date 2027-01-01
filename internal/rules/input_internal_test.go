@@ -22,7 +22,7 @@ const (
 	askText = `{"input": "text", "ask": "caster", "question": "What is said?", "as": "said"}`
 )
 
-// VTT-1440
+// VTT-1503
 func TestAnInputOfEachKindLoads(t *testing.T) {
 	compiled := compiledFixture(t, map[string]string{golfFile: golf(`[` + strings.Join([]string{
 		askNumber, askTarget, askText, askSeveral,
@@ -57,7 +57,7 @@ func TestAnInputOfEachKindLoads(t *testing.T) {
 	}
 }
 
-// VTT-1440
+// VTT-1503
 func TestAnInputMayReadItsItemAndAParameter(t *testing.T) {
 	compiledFixture(t, map[string]string{
 		oscarFile: called("oscar", `{"cap": "expr"}`, strings.Replace(askNumber, `"#caster.victor"`, `"{cap}"`, 1),
@@ -69,7 +69,7 @@ func TestAnInputMayReadItsItemAndAParameter(t *testing.T) {
 	})
 }
 
-// VTT-1440
+// VTT-1503
 func TestAnInputTheFormDoesNotHoldIsRefused(t *testing.T) {
 	swap := func(step, old, written string) string {
 		if !strings.Contains(step, old) {
@@ -81,7 +81,7 @@ func TestAnInputTheFormDoesNotHoldIsRefused(t *testing.T) {
 	cases := map[string]refusal{}
 	refuse := func(name, step, field, words string) { cases[name] = in(`[`+step+`]`, at+field, words) }
 	refuse("another kind", swap(askOne, `"one"`, `"order"`), ".input",
-		`unknown input "order": must be one of one, several, number, target, ruling, text`)
+		`unknown input "order": must be one of one, several, number, target, ruling, text, item`)
 	refuse("no one asked", swap(askOne, `"ask": "caster", `, ``), ".ask", set)
 	refuse("another asked", swap(askOne, `"caster"`, `"table"`), ".ask", `must be "caster", "target" or "dm"`)
 	refuse("the target outside a lap", swap(askOne, `"caster"`, `"target"`), ".ask", "asks the target outside an each over targets")
@@ -154,7 +154,7 @@ func TestAnInputTheFormDoesNotHoldIsRefused(t *testing.T) {
 	expectRefusals(t, cases)
 }
 
-// VTT-1440
+// VTT-1503
 func TestAnInputsTargetNamesItsTeamsWhenAimIsByTeam(t *testing.T) {
 	rs := procedureRuleset()
 	rs.AimByTeam = true

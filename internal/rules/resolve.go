@@ -90,6 +90,7 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, h
 	done, err := use.perform(ability.Procedure)
 	if errors.Is(err, errAsked) {
 		used.Rolls, used.ChosenTargetIds = use.done.rolls, use.chosenIDs
+		used.UntoldActorIds = use.untold(ability)
 		return []*vttv1.Envelope{{Payload: &vttv1.Envelope_UseAsked{
 			UseAsked: &vttv1.UseAsked{SoFar: used, Question: use.asked},
 		}}}, nil
@@ -103,8 +104,19 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, h
 	}
 	used.Rolls, used.Compared, used.Outcomes = done.rolls, done.compared, done.outcomes
 	used.Lookups, used.ChosenTargetIds = done.lookups, use.chosenIDs
+	used.UntoldActorIds = use.untold(ability)
 	used.OutcomeSummary = summaryOf(ability.Name, appendNew(slices.Clone(use.targetIDs), use.chosenIDs...), done.outcomes)
 	return append(append(events, done.events...), crossed...), nil
+}
+
+// untold is every actor the use names but its user, when the ability is one its
+// target does not notice (VTT-1506).
+func (r *resolveState) untold(ability *CompiledPower) []string {
+	if ability.Noticed == nil || *ability.Noticed {
+		return nil
+	}
+	named := appendNew(slices.Clone(r.targetIDs), r.chosenIDs...)
+	return slices.DeleteFunc(named, func(id string) bool { return id == r.casterID })
 }
 
 // named refuses a use that names no target, too many, one twice or one the
@@ -241,6 +253,12 @@ type resolveState struct {
 	asked     *vttv1.Question
 	chosen    map[string]string
 	chosenIDs []string
+	// picked is the index in items of each chosen item by the name it is bound
+	// to, noItem where none was offered.
+	picked map[string]int
+	// firstKnown is each chosen item as known first met it, by its index in
+	// items. Leave it shared in apart: known rewrites an index before it is read.
+	firstKnown map[int]*lostItem
 	// inArmOf is the names whose branch an arm is running for (VTT-1358).
 	inArmOf map[string]bool
 }

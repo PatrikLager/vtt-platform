@@ -1,0 +1,64 @@
+{
+  "name": "juliet-takes",
+  "ability_id": "juliet",
+  "actors": [
+    {
+      "id": "caster",
+      "x": 0,
+      "y": 0,
+      "references": {
+        "r": {
+          "entry_id": "whiskey",
+          "place": "mike"
+        }
+      }
+    },
+    {
+      "id": "target",
+      "x": 1,
+      "y": 0,
+      "references": {
+        "r": {
+          "entry_id": "echo",
+          "place": "mike",
+          "tally": 5
+        }
+      }
+    }
+  ],
+  "actor_id": "caster",
+  "target_ids": [
+    "target"
+  ],
+  "rolls": [],
+  "replies": [
+    {
+      "reference_id": "r"
+    }
+  ],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "caster",
+      "ability_id": "juliet",
+      "target_ids": [
+        "target"
+      ],
+      "rolls": [],
+      "outcome_summary": "Juliet on target"
+    },
+    {
+      "type": "ReferenceRemoved",
+      "actor_id": "target",
+      "reference_id": "r"
+    },
+    {
+      "type": "ReferenceAdded",
+      "actor_id": "caster",
+      "reference_id": "r-2",
+      "entry_id": "echo",
+      "place": "mike",
+      "tally": 5
+    }
+  ]
+}

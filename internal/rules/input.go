@@ -14,7 +14,7 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 )
 
-// The kinds an InputStep's Input names (VTT-1440).
+// The kinds an InputStep's Input names (VTT-1503).
 const (
 	InputOne     = "one"
 	InputSeveral = "several"
@@ -22,6 +22,7 @@ const (
 	InputTarget  = "target"
 	InputRuling  = "ruling"
 	InputText    = "text"
+	InputItem    = "item"
 )
 
 // Whom an InputStep asks beside the caster and the lap's target.
@@ -69,13 +70,14 @@ var errAsked = errors.New("rules: resolve: asked")
 // asksFor is what a reply of each kind holds, as a refusal says it.
 var asksFor = map[string]string{
 	InputOne: "one of its choices", InputRuling: "one of its choices", InputSeveral: "choices",
-	InputNumber: "a number", InputTarget: "a target", InputText: "text",
+	InputNumber: "a number", InputTarget: "a target", InputText: "text", InputItem: "an item",
 }
 
 var questionKinds = map[string]vttv1.Question_Kind{
 	InputOne: vttv1.Question_KIND_ONE, InputSeveral: vttv1.Question_KIND_SEVERAL,
 	InputNumber: vttv1.Question_KIND_NUMBER, InputTarget: vttv1.Question_KIND_TARGET,
 	InputRuling: vttv1.Question_KIND_RULING, InputText: vttv1.Question_KIND_TEXT,
+	InputItem: vttv1.Question_KIND_ITEM,
 }
 
 // ResolveSeen is Resolve, offering a player's character only targets sees
@@ -107,15 +109,17 @@ func Continue(rs *Ruleset, st *engine.State, waiting *vttv1.UseAsked, given *vtt
 	if err != nil {
 		return nil, err
 	}
+	untold := events[0].GetUseAsked().GetSoFar().GetUntoldActorIds()
 	if asked := events[0].GetUseAsked(); asked != nil {
 		asked.UseId = waiting.GetUseId()
 		asked.Given = append(slices.Clone(waiting.GetGiven()), given)
 	}
 	if used := events[0].GetAbilityUsed(); used != nil {
 		used.UseId = waiting.GetUseId()
+		untold = used.GetUntoldActorIds()
 	}
 	replied := &vttv1.Envelope{Payload: &vttv1.Envelope_UseReplied{
-		UseReplied: &vttv1.UseReplied{UseId: waiting.GetUseId(), Given: given},
+		UseReplied: &vttv1.UseReplied{UseId: waiting.GetUseId(), Given: given, UntoldActorIds: slices.Clone(untold)},
 	}}
 	return append([]*vttv1.Envelope{replied}, events...), nil
 }
@@ -177,7 +181,7 @@ func (r *resolveState) openOrdinal() int32 {
 	return r.resumed.waiting.GetQuestion().GetOrdinal()
 }
 
-// --- the form (VTT-1440) ---
+// --- the form (VTT-1503) ---
 
 // optionDef is one option of an input as a file writes it.
 type optionDef struct {
@@ -198,6 +202,10 @@ func (s *stepDef) decodeInputField(path, field, key string, raw json.RawMessage)
 		s.reach = raw
 		return true, nil
 	}
+	if key == "places" || key == "forms" {
+		into := map[string]*[]string{"places": &s.places, "forms": &s.forms}[key]
+		return true, namesField(path, field, raw, into)
+	}
 	if key == "aim_at" {
 		if json.Unmarshal(raw, &s.aimAt) != nil || s.aimAt == nil {
 			return true, fieldErr(path, field, "must be a list of "+relationWords)
@@ -211,6 +219,22 @@ func (s *stepDef) decodeInputField(path, field, key string, raw json.RawMessage)
 		return true, nil
 	}
 	return false, nil
+}
+
+// namesField reads raw as a list of names, at least one and none twice.
+func namesField(path, field string, raw json.RawMessage, into *[]string) error {
+	if json.Unmarshal(raw, into) != nil || *into == nil {
+		return fieldErr(path, field, "must be a list of names")
+	}
+	if len(*into) == 0 {
+		return fieldErr(path, field, "must not be empty")
+	}
+	for i, name := range *into {
+		if slices.Contains((*into)[:i], name) {
+			return fieldErr(path, fmt.Sprintf("%s[%d]", field, i), fmt.Sprintf("names %q twice", name))
+		}
+	}
+	return nil
 }
 
 // optionFields is the fields of an option of each kind that has options.
@@ -354,6 +378,7 @@ func (c *compiler) input(at string, def stepDef) (Step, error) {
 	forms := map[string]func(string, stepDef, *InputStep) (boundName, error){
 		InputOne: c.choice, InputRuling: c.choice, InputSeveral: c.several,
 		InputNumber: c.inputNumber, InputTarget: c.inputTarget, InputText: c.inputText,
+		InputItem: c.inputItem,
 	}
 	held, err := forms[step.Input](at, def, &step)
 	if err != nil || step.Input == InputSeveral {
@@ -481,6 +506,33 @@ func (c *compiler) inputText(string, stepDef, *InputStep) (boundName, error) {
 	return boundName{kind: aText}, nil
 }
 
+func (c *compiler) inputItem(at string, def stepDef, step *InputStep) (boundName, error) {
+	held := boundName{kind: anItem, forms: def.forms}
+	var err error
+	if step.Sheet, err = c.scopeIn(at+".sheet", def.text["sheet"]); err != nil {
+		return held, err
+	}
+	step.Places, step.Forms = def.places, def.forms
+	var holdable []string
+	for i, key := range def.places {
+		place, err := c.entryPlace(fmt.Sprintf("%s.places[%d]", at, i), key)
+		if err != nil {
+			return held, err
+		}
+		holdable = appendNew(holdable, place.Forms...)
+	}
+	for i, form := range def.forms {
+		if !slices.Contains(holdable, form) {
+			return held, fieldErr(c.path, fmt.Sprintf("%s.forms[%d]", at, i), fmt.Sprintf("names form %q, which none of its places holds", form))
+		}
+	}
+	if len(held.forms) == 0 {
+		held.forms = holdable
+	}
+	c.picked = c.picked || (step.Sheet == ScopeTarget && step.Ask != scopeName(ScopeTarget))
+	return held, nil
+}
+
 // --- running ---
 
 func (s InputStep) title() string { return fmt.Sprintf("input %q", s.Question) }
@@ -519,8 +571,8 @@ func (s InputStep) run(r *resolveState) error {
 }
 
 // recorded binds the reply the log holds for this input, or what stands for
-// none. Never judge a recorded target again by sight or team: who plays the
-// character asked may have changed since.
+// none. Never judge a recorded target again by sight or team, nor an item by
+// sight or place: who plays the character asked may have changed since.
 func (s InputStep) recorded(r *resolveState, q *vttv1.Question) error {
 	given := r.resumed.waiting.GetGiven()
 	at := slices.IndexFunc(given, func(g *vttv1.Given) bool { return g.GetOrdinal() == r.reached })
@@ -529,6 +581,10 @@ func (s InputStep) recorded(r *resolveState, q *vttv1.Question) error {
 	}
 	g := proto.Clone(given[at]).(*vttv1.Given)
 	known := s.Input == InputTarget && r.st.Actors[g.GetTargetId()] != nil
+	if s.Input == InputItem {
+		ref := r.referencesOf(q.GetSheetActorId())[g.GetReferenceId()]
+		known = ref != nil && s.takes(r, ref)
+	}
 	if g.GetName() != s.As || (!known && s.judge(r, q, g) != nil) {
 		return ErrUnfinishable
 	}
@@ -542,6 +598,9 @@ func offers(q *vttv1.Question) bool {
 	}
 	if q.GetKind() == vttv1.Question_KIND_TARGET {
 		return len(q.GetTargetIds()) > 0
+	}
+	if q.GetKind() == vttv1.Question_KIND_ITEM {
+		return len(q.GetItems()) > 0
 	}
 	return q.GetKind() == vttv1.Question_KIND_TEXT || len(q.GetOptions()) > 0
 }
@@ -558,6 +617,7 @@ func (s InputStep) question(r *resolveState) (*vttv1.Question, error) {
 		}
 		q.AskedActorId = asked
 	}
+	var err error
 	for _, o := range s.Options {
 		if err := s.offer(r, q, o); err != nil {
 			return nil, err
@@ -580,6 +640,12 @@ func (s InputStep) question(r *resolveState) (*vttv1.Question, error) {
 	if s.Input == InputTarget {
 		q.TargetIds = s.choosable(r, q.GetAskedActorId())
 		q.AimsAtEnemy = r.rs.AimByTeam && slices.Contains(s.AimAt, Enemy)
+	}
+	if s.Input == InputItem {
+		if q.SheetActorId, err = r.actorOn(s.title(), s.Sheet); err != nil {
+			return nil, err
+		}
+		q.Items = s.offered(r, q.GetAskedActorId(), q.GetSheetActorId())
 	}
 	return q, nil
 }
@@ -661,6 +727,38 @@ func (s InputStep) choosable(r *resolveState, askedID string) []string {
 	return out
 }
 
+// offered is the items on sheetID's sheet that s offers askedID, by place and
+// then by id. Go by who is asked, never by who replies (VTT-1505).
+func (s InputStep) offered(r *resolveState, askedID, sheetID string) []*vttv1.Question_Item {
+	restricted := r.played(askedID) && askedID != sheetID
+	if restricted && !r.perceives(askedID, sheetID) {
+		return nil
+	}
+	refs := r.referencesOf(sheetID)
+	var out []*vttv1.Question_Item
+	for _, place := range s.Places {
+		if restricted && !r.rs.Place(place).OthersMayChoose {
+			continue
+		}
+		for _, id := range slices.Sorted(maps.Keys(refs)) {
+			if ref := refs[id]; ref.GetPlace() == place && s.takes(r, ref) {
+				out = append(out, &vttv1.Question_Item{ReferenceId: id, EntryId: ref.GetEntryId(),
+					Name: r.rs.Catalogue[ref.GetEntryId()].Name, Place: place})
+			}
+		}
+	}
+	return out
+}
+
+// takes reports whether the item ref is of a form s can offer.
+func (s InputStep) takes(r *resolveState, ref *vttv1.Reference) bool {
+	form := r.rs.Catalogue[ref.GetEntryId()].Form
+	if len(s.Forms) > 0 {
+		return slices.Contains(s.Forms, form)
+	}
+	return slices.ContainsFunc(s.Places, func(key string) bool { return slices.Contains(r.rs.Place(key).Forms, form) })
+}
+
 func (r *resolveState) played(actorID string) bool {
 	return r.st.Actors[actorID].GetKind() == vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER
 }
@@ -694,7 +792,7 @@ func (s InputStep) inReach(r *resolveState, id string) bool {
 func (s InputStep) judge(r *resolveState, q *vttv1.Question, g *vttv1.Given) error {
 	held := map[string]bool{
 		InputOne: g.Option != nil, InputSeveral: len(g.Options) > 0, InputNumber: g.Number != nil,
-		InputTarget: g.TargetId != nil, InputText: g.Text != nil,
+		InputTarget: g.TargetId != nil, InputText: g.Text != nil, InputItem: g.ReferenceId != nil,
 	}
 	asks := s.Input
 	if asks == InputRuling {
@@ -718,6 +816,14 @@ func (s InputStep) judge(r *resolveState, q *vttv1.Question, g *vttv1.Given) err
 	}
 	if s.Input == InputTarget {
 		return s.judgeTarget(r, q.GetAskedActorId(), g.GetTargetId())
+	}
+	if s.Input == InputItem {
+		at := slices.IndexFunc(q.GetItems(), func(i *vttv1.Question_Item) bool { return i.GetReferenceId() == g.GetReferenceId() })
+		if at < 0 {
+			return notAChoice
+		}
+		g.ChosenNames = []string{q.GetItems()[at].GetName()}
+		return nil
 	}
 	if s.Input == InputText {
 		if strings.TrimSpace(g.GetText()) == "" {
@@ -787,6 +893,14 @@ func (s InputStep) bind(r *resolveState, g *vttv1.Given) error {
 		r.chosenIDs = appendNew(r.chosenIDs, g.GetTargetId())
 		return nil
 	}
+	if s.Input == InputItem {
+		sheet, err := r.actorOn(s.title(), s.Sheet)
+		if err != nil {
+			return err
+		}
+		r.picked[s.As] = r.known(standing{actor: sheet, id: g.GetReferenceId()})
+		return nil
+	}
 	if s.Input != InputText {
 		r.labels[s.As] = g.GetOption()
 	}
@@ -801,6 +915,10 @@ func (s InputStep) bindNone(r *resolveState) error {
 	}
 	if s.Input == InputTarget {
 		r.chosen[s.As] = ""
+		return nil
+	}
+	if s.Input == InputItem {
+		r.picked[s.As] = noItem
 		return nil
 	}
 	if s.Input == InputNumber && s.NoneNumber != nil {
@@ -837,7 +955,10 @@ func (s InputStep) picks(q *vttv1.Question, targetID string) []*vttv1.Given {
 	if s.Input == InputTarget || s.Input == InputText {
 		out = append(out, &vttv1.Given{TargetId: &targetID})
 	}
-	if s.Input == InputSeveral || s.None != "" || s.NoneNumber != nil {
+	for _, i := range q.GetItems() {
+		out = append(out, &vttv1.Given{ReferenceId: &i.ReferenceId})
+	}
+	if s.Input == InputItem || s.Input == InputSeveral || s.None != "" || s.NoneNumber != nil {
 		out = append(out, nil)
 	}
 	return out

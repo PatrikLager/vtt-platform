@@ -161,7 +161,7 @@ const (
 	qainAimAt  = `"aim_at": ["own_team", "allied", "neutral", "enemy"],`
 )
 
-// VTT-1440
+// VTT-1503
 func TestQAINEachKindLoads(t *testing.T) {
 	long := strings.Repeat("q", 256)
 	qainLoads(t, []qainForm{
@@ -198,7 +198,7 @@ func TestQAINEachKindLoads(t *testing.T) {
 	})
 }
 
-// VTT-1440
+// VTT-1503
 func TestQAINAnInputOutsideTheFormIsRefused(t *testing.T) {
 	opts := func(o string) string { return qainOne(`"as": "mike", "options": [ ` + o + ` ]`) }
 	tango := `, { "label": "tango", "name": "Tango" }`
@@ -266,7 +266,7 @@ func TestQAINAnInputOutsideTheFormIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1440
+// VTT-1503
 func TestQAINAConditionOutsideTheFormIsRefused(t *testing.T) {
 	with := func(cond string) string {
 		return qainOne(`"as": "mike", "options": [ { "label": "papa", "name": "Papa", "if": ` + cond + ` },
@@ -299,7 +299,7 @@ func TestQAINAConditionOutsideTheFormIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1440
+// VTT-1503
 func TestQAINANumberOfAnInputHoldsNoDieAndNoReading(t *testing.T) {
 	roll := `{ "roll": "2d6", "as": "papa" },`
 	for what, bad := range map[string]string{"a die": "1d6", "a reading": "max($papa)"} {
@@ -317,7 +317,7 @@ func TestQAINANumberOfAnInputHoldsNoDieAndNoReading(t *testing.T) {
 		qainNumber(`"at_least": "$papa", "at_most": "$papa + 1", "none": 0`)}})
 }
 
-// VTT-1440
+// VTT-1503
 func TestQAINANoneStandsExactlyWhereNothingMayBeOffered(t *testing.T) {
 	cond := `{ "label": "papa", "name": "Papa", ` + qainIf + ` }`
 	free := `{ "label": "tango", "name": "Tango" }`
@@ -342,7 +342,7 @@ func TestQAINANoneStandsExactlyWhereNothingMayBeOffered(t *testing.T) {
 	})
 }
 
-// VTT-1440
+// VTT-1503
 func TestQAINATargetInputOutsideTheFormIsRefused(t *testing.T) {
 	qainRefuses(t, []qainForm{
 		{name: "no range", field: "range", steps: qainTarget(`"among": "any"`)},
@@ -431,7 +431,7 @@ func TestQAINAStepOfNoWordIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1440
+// VTT-1503
 func TestQAINAFaultInACalledInputNamesTheCallingFile(t *testing.T) {
 	files := func(steps string) map[string]string {
 		return qainFiles(false,

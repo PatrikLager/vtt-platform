@@ -51,7 +51,7 @@
         "xray"
       ],
       "copies": true,
-      "others_may_choose": false
+      "others_may_choose": true
     },
     {
       "key": "papa",

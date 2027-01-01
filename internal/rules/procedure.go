@@ -59,6 +59,7 @@ var kindFields = map[string]map[string]fieldSet{
 		InputTarget:  {required: []string{"ask", "question", "range", "among", "as"}, optional: []string{"aim_at"}},
 		InputRuling:  {required: []string{"ask", "question", "options", "as"}, optional: []string{"none"}},
 		InputText:    {required: []string{"ask", "question", "as"}},
+		InputItem:    {required: []string{"ask", "question", "sheet", "places", "as"}, optional: []string{"forms"}},
 	},
 }
 
@@ -66,7 +67,7 @@ var kindFields = map[string]map[string]fieldSet{
 var kindWords = map[string]string{
 	"effect": "must be one of resource_change, apply_condition, remove_condition, change_item, move_item, remove_item, add_item",
 	"each":   `must be "target", "count" or "chosen"`,
-	"input":  "must be one of one, several, number, target, ruling, text",
+	"input":  "must be one of one, several, number, target, ruling, text, item",
 }
 
 var comparisonWords = []string{AtLeast, MoreThan, AtMost, LessThan, Equal}
@@ -102,6 +103,8 @@ type stepDef struct {
 	reach      json.RawMessage
 	aimAt      *[]string
 	noneNumber *int32
+	places     []string
+	forms      []string
 }
 
 // decodeSteps reads the list of steps under field, which may hold none.
@@ -274,7 +277,7 @@ func (s *stepDef) checkWord(path, field, key string) error {
 	if key == "is" {
 		return checkComparison(path, field, text)
 	}
-	if (key == "on" || key == "to") && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) {
+	if (key == "on" || key == "to" || key == "sheet") && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) {
 		return fieldErr(path, field, `must be "caster" or "target"`)
 	}
 	if key == "ask" && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) && text != askDM {
@@ -636,6 +639,7 @@ type abilityDef struct {
 	usage                 Usage
 	item                  *AbilityItem
 	aimAt                 []Relation
+	noticed               *bool
 	targeting             targetingJSON
 	steps                 []stepDef
 	path                  string
@@ -647,6 +651,7 @@ type abilityJSON struct {
 	// A pointer, so that "" is told apart from no description (VTT-848).
 	Description *string          `json:"description"`
 	Usage       Usage            `json:"usage"`
+	Noticed     *bool            `json:"noticed"`
 	Item        *abilityItemJSON `json:"item"`
 	// A pointer, so that "aim_at": [] is told apart from none (VTT-1299).
 	AimAt     *[]string       `json:"aim_at"`
@@ -694,7 +699,7 @@ func loadAbility(path string, aimByTeam bool) (*abilityDef, error) {
 	if raw.Name == "" {
 		return nil, fieldErr(path, "name", "must not be empty")
 	}
-	def := &abilityDef{id: raw.ID, name: raw.Name, usage: raw.Usage, item: (*AbilityItem)(raw.Item), path: path}
+	def := &abilityDef{id: raw.ID, name: raw.Name, usage: raw.Usage, item: (*AbilityItem)(raw.Item), noticed: raw.Noticed, path: path}
 	if raw.Description != nil {
 		if *raw.Description == "" {
 			return nil, fieldErr(path, "description", "must not be empty")
@@ -772,20 +777,22 @@ const (
 	aLabel
 	aTarget
 	aText
+	anItem
 )
 
 // kindNames is what a name of each kind holds, as a refusal says it.
 var kindNames = map[nameKind]string{
 	aNumber: "a number", aRolledNumber: "a number", aLabel: "a label",
-	aTarget: "a chosen target", aText: "typed text, which no step reads",
+	aTarget: "a chosen target", aText: "typed text, which no step reads", anItem: "a chosen item",
 }
 
-// boundName is a name some step bound: what it holds, the labels it can
-// hold, whether only some path to here bound it (somePath), and whether
+// boundName is a name some step bound: what it holds, the labels or forms it
+// can hold, whether only some path to here bound it (somePath), and whether
 // every path did, as different kinds (mixed). VTT-1392, VTT-1397.
 type boundName struct {
 	kind        nameKind
 	labels      []string
+	forms       []string
 	somePath    bool
 	mixed       bool
 	dice        bool
@@ -813,6 +820,9 @@ type compiler struct {
 	bindings map[string]string
 	names    map[string]boundName
 	inLap    bool
+
+	// picked is whether another than the target chooses an item from its sheet.
+	picked bool
 
 	// added checks each item an effect adds, once the catalogue is loaded.
 	added []func(catalogue map[string]*Entry) error
@@ -847,8 +857,14 @@ func (c *compiler) ability(def *abilityDef) (*CompiledPower, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c.picked && def.noticed == nil {
+		return nil, fieldErr(c.path, "noticed", "must be set: another than the target chooses an item from the target's sheet, and it says whether the target notices")
+	}
+	if !c.picked && def.noticed != nil {
+		return nil, fieldErr(c.path, "noticed", "must not be set: nobody but the target chooses an item from the target's sheet")
+	}
 	return &CompiledPower{
-		ID: def.id, Name: def.name, Description: def.description, Usage: def.usage,
+		ID: def.id, Name: def.name, Description: def.description, Usage: def.usage, Noticed: def.noticed,
 		Targeting: targeting, Item: c.scope.abilityItem(), Procedure: steps,
 	}, nil
 }
@@ -942,6 +958,9 @@ func (c *compiler) step(at string, def stepDef) (Step, error) {
 func (c *compiler) bind(field, name string, as boundName) error {
 	if !isValidIdentName(name) {
 		return fieldErr(c.path, field, fmt.Sprintf(notAName, name))
+	}
+	if as.kind == anItem && name == usedItem {
+		return fieldErr(c.path, field, `binds "used", which names the item the use goes through`)
 	}
 	if _, bound := c.names[name]; bound {
 		return fieldErr(c.path, field, fmt.Sprintf("binds %q, which an earlier step on this path bound", name))
@@ -1341,13 +1360,14 @@ func joined(before map[string]boundName, arms []map[string]boundName) map[string
 
 func joinedName(name string, arms []map[string]boundName) boundName {
 	out := arms[0][name]
-	out.labels = nil
+	out.labels, out.forms = nil, nil
 	unbound, differ := false, false
 	for _, arm := range arms {
 		held, bound := arm[name]
 		unbound = unbound || !bound || (held.somePath && !held.mixed)
 		differ = differ || held.mixed || (bound && held.kind != out.kind)
 		out.labels = appendNew(out.labels, held.labels...)
+		out.forms = appendNew(out.forms, held.forms...)
 		out.dice = out.dice && held.dice
 		out.fromReading = out.fromReading && held.fromReading
 	}

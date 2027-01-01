@@ -1,0 +1,28 @@
+{
+  "id": "juliet",
+  "name": "Juliet",
+  "usage": "at_will",
+  "noticed": false,
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "take",
+          "with": {},
+          "as": "got"
+        },
+        {
+          "effect": "move_item",
+          "item": "got",
+          "to": "caster",
+          "place": "mike"
+        }
+      ]
+    }
+  ]
+}

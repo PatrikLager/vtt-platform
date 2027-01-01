@@ -349,7 +349,7 @@ func deleteNestedJSONKey(t *testing.T, path string, steps []pathStep, field stri
 // growing the fixture set to demonstrate more combinations is a fixture
 // task, not evidence of a loader bug.
 func TestSchemaRequiredFieldsMatchLoaderEnforcement(t *testing.T) {
-	const valid, proving = "testdata/valid", "testdata/proving-grounds"
+	const valid, proving, items = "testdata/valid", "testdata/proving-grounds", "conformance/testdata/minimal-item-effects"
 	cases := []struct {
 		schemaFile string
 		fixture    string
@@ -364,6 +364,8 @@ func TestSchemaRequiredFieldsMatchLoaderEnforcement(t *testing.T) {
 		{"ability.schema.json", proving, []string{"abilities/quick-jab.json", "abilities/rally.json", "abilities/tag-team.json", "abilities/ward-shift.json"}},
 		{"procedure.schema.json", proving, []string{"procedures/clash-roll.json", "procedures/clash-damage.json", "procedures/ward-mark.json",
 			"procedures/standing-check.json"}},
+		{"ability.schema.json", items, []string{"abilities/juliet.json", "abilities/golf.json", "abilities/hotel.json", "abilities/india.json"}},
+		{"procedure.schema.json", items, []string{"procedures/take.json"}},
 	}
 
 	for _, tc := range cases {

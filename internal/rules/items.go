@@ -46,7 +46,8 @@ func notThatMuch(item string) plain { return plain(item + " does not have that m
 // itemForms answers the forms the item def names can have.
 func (c *compiler) itemForms(at string, def stepDef) ([]string, error) {
 	if def.text["item"] != usedItem {
-		return nil, fieldErr(c.path, at+".item", `must be "used", the item the use goes through`)
+		held, err := c.read(at+".item", def.text["item"], anItem)
+		return held.forms, err
 	}
 	if c.scope == nil {
 		return nil, fieldErr(c.path, at+".item", "names the item used, and the ability names no item")
@@ -54,16 +55,26 @@ func (c *compiler) itemForms(at string, def stepDef) ([]string, error) {
 	return []string{c.scope.item.Form}, nil
 }
 
+// entryPlace is the place key, refused when the ruleset declares none or it
+// holds abilities.
+func (c *compiler) entryPlace(field, key string) (*Place, error) {
+	place := c.rs.Place(key)
+	if place == nil {
+		return nil, fieldErr(c.path, field, fmt.Sprintf("names place %q, which the ruleset does not declare", key))
+	}
+	if place.Abilities {
+		return nil, fieldErr(c.path, field, fmt.Sprintf("names place %q, which holds abilities", key))
+	}
+	return place, nil
+}
+
 // putting holds the place and the state an effect puts an item of forms in
 // to the ruleset.
 func (c *compiler) putting(at string, def stepDef, forms []string) error {
 	key := def.text["place"]
-	place := c.rs.Place(key)
-	if place == nil {
-		return fieldErr(c.path, at+".place", fmt.Sprintf("names place %q, which the ruleset does not declare", key))
-	}
-	if place.Abilities {
-		return fieldErr(c.path, at+".place", fmt.Sprintf("names place %q, which holds abilities", key))
+	place, err := c.entryPlace(at+".place", key)
+	if err != nil {
+		return err
 	}
 	for _, form := range forms {
 		if !slices.Contains(place.Forms, form) {
@@ -91,7 +102,7 @@ func (c *compiler) stateSomewhere(at, state string, forms []string) error {
 			return nil
 		}
 	}
-	return fieldErr(c.path, at+".state", fmt.Sprintf("states %q, which no place holding form %q names", state, forms[0]))
+	return fieldErr(c.path, at+".state", fmt.Sprintf("states %q, which no place holding form %s names", state, quoted(forms)))
 }
 
 func (c *compiler) changeItem(at string, def stepDef, step *EffectStep) error {
@@ -229,11 +240,16 @@ func (r *resolveState) itemsHeld() []*lostItem {
 	return held
 }
 
-// lostInArm notes each item in before that the arm just run took away.
+// lostInArm notes each item that the arm just run took away, as it was in
+// before, or as it was first chosen when the arm itself chose it.
 func (r *resolveState) lostInArm(before []*lostItem) {
-	for i, held := range r.itemsHeld() {
-		if held == nil && before[i] != nil {
-			r.items[i].lost = before[i]
+	for i := range r.items {
+		was := r.firstKnown[i]
+		if i < len(before) {
+			was = before[i]
+		}
+		if _, _, err := r.itemHeld(i); err != nil && was != nil {
+			r.items[i].lost = was
 		}
 	}
 }
@@ -276,6 +292,35 @@ func (r *resolveState) put(actorID, id string, ref *vttv1.Reference) {
 // usedAt is the place in resolveState.items of the item the use goes through.
 const usedAt = 0
 
+// noItem stands for an item where a question offered none.
+const noItem = -1
+
+// known answers the index in items of the item at, and adds it when no name of
+// the use is for it yet: two names for one item follow it together.
+func (r *resolveState) known(at standing) int {
+	same := func(held standing) bool { return held.actor == at.actor && held.id == at.id }
+	if i := slices.IndexFunc(r.items, same); i >= 0 {
+		return i
+	}
+	ref := r.referencesOf(at.actor)[at.id]
+	r.items = append(r.items, at)
+	r.entries = append(r.entries, r.rs.Catalogue[ref.GetEntryId()])
+	r.firstKnown[len(r.items)-1] = &lostItem{actor: at.actor, id: at.id, ref: ref}
+	return len(r.items) - 1
+}
+
+// named is the index in items of the item s names.
+func (s EffectStep) named(r *resolveState) (int, error) {
+	if s.Item == usedItem {
+		return usedAt, nil
+	}
+	i, bound := r.picked[s.Item]
+	if !bound {
+		return noItem, r.refused(s.itemTitle(), fmt.Errorf("name %q holds no item", s.Item))
+	}
+	return i, nil
+}
+
 // itemHeld is the item at i as the use has left it, or a refusal once it is gone.
 func (r *resolveState) itemHeld(i int) (standing, *vttv1.Reference, error) {
 	at := r.items[i]
@@ -312,7 +357,10 @@ func (s EffectStep) onItem(r *resolveState) error {
 	if s.Effect == EffectAddItem {
 		return s.addItem(r)
 	}
-	i := usedAt
+	i, err := s.named(r)
+	if err != nil || i == noItem {
+		return err
+	}
 	at, ref, err := r.itemHeld(i)
 	if err != nil {
 		return r.unfitting(err)

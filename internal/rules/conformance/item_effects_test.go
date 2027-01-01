@@ -17,17 +17,22 @@ func TestRunHoldsARulesetThatChangesItemsToItsGoldens(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct{ file, was, is, want string }{
-		"another tally":  {"goldens/golf-spends.json", `"tally": 4`, `"tally": 3`, "tally:4}, want ReferenceChanged{actor:caster reference:r entry: place:mike state: tally:3}"},
-		"no tally":       {"goldens/golf-spends.json", ",\n      \"tally\": 4", "", "tally:none}"},
-		"another state":  {"goldens/golf-spends.json", `"state": "down"`, `"state": "up"`, "state:up"},
-		"another id":     {"goldens/hotel-hands-over.json", `"reference_id": "r-2"`, `"reference_id": "r-3"`, "reference:r-3"},
-		"another entry":  {"goldens/india-makes.json", `"entry_id": "echo",` + "\n      \"place\": \"papa\"", `"entry_id": "whiskey",` + "\n      \"place\": \"papa\"", "entry:whiskey"},
-		"another event":  {"goldens/hotel-hands-over.json", `"type": "ReferenceRemoved"`, `"type": "ReferenceChanged"`, "want ReferenceChanged{"},
-		"no such event":  {"goldens/golf-spends.json", `"type": "ResourceChanged"`, `"type": "ReferenceAdded"`, "ResourceChanged, want ReferenceAdded"},
-		"a compiled by":  {"goldens/compiled/golf.json", `"by": "0 - 2"`, `"by": "0 - 3"`, "golf"},
-		"a compiled to":  {"goldens/compiled/hotel.json", `"to": "target"`, `"to": "caster"`, "hotel"},
-		"a compiled put": {"goldens/compiled/india.json", `"tally": "2 + 1"`, `"tally": "2"`, "india"},
-		"a compiled use": {"goldens/compiled/golf.json", `"cost": 1`, `"cost": 2`, "golf"},
+		"another tally":       {"goldens/golf-spends.json", `"tally": 4`, `"tally": 3`, "tally:4}, want ReferenceChanged{actor:caster reference:r entry: place:mike state: tally:3}"},
+		"no tally":            {"goldens/golf-spends.json", ",\n      \"tally\": 4", "", "tally:none}"},
+		"another state":       {"goldens/golf-spends.json", `"state": "down"`, `"state": "up"`, "state:up"},
+		"another id":          {"goldens/hotel-hands-over.json", `"reference_id": "r-2"`, `"reference_id": "r-3"`, "reference:r-3"},
+		"another entry":       {"goldens/india-makes.json", `"entry_id": "echo",` + "\n      \"place\": \"papa\"", `"entry_id": "whiskey",` + "\n      \"place\": \"papa\"", "entry:whiskey"},
+		"another event":       {"goldens/hotel-hands-over.json", `"type": "ReferenceRemoved"`, `"type": "ReferenceChanged"`, "want ReferenceChanged{"},
+		"no such event":       {"goldens/golf-spends.json", `"type": "ResourceChanged"`, `"type": "ReferenceAdded"`, "ResourceChanged, want ReferenceAdded"},
+		"a compiled by":       {"goldens/compiled/golf.json", `"by": "0 - 2"`, `"by": "0 - 3"`, "golf"},
+		"a compiled to":       {"goldens/compiled/hotel.json", `"to": "target"`, `"to": "caster"`, "hotel"},
+		"a compiled put":      {"goldens/compiled/india.json", `"tally": "2 + 1"`, `"tally": "2"`, "india"},
+		"another item chosen": {"goldens/juliet-takes.json", `"reference_id": "r"` + "\n    }", `"reference_id": "x"` + "\n    }", "That is not one of the choices."},
+		"a compiled noticed":  {"goldens/compiled/juliet.json", `"noticed": false`, `"noticed": true`, "juliet"},
+		"a compiled sheet":    {"goldens/compiled/juliet.json", `"sheet": "target"`, `"sheet": "caster"`, "juliet"},
+		"a compiled place":    {"goldens/compiled/juliet.json", `"mike"`, `"papa"`, "juliet"},
+		"a compiled form":     {"goldens/compiled/juliet.json", `"zulu"`, `"xray"`, "juliet"},
+		"a compiled use":      {"goldens/compiled/golf.json", `"cost": 1`, `"cost": 2`, "golf"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()

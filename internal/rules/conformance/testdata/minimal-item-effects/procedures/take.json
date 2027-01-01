@@ -1,0 +1,20 @@
+{
+  "id": "take",
+  "params": {},
+  "steps": [
+    {
+      "input": "item",
+      "ask": "caster",
+      "question": "Which is taken?",
+      "sheet": "target",
+      "places": [
+        "mike"
+      ],
+      "forms": [
+        "zulu"
+      ],
+      "as": "taken"
+    }
+  ],
+  "result": "taken"
+}

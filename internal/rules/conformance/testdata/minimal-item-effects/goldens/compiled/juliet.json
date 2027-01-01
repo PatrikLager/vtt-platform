@@ -1,0 +1,45 @@
+{
+  "id": "juliet",
+  "name": "Juliet",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "noticed": false,
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "take",
+          "as": "got",
+          "result": "taken",
+          "steps": [
+            {
+              "as": "taken",
+              "input": "item",
+              "ask": "caster",
+              "question": "Which is taken?",
+              "sheet": "target",
+              "places": [
+                "mike"
+              ],
+              "forms": [
+                "zulu"
+              ]
+            }
+          ]
+        },
+        {
+          "effect": "move_item",
+          "item": "got",
+          "place": "mike",
+          "to": "caster"
+        }
+      ]
+    }
+  ]
+}
