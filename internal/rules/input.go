@@ -579,6 +579,7 @@ func (s InputStep) question(r *resolveState) (*vttv1.Question, error) {
 	}
 	if s.Input == InputTarget {
 		q.TargetIds = s.choosable(r, q.GetAskedActorId())
+		q.AimsAtEnemy = r.rs.AimByTeam && slices.Contains(s.AimAt, Enemy)
 	}
 	return q, nil
 }

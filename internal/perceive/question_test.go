@@ -182,11 +182,11 @@ func TestAQuestionIsSentBySight(t *testing.T) {
 	})
 	t.Run("offered targets to the character asked alone, and those it sees", func(t *testing.T) {
 		st := questionTable(t)
-		sent := sendQuestion(t, st, questionSeats(st, "ada", "bram"), askedOf("ada", &vttv1.Question{TargetIds: []string{"crate", "urn"}}, "ada", "crate"))
-		if got := sent["ada"][0].GetUseAsked().GetQuestion().GetTargetIds(); len(got) != 1 || got[0] != "crate" {
+		sent := sendQuestion(t, st, questionSeats(st, "ada", "bram"), askedOf("ada", &vttv1.Question{TargetIds: []string{"crate", "urn"}, AimsAtEnemy: true}, "ada", "crate"))
+		if got := sent["ada"][0].GetUseAsked().GetQuestion().GetTargetIds(); len(got) != 1 || got[0] != "crate" || !sent["ada"][0].GetUseAsked().GetQuestion().GetAimsAtEnemy() {
 			t.Errorf("the character asked is offered %v, want the crate alone", got)
 		}
-		if got := sent["bram"][0].GetUseAsked().GetQuestion().GetTargetIds(); len(got) != 0 {
+		if got := sent["bram"][0].GetUseAsked().GetQuestion().GetTargetIds(); len(got) != 0 || sent["bram"][0].GetUseAsked().GetQuestion().GetAimsAtEnemy() {
 			t.Errorf("another is told %v is offered", got)
 		}
 	})

@@ -4,13 +4,13 @@
 // holds the server's shape; one it checks against its own literal holds only
 // its own.
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   ClientCommandSchema,
   JoinDoor,
   type ClientCommand,
 } from "../../contract/gen/ts/vtt/v1/commands_pb";
-import { ActorKind, ActorSchema, type NoteVisibility, type Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, ActorSchema, type GivenSchema, type NoteVisibility, type Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
 import { fromJson } from "@bufbuild/protobuf";
 
 export interface Point {
@@ -53,6 +53,22 @@ export function useAbility(
   return create(ClientCommandSchema, {
     requestId: requestId(),
     command: { case: "useAbility", value: { actorId, abilityId, targetIds, referenceId } },
+  });
+}
+
+/** replyToQuestion gives the open question of the use useId its reply (VTT-1459, VTT-1460). */
+export function replyToQuestion(useId: string, given: MessageInitShape<typeof GivenSchema>): ClientCommand {
+  return create(ClientCommandSchema, {
+    requestId: requestId(),
+    command: { case: "replyToQuestion", value: { useId, given } },
+  });
+}
+
+/** breakOffUse ends the use useId while it waits (VTT-1450). */
+export function breakOffUse(useId: string): ClientCommand {
+  return create(ClientCommandSchema, {
+    requestId: requestId(),
+    command: { case: "breakOffUse", value: { useId } },
   });
 }
 

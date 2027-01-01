@@ -16,6 +16,7 @@ import { renderSpectator } from "./view/spectator";
 import {
   renderPlayerPanel, aimableTokens, aimedAt, drawnActor, markAim, watchAim, moveCommandFor, playerClickFor, sendAimed, type PanelLayout, type PlayerUIState, type Switcher,
 } from "./view/player";
+import { offeredAt, offeredTokens, renderQuestion, replyWith, type Asking } from "./view/question";
 import { doorCommandFor } from "./view/doors";
 import {
   fetchMe, fetchRuleset, fetchAdventures, fetchAdventureGuide, fetchMaps,
@@ -401,18 +402,30 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       ui.selectedActorId = session.viewpoint;
       ui.selectedAbilityId = "";
     }
+    const offered = canAct ? offeredTokens(session.state, me!, ui) : undefined;
+    // No use is taken while a target is asked for: disarm, or its marks mislead.
+    if (offered) ui.selectedAbilityId = "";
     const watchable = session.watchable;
     const aimIds = isPlayer ? watchable.map((a) => a.actorId) : undefined;
     const switcher: Switcher | undefined = isPlayer ? { actors: watchable, onSwitch: (id) => void switchTo(id) } : undefined;
     // Call it from every paint, never from a frame alone: a DM's choice of
     // actor repaints with no frame, and a window with no panel must hold none.
     readDerivedIfStale(canAct ? drawnActor(session.state, me!, ui, switcher) : "");
+    const replies: Asking | undefined = me === null ? undefined
+      : { st: session.state, me, ui, abilities: [...everRead.values()], send: act, rerender: paint, notify, confirm: ask };
+    const question = replies && renderQuestion(replies);
+    // Keep the question first in the panel or the console (VTT-1459, VTT-1460).
+    const asking = (into: HTMLElement): HTMLElement => {
+      if (question) into.prepend(question);
+      return into;
+    };
+    const panel = canAct
+      ? renderPlayerPanel(session.state, me!, abilities, ui, act, paint, switcher, notify, properties, layout, derived, ask)
+      : undefined;
     renderSpectator(root, session.state, [...session.events], status, {
-      panel: canAct
-        ? renderPlayerPanel(session.state, me!, abilities, ui, act, paint, switcher, notify, properties, layout, derived, ask)
-        : undefined,
+      panel: isPlayer ? asking(panel!) : panel,
       console: isDM
-        ? renderDMConsole({
+        ? asking(renderDMConsole({
             st: session.state,
             participants: session.participants,
             adventures,
@@ -435,13 +448,15 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
             confirm: (m) => window.confirm(m),
             doorsArmed: ui.doorsArmed,
             toggleDoors,
-          })
+          }))
         : undefined,
       ticker: isDM,
       // Keep a player's click off the door tool (VTT-938) and a DM's or an
       // agent's armed click a door command or nothing (VTT-888).
       onCell: canAct
         ? (cell) => {
+            const chosen = offeredAt(session.state, me!, ui, cell);
+            if (chosen) return replyWith(replies!, chosen);
             const aimed = aimedAt(session.state, me!, ui, aimIds, cell, abilities, layout);
             if (aimed) return sendAimed(session.state, me!, ui, aimed, ask, act, paint);
             const cmd = aimIds
@@ -475,7 +490,9 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       },
       // app.test.ts: "the DM's own console toggle arms doors, board-wide".
       doorsArmed: ui.doorsArmed,
-      aimable: canAct ? aimableTokens(session.state, me!, ui, aimIds, abilities, layout) : undefined,
+      aimable: canAct
+        ? offered ?? aimableTokens(session.state, me!, ui, aimIds, abilities, layout)
+        : undefined,
     });
     markAim(root, ui);
   };

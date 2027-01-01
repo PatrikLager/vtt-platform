@@ -320,7 +320,7 @@ test("player: a click on the watched character's own chip sends set_viewpoint na
 // --- the player's board click ----------------------------------------------
 
 test("player: a click on a listed party member's token sends set_viewpoint naming it", async () => {
-  // VTT-1223
+  // VTT-1472
   const { r, s, sock } = await openPlayer();
   const from = sock.sent.length;
   clickCell(r, 5, 5);
@@ -345,7 +345,7 @@ test("player: a click on an empty square moves the watched character, which is n
 });
 
 test("player: a click on the watched character's own token alone sends no set_viewpoint, and moves nothing else", async () => {
-  // VTT-1223 (only another listed party member switches), VTT-408
+  // VTT-1472 (only another listed party member switches), VTT-408
   const { r, s, sock } = await openPlayer();
   const from = sock.sent.length;
   clickCell(r, 1, 1);
@@ -357,7 +357,7 @@ test("player: a click on the watched character's own token alone sends no set_vi
 });
 
 test("player: the watched character and a listed party member on one square switch to the other", async () => {
-  // VTT-1223
+  // VTT-1472
   const { r, s, sock } = await openPlayer({ log: mainLog({ bram: [1, 1] }) });
   const from = sock.sent.length;
   clickCell(r, 1, 1);
@@ -369,7 +369,7 @@ test("player: the watched character and a listed party member on one square swit
 });
 
 test("player: two listed party members on one square send one set_viewpoint naming one of them", async () => {
-  // VTT-1223
+  // VTT-1472
   const log = mainLog({ more: [actor("e-tova", "Tova"), grant("e-tova", PLAYER, PARTY), token("t-tova", "e-tova", 5, 5)] });
   const { r, s, sock } = await openPlayer({ log });
   const from = sock.sent.length;
@@ -382,7 +382,7 @@ test("player: two listed party members on one square send one set_viewpoint nami
 });
 
 test("player: a token of an actor the set does not name switches to nothing, and any move is the watched character's", async () => {
-  // VTT-1223, VTT-408; the player acts only as the character they watch (Q1).
+  // VTT-1472, VTT-408; the player acts only as the character they watch (Q1).
   const { r, s, sock } = await openPlayer();
   for (const [x, y] of [[3, 3], [6, 1]] as const) {
     const from = sock.sent.length;
@@ -414,7 +414,7 @@ test("player: after a switch, a move moves the newly watched character", async (
 });
 
 test("player: a click on a listed party member's token standing in an open door switches to them, and works no door", async () => {
-  // VTT-1223 VTT-882 VTT-938 VTT-885
+  // VTT-1472 VTT-882 VTT-938 VTT-885
   const log = mainLog({
     tiles: { "2,2": { kind: "door", material: "wood", art: "" } },
     bram: [2, 2],
@@ -465,7 +465,7 @@ test("player: with an ability armed and doors not, a click on a listed party mem
 });
 
 test("player: with an ability armed, a click on a listed party member's token out of range sends nothing; disarmed, it switches", async () => {
-  // VTT-1222 VTT-1223
+  // VTT-1222 VTT-1472
   const { r, s, sock } = await openPlayer({ log: mainLog(), abilities: [POKE] });
   pressPoke(r);
   await settle();

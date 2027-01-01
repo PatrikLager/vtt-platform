@@ -1214,7 +1214,7 @@ func cutQuestion(ua *vttv1.UseAsked, now sightView) {
 		return
 	}
 	// VTT-1464. Who is offered tells how two teams stand (SPEC-031).
-	q.TargetIds = nil
+	q.TargetIds, q.AimsAtEnemy = nil, false
 	byParty, onParty := now.party[ua.GetSoFar().GetActorId()], now.party[q.GetAboutTargetId()]
 	withheld := func(ops []*vttv1.AbilityUsed_Operand) bool {
 		return slices.ContainsFunc(ops, func(o *vttv1.AbilityUsed_Operand) bool { return operandWithheld(o, byParty, onParty) })

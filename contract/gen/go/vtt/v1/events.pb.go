@@ -2576,6 +2576,10 @@ type Question struct {
 	TargetIds []string `protobuf:"bytes,11,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
 	// The target of the lap the question was asked in, empty outside one.
 	AboutTargetId string `protobuf:"bytes,12,opt,name=about_target_id,json=aboutTargetId,proto3" json:"about_target_id,omitempty"`
+	// For KIND_TARGET, whether the ruleset lets it be aimed at an enemy of who
+	// uses the ability; false when the ruleset sorts no aim by team. Forward it
+	// only where target_ids goes.
+	AimsAtEnemy   bool `protobuf:"varint,13,opt,name=aims_at_enemy,json=aimsAtEnemy,proto3" json:"aims_at_enemy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2692,6 +2696,13 @@ func (x *Question) GetAboutTargetId() string {
 		return x.AboutTargetId
 	}
 	return ""
+}
+
+func (x *Question) GetAimsAtEnemy() bool {
+	if x != nil {
+		return x.AimsAtEnemy
+	}
+	return false
 }
 
 // A use stopped at a question, and the table waits for the reply.
@@ -5687,7 +5698,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\a_numberB\f\n" +
 	"\n" +
 	"_target_idB\a\n" +
-	"\x05_text\"\xab\x06\n" +
+	"\x05_text\"\xcf\x06\n" +
 	"\bQuestion\x12\x18\n" +
 	"\aordinal\x18\x01 \x01(\x05R\aordinal\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -5704,7 +5715,8 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	" \x01(\v2\x17.vtt.v1.Question.FigureR\x06atMost\x12\x1d\n" +
 	"\n" +
 	"target_ids\x18\v \x03(\tR\ttargetIds\x12&\n" +
-	"\x0fabout_target_id\x18\f \x01(\tR\raboutTargetId\x1aW\n" +
+	"\x0fabout_target_id\x18\f \x01(\tR\raboutTargetId\x12\"\n" +
+	"\raims_at_enemy\x18\r \x01(\bR\vaimsAtEnemy\x1aW\n" +
 	"\x06Figure\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\x05R\x05value\x127\n" +
 	"\boperands\x18\x02 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1a_\n" +

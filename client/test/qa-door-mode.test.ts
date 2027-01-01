@@ -10,7 +10,7 @@ import type { Me } from "../src/metadata";
 import { ok, settle } from "./support/answers";
 
 // Requirements: VTT-936, VTT-938, VTT-939, VTT-885, VTT-888, VTT-876, VTT-886,
-// VTT-1223, VTT-408, and Done item 6 of docs/superpowers/specs/'s
+// VTT-1472, VTT-408, and Done item 6 of docs/superpowers/specs/'s
 // 2026-11-20-a-door-has-a-button-design.md (the DM's arming stands).
 
 const ARM_DOORS = '[data-action="arm-doors"]';
@@ -241,7 +241,7 @@ test("VTT-938 VTT-939 VTT-408: a player's click on an open door square moves the
   expect(onDoor).toEqual(onFloor);
 });
 
-test("VTT-938 VTT-1223: a player's click on an open door square holding a listed party member's token switches to them, as the same click does where no door is", async () => {
+test("VTT-938 VTT-1472: a player's click on an open door square holding a listed party member's token switches to them, as the same click does where no door is", async () => {
   const doored = await playerWindow(true);
   const onDoor = await clickCell(doored, OCCUPIED_OPEN_DOOR);
   const plain = await playerWindow(false);

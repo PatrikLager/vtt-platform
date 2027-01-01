@@ -272,7 +272,7 @@ test("with the door tool armed an armed pair's click aims at nothing", () => {
   }
 });
 
-// VTT-1223 VTT-1162
+// VTT-1472 VTT-1162
 test("with no offered pair armed a player's click on a watchable party member's seen square switches to them", () => {
   const st = board();
   for (const u of [ui(), ui("golf"), ui("golf", "n-hotel"), ui("ghost")]) {

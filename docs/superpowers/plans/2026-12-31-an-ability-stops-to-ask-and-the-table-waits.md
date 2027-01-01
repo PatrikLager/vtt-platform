@@ -581,6 +581,25 @@ nothing.** Blueprint 20 decides it: what the character does not perceive is
 answered as if it did not exist. The cost is that the DM, replying for that
 character, cannot choose the hidden one either.
 
+## Settled since the plan
+
+- `Question` carries `aims_at_enemy`: whether the ruleset lets a target
+  question be aimed at an enemy of who uses the ability. A window asks first
+  about another of the asked character's own team when it is set, so VTT-1310's
+  condition holds for a question too. It goes with `target_ids`, to the log of
+  the character asked alone.
+- An open target question takes the board: it marks whom it offers, and a click
+  on the square of exactly one offered token replies. Whatever ability was
+  armed is disarmed, since no use is taken while the question is open. Every
+  other click keeps its meaning. VTT-1223 and VTT-1226 are false as worded, and
+  VTT-1472 and VTT-1473 succeed them. Armed doors take the board back.
+- What is written for a reply belongs to its own question. A repaint and a
+  refusal keep it, and the next question starts empty.
+- A question is replied to once from a window, and again only after a refusal
+  or a lost connection. The result of a reply may arrive after the next
+  question, and then it touches neither that question nor what is written for
+  it.
+
 ## For Phase 4a
 
 - Reply twice at once, from two windows; reply from a player who lost the

@@ -403,6 +403,9 @@ func TestATargetIsOfferedByTeam(t *testing.T) {
 	if got := a.use("echo").question().GetTargetIds(); !slices.Equal(got, []string{"foxtrot"}) {
 		t.Errorf("a creature is offered %v, want the allied", got)
 	}
+	if a.question().GetAimsAtEnemy() {
+		t.Error("a choice of the allied says that it may be aimed at an enemy")
+	}
 	a.refuses(chosenTarget("echo"), "Golf may not be aimed at ECHO: DELTA and ECHO are both on Red.")
 	_, err := Continue(a.rs, a.st, a.waiting(), chosenTarget("echo"), a.dice, nil, true)
 	if err == nil || err.Error() != "Golf may not be aimed at your own team." {
@@ -414,6 +417,14 @@ func TestATargetIsOfferedByTeam(t *testing.T) {
 	if got := a.use("echo").question().GetTargetIds(); !slices.Equal(got, []string{"foxtrot"}) {
 		t.Errorf("a player's character is offered %v, want everyone outside its team", got)
 	}
+	if !a.question().GetAimsAtEnemy() {
+		t.Error("a choice of an enemy does not say so")
+	}
+	a.rs.AimByTeam = false
+	if a.use("echo").question().GetAimsAtEnemy() {
+		t.Error("a ruleset that sorts no aim says that a choice may be aimed at an enemy")
+	}
+	a.rs.AimByTeam = true
 	step := a.rs.Compiled["golf"].Procedure[0].(InputStep)
 	step.Ask = askDM
 	a.rs.Compiled["golf"].Procedure[0] = step

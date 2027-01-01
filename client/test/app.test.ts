@@ -3531,7 +3531,7 @@ test("sets that drop a party member before /api/me answers leave the window offe
   s?.close();
 });
 
-// VTT-405, VTT-1223
+// VTT-405, VTT-1472
 test("a player switches by a button and by a click on the token", async () => {
   const { r, s, sock } = await twoMemberTable("a1", [["a1", "Lera"], ["a2", "Bram"]]);
   chips(r).find((b) => b.textContent === "Bram")!.click();
@@ -4755,7 +4755,7 @@ const pointAt = (e: Element) => e.dispatchEvent(new MouseEvent("mouseover", { bu
 const pointOff = (e: Element) => e.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
 const aims = (r: HTMLElement) => ({ tokens: tokenIds(r, ".token.aim"), buttons: buttonIds(r, "[data-target-token].aim") });
 
-// VTT-1226
+// VTT-1473
 test("the board marks as reachable exactly the tokens it draws that the panel draws a target button for", async () => {
   const { r, s } = await reachTable();
   expect(tokenIds(r, ".token[data-token-id]")).toEqual(["t1", "t2", "tm1", "tm3"]);
@@ -4776,7 +4776,7 @@ test("the board marks as reachable exactly the tokens it draws that the panel dr
   s?.close();
 });
 
-// VTT-1226
+// VTT-1473
 test("a target button and a token element are not found by each other's attribute", async () => {
   const { r, s } = await reachTable();
   pressPoke(r);
@@ -4786,7 +4786,7 @@ test("a target button and a token element are not found by each other's attribut
   s?.close();
 });
 
-// VTT-1226
+// VTT-1473
 test("with the door tool armed in a DM's window no token carries the reach mark, and the target buttons remain", async () => {
   const { r, s, sock } = await dmTable({
     "/api/ruleset": { id: "r", name: "R", conditions: [], resources: [], places: [NOVEMBER], abilities: [POKE] },
@@ -4820,7 +4820,7 @@ test("with the door tool armed in a DM's window no token carries the reach mark,
   s?.close();
 });
 
-// VTT-1226
+// VTT-1473
 test("a pair the sheet no longer offers marks no token", async () => {
   const { r, s, send } = await reachTable();
   pressPoke(r);
@@ -4929,7 +4929,7 @@ test("a repaint drops the aim mark of a token that left the reach, and a later r
   s?.close();
 });
 
-// VTT-1226 VTT-1227
+// VTT-1473 VTT-1227
 test("once the use is sent and the pair disarms, no element carries the reach mark or the aim mark", async () => {
   const { r, s, sock } = await reachTable();
   pressPoke(r);
@@ -4944,5 +4944,83 @@ test("once the use is sent and the pair disarms, no element carries the reach ma
   await settle();
   expect(tokenIds(r, ".token.aimable")).toEqual(["t1", "t2", "tm1"]);
   expect(aims(r)).toEqual({ tokens: [], buttons: [] });
+  s?.close();
+});
+
+const askedOf = (askedActorId: string, more: Frame = {}) => ({ useAsked: {
+  useId: "use-1", soFar: { actorId: "a1", abilityId: "poke", targetIds: ["m1"] },
+  question: { ordinal: 1, name: "mike", askedActorId, wording: "Who else?", kind: "KIND_TARGET", targetIds: ["a2", "m1"], ...more },
+} });
+const commandsSent = (sock: FakeSocket) => sock.sent.map((f) => {
+  const { requestId: _, ...rest } = JSON.parse(f) as Frame;
+  return rest;
+});
+
+// VTT-1459
+test("a player's window draws the question over its panel and marks whom it offers, until it is closed", async () => {
+  const { r, s, sock, send } = await reachTable();
+  send(askedOf("a2"));
+  await settle();
+  expect(r.querySelector(".question")).toBeNull();
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  send({ questionClosed: { useId: "use-1" } });
+  send(askedOf("a1"));
+  await settle();
+  expect(r.querySelector(".player")!.firstElementChild!.className).toBe("question");
+  expect(r.querySelector(".question .wording")!.textContent).toBe("Who else?");
+  expect(tokenIds(r, ".token.aimable")).toEqual(["t2", "tm1"]);
+  clickBoard(r, ...squareAt(2, 1, 4, 4)); // tm1
+  await settle();
+  expect(commandsSent(sock)).toEqual([{ replyToQuestion: { useId: "use-1", given: { ordinal: 1, targetId: "m1" } } }]);
+  send({ useBrokenOff: { useId: "use-1" } });
+  await settle();
+  expect(r.querySelector(".question")).toBeNull();
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  s?.close();
+});
+
+// VTT-1474
+test("a target question disarms the armed ability, and a click on a token not offered uses nothing", async () => {
+  const { r, s, sock, send } = await reachTable();
+  pressPoke(r);
+  await settle();
+  send(askedOf("a1", { targetIds: ["m1"] }));
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual(["tm1"]);
+  expect(r.querySelectorAll(".player [data-action='use-ability']")).toHaveLength(0);
+  clickBoard(r, ...squareAt(1, 0, 4, 4));
+  await settle();
+  expect(commandsSent(sock).filter((c) => "useAbility" in c)).toEqual([]);
+  send({ useBrokenOff: { useId: "use-1" } });
+  await settle();
+  expect(tokenIds(r, ".token.aimable")).toEqual([]);
+  s?.close();
+});
+
+// VTT-1472 VTT-1474
+test("a click on a listed party member switches while a target is asked for, and replies when that member is offered", async () => {
+  const { r, s, sock, send } = await reachTable();
+  send(askedOf("a1", { targetIds: ["m1"] }));
+  await settle();
+  clickBoard(r, ...squareAt(1, 0, 4, 4)); // t2, Bram's
+  await settle();
+  expect(commandsSent(sock)).toEqual([{ setViewpoint: { actorId: "a2" } }]);
+  send({ questionClosed: { useId: "use-1" } });
+  send(askedOf("a1", { targetIds: ["a2"] }));
+  await settle();
+  clickBoard(r, ...squareAt(1, 0, 4, 4));
+  await settle();
+  expect(commandsSent(sock).slice(1)).toEqual([{ replyToQuestion: { useId: "use-1", given: { ordinal: 1, targetId: "a2" } } }]);
+  s?.close();
+});
+
+// VTT-1460
+test("the DM's console opens with the question, whoever is asked", async () => {
+  const { r, s, sock } = await dmTable({});
+  sock.deliver(envelope(2, { actorAdded: { actor: { actorId: "a1", name: "Lera", kind: "ACTOR_KIND_PARTY_MEMBER" } } }));
+  sock.deliver(envelope(3, askedOf("a1")));
+  await settle();
+  expect(r.querySelectorAll(".question")).toHaveLength(1);
+  expect(r.querySelector(".dm")!.firstElementChild!.className).toBe("question");
   s?.close();
 });

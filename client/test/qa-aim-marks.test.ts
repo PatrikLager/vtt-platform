@@ -271,16 +271,16 @@ const SEEN_ON_SCENE = ["t-a", "t-b", "t-c", "t-far", "t-hero"];
 const ON_SCENE = [...SEEN_ON_SCENE, "t-hid"].sort();
 
 describe("the reach mark", () => {
-  // VTT-1226
-  test("VTT-1226: a player's board marks the drawn tokens with a button", () => {
+  // VTT-1473
+  test("VTT-1473: a player's board marks the drawn tokens with a button", () => {
     const w = open("player");
     arm(w, "strike");
     expect(drawn(w.root)).toEqual(SEEN_ON_SCENE);
     expectReach(w, ["t-a", "t-b", "t-hero", "t-hid"], ["t-a", "t-b", "t-hero"]);
   });
 
-  // VTT-1226
-  test("VTT-1226: a button for a token on an unseen square marks nothing", () => {
+  // VTT-1473
+  test("VTT-1473: a button for a token on an unseen square marks nothing", () => {
     const w = open("player");
     arm(w, "strike");
     expect(buttons(w.root)).toContain("t-hid");
@@ -288,8 +288,8 @@ describe("the reach mark", () => {
     expect(reachMarked(w.root)).not.toContain("t-hid");
   });
 
-  // VTT-1226
-  test("VTT-1226: a token on another scene has no button and no mark", () => {
+  // VTT-1473
+  test("VTT-1473: a token on another scene has no button and no mark", () => {
     for (const role of ["player", "dm", "agent"] as const) {
       const w = open(role);
       arm(w, "swing", "r2");
@@ -298,8 +298,8 @@ describe("the reach mark", () => {
     }
   });
 
-  // VTT-1226
-  test("VTT-1226: a DM's and an agent's board mark every token in reach", () => {
+  // VTT-1473
+  test("VTT-1473: a DM's and an agent's board mark every token in reach", () => {
     for (const role of ["dm", "agent"] as const) {
       const w = open(role);
       arm(w, "strike");
@@ -309,8 +309,8 @@ describe("the reach mark", () => {
     }
   });
 
-  // VTT-1226
-  test("VTT-1226: a reach of zero marks the acting token alone", () => {
+  // VTT-1473
+  test("VTT-1473: a reach of zero marks the acting token alone", () => {
     for (const role of ["player", "dm", "agent"] as const) {
       const w = open(role);
       arm(w, "ward");
@@ -318,8 +318,8 @@ describe("the reach mark", () => {
     }
   });
 
-  // VTT-1226
-  test("VTT-1226: a reference reaching further marks more tokens", () => {
+  // VTT-1473
+  test("VTT-1473: a reference reaching further marks more tokens", () => {
     const w = open("player");
     arm(w, "swing", "r1");
     expectReach(w, ["t-a", "t-hero", "t-hid"], ["t-a", "t-hero"]);
@@ -337,8 +337,8 @@ describe("the reach mark", () => {
     expectReach(dm, reached, reached);
   });
 
-  // VTT-1226
-  test("VTT-1226: with nothing armed no token is marked", () => {
+  // VTT-1473
+  test("VTT-1473: with nothing armed no token is marked", () => {
     for (const role of ["player", "dm", "agent"] as const) {
       const w = open(role);
       expect(drawn(w.root).length).toBeGreaterThan(0);
@@ -346,8 +346,8 @@ describe("the reach mark", () => {
     }
   });
 
-  // VTT-1226
-  test("VTT-1226: a pair the sheet does not offer marks no token", () => {
+  // VTT-1473
+  test("VTT-1473: a pair the sheet does not offer marks no token", () => {
     const w = open("player");
     arm(w, "swing", "r9");
     expectReach(w, [], []);
@@ -359,8 +359,8 @@ describe("the reach mark", () => {
     expectReach(w, [], []);
   });
 
-  // VTT-1226
-  test("VTT-1226: the door tool armed marks none and the buttons remain", () => {
+  // VTT-1473
+  test("VTT-1473: the door tool armed marks none and the buttons remain", () => {
     for (const role of ["dm", "agent"] as const) {
       const w = open(role);
       arm(w, "strike");
@@ -375,8 +375,8 @@ describe("the reach mark", () => {
     }
   });
 
-  // VTT-1226
-  test("VTT-1226: disarming the pair leaves no token marked", () => {
+  // VTT-1473
+  test("VTT-1473: disarming the pair leaves no token marked", () => {
     const w = open("player");
     arm(w, "strike");
     expect(reachMarked(w.root).length).toBe(3);
@@ -384,8 +384,8 @@ describe("the reach mark", () => {
     expectReach(w, [], []);
   });
 
-  // VTT-1226 VTT-1227
-  test("VTT-1226, VTT-1227: a pressed target button leaves no mark", async () => {
+  // VTT-1473 VTT-1227
+  test("VTT-1473, VTT-1227: a pressed target button leaves no mark", async () => {
     const w = open("player");
     arm(w, "strike");
     const b = button(w.root, "t-b");

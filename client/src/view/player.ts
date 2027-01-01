@@ -2,6 +2,7 @@
 // afford, what is in reach — in player.ts as a tested pure function; none is
 // a security boundary, since the server checks each.
 
+import type { ReplyDraft } from "./question";
 import type { Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage } from "../metadata";
 import type { Actor, State, Token } from "../state";
 import {
@@ -30,6 +31,8 @@ export interface PlayerUIState {
   sayText?: string;
   /** A line the panel sent is unanswered: Send and Enter send nothing (VTT-523). */
   saying?: boolean;
+  reply?: ReplyDraft;
+  replied?: ReplyDraft["of"];
 }
 
 /** PanelLayout is what the window's newest ruleset answer lays out (VTT-845, VTT-855, VTT-1055). */
@@ -341,7 +344,7 @@ export interface Aimed {
   target: Token;
 }
 
-function seenScene(st: State, cell: { x: number; y: number }) {
+export function seenScene(st: State, cell: { x: number; y: number }) {
   const scene = st.Scenes[currentSceneId(st)];
   return scene && (scene.Visible === undefined || scene.Visible[doorKey(cell.x, cell.y)]) ? scene : undefined;
 }
@@ -353,7 +356,7 @@ function windowAim(
   return armedAim(st, drawnActor(st, me, ui, switcher), abilities, layout.places, layout.catalogue, ui, me.role === "player");
 }
 
-/** aimableTokens answers the ids of the tokens the board marks as within the armed reach (VTT-1226). */
+/** aimableTokens answers the ids of the tokens the board marks as within the armed reach (VTT-1473). */
 export function aimableTokens(
   st: State, me: Me, ui: PlayerUIState, watchable: readonly string[] | undefined, abilities: readonly Ability[], layout: PanelLayout,
 ): ReadonlySet<string> {
@@ -443,7 +446,7 @@ export function sendAimed(
 
 /**
  * A player's board click: nothing unseen (VTT-935) or with a pair armed (VTT-1222);
- * a switch to a listed party member's token there (VTT-1223); nothing on the watched
+ * a switch to a listed party member's token there (VTT-1472); nothing on the watched
  * one's own token, nor where blocksMove is true (VTT-936); else a move (VTT-939).
  */
 export function playerClickFor(

@@ -416,14 +416,14 @@ describe("VTT-888: the door tool armed in a DM's or an agent's window", () => {
 });
 
 describe("nothing armed", () => {
-  test("VTT-1223: a player's click on a watchable ally's square switches viewpoint", () => {
+  test("VTT-1472: a player's click on a watchable ally's square switches viewpoint", () => {
     const w = open({ role: "player" });
     click(w, ALLY);
     expect(w.sent.map(body)).toEqual([body(setViewpoint("ally"))]);
     expect(w.asked).toEqual([]);
   });
 
-  test("VTT-1223: a player's click on an ally out of an ability's reach switches viewpoint", () => {
+  test("VTT-1472: a player's click on an ally out of an ability's reach switches viewpoint", () => {
     const w = open({ role: "player" });
     click(w, FAR_ALLY);
     expect(w.sent.map(body)).toEqual([body(setViewpoint("far"))]);
@@ -437,7 +437,7 @@ describe("nothing armed", () => {
     });
   }
 
-  test("VTT-1223: an ability armed and pressed off again leaves the ally's square a switch", () => {
+  test("VTT-1472: an ability armed and pressed off again leaves the ally's square a switch", () => {
     const w = open({ role: "player" });
     arm(w, "Zap");
     arm(w, "Zap");

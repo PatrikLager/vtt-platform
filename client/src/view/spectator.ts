@@ -516,7 +516,7 @@ function renderDisc(
   t.title = d.name;
   t.dataset["tokenId"] = d.tokenId;
   if (d.tokenId === pinned) t.classList.add("pinned");
-  // VTT-1226
+  // VTT-1473
   if (aimable) t.classList.add("aimable");
   // Open the card toward the board's middle: .grid clips what crosses its edge.
   if (d.x * 2 >= scene.GridWidth) t.classList.add("card-left");
@@ -784,7 +784,7 @@ export interface ViewExtras {
   pinnedCard?: string | undefined;
   /** Pin or unpin a token's card, on a right-click on its disc (VTT-474). */
   onCardPin?: ((tokenId: string) => void) | undefined;
-  /** The ids of the tokens the armed pair reaches, which the board marks (VTT-1226). */
+  /** The ids of the tokens the board marks (VTT-1473). */
   aimable?: ReadonlySet<string> | undefined;
 }
 

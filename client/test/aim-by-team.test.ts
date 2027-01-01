@@ -126,7 +126,7 @@ test("a use at the own team needs own_team, a use outside it any other relation,
   }
 });
 
-// VTT-1309 VTT-1226 VTT-1314
+// VTT-1309 VTT-1473 VTT-1314
 test("a player is offered, by button, by mark and by click alike, only the tokens the check by own team would pass", () => {
   const st = board();
   expect(offered(st, PLAYER, "harm")).toEqual(all(OUTSIDE));

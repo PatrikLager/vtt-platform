@@ -5,10 +5,11 @@ import { create } from "@bufbuild/protobuf";
 import { ClientCommandSchema, CommandResultSchema } from "../../contract/gen/ts/vtt/v1/commands_pb";
 import * as commands from "../src/commands";
 import { newState, type State } from "../src/state";
-import { ActorKind, Stance } from "../../contract/gen/ts/vtt/v1/events_pb";
+import { ActorKind, Question_Kind, Stance, UseAskedSchema } from "../../contract/gen/ts/vtt/v1/events_pb";
 import type { Ability, Me } from "../src/metadata";
 import { renderDMConsole } from "../src/view/dm";
 import { renderPlayerPanel, type PlayerUIState } from "../src/view/player";
+import { renderQuestion } from "../src/view/question";
 import { NOVEMBER, abilityRefs } from "./support/held";
 
 /**
@@ -29,6 +30,8 @@ type Surface =
   | "board"
   | "spectator"
   | "join-flow"
+  // The form of an open question, drawn over the panel and the console.
+  | "question"
   // CURRENTLY UNUSED, and kept deliberately — the same gravestone
   // internal/gateway/authz_test.go carries where its `noRoleCells` exemption
   // map stood. The variant arrived with this table (`a9bb0b0`); its only user
@@ -103,8 +106,8 @@ export const COMMAND_SURFACE: Record<
   addTeam: { surface: "dm-console", action: "add-team" },
   setStance: { surface: "dm-console", action: "set-stance" },
   setActorTeam: { surface: "dm-console", action: "set-actor-team" },
-  replyToQuestion: { surface: "not-user-issued", why: "only the agent's tool sends it until the window draws an open question" },
-  breakOffUse: { surface: "not-user-issued", why: "only the agent's tool sends it until the window draws an open question" },
+  replyToQuestion: { surface: "question", action: "reply" },
+  breakOffUse: { surface: "question", action: "break-off-use" },
   grantActorControl: { surface: "dm-console", action: "grant-actor-control" },
   revokeActorControl: { surface: "dm-console", action: "revoke-actor-control" },
   promoteParticipant: { surface: "dm-console", action: "demote-", dynamic: true },
@@ -322,8 +325,22 @@ function playerFixture(): HTMLElement {
     undefined, undefined, undefined, { places: [NOVEMBER] });
 }
 
+/** The form of a question asked of the DM, in the DM's window. */
+function questionFixture(): HTMLElement {
+  const st = richState();
+  st.Waiting = create(UseAskedSchema, {
+    useId: "use-1", soFar: { actorId: "a1", abilityId: "poke" },
+    question: { ordinal: 1, kind: Question_Kind.RULING, wording: "Is it dark?", options: [{ label: "yes", name: "Yes" }] },
+  });
+  return renderQuestion({
+    st, me: { participantId: "p-dm", name: "DM", role: "dm" }, abilities: [],
+    ui: { selectedActorId: "", selectedAbilityId: "", doorsArmed: false },
+    send: async () => create(CommandResultSchema, { ok: true }), rerender: () => {}, notify: () => {}, confirm: () => true,
+  })!;
+}
+
 /**
- * Whether commandName's declared action renders SOMEWHERE across the three
+ * Whether commandName's declared action renders SOMEWHERE across the
  * fixtures above. Looks the action up from COMMAND_SURFACE itself, so a
  * command declared with no action at all (the gap this task closes) reads as
  * unreachable rather than throwing — exactly the failure mode Step 2 of the
@@ -342,7 +359,7 @@ function controlExistsFor(commandName: string): boolean {
   // than querying `[data-action^="..."]` directly.
   const pattern = decl.dynamic ? new RegExp(`^${action}.+`) : null;
   const matches = (value: string): boolean => (pattern ? pattern.test(value) : value === action);
-  return [dmFixture(false), dmFixture(true), playerFixture()].some((node) =>
+  return [dmFixture(false), dmFixture(true), playerFixture(), questionFixture()].some((node) =>
     Array.from(node.querySelectorAll<HTMLElement>("[data-action]")).some((el) =>
       matches(el.dataset["action"] ?? ""),
     ),
@@ -353,7 +370,7 @@ test("every command surfaced in a panel has a control a person can reach", () =>
   // Renders the real panels and looks for the real controls, so this table
   // cannot drift from the UI: the assertion reads the DOM, not the table.
   const unreachable = Object.entries(COMMAND_SURFACE)
-    .filter(([, v]) => v.surface === "dm-console" || v.surface === "player-panel")
+    .filter(([, v]) => v.surface === "dm-console" || v.surface === "player-panel" || v.surface === "question")
     .filter(([name]) => !controlExistsFor(name))
     .map(([name]) => name);
   expect(unreachable).toEqual([]);
