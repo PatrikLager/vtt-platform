@@ -1,0 +1,49 @@
+{
+  "name": "tackle-question",
+  "ruleset": "tavern-brawl",
+  "maps": "scenarios/maps",
+  "participants": [
+    {"name": "dm", "role": "dm"},
+    {"name": "brawler", "role": "spectator"},
+    {"name": "patron", "role": "spectator"}
+  ],
+  "steps": [
+    {"by": "dm", "command": {"startSession": {"name": "A Tackle"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"loadMap": {"mapId": "scn-tavern"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addTeam": {"teamId": "cast", "name": "The Cast"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addActor": {"actor": {
+      "actorId": "act-brawler", "name": "Brawler", "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast",
+      "attributes": {"brawn": 3, "grit": 1},
+      "resources": {"drink": {"current": 0, "max": 4}},
+      "references": {"tackle": {"entryId": "tackle", "place": "moves"}}
+    }}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"addActor": {"actor": {
+      "actorId": "act-patron", "name": "Patron", "kind": "ACTOR_KIND_PARTY_MEMBER", "teamId": "cast",
+      "attributes": {"brawn": 1, "grit": 0, "footing": 0},
+      "resources": {"drink": {"current": 0, "max": 3}},
+      "references": {"tackle": {"entryId": "tackle", "place": "moves"}}
+    }}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"grantActorControl": {"actorId": "act-brawler", "participantId": "{{id:brawler}}", "kind": "ACTOR_KIND_PARTY_MEMBER"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"grantActorControl": {"actorId": "act-patron", "participantId": "{{id:patron}}", "kind": "ACTOR_KIND_PARTY_MEMBER"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"placeToken": {"tokenId": "tok-brawler", "sceneId": "scn-tavern", "actorId": "act-brawler", "position": {"x": 0, "y": 0}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"placeToken": {"tokenId": "tok-patron", "sceneId": "scn-tavern", "actorId": "act-patron", "position": {"x": 1, "y": 0}}}, "expect": {"ok": true}},
+    {"by": "brawler", "command": {"useAbility": {"actorId": "act-brawler", "abilityId": "tackle", "targetIds": ["act-patron"]}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"moveToken": {"tokenId": "tok-patron", "to": {"x": 2, "y": 0}}}, "expect": {"deniedContaining": "the table waits for it"}},
+    {"by": "patron", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "option": "soak"}}}, "expect": {"deniedContaining": "There is no question for you to reply to."}},
+    {"by": "brawler", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "option": "sing"}}}, "expect": {"deniedContaining": "That is not one of the choices."}},
+    {"by": "dm", "command": {"addNarration": {"text": "Brawler has Patron by the collar."}}, "expect": {"ok": true}},
+    {"by": "brawler", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "option": "soak"}}}, "expect": {"ok": true}},
+    {"by": "brawler", "command": {"replyToQuestion": {"useId": "{{use}}", "given": {"ordinal": 1, "option": "soak"}}}, "expect": {"deniedContaining": "There is no question for you to reply to."}},
+    {"by": "dm", "command": {"useAbility": {"actorId": "act-brawler", "abilityId": "tackle", "targetIds": ["act-patron"]}}, "expect": {"ok": true}},
+    {"by": "patron", "command": {"breakOffUse": {"useId": "{{use}}"}}, "expect": {"deniedContaining": "not authorized"}},
+    {"by": "dm", "command": {"breakOffUse": {"useId": "{{use}}"}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"moveToken": {"tokenId": "tok-patron", "to": {"x": 2, "y": 0}}}, "expect": {"ok": true}},
+    {"by": "dm", "command": {"endSession": {}}, "expect": {"ok": true}}
+  ],
+  "probes": [
+    {"tokenAt": {"tokenId": "tok-patron", "x": 2, "y": 0}},
+    {"sessionCount": {"open": 0, "total": 1}},
+    {"resourceAt": {"actorId": "act-patron", "resource": "drink", "value": 2}},
+    {"hasCondition": {"actorId": "act-patron", "conditionId": "dazed-by-ale", "present": true}}
+  ]
+}

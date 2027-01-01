@@ -30,6 +30,8 @@ const REPO = join(HERE, "..", "..");
 // symlinked single-ruleset fixture, because the loader refused any mismatch.
 const ADVENTURES = join(REPO, "adventures");
 const RULESET = join(REPO, "rulesets", "dnd45e-minimal");
+// The one shipped ruleset holding an ability that asks; questions plays it.
+const ASKING_RULESET = join(REPO, "rulesets", "tavern-brawl");
 const CELLAR = join(REPO, "campaigns", "example", "maps", "cellar.json");
 
 const STATE = join(tmpdir(), "vtt-e2e-state.json");
@@ -99,7 +101,7 @@ async function startTable(table: string): Promise<Fixture> {
   const proc = spawn(
     bin,
     ["serve", "--campaign", campaign, "--addr", `127.0.0.1:${port}`,
-     "--ruleset", RULESET, "--adventures-dir", ADVENTURES],
+     "--ruleset", table === "questions" ? ASKING_RULESET : RULESET, "--adventures-dir", ADVENTURES],
     { cwd: REPO, stdio: "ignore" },
   );
   servers.push(proc);

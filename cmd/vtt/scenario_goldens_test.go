@@ -52,20 +52,8 @@ func TestScenarioGoldenStreamsHaveNotDrifted(t *testing.T) {
 }
 
 // captureNormalizedStream boots a throwaway server, runs the scenario, and
-// returns its event stream with every per-run value normalized.
-//
-// Normalization (client plan's contract, plus one field the plan missed):
-//
-//	eventId       -> "evt-<sequence>"
-//	occurredAt    -> omitted
-//	sessionId     -> "sess-N", N in order of first appearance
-//	participant   -> "p-<name>" — EVERYWHERE the id appears, not only in the
-//	                 envelope's participantId field. Actor.controller_id
-//	                 carries one inside the payload, which the plan's
-//	                 four-field table did not cover; three-role-exit and
-//	                 story-table both set it, and without this the stream
-//	                 differed on every capture and this drift check could
-//	                 never have gone green.
+// returns its event stream normalized as scenarios/goldens/README.md lists.
+// Replace an id wherever it stands, never in one field alone.
 func captureNormalizedStream(t *testing.T, scenario string) []byte {
 	t.Helper()
 
@@ -100,6 +88,7 @@ func captureNormalizedStream(t *testing.T, scenario string) []byte {
 		idToName[id] = n
 	}
 	sessionIDs := map[string]string{}
+	useNames := map[string]string{}
 
 	out := make([]json.RawMessage, 0, len(events))
 	for _, env := range events {
@@ -122,6 +111,12 @@ func captureNormalizedStream(t *testing.T, scenario string) []byte {
 		norm, err := protojson.MarshalOptions{Multiline: false}.Marshal(e)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if id := e.GetUseAsked().GetUseId(); id != "" && useNames[id] == "" {
+			useNames[id] = fmt.Sprintf("use-%d", len(useNames)+1)
+		}
+		for id, n := range useNames {
+			norm = bytes.ReplaceAll(norm, []byte(id), []byte(n))
 		}
 		for id, n := range idToName {
 			norm = bytes.ReplaceAll(norm, []byte(id), []byte("p-"+n))

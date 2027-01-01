@@ -4,10 +4,10 @@
 # `python3 tools/check-comments.py --write-ledger`, never by hand and
 # never raised. SPEC-010.
 
-client/src/app.ts  35.0
+client/src/app.ts  34.3
 client/src/auth.ts  44.5
-client/src/commands.ts  32.1
-client/src/fold.ts  23.8
+client/src/commands.ts  31.6
+client/src/fold.ts  23.2
 client/src/join.ts  36.5
 client/src/main.ts  83.4
 client/src/metadata.ts  37.8
@@ -19,15 +19,16 @@ client/src/view/camera.ts  44.2
 client/src/view/canvas.ts  71.6
 client/src/view/dm.ts  25.7
 client/src/view/doors.ts  22.0
-client/src/view/feed.ts  13.9
+client/src/view/feed.ts  13.5
 client/src/view/focus.ts  19.1
 client/src/view/grid.ts  26.7
 client/src/view/join.ts  29.9
 client/src/view/naming.ts  6.5
 client/src/view/pack-assets.ts  62.7
 client/src/view/player.ts  8.8
+client/src/view/question.ts  5.8
 client/src/view/scene-plan.ts  52.9
-client/src/view/spectator.ts  34.6
+client/src/view/spectator.ts  33.7
 client/src/view/terrain.ts  23.1
 client/src/wire.ts  29.6
 cmd/vtt/adventures.go  57.9
@@ -68,6 +69,7 @@ cmd/vtt/mcp_reference_change_e2e_test.go  5.0
 cmd/vtt/mcp_reference_resource_e2e_test.go  3.6
 cmd/vtt/mcp_ruleset_e2e_test.go  20.9
 cmd/vtt/named_token_dump_test.go  4.5
+cmd/vtt/open_question_restart_test.go  3.6
 cmd/vtt/qa_campaign_abilities_fit_test.go  0.0
 cmd/vtt/qa_campaign_fit_test.go  0.0
 cmd/vtt/qa_e2e_wait_test.go  1.4
@@ -83,11 +85,12 @@ cmd/vtt/qa_serve_spend_test.go  6.2
 cmd/vtt/qa_state_dump_switch_test.go  0.0
 cmd/vtt/qa_use_unnamed_test.go  0.3
 cmd/vtt/qa_writer_hold_test.go  1.9
+cmd/vtt/question_dump_test.go  6.3
 cmd/vtt/reference_change_dump_test.go  0.0
 cmd/vtt/resource_change_dump_test.go  0.0
 cmd/vtt/revoke.go  5.6
 cmd/vtt/ruleset_named_dump_test.go  0.0
-cmd/vtt/scenario_goldens_test.go  24.5
+cmd/vtt/scenario_goldens_test.go  20.1
 cmd/vtt/serve.go  16.2
 cmd/vtt/serve_compose.go  64.0
 cmd/vtt/serve_e2e_test.go  20.9
@@ -149,8 +152,8 @@ internal/campaign/append_watch_test.go  2.9
 internal/campaign/appendbatch_adventure_test.go  31.0
 internal/campaign/appendbatch_session_test.go  22.4
 internal/campaign/appendbatch_test.go  20.3
-internal/campaign/campaign.go  26.8
-internal/campaign/campaign_test.go  16.5
+internal/campaign/campaign.go  26.6
+internal/campaign/campaign_test.go  16.4
 internal/campaign/character_log_oracle_test.go  5.4
 internal/campaign/character_log_property_test.go  4.9
 internal/campaign/character_log_test.go  2.6
@@ -172,6 +175,7 @@ internal/campaign/qa_companion_sheet_test.go  0.9
 internal/campaign/qa_creature_shown_test.go  0.0
 internal/campaign/qa_id_bound_test.go  0.0
 internal/campaign/qa_pause_resume_test.go  4.4
+internal/campaign/qa_question_log_test.go  1.0
 internal/campaign/qa_reference_reopen_test.go  1.4
 internal/campaign/qa_ruleset_bound_test.go  0.0
 internal/campaign/qa_ruleset_named_log_test.go  3.9
@@ -186,6 +190,7 @@ internal/campaign/session_stamp_test.go  23.0
 internal/campaign/states_equal_conditions_test.go  17.3
 internal/campaign/states_equal_notes_test.go  12.5
 internal/campaign/team_log_test.go  5.9
+internal/campaign/waiting_test.go  0.7
 internal/campaign/whisper_test.go  3.3
 internal/campaign/writer_hold_test.go  0.0
 internal/campaigncfg/campaigncfg.go  67.0
@@ -194,7 +199,7 @@ internal/engine/actor_categories_test.go  0.0
 internal/engine/actor_control_test.go  31.5
 internal/engine/actorkind.go  36.4
 internal/engine/actorkind_test.go  38.5
-internal/engine/apply.go  25.9
+internal/engine/apply.go  25.7
 internal/engine/apply_boundary_test.go  13.4
 internal/engine/apply_int32_test.go  32.3
 internal/engine/apply_test.go  9.4
@@ -207,6 +212,7 @@ internal/engine/qa_charts_bounds_test.go  0.0
 internal/engine/qa_cmd_id_bound_test.go  0.0
 internal/engine/qa_door_opener_test.go  0.0
 internal/engine/qa_note_visibility_test.go  2.4
+internal/engine/qa_question_fold_test.go  0.2
 internal/engine/qa_reference_fold_test.go  4.4
 internal/engine/qa_resource_change_test.go  8.7
 internal/engine/qa_role_test.go  7.4
@@ -219,11 +225,13 @@ internal/engine/resource_change_test.go  2.9
 internal/engine/role_test.go  7.4
 internal/engine/ruleset_named_test.go  2.5
 internal/engine/sheet_table_test.go  5.9
-internal/engine/state.go  41.1
+internal/engine/state.go  40.9
 internal/engine/team_test.go  2.2
 internal/engine/terrain.go  49.3
 internal/engine/terrain_test.go  25.0
 internal/engine/visibility_fold_test.go  27.1
+internal/engine/waiting.go  10.0
+internal/engine/waiting_test.go  1.4
 internal/eventgen/draws_internal_test.go  1.2
 internal/eventgen/model.go  17.4
 internal/eventgen/model_test.go  12.6
@@ -244,8 +252,8 @@ internal/gateway/adventure.go  15.3
 internal/gateway/adventure_test.go  25.4
 internal/gateway/aim_test.go  4.4
 internal/gateway/artfile_internal_test.go  28.4
-internal/gateway/authz.go  11.2
-internal/gateway/authz_test.go  32.9
+internal/gateway/authz.go  11.0
+internal/gateway/authz_test.go  32.6
 internal/gateway/catalogue_route_test.go  4.0
 internal/gateway/category_route_test.go  1.0
 internal/gateway/chart_route_test.go  1.9
@@ -253,7 +261,7 @@ internal/gateway/codec.go  16.7
 internal/gateway/codec_test.go  8.2
 internal/gateway/companion_sheet_test.go  0.0
 internal/gateway/convert.go  5.9
-internal/gateway/convert_test.go  12.6
+internal/gateway/convert_test.go  12.5
 internal/gateway/creature_test.go  0.0
 internal/gateway/derived_route_internal_test.go  0.0
 internal/gateway/derived_route_test.go  1.8
@@ -328,6 +336,8 @@ internal/gateway/qa_reference_commands_test.go  2.1
 internal/gateway/qa_reference_resource_test.go  1.3
 internal/gateway/qa_removal_test.go  0.3
 internal/gateway/qa_remove_roles_test.go  0.0
+internal/gateway/qa_reply_sight_test.go  1.5
+internal/gateway/qa_reply_test.go  1.0
 internal/gateway/qa_role_from_log_test.go  0.0
 internal/gateway/qa_ruleset_bound_test.go  0.0
 internal/gateway/qa_ruleset_by_role_test.go  0.6
@@ -351,8 +361,10 @@ internal/gateway/reference_change_test.go  5.2
 internal/gateway/reference_resource_internal_test.go  4.5
 internal/gateway/remove_actor_test.go  31.2
 internal/gateway/remove_participant_test.go  0.0
+internal/gateway/reply.go  7.6
+internal/gateway/reply_internal_test.go  2.3
 internal/gateway/role_internal_test.go  0.0
-internal/gateway/ruleset.go  8.7
+internal/gateway/ruleset.go  7.6
 internal/gateway/ruleset_by_role_test.go  1.7
 internal/gateway/ruleset_named_test.go  1.5
 internal/gateway/ruleset_properties_test.go  1.9
@@ -361,7 +373,7 @@ internal/gateway/ruleset_test.go  16.5
 internal/gateway/scenario_test.go  30.8
 internal/gateway/seat.go  15.6
 internal/gateway/seat_internal_test.go  2.8
-internal/gateway/server.go  20.7
+internal/gateway/server.go  20.4
 internal/gateway/server_internal_test.go  33.4
 internal/gateway/server_test.go  22.9
 internal/gateway/server_visibility_test.go  13.2
@@ -388,7 +400,7 @@ internal/harness/client_switch_test.go  0.0
 internal/harness/client_test.go  26.6
 internal/harness/corpus_actor_kind_test.go  35.6
 internal/harness/corpus_actor_team_test.go  1.5
-internal/harness/engine.go  25.5
+internal/harness/engine.go  25.3
 internal/harness/engine_test.go  16.6
 internal/harness/fold.go  48.7
 internal/harness/fold_golden_test.go  20.7
@@ -396,6 +408,7 @@ internal/harness/fold_test.go  14.3
 internal/harness/late_leak_test.go  23.4
 internal/harness/mutation_boundary_test.go  32.0
 internal/harness/one_log_test.go  0.0
+internal/harness/open_use_test.go  2.5
 internal/harness/qa_client_switch_test.go  0.0
 internal/harness/qa_log_seat_test.go  0.0
 internal/harness/qa_one_log_test.go  0.0
@@ -405,12 +418,13 @@ internal/harness/qa_soak_log_test.go  0.0
 internal/harness/qa_world_seat_test.go  0.0
 internal/harness/scenario.go  46.7
 internal/harness/scenario_test.go  15.5
-internal/harness/soak.go  39.7
+internal/harness/soak.go  39.6
 internal/harness/soak_drain_internal_test.go  24.6
 internal/harness/soak_log_seat_test.go  0.0
 internal/harness/soak_test.go  34.4
 internal/harness/states_equal_conditions_internal_test.go  17.3
 internal/harness/states_equal_notes_internal_test.go  12.5
+internal/harness/states_equal_question_internal_test.go  0.0
 internal/harness/states_equal_ruleset_internal_test.go  0.0
 internal/harness/states_equal_teams_internal_test.go  0.0
 internal/harness/switch_quiet_internal_test.go  0.0
@@ -459,8 +473,9 @@ internal/mcp/qa_places_description_test.go  1.3
 internal/mcp/qa_ruleset_catalogue_test.go  5.6
 internal/mcp/qa_ruleset_item_description_test.go  2.7
 internal/mcp/qa_ruleset_tool_description_test.go  0.0
-internal/mcp/read_tools.go  23.6
-internal/mcp/read_tools_test.go  23.6
+internal/mcp/question_tools_test.go  0.0
+internal/mcp/read_tools.go  23.4
+internal/mcp/read_tools_test.go  22.8
 internal/mcp/record_event_internal_test.go  31.7
 internal/mcp/redial_internal_test.go  25.9
 internal/mcp/reference_tools_test.go  0.0
@@ -474,7 +489,7 @@ internal/mcp/server_internal_test.go  37.1
 internal/mcp/server_test.go  27.1
 internal/mcp/team_tools_test.go  0.0
 internal/mcp/tools.go  28.1
-internal/mcp/tools_internal_test.go  22.5
+internal/mcp/tools_internal_test.go  22.2
 internal/mcp/tools_test.go  26.4
 internal/mcp/world_layer_e2e_test.go  20.5
 internal/perceive/ability_cut_internal_test.go  4.0
@@ -484,7 +499,7 @@ internal/perceive/companion_sheet_test.go  2.8
 internal/perceive/deps_test.go  3.8
 internal/perceive/door_opener_test.go  2.5
 internal/perceive/history_test.go  3.5
-internal/perceive/projection.go  16.5
+internal/perceive/projection.go  16.4
 internal/perceive/projection_internal_test.go  6.6
 internal/perceive/qa_actor_team_test.go  6.0
 internal/perceive/qa_added_again_test.go  0.0
@@ -493,6 +508,7 @@ internal/perceive/qa_companion_sheet_test.go  0.9
 internal/perceive/qa_creature_shown_test.go  0.0
 internal/perceive/qa_dice_reading_test.go  3.6
 internal/perceive/qa_door_opener_test.go  0.0
+internal/perceive/qa_question_sent_test.go  0.9
 internal/perceive/qa_reference_corrections_test.go  2.3
 internal/perceive/qa_reference_events_test.go  2.2
 internal/perceive/qa_resource_correction_test.go  1.4
@@ -502,6 +518,7 @@ internal/perceive/qa_sees_actor_test.go  1.3
 internal/perceive/qa_team_test.go  5.3
 internal/perceive/qa_testimony_eyes_test.go  0.0
 internal/perceive/qa_use_cut_test.go  3.8
+internal/perceive/question_test.go  2.6
 internal/perceive/reference_correction_test.go  0.7
 internal/perceive/reference_event_internal_test.go  3.6
 internal/perceive/resource_correction_test.go  1.7
@@ -518,7 +535,7 @@ internal/perceive/viewer_test.go  10.7
 internal/perceive/whisper_internal_test.go  2.9
 internal/rules/ability_description_test.go  3.0
 internal/rules/ability_item_test.go  0.4
-internal/rules/aim.go  7.5
+internal/rules/aim.go  7.3
 internal/rules/aim_at_test.go  2.5
 internal/rules/aim_test.go  1.3
 internal/rules/atoms_refused_test.go  0.0
@@ -530,12 +547,13 @@ internal/rules/chart_test.go  1.3
 internal/rules/compile.go  13.1
 internal/rules/compile_test.go  8.4
 internal/rules/conformance/aim_at_test.go  0.0
-internal/rules/conformance/conformance.go  16.8
+internal/rules/conformance/conformance.go  16.3
 internal/rules/conformance/conformance_test.go  35.6
 internal/rules/conformance/derived_value_test.go  0.6
 internal/rules/conformance/dice_reading_test.go  4.0
 internal/rules/conformance/fixture_references_test.go  0.0
 internal/rules/conformance/form_listed_property_test.go  2.4
+internal/rules/conformance/input_golden_test.go  1.6
 internal/rules/conformance/item_ability_test.go  1.1
 internal/rules/conformance/item_outcome_walk_test.go  0.0
 internal/rules/conformance/lookup_golden_test.go  2.0
@@ -543,12 +561,14 @@ internal/rules/conformance/qa_aim_by_team_test.go  2.4
 internal/rules/conformance/qa_charts_golden_test.go  0.0
 internal/rules/conformance/qa_derived_run_test.go  3.5
 internal/rules/conformance/qa_form_listed_property_test.go  0.7
+internal/rules/conformance/qa_input_test.go  4.4
 internal/rules/conformance/qa_item_conformance_test.go  0.9
 internal/rules/conformance/qa_shipped_catalogue_test.go  0.0
 internal/rules/conformance/qa_shipped_descriptions_test.go  0.0
 internal/rules/conformance/shipped_attacks_read_items_test.go  0.5
 internal/rules/conformance/shipped_chart_test.go  3.9
 internal/rules/conformance/shipped_guides_say_how_a_chart_test.go  3.4
+internal/rules/conformance/shipped_guides_say_how_an_input_test.go  2.9
 internal/rules/conformance/shipped_guides_say_how_test.go  0.0
 internal/rules/conformance/unheld_read_test.go  0.0
 internal/rules/crypto_roller.go  51.0
@@ -564,19 +584,22 @@ internal/rules/export_test.go  16.0
 internal/rules/expr.go  13.9
 internal/rules/expr_fuzz_test.go  20.0
 internal/rules/expr_test.go  21.9
-internal/rules/format.go  33.6
+internal/rules/format.go  33.1
 internal/rules/forms_test.go  0.0
 internal/rules/id_bound_internal_test.go  0.0
+internal/rules/input.go  8.7
+internal/rules/input_internal_test.go  0.0
+internal/rules/input_run_internal_test.go  1.8
 internal/rules/load.go  10.6
 internal/rules/load_dice_test.go  7.8
 internal/rules/load_test.go  8.4
 internal/rules/lookup_internal_test.go  2.9
 internal/rules/lookup_run_test.go  3.1
-internal/rules/lookup_test.go  2.9
+internal/rules/lookup_test.go  2.8
 internal/rules/maximum_and_sum_test.go  1.4
 internal/rules/places_holding_abilities_test.go  1.7
 internal/rules/places_test.go  0.9
-internal/rules/procedure.go  6.9
+internal/rules/procedure.go  6.8
 internal/rules/procedure_internal_test.go  0.8
 internal/rules/property_test.go  3.6
 internal/rules/qa_ability_description_test.go  1.3
@@ -600,6 +623,8 @@ internal/rules/qa_derived_value_test.go  0.6
 internal/rules/qa_dice_reading_test.go  0.5
 internal/rules/qa_extends_test.go  0.4
 internal/rules/qa_forms_test.go  0.6
+internal/rules/qa_input_form_test.go  1.3
+internal/rules/qa_input_run_test.go  3.4
 internal/rules/qa_item_value_test.go  0.8
 internal/rules/qa_maximum_and_sum_test.go  1.0
 internal/rules/qa_places_test.go  2.2

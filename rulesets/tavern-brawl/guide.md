@@ -36,11 +36,11 @@ stating how it stands toward every team held.
 ## Conditions
 
 - **dazed-by-ale** — stumbling, slow, easy to rattle. Purely a DM-narrated
-  marker (conditions carry no mechanical enforcement of their own);
-  applied automatically once `drink` goes non-zero, and directly by
-  `chair-swing` on a solid hit (getting clocked with a chair is
-  disorienting all by itself, independent of anything it happens to spill
-  on you).
+  marker (conditions carry no mechanical enforcement of their own); applied
+  automatically once `drink` goes non-zero, and directly by `chair-swing` on
+  a solid hit and by `tackle` when its user chooses `rattle` (getting clocked
+  with a chair is disorienting all by itself, independent of anything it
+  happens to spill on you).
 
 ## Procedures
 
@@ -275,6 +275,124 @@ This ruleset holds one chart.
   `sturdy` patron `sprawled`, spilling the push less 14, and a `hulking` one
   `staggered`, spilling 1.
 
+## Questions
+
+An `input` step stops a use and asks. It states `ask`, whom it asks: the
+`caster`, the `target` of its lap or the `dm`, and `question`, the words the
+table reads. The use then waits in the log with every die it has rolled and
+no change of a sheet, not even its own cost. The reply carries it on from
+there, no die is rolled again, and the changes land together when the last
+question has its reply. What an `input` reads of a sheet it reads as the
+use's own cost and earlier steps will have left it, as any step does, though
+`get_state` shows the sheet unchanged until then. An `input` is one of six
+kinds.
+
+`one` is a choice of one of its `options`. Its `as` keeps the `label` of the
+one chosen, which a `branch` or a `lookup` reads. An option may hold an `if`,
+one comparison whose `is` is one of a `compare`'s words and whose `value` and
+`against` are expressions, either of which may read a kept `$name`, and
+neither is a category on its own. An option whose `if` is false is not
+offered. When every option holds an `if`, `none` is the label kept when none
+is offered:
+
+```json
+{ "input": "one", "ask": "caster", "question": "What does the blow do?",
+  "options": [
+    { "label": "down", "name": "Knock them down" },
+    { "label": "spill", "name": "Spill more of their drink",
+      "if": { "value": "#target.drink", "is": "at_least", "against": "1" } }
+  ], "as": "followed" }
+```
+
+`several` is any number of its options, none included, whose `cost`s are
+together at most its `budget`. Each option has an `as` of its own, which
+keeps `chosen` or `left` for a `branch`, and may hold an `if` as above. A
+reply names the chosen ones in `options` by their `as`, which the question
+shows as `label`, and leaves `options` out when it chooses none:
+
+```json
+{ "input": "several", "ask": "caster", "question": "Spend up to three.",
+  "budget": "3",
+  "options": [
+    { "as": "push", "name": "Push them", "cost": "1" },
+    { "as": "daze", "name": "Daze them", "cost": "2" }
+  ] }
+```
+
+`number` is a whole number from `at_least` to `at_most`, read as `$name`.
+`none` is the number kept when that range is empty, and it is required when a
+bound reads anything:
+
+```json
+{ "input": "number", "ask": "caster", "question": "How much stamina?",
+  "at_least": "0", "at_most": "#caster.stamina", "none": 0, "as": "spent" }
+```
+
+`target` is an actor on the board within `range` squares of the one using the
+ability. `among` is `others`, which leaves out the user and every target the
+use named, or `any`. `aim_at` is a list as an ability's is, of how an actor
+stands to the one using the ability, whoever is asked. It holds as written
+for a question asked of a creature or of the DM. A player's character on that
+one's team is offered actors by whether they are on that team and by nothing
+more, and one on another team is offered any actor in reach. A reply of the
+DM's or the agent's for a player's character is held to the whole list, so an
+actor the question offers may be refused. A question asked of a player's
+character offers nobody that character does not perceive, whoever replies;
+one asked of a creature or of the DM is not held to sight:
+
+```json
+{ "input": "target", "ask": "caster", "question": "Who is next?",
+  "range": 1, "among": "others", "aim_at": ["enemy"], "as": "second" }
+```
+
+What it keeps is read by an `each` over `chosen`, whose lap has the chosen
+one as its target:
+
+```json
+{ "each": "chosen", "from": "second", "steps": [
+  { "effect": "resource_change", "resource": "drink", "by": "1",
+    "on": "target" }
+] }
+```
+
+`ruling` is the DM's decision between its options, and asks nobody else. It
+is otherwise as `one` is:
+
+```json
+{ "input": "ruling", "ask": "dm", "question": "Is there cover?",
+  "options": [
+    { "label": "covered", "name": "Yes" },
+    { "label": "open", "name": "No" }
+  ], "as": "shelter" }
+```
+
+`text` is typed text. The table reads it in the log, and no step reads it:
+
+```json
+{ "input": "text", "ask": "target", "question": "What do you shout?",
+  "as": "shout" }
+```
+
+No expression of an `input` holds a die or a reading. An `input` with nothing
+to offer asks nothing, and the use goes on: `one`, `ruling` and `number` keep
+their `none`, every option of a `several` keeps `left`, and an `each` over the
+`chosen` of a `target` runs no lap. A `several` whose every offered option
+costs more than its budget still asks.
+
+While a question is open the table waits: no command changes the board or a
+sheet, yours included. Talk, notes, sessions and who plays whom go on.
+`get_state` holds the open use under `Waiting`, with its `use_id` and the
+question with its `ordinal`, and `reply_to_question` names both, in `useId`
+and in `given`, beside the one field the question asks for: `option`,
+`options`, `number`, `targetId` or `text`. A reply after which a later step
+refuses the use is refused, and the question stays open. A question asked of
+a character is replied to by a player who controls it, by the DM or by the
+agent, and one asked of the DM by the DM or the agent. `break_off_use` ends
+the use with nothing changed.
+
+One ability of this ruleset asks: **Tackle** asks its user, on a hit, which
+of two results the target suffers.
+
 ## Abilities
 
 Every ability reaches 1 square and one target unless it says otherwise.
@@ -300,6 +418,10 @@ Every ability reaches 1 square and one target unless it says otherwise.
   `sprawled, rolled 18`. A target whose sheet holds no `build` cannot be
   barged: the use is refused, naming the target and the property. The lookup
   is keyed by the roll, so it is shown to the DM and the agent alone.
+- **Tackle** — calls `footing-contest` with `brawn`: an at-will attack. On a
+  hit it asks its user what the tackle does: `soak` splashes two points of
+  `drink` on the target, and `rattle` applies `dazed-by-ale` directly. A miss
+  asks nothing and does nothing.
 - **Sober Up** — no roll: an at-will, self-targeting (range 0) ability
   that drains the caster's own `drink` to exactly zero, clearing
   `dazed-by-ale` if the threshold had applied it.
@@ -316,8 +438,9 @@ user itself and anyone on its team; `allied`, `neutral` and `enemy` are
 anyone on another team, as the two teams stand. `get_ruleset` answers the
 list as each ability's `aimAt`.
 
-- **Fists**, **Chair Swing**, **Mug Volley**, **Barge** and **Splash of
-  Water** may be aimed at all four: a brawl is among friends as much as strangers.
+- **Fists**, **Chair Swing**, **Mug Volley**, **Barge**, **Tackle** and
+  **Splash of Water** may be aimed at all four: a brawl is among friends as
+  much as strangers.
 - **Sober Up** may be aimed at `own_team` and `allied`.
 
 A DM's or an agent's use at any other target is refused, and the refusal

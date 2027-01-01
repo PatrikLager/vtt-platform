@@ -323,7 +323,7 @@ func TestQASheetUnnamedAtWillRefusalNamesAnAtWillAbility(t *testing.T) {
 		t.Fatal("accepted")
 	}
 	ok := false
-	for _, id := range []string{"barge", "fists", "mug-volley", "sober-up", "splash-of-water"} {
+	for _, id := range []string{"barge", "fists", "mug-volley", "sober-up", "splash-of-water", "tackle"} {
 		ok = ok || strings.Contains(err.Error(), id)
 	}
 	if !ok {

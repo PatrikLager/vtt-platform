@@ -106,13 +106,14 @@ server change, or is the corpus legitimately stale? If the latter, re-derive
 
 ## Normalization
 
-Four things vary per run and are normalized before anything is committed:
+Five things vary per run and are normalized before anything is committed:
 
 | Field | Replacement |
 |---|---|
 | `eventId` | `evt-<sequence>` |
 | `occurredAt` | omitted |
 | `sessionId` | `sess-N`, N in order of first appearance |
+| `useId` | `use-N`, N in order of first appearance |
 | participant ids | `p-<name>` — **everywhere they appear**, not just `participantId` |
 
 That last row is wider than the plan's contract, and it has to be: a
@@ -168,7 +169,13 @@ grants too, because an actor is now born unowned without exception) as well as
 onto a shared one, and revokes the set's HEAD so the mirror has to slide. Idempotent re-grant, revoking a non-controller, and
 revoking the last controller back to unowned are all in the same stream.
 
-`adventure-night`, `toy-brawl` and `door-watch` roll dice, and are here because their event
+`tackle-question` holds a use that stops to ask, its reply, and a second use
+broken off while it waits. `{{use}}` in a step's command stands for the id of
+the use that asked last, and the step fails when none has. The recording
+names each use `use-N` in the order it first appears.
+
+`adventure-night`, `toy-brawl`, `door-watch` and `tackle-question` roll dice,
+and are here because their event
 streams are shape-STABLE: **the same events in the same order every run, with
 only the roll values differing.** That invariant is the claim; a line count is
 not, and one used to stand here as if it were ("208 = 208 and 178 = 178",

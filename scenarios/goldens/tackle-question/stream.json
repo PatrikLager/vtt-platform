@@ -1,0 +1,521 @@
+[
+  {
+    "eventId": "evt-1",
+    "sequence": "1",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "sessionStarted": {
+      "name": "A Tackle"
+    }
+  },
+  {
+    "eventId": "evt-2",
+    "sequence": "2",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "sceneCreated": {
+      "sceneId": "scn-tavern",
+      "name": "The Rusty Flagon",
+      "gridWidth": 5,
+      "gridHeight": 5,
+      "tiles": {
+        "0,0": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "0,1": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "0,2": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "0,3": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "0,4": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "1,0": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "1,1": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "1,2": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "1,3": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "1,4": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "2,0": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "2,1": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "2,2": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "2,3": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "2,4": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "3,0": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "3,1": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "3,2": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "3,3": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "3,4": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "4,0": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "4,1": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "4,2": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "4,3": {
+          "kind": "floor",
+          "material": "wood"
+        },
+        "4,4": {
+          "kind": "floor",
+          "material": "wood"
+        }
+      }
+    }
+  },
+  {
+    "eventId": "evt-3",
+    "sequence": "3",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "teamAdded": {
+      "teamId": "cast",
+      "name": "The Cast"
+    }
+  },
+  {
+    "eventId": "evt-4",
+    "sequence": "4",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-brawler",
+        "name": "Brawler",
+        "attributes": {
+          "brawn": 3,
+          "grit": 1
+        },
+        "resources": {
+          "drink": {
+            "max": 4
+          }
+        },
+        "kind": "ACTOR_KIND_PARTY_MEMBER",
+        "references": {
+          "tackle": {
+            "entryId": "tackle",
+            "place": "moves"
+          }
+        },
+        "teamId": "cast"
+      }
+    }
+  },
+  {
+    "eventId": "evt-5",
+    "sequence": "5",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorAdded": {
+      "actor": {
+        "actorId": "act-patron",
+        "name": "Patron",
+        "attributes": {
+          "brawn": 1,
+          "footing": 0,
+          "grit": 0
+        },
+        "resources": {
+          "drink": {
+            "max": 3
+          }
+        },
+        "kind": "ACTOR_KIND_PARTY_MEMBER",
+        "references": {
+          "tackle": {
+            "entryId": "tackle",
+            "place": "moves"
+          }
+        },
+        "teamId": "cast"
+      }
+    }
+  },
+  {
+    "eventId": "evt-6",
+    "sequence": "6",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorControlGranted": {
+      "actorId": "act-brawler",
+      "participantId": "p-brawler",
+      "kind": "ACTOR_KIND_PARTY_MEMBER"
+    }
+  },
+  {
+    "eventId": "evt-7",
+    "sequence": "7",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "actorControlGranted": {
+      "actorId": "act-patron",
+      "participantId": "p-patron",
+      "kind": "ACTOR_KIND_PARTY_MEMBER"
+    }
+  },
+  {
+    "eventId": "evt-8",
+    "sequence": "8",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "tokenPlaced": {
+      "tokenId": "tok-brawler",
+      "sceneId": "scn-tavern",
+      "actorId": "act-brawler",
+      "position": {}
+    }
+  },
+  {
+    "eventId": "evt-9",
+    "sequence": "9",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "tokenPlaced": {
+      "tokenId": "tok-patron",
+      "sceneId": "scn-tavern",
+      "actorId": "act-patron",
+      "position": {
+        "x": 1
+      }
+    }
+  },
+  {
+    "eventId": "evt-10",
+    "sequence": "10",
+    "sessionId": "sess-1",
+    "actorRole": "player",
+    "participantId": "p-brawler",
+    "rulesetNamed": {
+      "rulesetId": "tavern-brawl",
+      "version": "3",
+      "name": "Tavern Brawl"
+    }
+  },
+  {
+    "eventId": "evt-11",
+    "sequence": "11",
+    "sessionId": "sess-1",
+    "actorRole": "player",
+    "participantId": "p-brawler",
+    "useAsked": {
+      "useId": "use-1",
+      "soFar": {
+        "actorId": "act-brawler",
+        "abilityId": "tackle",
+        "targetIds": [
+          "act-patron"
+        ],
+        "rolls": [
+          {
+            "expression": "1d20 + @caster.brawn",
+            "results": [
+              18
+            ],
+            "total": 21,
+            "sides": [
+              20
+            ],
+            "targetId": "act-patron",
+            "operands": [
+              {
+                "scope": "SCOPE_CASTER",
+                "kind": "KIND_NUMBER",
+                "key": "brawn",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "question": {
+        "ordinal": 1,
+        "name": "result",
+        "kind": "KIND_ONE",
+        "wording": "What does the tackle do?",
+        "askedActorId": "act-brawler",
+        "options": [
+          {
+            "label": "soak",
+            "name": "Spill a mug over them"
+          },
+          {
+            "label": "rattle",
+            "name": "Rattle their skull"
+          }
+        ],
+        "aboutTargetId": "act-patron"
+      }
+    }
+  },
+  {
+    "eventId": "evt-12",
+    "sequence": "12",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "narrationAdded": {
+      "text": "Brawler has Patron by the collar."
+    }
+  },
+  {
+    "eventId": "evt-13",
+    "sequence": "13",
+    "sessionId": "sess-1",
+    "actorRole": "player",
+    "participantId": "p-brawler",
+    "useReplied": {
+      "useId": "use-1",
+      "given": {
+        "ordinal": 1,
+        "name": "result",
+        "option": "soak",
+        "chosenNames": [
+          "Spill a mug over them"
+        ]
+      }
+    }
+  },
+  {
+    "eventId": "evt-14",
+    "sequence": "14",
+    "sessionId": "sess-1",
+    "actorRole": "player",
+    "participantId": "p-brawler",
+    "abilityUsed": {
+      "actorId": "act-brawler",
+      "abilityId": "tackle",
+      "targetIds": [
+        "act-patron"
+      ],
+      "rolls": [
+        {
+          "expression": "1d20 + @caster.brawn",
+          "results": [
+            18
+          ],
+          "total": 21,
+          "sides": [
+            20
+          ],
+          "targetId": "act-patron",
+          "operands": [
+            {
+              "scope": "SCOPE_CASTER",
+              "kind": "KIND_NUMBER",
+              "key": "brawn",
+              "value": 3
+            }
+          ]
+        }
+      ],
+      "outcomeSummary": "Tackle on act-patron: hit, rolled 21",
+      "outcomes": [
+        {
+          "targetId": "act-patron",
+          "result": "hit",
+          "total": 21
+        }
+      ],
+      "compared": [
+        {
+          "expression": "@target.footing",
+          "targetId": "act-patron",
+          "operands": [
+            {
+              "scope": "SCOPE_TARGET",
+              "kind": "KIND_NUMBER",
+              "key": "footing"
+            }
+          ]
+        }
+      ],
+      "useId": "use-1"
+    }
+  },
+  {
+    "eventId": "evt-15",
+    "sequence": "15",
+    "sessionId": "sess-1",
+    "actorRole": "player",
+    "participantId": "p-brawler",
+    "resourceChanged": {
+      "actorId": "act-patron",
+      "resource": "drink",
+      "delta": 2,
+      "newValue": 2,
+      "reason": "ability:tackle:soak"
+    }
+  },
+  {
+    "eventId": "evt-16",
+    "sequence": "16",
+    "sessionId": "sess-1",
+    "actorRole": "player",
+    "participantId": "p-brawler",
+    "conditionApplied": {
+      "actorId": "act-patron",
+      "conditionId": "dazed-by-ale",
+      "source": "threshold:drink"
+    }
+  },
+  {
+    "eventId": "evt-17",
+    "sequence": "17",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "useAsked": {
+      "useId": "use-2",
+      "soFar": {
+        "actorId": "act-brawler",
+        "abilityId": "tackle",
+        "targetIds": [
+          "act-patron"
+        ],
+        "rolls": [
+          {
+            "expression": "1d20 + @caster.brawn",
+            "results": [
+              10
+            ],
+            "total": 13,
+            "sides": [
+              20
+            ],
+            "targetId": "act-patron",
+            "operands": [
+              {
+                "scope": "SCOPE_CASTER",
+                "kind": "KIND_NUMBER",
+                "key": "brawn",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "question": {
+        "ordinal": 1,
+        "name": "result",
+        "kind": "KIND_ONE",
+        "wording": "What does the tackle do?",
+        "askedActorId": "act-brawler",
+        "options": [
+          {
+            "label": "soak",
+            "name": "Spill a mug over them"
+          },
+          {
+            "label": "rattle",
+            "name": "Rattle their skull"
+          }
+        ],
+        "aboutTargetId": "act-patron"
+      }
+    }
+  },
+  {
+    "eventId": "evt-18",
+    "sequence": "18",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "useBrokenOff": {
+      "useId": "use-2"
+    }
+  },
+  {
+    "eventId": "evt-19",
+    "sequence": "19",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "tokenMoved": {
+      "tokenId": "tok-patron",
+      "sceneId": "scn-tavern",
+      "from": {
+        "x": 1
+      },
+      "to": {
+        "x": 2
+      }
+    }
+  },
+  {
+    "eventId": "evt-20",
+    "sequence": "20",
+    "sessionId": "sess-1",
+    "actorRole": "dm",
+    "participantId": "p-dm",
+    "sessionEnded": {}
+  }
+]

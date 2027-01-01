@@ -88,7 +88,7 @@ var qaIRFiles = map[string]string{
 
 var qaIRAll = []string{
 	"barge", "chair-swing", "fists", "mug-volley", "oscar", "papa", "sober-up",
-	"splash-of-water", "uniform", "victor",
+	"splash-of-water", "tackle", "uniform", "victor",
 }
 
 var qaIRPlayers = []string{"fists", "oscar", "uniform"}
@@ -104,7 +104,7 @@ var qaIRRangeFrom = map[string]string{"oscar": "romeo", "victor": "quebec"}
 
 var qaIRRange = map[string]int{
 	"barge": 1, "chair-swing": 1, "fists": 1, "mug-volley": 3, "papa": 2, "sober-up": 0,
-	"splash-of-water": 1, "uniform": 0,
+	"splash-of-water": 1, "tackle": 1, "uniform": 0,
 }
 
 func qaIRRulesetDir(t *testing.T) string {

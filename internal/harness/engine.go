@@ -84,6 +84,10 @@ const (
 	participantIDPlaceholderSuffix = "}}"
 )
 
+// openUsePlaceholder stands, in a step's command, for the id of the use that
+// asked last; the server mints it as the use is made.
+const openUsePlaceholder = "{{use}}"
+
 // resolveParticipantIDPlaceholders substitutes every `{{id:<name>}}`
 // occurrence across every step's Command bytes with ids[<name>], in place,
 // exactly once, before RunScenario dials any participant or dispatches any
@@ -480,8 +484,17 @@ func runCommandStep(ctx context.Context, idx int, st Step, conns map[string]Conn
 		return sr
 	}
 
+	raw := []byte(st.Command)
+	if bytes.Contains(raw, []byte(openUsePlaceholder)) {
+		useID := lastAsked(history, logSeats)
+		if useID == "" {
+			sr.Detail = "the command names " + openUsePlaceholder + ", and no use has stopped to ask"
+			return sr
+		}
+		raw = bytes.ReplaceAll(raw, []byte(openUsePlaceholder), []byte(useID))
+	}
 	var cmd vttv1.ClientCommand
-	if err := protojson.Unmarshal(st.Command, &cmd); err != nil {
+	if err := protojson.Unmarshal(raw, &cmd); err != nil {
 		sr.Detail = fmt.Sprintf("parse command: %v", err)
 		return sr
 	}
@@ -569,6 +582,23 @@ func runCommandStep(ctx context.Context, idx int, st Step, conns map[string]Conn
 	}
 	sr.Pass = true
 	return sr
+}
+
+// lastAsked is the id of the use that asked last, as the world's seats saw it,
+// or "" before any has: a log seat numbers its entries on its own.
+func lastAsked(history map[string][]Delivery, logSeats map[string]bool) string {
+	useID, at := "", int64(0)
+	for name, ds := range history {
+		if logSeats[name] {
+			continue
+		}
+		for _, d := range ds {
+			if asked := d.Envelope.GetUseAsked(); asked != nil && d.Envelope.GetSequence() > at {
+				useID, at = asked.GetUseId(), d.Envelope.GetSequence()
+			}
+		}
+	}
+	return useID
 }
 
 // Add a command here when its handler appends a batch: the result names only

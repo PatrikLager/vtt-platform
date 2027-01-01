@@ -13,7 +13,7 @@ import (
 
 const qaAimShipped = "../../../rulesets"
 
-var qaAimIDs = []string{"fists", "chair-swing", "sober-up", "splash-of-water", "mug-volley", "barge"}
+var qaAimIDs = []string{"fists", "chair-swing", "sober-up", "splash-of-water", "mug-volley", "barge", "tackle"}
 
 // qaAimCopy copies the shipped tavern-brawl, less its goldens, to a temp dir.
 func qaAimCopy(t *testing.T) string {

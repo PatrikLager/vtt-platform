@@ -1,0 +1,30 @@
+{
+  "id": "tackle",
+  "name": "Tackle",
+  "description": "Throw your weight at a patron within reach, rolling Brawn against their Footing; on a hit you choose whether it spills Drink on them or leaves them Dazed by Ale.",
+  "usage": "at_will",
+  "aim_at": ["own_team", "allied", "neutral", "enemy"],
+  "targeting": { "range": 1, "max_targets": 1 },
+  "procedure": [
+    { "each": "target", "steps": [
+      { "call": "footing-contest", "with": { "attack_stat": "brawn" }, "as": "landing" },
+      { "branch": "landing", "arms": {
+        "hit": [
+          { "input": "one", "ask": "caster", "question": "What does the tackle do?", "options": [
+            { "label": "soak", "name": "Spill a mug over them" },
+            { "label": "rattle", "name": "Rattle their skull" }
+          ], "as": "result" },
+          { "branch": "result", "arms": {
+            "soak": [
+              { "effect": "resource_change", "resource": "drink", "by": "2", "on": "target" }
+            ],
+            "rattle": [
+              { "effect": "apply_condition", "condition": "dazed-by-ale", "on": "target" }
+            ]
+          } }
+        ],
+        "miss": []
+      } }
+    ] }
+  ]
+}

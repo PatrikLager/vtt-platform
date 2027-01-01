@@ -397,6 +397,123 @@ category or a sheet's number that log is sent, and none whose key read a
 kept, a roll's total among them, or by a label a step bound, is shown to the
 DM and the agent alone.
 
+## Questions
+
+An `input` step stops a use and asks. It states `ask`, whom it asks: the
+`caster`, the `target` of its lap or the `dm`, and `question`, the words the
+table reads. The use then waits in the log with every die it has rolled and
+no change of a sheet, not even its own cost. The reply carries it on from
+there, no die is rolled again, and the changes land together when the last
+question has its reply. What an `input` reads of a sheet it reads as the
+use's own cost and earlier steps will have left it, as any step does, though
+`get_state` shows the sheet unchanged until then. An `input` is one of six
+kinds.
+
+`one` is a choice of one of its `options`. Its `as` keeps the `label` of the
+one chosen, which a `branch` or a `lookup` reads. An option may hold an `if`,
+one comparison whose `is` is one of a `compare`'s words and whose `value` and
+`against` are expressions, either of which may read a kept `$name`, and
+neither is a category on its own. An option whose `if` is false is not
+offered. When every option holds an `if`, `none` is the label kept when none
+is offered:
+
+```json
+{ "input": "one", "ask": "caster", "question": "What does the blow do?",
+  "options": [
+    { "label": "shaken", "name": "Shake them" },
+    { "label": "finished", "name": "Press a wounded foe",
+      "if": { "value": "#target.hp", "is": "at_most", "against": "10" } }
+  ], "as": "followed" }
+```
+
+`several` is any number of its options, none included, whose `cost`s are
+together at most its `budget`. Each option has an `as` of its own, which
+keeps `chosen` or `left` for a `branch`, and may hold an `if` as above. A
+reply names the chosen ones in `options` by their `as`, which the question
+shows as `label`, and leaves `options` out when it chooses none:
+
+```json
+{ "input": "several", "ask": "caster", "question": "Spend up to three.",
+  "budget": "3",
+  "options": [
+    { "as": "push", "name": "Push them", "cost": "1" },
+    { "as": "daze", "name": "Daze them", "cost": "2" }
+  ] }
+```
+
+`number` is a whole number from `at_least` to `at_most`, read as `$name`.
+`none` is the number kept when that range is empty, and it is required when a
+bound reads anything:
+
+```json
+{ "input": "number", "ask": "caster", "question": "How many hp do you give?",
+  "at_least": "0", "at_most": "#caster.hp", "none": 0, "as": "given" }
+```
+
+`target` is an actor on the board within `range` squares of the one using the
+ability. `among` is `others`, which leaves out the user and every target the
+use named, or `any`. `aim_at` is a list as an ability's is, of how an actor
+stands to the one using the ability, whoever is asked. It holds as written
+for a question asked of a creature or of the DM. A player's character on that
+one's team is offered actors by whether they are on that team and by nothing
+more, and one on another team is offered any actor in reach. A reply of the
+DM's or the agent's for a player's character is held to the whole list, so an
+actor the question offers may be refused. A question asked of a player's
+character offers nobody that character does not perceive, whoever replies;
+one asked of a creature or of the DM is not held to sight:
+
+```json
+{ "input": "target", "ask": "caster", "question": "Who is next?",
+  "range": 1, "among": "others", "aim_at": ["enemy"], "as": "second" }
+```
+
+What it keeps is read by an `each` over `chosen`, whose lap has the chosen
+one as its target:
+
+```json
+{ "each": "chosen", "from": "second", "steps": [
+  { "effect": "resource_change", "resource": "hp", "by": "0 - 1",
+    "on": "target" }
+] }
+```
+
+`ruling` is the DM's decision between its options, and asks nobody else. It
+is otherwise as `one` is:
+
+```json
+{ "input": "ruling", "ask": "dm", "question": "Is there cover?",
+  "options": [
+    { "label": "covered", "name": "Yes" },
+    { "label": "open", "name": "No" }
+  ], "as": "shelter" }
+```
+
+`text` is typed text. The table reads it in the log, and no step reads it:
+
+```json
+{ "input": "text", "ask": "target", "question": "What do you shout?",
+  "as": "shout" }
+```
+
+No expression of an `input` holds a die or a reading. An `input` with nothing
+to offer asks nothing, and the use goes on: `one`, `ruling` and `number` keep
+their `none`, every option of a `several` keeps `left`, and an `each` over the
+`chosen` of a `target` runs no lap. A `several` whose every offered option
+costs more than its budget still asks.
+
+While a question is open the table waits: no command changes the board or a
+sheet, yours included. Talk, notes, sessions and who plays whom go on.
+`get_state` holds the open use under `Waiting`, with its `use_id` and the
+question with its `ordinal`, and `reply_to_question` names both, in `useId`
+and in `given`, beside the one field the question asks for: `option`,
+`options`, `number`, `targetId` or `text`. A reply after which a later step
+refuses the use is refused, and the question stays open. A question asked of
+a character is replied to by a player who controls it, by the DM or by the
+agent, and one asked of the DM by the DM or the agent. `break_off_use` ends
+the use with nothing changed.
+
+No ability of this ruleset asks.
+
 ## Abilities
 
 Below, `dice` stands for `(@item.damage_dice)d(@item.damage_die)`, the
@@ -739,6 +856,23 @@ it is made with (see "Attacking with a weapon" above); leave it out for
 
 ```json
 {"actorId": "act-fighter", "abilityId": "longsword-strike", "referenceId": "longsword", "targetIds": ["act-cutter"]}
+```
+
+### reply_to_question
+
+`useId` and `given` required. `given` holds the question's `ordinal` and the
+one field the question asks for, as "Questions" lists them:
+
+```json
+{"useId": "<the open use's id>", "given": {"ordinal": 1, "option": "shaken"}}
+```
+
+### break_off_use
+
+The DM's and the agent's alone. `useId` required:
+
+```json
+{"useId": "<the open use's id>"}
 ```
 
 ### remove_condition

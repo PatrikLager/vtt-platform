@@ -1,0 +1,91 @@
+{
+  "id": "tackle",
+  "name": "Tackle",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1,
+    "aim_at": [
+      "own_team",
+      "allied",
+      "neutral",
+      "enemy"
+    ]
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "call": "footing-contest",
+          "as": "landing",
+          "result": "landed",
+          "steps": [
+            {
+              "roll": "1d20 + @caster.brawn",
+              "as": "attack"
+            },
+            {
+              "compare": "attack",
+              "is": "at_least",
+              "against": "@target.footing",
+              "then": "hit",
+              "else": "miss",
+              "as": "landed"
+            },
+            {
+              "outcome": "landed",
+              "from": "attack"
+            }
+          ]
+        },
+        {
+          "branch": "landing",
+          "arms": {
+            "hit": [
+              {
+                "as": "result",
+                "input": "one",
+                "ask": "caster",
+                "question": "What does the tackle do?",
+                "options": [
+                  {
+                    "label": "soak",
+                    "name": "Spill a mug over them"
+                  },
+                  {
+                    "label": "rattle",
+                    "name": "Rattle their skull"
+                  }
+                ]
+              },
+              {
+                "branch": "result",
+                "arms": {
+                  "soak": [
+                    {
+                      "effect": "resource_change",
+                      "resource": "drink",
+                      "by": "2",
+                      "on": "target"
+                    }
+                  ],
+                  "rattle": [
+                    {
+                      "effect": "apply_condition",
+                      "condition": "dazed-by-ale",
+                      "on": "target"
+                    }
+                  ]
+                }
+              }
+            ],
+            "miss": []
+          }
+        }
+      ]
+    }
+  ]
+}
