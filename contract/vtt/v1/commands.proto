@@ -159,12 +159,14 @@ message RemoveReference {
   string reference_id = 2;
 }
 
-// ChangeReference sets a reference's place and state, keeping its entry (SPEC-028).
+// ChangeReference sets a reference's place, state and tally, keeping its entry
+// (SPEC-028).
 message ChangeReference {
   string actor_id = 1;
   string reference_id = 2;
   string place = 3;
   string state = 4;
+  optional int32 tally = 5;
 }
 
 // AddTeam adds a team, naming its stance toward every team the campaign

@@ -67,7 +67,7 @@ func TestAWalkDrawsEveryKind(t *testing.T) {
 		"addNarration", "upsertNote", "deleteNote",
 		"openDoor", "closeDoor", "grantControl", "revokeControl",
 		"applyCondition", "removeCondition", "removeToken", "removeActor",
-		"addResource", "removeResource", "rulesetNamed",
+		"addResource", "changeResource", "removeResource", "rulesetNamed",
 		"addReference", "removeReference", "changeReference",
 		"addTeam", "setStance", "setActorTeam",
 	}
@@ -128,10 +128,10 @@ func TestBothSidesOfEveryRefusalAreDrawn(t *testing.T) {
 	// door and re-granting held control are documented no-ops, so drawing a
 	// "must fail" there would assert a rule the engine does not have.
 	want := []string{"deleteNote", "openDoor", "applyCondition", "removeCondition",
-		"removeToken", "removeActor", "addResource", "removeResource",
+		"removeToken", "removeActor", "addResource", "changeResource", "removeResource",
 		"addReference", "removeReference", "changeReference"}
 	got := map[string]map[bool]int{}
-	for seed := int64(1); seed <= 5; seed++ {
+	for seed := int64(1); seed <= 20; seed++ {
 		kinds, _ := walk(t, seed, 400)
 		for _, k := range kinds {
 			parts := strings.SplitN(k, "/", 2)

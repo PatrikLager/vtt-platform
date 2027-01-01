@@ -151,13 +151,16 @@ export interface Note {
 export interface Resource {
   current: number;
   max: number;
+  /** Absent for zero. */
+  min?: number | undefined;
 }
 
-/** Reference names a catalogue entry, the place on the sheet holding it and its state there; SPEC-028. */
+/** Reference names a catalogue entry, its place and state on the sheet and its tally; SPEC-028. */
 export interface Reference {
   entryId: string;
   place: string;
   state: string;
+  tally?: number | undefined;
 }
 
 /** Mirrors vttv1.Actor as Go's encoding/json emits it (snake_case, omitempty). */

@@ -197,6 +197,8 @@ function form(a: Asking, open: Open): HTMLElement[] {
       written(box, "reply-text", draft);
       return [row(box, button("Reply", "reply", () => reply(a, open, { text: box.value })))];
     }
+    case Question_Kind.ITEM:
+      return [row(...q.items.map((i) => button(i.name, "reply", () => reply(a, open, { referenceId: i.referenceId }))))];
     case Question_Kind.UNSPECIFIED:
       return [];
   }

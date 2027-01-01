@@ -352,6 +352,7 @@ const (
 	Question_KIND_TARGET      Question_Kind = 4
 	Question_KIND_RULING      Question_Kind = 5
 	Question_KIND_TEXT        Question_Kind = 6
+	Question_KIND_ITEM        Question_Kind = 7
 )
 
 // Enum value maps for Question_Kind.
@@ -364,6 +365,7 @@ var (
 		4: "KIND_TARGET",
 		5: "KIND_RULING",
 		6: "KIND_TEXT",
+		7: "KIND_ITEM",
 	}
 	Question_Kind_value = map[string]int32{
 		"KIND_UNSPECIFIED": 0,
@@ -373,6 +375,7 @@ var (
 		"KIND_TARGET":      4,
 		"KIND_RULING":      5,
 		"KIND_TEXT":        6,
+		"KIND_ITEM":        7,
 	}
 )
 
@@ -738,9 +741,11 @@ func (x *AttackRolled) GetOutcome() string {
 }
 
 type Resource struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Current       int32                  `protobuf:"varint,1,opt,name=current,proto3" json:"current,omitempty"`
-	Max           int32                  `protobuf:"varint,2,opt,name=max,proto3" json:"max,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Current int32                  `protobuf:"varint,1,opt,name=current,proto3" json:"current,omitempty"`
+	Max     int32                  `protobuf:"varint,2,opt,name=max,proto3" json:"max,omitempty"`
+	// The value a change stops at going down (SPEC-025).
+	Min           int32 `protobuf:"varint,3,opt,name=min,proto3" json:"min,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -785,6 +790,13 @@ func (x *Resource) GetCurrent() int32 {
 func (x *Resource) GetMax() int32 {
 	if x != nil {
 		return x.Max
+	}
+	return 0
+}
+
+func (x *Resource) GetMin() int32 {
+	if x != nil {
+		return x.Min
 	}
 	return 0
 }
@@ -1025,9 +1037,11 @@ func (x *PerValue) GetNumbers() map[string]int32 {
 type Reference struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The entry's id, or the ability's in a place that holds abilities.
-	EntryId       string `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	Place         string `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
-	State         string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	EntryId string `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	Place   string `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
+	State   string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// The item's own number, stated exactly where its form has one (SPEC-028).
+	Tally         *int32 `protobuf:"varint,4,opt,name=tally,proto3,oneof" json:"tally,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1081,6 +1095,13 @@ func (x *Reference) GetState() string {
 		return x.State
 	}
 	return ""
+}
+
+func (x *Reference) GetTally() int32 {
+	if x != nil && x.Tally != nil {
+		return *x.Tally
+	}
+	return 0
 }
 
 // ActorControlGranted adds a participant to an actor's controller set, and
@@ -2326,8 +2347,11 @@ type AbilityUsed struct {
 	// The actors chosen in reply to a question of the use, in the order chosen.
 	// Never forward the entry to a log that did not see each of them (SPEC-016).
 	ChosenTargetIds []string `protobuf:"bytes,12,rep,name=chosen_target_ids,json=chosenTargetIds,proto3" json:"chosen_target_ids,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The actors whose own logs are not told of this use. Withhold it from a log
+	// of one of them, and clear this from every copy a log is sent (SPEC-016).
+	UntoldActorIds []string `protobuf:"bytes,13,rep,name=untold_actor_ids,json=untoldActorIds,proto3" json:"untold_actor_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AbilityUsed) Reset() {
@@ -2444,6 +2468,13 @@ func (x *AbilityUsed) GetChosenTargetIds() []string {
 	return nil
 }
 
+func (x *AbilityUsed) GetUntoldActorIds() []string {
+	if x != nil {
+		return x.UntoldActorIds
+	}
+	return nil
+}
+
 // What a participant gives in reply to a question of a use.
 type Given struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2460,7 +2491,10 @@ type Given struct {
 	Text     *string  `protobuf:"bytes,7,opt,name=text,proto3,oneof" json:"text,omitempty"`
 	// The name of each option chosen, which the server writes: a log may hold a
 	// question without its options.
-	ChosenNames   []string `protobuf:"bytes,8,rep,name=chosen_names,json=chosenNames,proto3" json:"chosen_names,omitempty"`
+	ChosenNames []string `protobuf:"bytes,8,rep,name=chosen_names,json=chosenNames,proto3" json:"chosen_names,omitempty"`
+	// The item chosen, for KIND_ITEM. Forward it, and chosen_names with it, to
+	// the log of the character asked alone (SPEC-016).
+	ReferenceId   *string `protobuf:"bytes,9,opt,name=reference_id,json=referenceId,proto3,oneof" json:"reference_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2551,6 +2585,13 @@ func (x *Given) GetChosenNames() []string {
 	return nil
 }
 
+func (x *Given) GetReferenceId() string {
+	if x != nil && x.ReferenceId != nil {
+		return *x.ReferenceId
+	}
+	return ""
+}
+
 // What a use asks a participant before it goes on.
 type Question struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2579,7 +2620,11 @@ type Question struct {
 	// For KIND_TARGET, whether the ruleset lets it be aimed at an enemy of who
 	// uses the ability; false when the ruleset sorts no aim by team. Forward it
 	// only where target_ids goes.
-	AimsAtEnemy   bool `protobuf:"varint,13,opt,name=aims_at_enemy,json=aimsAtEnemy,proto3" json:"aims_at_enemy,omitempty"`
+	AimsAtEnemy bool `protobuf:"varint,13,opt,name=aims_at_enemy,json=aimsAtEnemy,proto3" json:"aims_at_enemy,omitempty"`
+	// For KIND_ITEM, the actor whose sheet holds the items, and the items
+	// offered. Forward both to the log of the character asked alone.
+	SheetActorId  string           `protobuf:"bytes,14,opt,name=sheet_actor_id,json=sheetActorId,proto3" json:"sheet_actor_id,omitempty"`
+	Items         []*Question_Item `protobuf:"bytes,15,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2705,6 +2750,20 @@ func (x *Question) GetAimsAtEnemy() bool {
 	return false
 }
 
+func (x *Question) GetSheetActorId() string {
+	if x != nil {
+		return x.SheetActorId
+	}
+	return ""
+}
+
+func (x *Question) GetItems() []*Question_Item {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 // A use stopped at a question, and the table waits for the reply.
 type UseAsked struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2778,11 +2837,14 @@ func (x *UseAsked) GetQuestion() *Question {
 
 // A reply the open question took.
 type UseReplied struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UseId         string                 `protobuf:"bytes,1,opt,name=use_id,json=useId,proto3" json:"use_id,omitempty"`
-	Given         *Given                 `protobuf:"bytes,2,opt,name=given,proto3" json:"given,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	UseId string                 `protobuf:"bytes,1,opt,name=use_id,json=useId,proto3" json:"use_id,omitempty"`
+	Given *Given                 `protobuf:"bytes,2,opt,name=given,proto3" json:"given,omitempty"`
+	// The actors whose own logs are not told of the use this reply goes on with,
+	// one it names among them. Withhold it and clear it as AbilityUsed's.
+	UntoldActorIds []string `protobuf:"bytes,3,rep,name=untold_actor_ids,json=untoldActorIds,proto3" json:"untold_actor_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UseReplied) Reset() {
@@ -2825,6 +2887,13 @@ func (x *UseReplied) GetUseId() string {
 func (x *UseReplied) GetGiven() *Given {
 	if x != nil {
 		return x.Given
+	}
+	return nil
+}
+
+func (x *UseReplied) GetUntoldActorIds() []string {
+	if x != nil {
+		return x.UntoldActorIds
 	}
 	return nil
 }
@@ -2927,7 +2996,16 @@ type ResourceChanged struct {
 	NewValue int32                  `protobuf:"varint,4,opt,name=new_value,json=newValue,proto3" json:"new_value,omitempty"`
 	// Never forward reason to a player or spectator: it can name an ability
 	// whose user they do not see (SPEC-016).
-	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	// What the value changed by, which each fold checks where it is stated.
+	// delta is what was asked.
+	Changed *int32 `protobuf:"varint,6,opt,name=changed,proto3,oneof" json:"changed,omitempty"`
+	// Set where this resource took part of a change asked of another, as that
+	// one's buffer: the other's key.
+	BufferOf string `protobuf:"bytes,7,opt,name=buffer_of,json=bufferOf,proto3" json:"buffer_of,omitempty"`
+	// Set where this is what another resource could not take at its bound: the
+	// other's key.
+	SpilledFrom   string `protobuf:"bytes,8,opt,name=spilled_from,json=spilledFrom,proto3" json:"spilled_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2993,6 +3071,27 @@ func (x *ResourceChanged) GetNewValue() int32 {
 func (x *ResourceChanged) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *ResourceChanged) GetChanged() int32 {
+	if x != nil && x.Changed != nil {
+		return *x.Changed
+	}
+	return 0
+}
+
+func (x *ResourceChanged) GetBufferOf() string {
+	if x != nil {
+		return x.BufferOf
+	}
+	return ""
+}
+
+func (x *ResourceChanged) GetSpilledFrom() string {
+	if x != nil {
+		return x.SpilledFrom
 	}
 	return ""
 }
@@ -3490,7 +3589,7 @@ func (x *ReferenceRemoved) GetReferenceId() string {
 	return ""
 }
 
-// ReferenceChanged sets a reference's place and state, keeping its entry
+// ReferenceChanged sets a reference's place, state and tally, keeping its entry
 // (SPEC-028).
 type ReferenceChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3498,6 +3597,7 @@ type ReferenceChanged struct {
 	ReferenceId   string                 `protobuf:"bytes,2,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
 	Place         string                 `protobuf:"bytes,3,opt,name=place,proto3" json:"place,omitempty"`
 	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	Tally         *int32                 `protobuf:"varint,5,opt,name=tally,proto3,oneof" json:"tally,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3558,6 +3658,13 @@ func (x *ReferenceChanged) GetState() string {
 		return x.State
 	}
 	return ""
+}
+
+func (x *ReferenceChanged) GetTally() int32 {
+	if x != nil && x.Tally != nil {
+		return *x.Tally
+	}
+	return 0
 }
 
 // TeamStance is one team and the stance toward it.
@@ -5447,6 +5554,75 @@ func (x *Question_Option) GetCost() *Question_Figure {
 	return nil
 }
 
+// One item offered, as its sheet holds it.
+type Question_Item struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReferenceId   string                 `protobuf:"bytes,1,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
+	EntryId       string                 `protobuf:"bytes,2,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Place         string                 `protobuf:"bytes,4,opt,name=place,proto3" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Question_Item) Reset() {
+	*x = Question_Item{}
+	mi := &file_vtt_v1_events_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Question_Item) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Question_Item) ProtoMessage() {}
+
+func (x *Question_Item) ProtoReflect() protoreflect.Message {
+	mi := &file_vtt_v1_events_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Question_Item.ProtoReflect.Descriptor instead.
+func (*Question_Item) Descriptor() ([]byte, []int) {
+	return file_vtt_v1_events_proto_rawDescGZIP(), []int{27, 2}
+}
+
+func (x *Question_Item) GetReferenceId() string {
+	if x != nil {
+		return x.ReferenceId
+	}
+	return ""
+}
+
+func (x *Question_Item) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+func (x *Question_Item) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Question_Item) GetPlace() string {
+	if x != nil {
+		return x.Place
+	}
+	return ""
+}
+
 var File_vtt_v1_events_proto protoreflect.FileDescriptor
 
 const file_vtt_v1_events_proto_rawDesc = "" +
@@ -5479,10 +5655,11 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\tmodifiers\x18\x05 \x03(\v2\x10.vtt.v1.ModifierR\tmodifiers\x12\x14\n" +
 	"\x05total\x18\x06 \x01(\x05R\x05total\x12\x16\n" +
 	"\x06versus\x18\a \x01(\tR\x06versus\x12\x18\n" +
-	"\aoutcome\x18\b \x01(\tR\aoutcome\"6\n" +
+	"\aoutcome\x18\b \x01(\tR\aoutcome\"H\n" +
 	"\bResource\x12\x18\n" +
 	"\acurrent\x18\x01 \x01(\x05R\acurrent\x12\x10\n" +
-	"\x03max\x18\x02 \x01(\x05R\x03max\"\xc1\a\n" +
+	"\x03max\x18\x02 \x01(\x05R\x03max\x12\x10\n" +
+	"\x03min\x18\x03 \x01(\x05R\x03min\"\xc1\a\n" +
 	"\x05Actor\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -5524,11 +5701,13 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\anumbers\x18\x01 \x03(\v2\x1d.vtt.v1.PerValue.NumbersEntryR\anumbers\x1a:\n" +
 	"\fNumbersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"R\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"w\n" +
 	"\tReference\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\tR\x05place\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\"~\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x19\n" +
+	"\x05tally\x18\x04 \x01(\x05H\x00R\x05tally\x88\x01\x01B\b\n" +
+	"\x06_tally\"~\n" +
 	"\x13ActorControlGranted\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12%\n" +
 	"\x0eparticipant_id\x18\x02 \x01(\tR\rparticipantId\x12%\n" +
@@ -5609,7 +5788,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\"$\n" +
 	"\x0eSessionStarted\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x0e\n" +
-	"\fSessionEnded\"\xe5\x0e\n" +
+	"\fSessionEnded\"\x8f\x0f\n" +
 	"\vAbilityUsed\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
@@ -5625,7 +5804,8 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\alookups\x18\n" +
 	" \x03(\v2\x1a.vtt.v1.AbilityUsed.LookupR\alookups\x12\x15\n" +
 	"\x06use_id\x18\v \x01(\tR\x05useId\x12*\n" +
-	"\x11chosen_target_ids\x18\f \x03(\tR\x0fchosenTargetIds\x1a\x9a\x04\n" +
+	"\x11chosen_target_ids\x18\f \x03(\tR\x0fchosenTargetIds\x12(\n" +
+	"\x10untold_actor_ids\x18\r \x03(\tR\x0euntoldActorIds\x1a\x9a\x04\n" +
 	"\aOperand\x127\n" +
 	"\x05scope\x18\x01 \x01(\x0e2!.vtt.v1.AbilityUsed.Operand.ScopeR\x05scope\x124\n" +
 	"\x04kind\x18\x02 \x01(\x0e2 .vtt.v1.AbilityUsed.Operand.KindR\x04kind\x12\x10\n" +
@@ -5684,7 +5864,7 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\boperands\x18\x04 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1a2\n" +
 	"\x06Number\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value\"\x94\x02\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value\"\xcd\x02\n" +
 	"\x05Given\x12\x18\n" +
 	"\aordinal\x18\x01 \x01(\x05R\aordinal\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -5693,12 +5873,14 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\x06number\x18\x05 \x01(\x05H\x01R\x06number\x88\x01\x01\x12 \n" +
 	"\ttarget_id\x18\x06 \x01(\tH\x02R\btargetId\x88\x01\x01\x12\x17\n" +
 	"\x04text\x18\a \x01(\tH\x03R\x04text\x88\x01\x01\x12!\n" +
-	"\fchosen_names\x18\b \x03(\tR\vchosenNamesB\t\n" +
+	"\fchosen_names\x18\b \x03(\tR\vchosenNames\x12&\n" +
+	"\freference_id\x18\t \x01(\tH\x04R\vreferenceId\x88\x01\x01B\t\n" +
 	"\a_optionB\t\n" +
 	"\a_numberB\f\n" +
 	"\n" +
 	"_target_idB\a\n" +
-	"\x05_text\"\xcf\x06\n" +
+	"\x05_textB\x0f\n" +
+	"\r_reference_id\"\xa2\b\n" +
 	"\bQuestion\x12\x18\n" +
 	"\aordinal\x18\x01 \x01(\x05R\aordinal\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -5716,14 +5898,21 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"target_ids\x18\v \x03(\tR\ttargetIds\x12&\n" +
 	"\x0fabout_target_id\x18\f \x01(\tR\raboutTargetId\x12\"\n" +
-	"\raims_at_enemy\x18\r \x01(\bR\vaimsAtEnemy\x1aW\n" +
+	"\raims_at_enemy\x18\r \x01(\bR\vaimsAtEnemy\x12$\n" +
+	"\x0esheet_actor_id\x18\x0e \x01(\tR\fsheetActorId\x12+\n" +
+	"\x05items\x18\x0f \x03(\v2\x15.vtt.v1.Question.ItemR\x05items\x1aW\n" +
 	"\x06Figure\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\x05R\x05value\x127\n" +
 	"\boperands\x18\x02 \x03(\v2\x1b.vtt.v1.AbilityUsed.OperandR\boperands\x1a_\n" +
 	"\x06Option\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12+\n" +
-	"\x04cost\x18\x03 \x01(\v2\x17.vtt.v1.Question.FigureR\x04cost\"~\n" +
+	"\x04cost\x18\x03 \x01(\v2\x17.vtt.v1.Question.FigureR\x04cost\x1an\n" +
+	"\x04Item\x12!\n" +
+	"\freference_id\x18\x01 \x01(\tR\vreferenceId\x12\x19\n" +
+	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
+	"\x05place\x18\x04 \x01(\tR\x05place\"\x8d\x01\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bKIND_ONE\x10\x01\x12\x10\n" +
@@ -5731,26 +5920,33 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\vKIND_NUMBER\x10\x03\x12\x0f\n" +
 	"\vKIND_TARGET\x10\x04\x12\x0f\n" +
 	"\vKIND_RULING\x10\x05\x12\r\n" +
-	"\tKIND_TEXT\x10\x06\"\xa0\x01\n" +
+	"\tKIND_TEXT\x10\x06\x12\r\n" +
+	"\tKIND_ITEM\x10\a\"\xa0\x01\n" +
 	"\bUseAsked\x12\x15\n" +
 	"\x06use_id\x18\x01 \x01(\tR\x05useId\x12*\n" +
 	"\x06so_far\x18\x02 \x01(\v2\x13.vtt.v1.AbilityUsedR\x05soFar\x12#\n" +
 	"\x05given\x18\x03 \x03(\v2\r.vtt.v1.GivenR\x05given\x12,\n" +
-	"\bquestion\x18\x04 \x01(\v2\x10.vtt.v1.QuestionR\bquestion\"H\n" +
+	"\bquestion\x18\x04 \x01(\v2\x10.vtt.v1.QuestionR\bquestion\"r\n" +
 	"\n" +
 	"UseReplied\x12\x15\n" +
 	"\x06use_id\x18\x01 \x01(\tR\x05useId\x12#\n" +
-	"\x05given\x18\x02 \x01(\v2\r.vtt.v1.GivenR\x05given\"%\n" +
+	"\x05given\x18\x02 \x01(\v2\r.vtt.v1.GivenR\x05given\x12(\n" +
+	"\x10untold_actor_ids\x18\x03 \x03(\tR\x0euntoldActorIds\"%\n" +
 	"\fUseBrokenOff\x12\x15\n" +
 	"\x06use_id\x18\x01 \x01(\tR\x05useId\"'\n" +
 	"\x0eQuestionClosed\x12\x15\n" +
-	"\x06use_id\x18\x01 \x01(\tR\x05useId\"\x93\x01\n" +
+	"\x06use_id\x18\x01 \x01(\tR\x05useId\"\xfe\x01\n" +
 	"\x0fResourceChanged\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1a\n" +
 	"\bresource\x18\x02 \x01(\tR\bresource\x12\x14\n" +
 	"\x05delta\x18\x03 \x01(\x05R\x05delta\x12\x1b\n" +
 	"\tnew_value\x18\x04 \x01(\x05R\bnewValue\x12\x16\n" +
-	"\x06reason\x18\x05 \x01(\tR\x06reason\"h\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x1d\n" +
+	"\achanged\x18\x06 \x01(\x05H\x00R\achanged\x88\x01\x01\x12\x1b\n" +
+	"\tbuffer_of\x18\a \x01(\tR\bbufferOf\x12!\n" +
+	"\fspilled_from\x18\b \x01(\tR\vspilledFromB\n" +
+	"\n" +
+	"\b_changed\"h\n" +
 	"\x10ConditionApplied\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\fcondition_id\x18\x02 \x01(\tR\vconditionId\x12\x16\n" +
@@ -5783,12 +5979,14 @@ const file_vtt_v1_events_proto_rawDesc = "" +
 	"\treference\x18\x03 \x01(\v2\x11.vtt.v1.ReferenceR\treference\"P\n" +
 	"\x10ReferenceRemoved\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
-	"\freference_id\x18\x02 \x01(\tR\vreferenceId\"|\n" +
+	"\freference_id\x18\x02 \x01(\tR\vreferenceId\"\xa1\x01\n" +
 	"\x10ReferenceChanged\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\freference_id\x18\x02 \x01(\tR\vreferenceId\x12\x14\n" +
 	"\x05place\x18\x03 \x01(\tR\x05place\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\tR\x05state\"M\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\x19\n" +
+	"\x05tally\x18\x05 \x01(\x05H\x00R\x05tally\x88\x01\x01B\b\n" +
+	"\x06_tally\"M\n" +
 	"\n" +
 	"TeamStance\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12&\n" +
@@ -5905,7 +6103,7 @@ func file_vtt_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_vtt_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
+var file_vtt_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_vtt_v1_events_proto_goTypes = []any{
 	(ActorKind)(0),                    // 0: vtt.v1.ActorKind
 	(Stance)(0),                       // 1: vtt.v1.Stance
@@ -5982,8 +6180,9 @@ var file_vtt_v1_events_proto_goTypes = []any{
 	(*AbilityUsed_Lookup_Number)(nil), // 72: vtt.v1.AbilityUsed.Lookup.Number
 	(*Question_Figure)(nil),           // 73: vtt.v1.Question.Figure
 	(*Question_Option)(nil),           // 74: vtt.v1.Question.Option
-	(*structpb.Struct)(nil),           // 75: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),     // 76: google.protobuf.Timestamp
+	(*Question_Item)(nil),             // 75: vtt.v1.Question.Item
+	(*structpb.Struct)(nil),           // 76: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),     // 77: google.protobuf.Timestamp
 }
 var file_vtt_v1_events_proto_depIdxs = []int32{
 	6,  // 0: vtt.v1.TokenMoved.from:type_name -> vtt.v1.GridPosition
@@ -5992,7 +6191,7 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	9,  // 3: vtt.v1.AttackRolled.modifiers:type_name -> vtt.v1.Modifier
 	57, // 4: vtt.v1.Actor.attributes:type_name -> vtt.v1.Actor.AttributesEntry
 	58, // 5: vtt.v1.Actor.resources:type_name -> vtt.v1.Actor.ResourcesEntry
-	75, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
+	76, // 6: vtt.v1.Actor.module_data:type_name -> google.protobuf.Struct
 	0,  // 7: vtt.v1.Actor.kind:type_name -> vtt.v1.ActorKind
 	59, // 8: vtt.v1.Actor.references:type_name -> vtt.v1.Actor.ReferencesEntry
 	60, // 9: vtt.v1.Actor.categories:type_name -> vtt.v1.Actor.CategoriesEntry
@@ -6018,77 +6217,78 @@ var file_vtt_v1_events_proto_depIdxs = []int32{
 	73, // 29: vtt.v1.Question.budget:type_name -> vtt.v1.Question.Figure
 	73, // 30: vtt.v1.Question.at_least:type_name -> vtt.v1.Question.Figure
 	73, // 31: vtt.v1.Question.at_most:type_name -> vtt.v1.Question.Figure
-	31, // 32: vtt.v1.UseAsked.so_far:type_name -> vtt.v1.AbilityUsed
-	32, // 33: vtt.v1.UseAsked.given:type_name -> vtt.v1.Given
-	33, // 34: vtt.v1.UseAsked.question:type_name -> vtt.v1.Question
-	32, // 35: vtt.v1.UseReplied.given:type_name -> vtt.v1.Given
-	11, // 36: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
-	14, // 37: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
-	1,  // 38: vtt.v1.TeamStance.stance:type_name -> vtt.v1.Stance
-	48, // 39: vtt.v1.TeamAdded.stances:type_name -> vtt.v1.TeamStance
-	1,  // 40: vtt.v1.StanceChanged.stance:type_name -> vtt.v1.Stance
-	2,  // 41: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
-	76, // 42: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
-	7,  // 43: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
-	10, // 44: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
-	19, // 45: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
-	24, // 46: vtt.v1.Envelope.actor_added:type_name -> vtt.v1.ActorAdded
-	25, // 47: vtt.v1.Envelope.token_placed:type_name -> vtt.v1.TokenPlaced
-	29, // 48: vtt.v1.Envelope.session_started:type_name -> vtt.v1.SessionStarted
-	30, // 49: vtt.v1.Envelope.session_ended:type_name -> vtt.v1.SessionEnded
-	31, // 50: vtt.v1.Envelope.ability_used:type_name -> vtt.v1.AbilityUsed
-	38, // 51: vtt.v1.Envelope.resource_changed:type_name -> vtt.v1.ResourceChanged
-	39, // 52: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
-	40, // 53: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
-	41, // 54: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
-	53, // 55: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
-	54, // 56: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
-	55, // 57: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
-	15, // 58: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
-	16, // 59: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
-	22, // 60: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
-	23, // 61: vtt.v1.Envelope.door_closed:type_name -> vtt.v1.DoorClosed
-	20, // 62: vtt.v1.Envelope.token_hidden:type_name -> vtt.v1.TokenHidden
-	21, // 63: vtt.v1.Envelope.scene_seen:type_name -> vtt.v1.SceneSeen
-	27, // 64: vtt.v1.Envelope.token_removed:type_name -> vtt.v1.TokenRemoved
-	28, // 65: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
-	26, // 66: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
-	42, // 67: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
-	43, // 68: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
-	44, // 69: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
-	52, // 70: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
-	45, // 71: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
-	46, // 72: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
-	47, // 73: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
-	49, // 74: vtt.v1.Envelope.team_added:type_name -> vtt.v1.TeamAdded
-	50, // 75: vtt.v1.Envelope.stance_changed:type_name -> vtt.v1.StanceChanged
-	51, // 76: vtt.v1.Envelope.actor_team_changed:type_name -> vtt.v1.ActorTeamChanged
-	34, // 77: vtt.v1.Envelope.use_asked:type_name -> vtt.v1.UseAsked
-	35, // 78: vtt.v1.Envelope.use_replied:type_name -> vtt.v1.UseReplied
-	36, // 79: vtt.v1.Envelope.use_broken_off:type_name -> vtt.v1.UseBrokenOff
-	37, // 80: vtt.v1.Envelope.question_closed:type_name -> vtt.v1.QuestionClosed
-	11, // 81: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
-	14, // 82: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
-	13, // 83: vtt.v1.Actor.PerValueEntry.value:type_name -> vtt.v1.PerValue
-	17, // 84: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
-	17, // 85: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
-	3,  // 86: vtt.v1.AbilityUsed.Operand.scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
-	4,  // 87: vtt.v1.AbilityUsed.Operand.kind:type_name -> vtt.v1.AbilityUsed.Operand.Kind
-	70, // 88: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
-	3,  // 89: vtt.v1.AbilityUsed.Operand.word_scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
-	65, // 90: vtt.v1.AbilityUsed.Reading.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	65, // 91: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	66, // 92: vtt.v1.AbilityUsed.Roll.readings:type_name -> vtt.v1.AbilityUsed.Reading
-	71, // 93: vtt.v1.AbilityUsed.Lookup.keys:type_name -> vtt.v1.AbilityUsed.Lookup.Key
-	72, // 94: vtt.v1.AbilityUsed.Lookup.numbers:type_name -> vtt.v1.AbilityUsed.Lookup.Number
-	65, // 95: vtt.v1.AbilityUsed.Lookup.Key.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	65, // 96: vtt.v1.Question.Figure.operands:type_name -> vtt.v1.AbilityUsed.Operand
-	73, // 97: vtt.v1.Question.Option.cost:type_name -> vtt.v1.Question.Figure
-	98, // [98:98] is the sub-list for method output_type
-	98, // [98:98] is the sub-list for method input_type
-	98, // [98:98] is the sub-list for extension type_name
-	98, // [98:98] is the sub-list for extension extendee
-	0,  // [0:98] is the sub-list for field type_name
+	75, // 32: vtt.v1.Question.items:type_name -> vtt.v1.Question.Item
+	31, // 33: vtt.v1.UseAsked.so_far:type_name -> vtt.v1.AbilityUsed
+	32, // 34: vtt.v1.UseAsked.given:type_name -> vtt.v1.Given
+	33, // 35: vtt.v1.UseAsked.question:type_name -> vtt.v1.Question
+	32, // 36: vtt.v1.UseReplied.given:type_name -> vtt.v1.Given
+	11, // 37: vtt.v1.ResourceAdded.value:type_name -> vtt.v1.Resource
+	14, // 38: vtt.v1.ReferenceAdded.reference:type_name -> vtt.v1.Reference
+	1,  // 39: vtt.v1.TeamStance.stance:type_name -> vtt.v1.Stance
+	48, // 40: vtt.v1.TeamAdded.stances:type_name -> vtt.v1.TeamStance
+	1,  // 41: vtt.v1.StanceChanged.stance:type_name -> vtt.v1.Stance
+	2,  // 42: vtt.v1.NoteUpserted.visibility:type_name -> vtt.v1.NoteVisibility
+	77, // 43: vtt.v1.Envelope.occurred_at:type_name -> google.protobuf.Timestamp
+	7,  // 44: vtt.v1.Envelope.token_moved:type_name -> vtt.v1.TokenMoved
+	10, // 45: vtt.v1.Envelope.attack_rolled:type_name -> vtt.v1.AttackRolled
+	19, // 46: vtt.v1.Envelope.scene_created:type_name -> vtt.v1.SceneCreated
+	24, // 47: vtt.v1.Envelope.actor_added:type_name -> vtt.v1.ActorAdded
+	25, // 48: vtt.v1.Envelope.token_placed:type_name -> vtt.v1.TokenPlaced
+	29, // 49: vtt.v1.Envelope.session_started:type_name -> vtt.v1.SessionStarted
+	30, // 50: vtt.v1.Envelope.session_ended:type_name -> vtt.v1.SessionEnded
+	31, // 51: vtt.v1.Envelope.ability_used:type_name -> vtt.v1.AbilityUsed
+	38, // 52: vtt.v1.Envelope.resource_changed:type_name -> vtt.v1.ResourceChanged
+	39, // 53: vtt.v1.Envelope.condition_applied:type_name -> vtt.v1.ConditionApplied
+	40, // 54: vtt.v1.Envelope.condition_removed:type_name -> vtt.v1.ConditionRemoved
+	41, // 55: vtt.v1.Envelope.narration_added:type_name -> vtt.v1.NarrationAdded
+	53, // 56: vtt.v1.Envelope.note_upserted:type_name -> vtt.v1.NoteUpserted
+	54, // 57: vtt.v1.Envelope.note_deleted:type_name -> vtt.v1.NoteDeleted
+	55, // 58: vtt.v1.Envelope.adventure_loaded:type_name -> vtt.v1.AdventureLoaded
+	15, // 59: vtt.v1.Envelope.actor_control_granted:type_name -> vtt.v1.ActorControlGranted
+	16, // 60: vtt.v1.Envelope.actor_control_revoked:type_name -> vtt.v1.ActorControlRevoked
+	22, // 61: vtt.v1.Envelope.door_opened:type_name -> vtt.v1.DoorOpened
+	23, // 62: vtt.v1.Envelope.door_closed:type_name -> vtt.v1.DoorClosed
+	20, // 63: vtt.v1.Envelope.token_hidden:type_name -> vtt.v1.TokenHidden
+	21, // 64: vtt.v1.Envelope.scene_seen:type_name -> vtt.v1.SceneSeen
+	27, // 65: vtt.v1.Envelope.token_removed:type_name -> vtt.v1.TokenRemoved
+	28, // 66: vtt.v1.Envelope.actor_removed:type_name -> vtt.v1.ActorRemoved
+	26, // 67: vtt.v1.Envelope.token_described:type_name -> vtt.v1.TokenDescribed
+	42, // 68: vtt.v1.Envelope.whisper_added:type_name -> vtt.v1.WhisperAdded
+	43, // 69: vtt.v1.Envelope.resource_added:type_name -> vtt.v1.ResourceAdded
+	44, // 70: vtt.v1.Envelope.resource_removed:type_name -> vtt.v1.ResourceRemoved
+	52, // 71: vtt.v1.Envelope.ruleset_named:type_name -> vtt.v1.RulesetNamed
+	45, // 72: vtt.v1.Envelope.reference_added:type_name -> vtt.v1.ReferenceAdded
+	46, // 73: vtt.v1.Envelope.reference_removed:type_name -> vtt.v1.ReferenceRemoved
+	47, // 74: vtt.v1.Envelope.reference_changed:type_name -> vtt.v1.ReferenceChanged
+	49, // 75: vtt.v1.Envelope.team_added:type_name -> vtt.v1.TeamAdded
+	50, // 76: vtt.v1.Envelope.stance_changed:type_name -> vtt.v1.StanceChanged
+	51, // 77: vtt.v1.Envelope.actor_team_changed:type_name -> vtt.v1.ActorTeamChanged
+	34, // 78: vtt.v1.Envelope.use_asked:type_name -> vtt.v1.UseAsked
+	35, // 79: vtt.v1.Envelope.use_replied:type_name -> vtt.v1.UseReplied
+	36, // 80: vtt.v1.Envelope.use_broken_off:type_name -> vtt.v1.UseBrokenOff
+	37, // 81: vtt.v1.Envelope.question_closed:type_name -> vtt.v1.QuestionClosed
+	11, // 82: vtt.v1.Actor.ResourcesEntry.value:type_name -> vtt.v1.Resource
+	14, // 83: vtt.v1.Actor.ReferencesEntry.value:type_name -> vtt.v1.Reference
+	13, // 84: vtt.v1.Actor.PerValueEntry.value:type_name -> vtt.v1.PerValue
+	17, // 85: vtt.v1.SceneCreated.TilesEntry.value:type_name -> vtt.v1.TileRef
+	17, // 86: vtt.v1.SceneSeen.TilesEntry.value:type_name -> vtt.v1.TileRef
+	3,  // 87: vtt.v1.AbilityUsed.Operand.scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
+	4,  // 88: vtt.v1.AbilityUsed.Operand.kind:type_name -> vtt.v1.AbilityUsed.Operand.Kind
+	70, // 89: vtt.v1.AbilityUsed.Operand.parts:type_name -> vtt.v1.AbilityUsed.Operand.Part
+	3,  // 90: vtt.v1.AbilityUsed.Operand.word_scope:type_name -> vtt.v1.AbilityUsed.Operand.Scope
+	65, // 91: vtt.v1.AbilityUsed.Reading.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	65, // 92: vtt.v1.AbilityUsed.Roll.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	66, // 93: vtt.v1.AbilityUsed.Roll.readings:type_name -> vtt.v1.AbilityUsed.Reading
+	71, // 94: vtt.v1.AbilityUsed.Lookup.keys:type_name -> vtt.v1.AbilityUsed.Lookup.Key
+	72, // 95: vtt.v1.AbilityUsed.Lookup.numbers:type_name -> vtt.v1.AbilityUsed.Lookup.Number
+	65, // 96: vtt.v1.AbilityUsed.Lookup.Key.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	65, // 97: vtt.v1.Question.Figure.operands:type_name -> vtt.v1.AbilityUsed.Operand
+	73, // 98: vtt.v1.Question.Option.cost:type_name -> vtt.v1.Question.Figure
+	99, // [99:99] is the sub-list for method output_type
+	99, // [99:99] is the sub-list for method input_type
+	99, // [99:99] is the sub-list for extension type_name
+	99, // [99:99] is the sub-list for extension extendee
+	0,  // [0:99] is the sub-list for field type_name
 }
 
 func init() { file_vtt_v1_events_proto_init() }
@@ -6096,7 +6296,10 @@ func file_vtt_v1_events_proto_init() {
 	if File_vtt_v1_events_proto != nil {
 		return
 	}
+	file_vtt_v1_events_proto_msgTypes[8].OneofWrappers = []any{}
 	file_vtt_v1_events_proto_msgTypes[26].OneofWrappers = []any{}
+	file_vtt_v1_events_proto_msgTypes[32].OneofWrappers = []any{}
+	file_vtt_v1_events_proto_msgTypes[41].OneofWrappers = []any{}
 	file_vtt_v1_events_proto_msgTypes[50].OneofWrappers = []any{
 		(*Envelope_TokenMoved)(nil),
 		(*Envelope_AttackRolled)(nil),
@@ -6143,7 +6346,7 @@ func file_vtt_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vtt_v1_events_proto_rawDesc), len(file_vtt_v1_events_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   69,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

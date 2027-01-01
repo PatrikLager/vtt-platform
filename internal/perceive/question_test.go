@@ -217,7 +217,7 @@ func TestAQuestionIsSentBySight(t *testing.T) {
 	})
 }
 
-// VTT-1456
+// VTT-1511
 func TestALateQuestionIsCutAsAnyOther(t *testing.T) {
 	st := questionTable(t)
 	q := &vttv1.Question{AboutTargetId: "crate", Budget: figureFrom(fromTarget), TargetIds: []string{"crate", "urn"}}
@@ -245,5 +245,152 @@ func TestALateQuestionIsCutAsAnyOther(t *testing.T) {
 	// Told once.
 	if again := sendQuestion(t, st, seats, &vttv1.Envelope{Payload: &vttv1.Envelope_NarrationAdded{NarrationAdded: &vttv1.NarrationAdded{Text: "y"}}}); len(again["ada"])+len(again["bram"]) != 0 {
 		t.Errorf("the question is told again: %v", again)
+	}
+}
+
+// unnoticed marks a use of env as one each actor it is used on is not told of.
+func unnoticed(env *vttv1.Envelope) *vttv1.Envelope {
+	u := env.GetAbilityUsed()
+	if ua := env.GetUseAsked(); ua != nil {
+		u = ua.GetSoFar()
+	}
+	u.UntoldActorIds = u.GetTargetIds()
+	return env
+}
+
+func itemQuestion(ordinal int32) *vttv1.Question {
+	return &vttv1.Question{Ordinal: ordinal, Kind: vttv1.Question_KIND_ITEM, SheetActorId: "ada",
+		Items: []*vttv1.Question_Item{{ReferenceId: "r-1", EntryId: "echo", Name: "Echo", Place: "mike"}}}
+}
+
+func itemGiven(ordinal int32) *vttv1.Given {
+	return &vttv1.Given{Ordinal: ordinal, ReferenceId: proto.String("r-1"), ChosenNames: []string{"Echo"}}
+}
+
+func usedBy(user string, targets ...string) *vttv1.Envelope {
+	return &vttv1.Envelope{Payload: &vttv1.Envelope_AbilityUsed{AbilityUsed: &vttv1.AbilityUsed{
+		ActorId: user, AbilityId: "shove", TargetIds: targets, UseId: "u"}}}
+}
+
+func chatter(text string) *vttv1.Envelope {
+	return &vttv1.Envelope{Payload: &vttv1.Envelope_NarrationAdded{NarrationAdded: &vttv1.NarrationAdded{Text: text}}}
+}
+
+// VTT-1506 VTT-1508 VTT-1511
+func TestAnUnnoticedTheftIsNotToldToTheOneRobbed(t *testing.T) {
+	t.Run("nothing of the use, asked, replied or ended", func(t *testing.T) {
+		for name, end := range map[string]*vttv1.Envelope{
+			"the use's own entry": unnoticed(usedBy("crate", "ada")),
+			"a break-off":         {Payload: &vttv1.Envelope_UseBrokenOff{UseBrokenOff: &vttv1.UseBrokenOff{UseId: "u"}}},
+		} {
+			st := questionTable(t)
+			seats := questionSeats(st, "ada", "bram")
+			second := unnoticed(askedOf("crate", itemQuestion(2), "crate", "ada"))
+			second.GetUseAsked().Given = []*vttv1.Given{itemGiven(1)}
+			log := []*vttv1.Envelope{unnoticed(askedOf("crate", itemQuestion(1), "crate", "ada")), chatter("x"),
+				repliedWith(itemGiven(1)), second}
+			if end.GetAbilityUsed() != nil {
+				log = append(log, repliedWith(itemGiven(2)))
+			}
+			for i, env := range append(log, end) {
+				sent := sendQuestion(t, st, seats, env)
+				if len(sent["ada"]) != 0 {
+					t.Errorf("%s: entry %d: ada, who is robbed, is sent %v", name, i, sent["ada"])
+				}
+				if env.GetNarrationAdded() == nil && len(sent["bram"]) != 1 {
+					t.Errorf("%s: entry %d: bram, who sees it, is sent %v, want it", name, i, sent["bram"])
+				}
+				for _, f := range sent["bram"] {
+					g := f.GetUseReplied().GetGiven()
+					ua := f.GetUseAsked()
+					if g.GetReferenceId() != "" || len(g.GetChosenNames()) != 0 || len(ua.GetQuestion().GetItems()) != 0 ||
+						ua.GetQuestion().GetSheetActorId() != "" {
+						t.Errorf("%s: entry %d: bram is told of the item: %v", name, i, f)
+					}
+					for _, g := range ua.GetGiven() {
+						if g.ReferenceId != nil || g.ChosenNames != nil {
+							t.Errorf("%s: entry %d: bram is told what an earlier reply chose: %v", name, i, g)
+						}
+					}
+					if len(ua.GetSoFar().GetUntoldActorIds())+len(f.GetAbilityUsed().GetUntoldActorIds()) != 0 {
+						t.Errorf("%s: entry %d: bram is told that somebody is not told: %v", name, i, f)
+					}
+				}
+			}
+		}
+	})
+
+	t.Run("nor by a log that opens late, which an onlooker's is told", func(t *testing.T) {
+		st := questionTable(t)
+		if err := engine.Apply(st, unnoticed(askedOf("crate", itemQuestion(1), "crate", "ada"))); err != nil {
+			t.Fatal(err)
+		}
+		sent := sendQuestion(t, st, questionSeats(st, "ada", "bram"), chatter("x"))
+		if len(sent["ada"]) != 0 || len(sent["bram"]) != 1 {
+			t.Fatalf("ada is told %v and bram %v, want bram alone told", sent["ada"], sent["bram"])
+		}
+		if u := sent["bram"][0].GetUseAsked().GetSoFar(); len(u.GetUntoldActorIds()) != 0 {
+			t.Errorf("a late question says who is not told: %v", u)
+		}
+	})
+
+	t.Run("nor by a viewer that moves to the eyes of the one robbed", func(t *testing.T) {
+		st := questionTable(t)
+		seats := questionSeats(st, "bram")
+		sendQuestion(t, st, seats, unnoticed(askedOf("crate", itemQuestion(1), "crate", "ada")))
+		s := seats["bram"]
+		var closed int
+		for _, f := range s.pr.Perch(perceive.Eyes{Shoulder: "ada"}, s.shown, st, 9) {
+			if f.GetQuestionClosed() != nil {
+				closed++
+			}
+			if f.GetUseAsked() != nil {
+				t.Errorf("the one robbed is told the question: %v", f)
+			}
+		}
+		if closed != 1 {
+			t.Errorf("the question the viewer held is closed %d times, want once", closed)
+		}
+	})
+
+	t.Run("but a question asked of the one robbed", func(t *testing.T) {
+		st := questionTable(t)
+		seats := questionSeats(st, "ada")
+		sent := sendQuestion(t, st, seats, unnoticed(askedOf("ada", itemQuestion(1), "crate", "ada")))
+		if len(sent["ada"]) != 1 || len(sent["ada"][0].GetUseAsked().GetQuestion().GetItems()) != 1 {
+			t.Fatalf("ada, who is asked, is told %v, want the question and its item", sent["ada"])
+		}
+		own := repliedWith(itemGiven(1))
+		own.GetUseReplied().UntoldActorIds = []string{"ada"}
+		sent = sendQuestion(t, st, seats, own)
+		if len(sent["ada"]) != 1 || sent["ada"][0].GetUseReplied().GetGiven().GetReferenceId() != "r-1" {
+			t.Errorf("ada is told %v, want its own reply whole", sent["ada"])
+		}
+		if sent = sendQuestion(t, st, seats, unnoticed(usedBy("crate", "ada"))); len(sent["ada"]) != 0 {
+			t.Errorf("ada is told the use: %v", sent["ada"])
+		}
+	})
+}
+
+// VTT-1508
+func TestANoticedDisarmingIsToldWithoutTheItem(t *testing.T) {
+	st := questionTable(t)
+	seats := questionSeats(st, "ada", "bram")
+	sent := sendQuestion(t, st, seats, askedOf("bram", itemQuestion(1), "bram", "ada"))
+	if q := sent["bram"][0].GetUseAsked().GetQuestion(); len(q.GetItems()) != 1 || q.GetSheetActorId() != "ada" {
+		t.Errorf("bram, who is asked, is offered %v, want the item", q)
+	}
+	if len(sent["ada"]) != 1 || len(sent["ada"][0].GetUseAsked().GetQuestion().GetItems()) != 0 {
+		t.Fatalf("ada is told %v, want the question without the item", sent["ada"])
+	}
+	sent = sendQuestion(t, st, seats, repliedWith(itemGiven(1)))
+	if g := sent["bram"][0].GetUseReplied().GetGiven(); g.GetReferenceId() != "r-1" || len(g.GetChosenNames()) != 1 {
+		t.Errorf("bram is told %v, want the reply whole", g)
+	}
+	if g := sent["ada"][0].GetUseReplied().GetGiven(); g.ReferenceId != nil || g.ChosenNames != nil {
+		t.Errorf("ada is told which item was chosen: %v", g)
+	}
+	if sent = sendQuestion(t, st, seats, usedBy("bram", "ada")); len(sent["ada"]) != 1 {
+		t.Errorf("ada is told %v of the use, want its entry", sent["ada"])
 	}
 }

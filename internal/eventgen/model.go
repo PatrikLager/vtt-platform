@@ -64,6 +64,7 @@ type Model struct {
 	grants     map[string][]string
 	conditions map[string][]string
 	resources  map[string][]string
+	values     map[[2]string]*vttv1.Resource
 	references map[string][]string
 
 	// allSeqs is the pool narration anchors are drawn from, and it can only be
@@ -94,6 +95,7 @@ func New() *Model {
 		grants:     map[string][]string{},
 		conditions: map[string][]string{},
 		resources:  map[string][]string{},
+		values:     map[[2]string]*vttv1.Resource{},
 		references: map[string][]string{},
 	}
 }
@@ -156,6 +158,8 @@ func (m *Model) env(payload any) *vttv1.Envelope {
 		e.Payload = &vttv1.Envelope_ConditionRemoved{ConditionRemoved: p}
 	case *vttv1.ResourceAdded:
 		e.Payload = &vttv1.Envelope_ResourceAdded{ResourceAdded: p}
+	case *vttv1.ResourceChanged:
+		e.Payload = &vttv1.Envelope_ResourceChanged{ResourceChanged: p}
 	case *vttv1.ResourceRemoved:
 		e.Payload = &vttv1.Envelope_ResourceRemoved{ResourceRemoved: p}
 	case *vttv1.ReferenceAdded:
@@ -270,6 +274,7 @@ func (m *Model) addActor() Action {
 	id := fmt.Sprintf("prop-actor-%d", m.actorN)
 	m.actors = append(m.actors, id)
 	m.resources[id] = []string{"pool"}
+	m.values[[2]string{id, "pool"}] = &vttv1.Resource{Current: 3, Max: 5}
 	team := ""
 	if len(m.teams) > 0 {
 		team = m.teams[m.actorN%len(m.teams)]
@@ -663,8 +668,11 @@ func (m *Model) changeSheet(rng *rand.Rand, idx int, r float64) Action {
 	if r >= 0.37 && r < 0.42 {
 		return m.drawReference(rng, idx, r)
 	}
-	if r < 0.45 {
+	if r < 0.44 {
 		return m.addResource(rng)
+	}
+	if r < 0.465 {
+		return m.changeResource(rng, idx)
 	}
 	return m.removeResource(rng, idx)
 }
@@ -681,15 +689,17 @@ func (m *Model) addResource(rng *rand.Rand) Action {
 	} else if slices.Contains(held, name) {
 		duplicate = true
 	}
-	value := &vttv1.Resource{Current: rng.Int31n(5), Max: rng.Int31n(6)}
+	value := &vttv1.Resource{Current: rng.Int31n(5), Max: rng.Int31n(6), Min: -rng.Int31n(4)}
 	if !duplicate {
 		m.resources[actor] = append(slices.Clone(held), name)
+		m.values[[2]string{actor, name}] = value
 	}
 	return Action{Env: m.env(&vttv1.ResourceAdded{ActorId: actor, Resource: name, Value: value}),
 		Kind: "addResource", MustFail: duplicate, Anchors: !duplicate}
 }
 
-func (m *Model) removeResource(rng *rand.Rand, idx int) Action {
+// Sort the pool: map order reshuffles a walk (TestTheSameSeedDrawsTheSameWalk).
+func (m *Model) heldResource(rng *rand.Rand, idx int) (actor, name string, absent bool) {
 	pool := make([]string, 0, len(m.resources))
 	for a, held := range m.resources {
 		if len(held) > 0 {
@@ -700,14 +710,44 @@ func (m *Model) removeResource(rng *rand.Rand, idx int) Action {
 	if len(pool) == 0 {
 		pool = m.actors
 	}
-	actor := pool[rng.Intn(len(pool))]
+	actor = pool[rng.Intn(len(pool))]
 	held := m.resources[actor]
-	absent := len(held) == 0 || rng.Float64() < 0.25
-	name := fmt.Sprintf("prop-res-absent-%d", idx)
+	if len(held) == 0 || rng.Float64() < 0.25 {
+		return actor, fmt.Sprintf("prop-res-absent-%d", idx), true
+	}
+	return actor, held[rng.Intn(len(held))], false
+}
+
+func (m *Model) changeResource(rng *rand.Rand, idx int) Action {
+	actor, name, absent := m.heldResource(rng, idx)
+	e := &vttv1.ResourceChanged{ActorId: actor, Resource: name, Delta: rng.Int31n(13) - 6}
+	if absent {
+		return Action{Env: m.env(e), Kind: "changeResource", MustFail: true}
+	}
+	was := m.values[[2]string{actor, name}]
+	to := max(was.GetCurrent()+e.Delta, was.GetMin())
+	if was.GetMax() > 0 {
+		to = min(to, was.GetMax())
+	}
+	made := to - was.GetCurrent()
+	e.NewValue = to
+	wrong := rng.Float64() < 0.2
+	if wrong {
+		made++
+	}
+	if wrong || rng.Intn(2) == 0 {
+		e.Changed = &made
+	}
+	if !wrong {
+		m.values[[2]string{actor, name}] = &vttv1.Resource{Current: to, Max: was.GetMax(), Min: was.GetMin()}
+	}
+	return Action{Env: m.env(e), Kind: "changeResource", MustFail: wrong, Anchors: !wrong}
+}
+
+func (m *Model) removeResource(rng *rand.Rand, idx int) Action {
+	actor, name, absent := m.heldResource(rng, idx)
 	if !absent {
-		pick := rng.Intn(len(held))
-		name = held[pick]
-		m.resources[actor] = slices.Delete(slices.Clone(held), pick, pick+1)
+		m.resources[actor] = slices.DeleteFunc(slices.Clone(m.resources[actor]), func(n string) bool { return n == name })
 	}
 	return Action{Env: m.env(&vttv1.ResourceRemoved{ActorId: actor, Resource: name}),
 		Kind: "removeResource", MustFail: absent, Anchors: !absent}
@@ -730,6 +770,13 @@ var (
 	referencePlaces  = [][2]string{{"mike", "lima"}, {"mike", "oscar"}, {"kilo", ""}}
 )
 
+func drawTally(rng *rand.Rand) *int32 {
+	if n := rng.Int31n(4); n < 3 {
+		return &n
+	}
+	return nil
+}
+
 func (m *Model) addReference(rng *rand.Rand) Action {
 	actor := m.actors[rng.Intn(len(m.actors))]
 	held := m.references[actor]
@@ -745,7 +792,7 @@ func (m *Model) addReference(rng *rand.Rand) Action {
 		m.references[actor] = append(slices.Clone(held), id)
 	}
 	return Action{Env: m.env(&vttv1.ReferenceAdded{ActorId: actor, ReferenceId: id,
-		Reference: &vttv1.Reference{EntryId: entry, Place: place[0], State: place[1]}}),
+		Reference: &vttv1.Reference{EntryId: entry, Place: place[0], State: place[1], Tally: drawTally(rng)}}),
 		Kind: "addReference", MustFail: duplicate, Anchors: !duplicate}
 }
 
@@ -789,6 +836,6 @@ func (m *Model) changeReference(rng *rand.Rand, idx int) Action {
 		id = m.references[actor][pick]
 	}
 	place := referencePlaces[rng.Intn(len(referencePlaces))]
-	return Action{Env: m.env(&vttv1.ReferenceChanged{ActorId: actor, ReferenceId: id, Place: place[0], State: place[1]}),
+	return Action{Env: m.env(&vttv1.ReferenceChanged{ActorId: actor, ReferenceId: id, Place: place[0], State: place[1], Tally: drawTally(rng)}),
 		Kind: "changeReference", MustFail: absent, Anchors: !absent}
 }

@@ -340,7 +340,7 @@ func TestQAREATargetInputWithNobodyInReachAsksNothing(t *testing.T) {
 	}
 }
 
-// VTT-1456 VTT-1461
+// VTT-1511 VTT-1461
 func TestQAREALateOrReturningWindowHoldsTheOpenQuestion(t *testing.T) {
 	tb := qareOpen(t, qareRuleset(t))
 	dm, agent, ada, dex, bo, cleo := tb.room()
@@ -380,7 +380,7 @@ func TestQAREALateOrReturningWindowHoldsTheOpenQuestion(t *testing.T) {
 	}
 }
 
-// VTT-1453 VTT-1456
+// VTT-1453 VTT-1511
 func TestQAREACharacterMadeMidQuestionIsToldItOnlyInSight(t *testing.T) {
 	tb := qareOpen(t, qareRuleset(t))
 	dm, _, _, _, _, cleo := tb.room()
@@ -402,7 +402,7 @@ func TestQAREACharacterMadeMidQuestionIsToldItOnlyInSight(t *testing.T) {
 	qareFold(t, far)
 }
 
-// VTT-1455 VTT-1456
+// VTT-1455 VTT-1511
 func TestQAREALogPausedOverTheEndIsToldItWhenItResumes(t *testing.T) {
 	for _, again := range []bool{false, true} {
 		t.Run(fmt.Sprintf("another open %v", again), func(t *testing.T) {

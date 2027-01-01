@@ -1157,13 +1157,15 @@ func (x *RemoveReference) GetReferenceId() string {
 	return ""
 }
 
-// ChangeReference sets a reference's place and state, keeping its entry (SPEC-028).
+// ChangeReference sets a reference's place, state and tally, keeping its entry
+// (SPEC-028).
 type ChangeReference struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ActorId       string                 `protobuf:"bytes,1,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	ReferenceId   string                 `protobuf:"bytes,2,opt,name=reference_id,json=referenceId,proto3" json:"reference_id,omitempty"`
 	Place         string                 `protobuf:"bytes,3,opt,name=place,proto3" json:"place,omitempty"`
 	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	Tally         *int32                 `protobuf:"varint,5,opt,name=tally,proto3,oneof" json:"tally,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1224,6 +1226,13 @@ func (x *ChangeReference) GetState() string {
 		return x.State
 	}
 	return ""
+}
+
+func (x *ChangeReference) GetTally() int32 {
+	if x != nil && x.Tally != nil {
+		return *x.Tally
+	}
+	return 0
 }
 
 // AddTeam adds a team, naming its stance toward every team the campaign
@@ -3468,12 +3477,14 @@ const file_vtt_v1_commands_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x10.vtt.v1.ResourceR\x05value:\x028\x01\"O\n" +
 	"\x0fRemoveReference\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
-	"\freference_id\x18\x02 \x01(\tR\vreferenceId\"{\n" +
+	"\freference_id\x18\x02 \x01(\tR\vreferenceId\"\xa0\x01\n" +
 	"\x0fChangeReference\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12!\n" +
 	"\freference_id\x18\x02 \x01(\tR\vreferenceId\x12\x14\n" +
 	"\x05place\x18\x03 \x01(\tR\x05place\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\tR\x05state\"d\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\x19\n" +
+	"\x05tally\x18\x05 \x01(\x05H\x00R\x05tally\x88\x01\x01B\b\n" +
+	"\x06_tally\"d\n" +
 	"\aAddTeam\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12,\n" +
@@ -3768,6 +3779,7 @@ func file_vtt_v1_commands_proto_init() {
 	}
 	file_vtt_v1_events_proto_init()
 	file_vtt_v1_commands_proto_msgTypes[0].OneofWrappers = []any{}
+	file_vtt_v1_commands_proto_msgTypes[17].OneofWrappers = []any{}
 	file_vtt_v1_commands_proto_msgTypes[28].OneofWrappers = []any{
 		(*ClientCommand_MoveToken)(nil),
 		(*ClientCommand_AddActor)(nil),

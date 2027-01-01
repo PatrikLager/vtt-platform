@@ -10,7 +10,8 @@
     "resource": "flurry_uses",
     "value": {
       "current": 1,
-      "max": 1
+      "max": 1,
+      "min": -4
     }
   }
 }

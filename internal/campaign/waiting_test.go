@@ -105,7 +105,7 @@ func kindOfHero(k vttv1.ActorKind) *vttv1.Envelope {
 	return oracleEnv(&vttv1.ActorControlGranted{ActorId: "hero", ParticipantId: "p-1", Kind: k})
 }
 
-// VTT-1455 VTT-1456
+// VTT-1455 VTT-1511
 func TestALogPausedAcrossAQuestionIsToldWhereItStands(t *testing.T) {
 	party, creature := vttv1.ActorKind_ACTOR_KIND_PARTY_MEMBER, vttv1.ActorKind_ACTOR_KIND_NON_PARTY
 	for name, tc := range map[string]struct {
@@ -140,7 +140,7 @@ func TestALogPausedAcrossAQuestionIsToldWhereItStands(t *testing.T) {
 	}
 }
 
-// VTT-1456
+// VTT-1511
 func TestALogOpenedByAGrantIsToldTheOpenQuestion(t *testing.T) {
 	c, dir := waitingCampaign(t)
 	land(t, c, kindOfHero(vttv1.ActorKind_ACTOR_KIND_NON_PARTY))

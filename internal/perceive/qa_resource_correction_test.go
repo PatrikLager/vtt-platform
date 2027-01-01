@@ -497,7 +497,7 @@ func TestQARCResourceAddedAndRemovedInSightAreForwardedAlone(t *testing.T) {
 	qaRCNoReintro(t, l.sent[start:], qaRCMate)
 }
 
-// VTT-780, VTT-796, VTT-781, VTT-793; VTT-779 for the frames out of sight.
+// VTT-1492, VTT-781, VTT-793; VTT-779 for the frames out of sight.
 func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 	l := qaRCTable(t, true)
 	l.enter(qaRCMember(qaRCMate, "Mate", map[string]int32{"knack": 2},
@@ -554,7 +554,7 @@ func TestQARCChangesOutOfSightAreCorrectedInByteOrder(t *testing.T) {
 	qaRCNoReintro(t, l.sent[start:], qaRCMate)
 }
 
-// VTT-781, VTT-1152, VTT-780, VTT-793, VTT-658.
+// VTT-781, VTT-1152, VTT-1492, VTT-793, VTT-658.
 func TestQARCHeldUnseenDifferingOnlyInResourcesIsCorrected(t *testing.T) {
 	l := qaRCTable(t, false)
 	start := len(l.sent)
@@ -641,7 +641,7 @@ func TestQARCHeldUnseenWithASheetIsWithdrawnOnlyAtFirstSight(t *testing.T) {
 	}
 }
 
-// VTT-1422, VTT-781, VTT-780, VTT-793.
+// VTT-1422, VTT-781, VTT-1492, VTT-793.
 func TestQARCPartyMemberAddedAgainWithOtherResourcesIsCorrected(
 	t *testing.T) {
 	sheet := func(res map[string]*vttv1.Resource) *vttv1.Actor {

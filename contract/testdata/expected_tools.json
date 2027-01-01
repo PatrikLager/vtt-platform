@@ -122,6 +122,10 @@
                   "state": {
                     "description": "Optional; the reference's state in its place, one of the states that place names (get_ruleset's places). Leave it out where the place names none.",
                     "type": "string"
+                  },
+                  "tally": {
+                    "description": "The item's own number, 0 included, such as what a thing that runs out has left. Leave it out for an item that has none.",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -143,6 +147,10 @@
                   "max": {
                     "description": "Optional; the resource's maximum. Left out or 0, it has none.",
                     "type": "integer"
+                  },
+                  "min": {
+                    "description": "Optional; the value the resource stops at going down, below 0 for one that may fall below 0. Left out, it is 0.",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -150,7 +158,7 @@
                 ],
                 "type": "object"
               },
-              "description": "The actor's resources, each under a key the served ruleset declares as a resource property (get_ruleset lists them), each giving its current, 0 included, and its max if it has one; a sheet holds only the properties this actor has. A resource whose current is null or left out refuses the whole command, and with a ruleset served so does a key it does not declare, or one it declares as a number; with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
+              "description": "The actor's resources, each under a key the served ruleset declares as a resource property (get_ruleset lists them), each giving its current, 0 included, its max if it has one and its min if it may fall below 0 or stops above it; a sheet holds only the properties this actor has. A resource whose current is null or left out refuses the whole command, and with a ruleset served so does a key it does not declare, or one it declares as a number; with a ruleset served, so does a resource some ability of the ruleset spends while no ability the actor holds by reference spends it. A derived property's value is computed and is never set on a sheet: with a ruleset served, a key it declares as derived refuses the whole command (get_derived_values reads an actor's). At most 128 bytes of UTF-8 per name, and no empty name; either refuses the whole command.",
               "type": "object"
             },
             "teamId": {
@@ -383,6 +391,10 @@
               "description": "REQUIRED. The ordinal of the question replied to, as Waiting holds it.",
               "type": "integer"
             },
+            "referenceId": {
+              "description": "For a question of an item: the reference id of the item chosen, one the question offers.",
+              "type": "string"
+            },
             "targetId": {
               "description": "For a question of a target: the ACTOR id of the target chosen, one the question offers.",
               "type": "string"
@@ -446,7 +458,7 @@
     "name": "remove_condition"
   },
   {
-    "description": "Add one reference to an actor's sheet, under a reference id you give it, which is the sheet's own: a catalogue entry, by its id in the served ruleset's catalogue, in a place on the sheet and in a state there, or an ability, by its id in the served ruleset, in a place that holds abilities (get_ruleset lists the catalogue, the abilities and the places). An ability that spends a resource the sheet does not hold is added with that resource's value under resources, its current required, 0 included, and its max optional: the sheet then holds that resource too, and, with a ruleset served, remove_reference takes it with the ability when no other ability the sheet holds by reference spends it. Only the sheet's references change, and a resource added with an ability: nothing else about the actor changes. Refused, appending nothing: an actor the campaign does not hold, a reference id the sheet holds already, an empty reference id and a reference left out; with a ruleset served, an entry the catalogue does not hold, a place the ruleset does not declare, an entry of a form its place does not hold, in a place that holds abilities, an ability the ruleset does not hold, no state in a place that names its states, a state its place does not name, any state in a place that names none, an entry another of the sheet's references names in the same place, unless that place holds copies, a resource under resources the referenced ability does not spend, any for an entry or for an ability that spends none, a resource the sheet already holds, and an ability added without the value of a resource it spends that the sheet does not hold; with no ruleset served, any resources, and nothing else: the entry, the place and the state are not read. With a ruleset served, each player who controls the actor while it is a party member is told when an ability is added or removed. No player is sent a message of a change to a reference to a catalogue entry: whoever is sent the sheet sees the change there. DM/agent only.",
+    "description": "Add one reference to an actor's sheet, under a reference id you give it, which is the sheet's own: a catalogue entry, by its id in the served ruleset's catalogue, in a place on the sheet and in a state there, or an ability, by its id in the served ruleset, in a place that holds abilities (get_ruleset lists the catalogue, the abilities and the places). An ability that spends a resource the sheet does not hold is added with that resource's value under resources, its current required, 0 included, and its max and min optional: the sheet then holds that resource too, and, with a ruleset served, remove_reference takes it with the ability when no other ability the sheet holds by reference spends it. Only the sheet's references change, and a resource added with an ability: nothing else about the actor changes. Refused, appending nothing: an actor the campaign does not hold, a reference id the sheet holds already, an empty reference id and a reference left out; with a ruleset served, an entry the catalogue does not hold, a place the ruleset does not declare, an entry of a form its place does not hold, in a place that holds abilities, an ability the ruleset does not hold, no state in a place that names its states, a state its place does not name, any state in a place that names none, an entry another of the sheet's references names in the same place, unless that place holds copies, a resource under resources the referenced ability does not spend, any for an entry or for an ability that spends none, a resource the sheet already holds, and an ability added without the value of a resource it spends that the sheet does not hold; with no ruleset served, any resources, and nothing else: the entry, the place and the state are not read. With a ruleset served, each player who controls the actor while it is a party member is told when an ability is added or removed. No player is sent a message of a change to a reference to a catalogue entry: whoever is sent the sheet sees the change there. DM/agent only.",
     "inputSchema": {
       "properties": {
         "actorId": {
@@ -466,6 +478,10 @@
             "state": {
               "description": "Optional; the reference's state in its place, one of the states that place names (get_ruleset's places). Leave it out where the place names none.",
               "type": "string"
+            },
+            "tally": {
+              "description": "The item's own number, 0 included, such as what a thing that runs out has left. Leave it out for an item that has none.",
+              "type": "integer"
             }
           },
           "required": [
@@ -488,6 +504,10 @@
               "max": {
                 "description": "Optional; the resource's maximum. Left out or 0, it has none.",
                 "type": "integer"
+              },
+              "min": {
+                "description": "Optional; the value the resource stops at going down, below 0 for one that may fall below 0. Left out, it is 0.",
+                "type": "integer"
               }
             },
             "required": [
@@ -495,7 +515,7 @@
             ],
             "type": "object"
           },
-          "description": "Optional. Only for a reference to an ability that spends a resource the sheet does not hold, and then required: that resource, under its name, with its current, 0 included, and its max if it has one. Any other resource refuses the whole command, and so does any with no ruleset served, and a current null or left out.",
+          "description": "Optional. Only for a reference to an ability that spends a resource the sheet does not hold, and then required: that resource, under its name, with its current, 0 included, its max if it has one and its min if it may fall below 0 or stops above it. Any other resource refuses the whole command, and so does any with no ruleset served, and a current null or left out.",
           "type": "object"
         }
       },
@@ -509,7 +529,7 @@
     "name": "add_reference"
   },
   {
-    "description": "Move a reference on an actor's sheet to a place, or set its state in the place it is in: send the place and the state whole, the place even when it stays, and the state the reference takes there, left out where that place names none. The reference keeps its entry: to make it name another entry, remove it and add one. Only that reference's place and state change: nothing else about the actor does, and with a ruleset served a change cannot add or remove an ability, since a reference to an ability stays in a place that holds abilities and one to an entry stays out of one. Refused, appending nothing: an actor the campaign does not hold, and a reference id the sheet does not hold; with a ruleset served, a place the ruleset does not declare, a place that does not hold the entry's form, no state in a place that names its states, a state its place does not name, any state in a place that names none, and a place that holds an entry once and holds the reference's entry already under another reference id; with no ruleset served, nothing else: the place and the state are not read. No player is sent a message of a change to a reference to a catalogue entry, nor of any other change this tool makes: whoever is sent the sheet sees the change there. DM/agent only.",
+    "description": "Move a reference on an actor's sheet to a place, or set its state in the place it is in: send the place, the state and the item's own number whole, the place and the number even when they stay, and the state the reference takes there, left out where that place names none. The reference keeps its entry: to make it name another entry, remove it and add one. Only that reference's place, state and number change: nothing else about the actor does, and with a ruleset served a change cannot add or remove an ability, since a reference to an ability stays in a place that holds abilities and one to an entry stays out of one. Refused, appending nothing: an actor the campaign does not hold, and a reference id the sheet does not hold; with a ruleset served, a place the ruleset does not declare, a place that does not hold the entry's form, no state in a place that names its states, a state its place does not name, any state in a place that names none, and a place that holds an entry once and holds the reference's entry already under another reference id; with no ruleset served, nothing else: the place and the state are not read. No player is sent a message of a change to a reference to a catalogue entry, nor of any other change this tool makes: whoever is sent the sheet sees the change there. DM/agent only.",
     "inputSchema": {
       "properties": {
         "actorId": {
@@ -527,6 +547,10 @@
         "state": {
           "description": "Optional; the reference's state in that place, one of the states it names (get_ruleset's places). Leave it out where the place names none: a state left out is none.",
           "type": "string"
+        },
+        "tally": {
+          "description": "The item's own number afterwards, 0 included. A change is sent whole: send the number an item has even when it stays, since a number left out is none.",
+          "type": "integer"
         }
       },
       "required": [

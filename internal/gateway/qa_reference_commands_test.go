@@ -1026,7 +1026,7 @@ func TestQARC2TheReferenceToolsSayWhatTheyChangeRefuseAndTell(
 				"place, unless that place holds copies",
 		},
 		"change_reference": {
-			"Only that reference's place and state change",
+			"Only that reference's place, state and number change",
 			"The reference keeps its entry",
 			"a reference id the sheet does not hold",
 			"with a ruleset served", "with no ruleset served",

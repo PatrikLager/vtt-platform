@@ -1,0 +1,45 @@
+{
+  "eventId": "evt-use-asked-1",
+  "sequence": "73",
+  "occurredAt": "2027-01-01T10:00:00Z",
+  "sessionId": "sess-1",
+  "actorRole": "dm",
+  "participantId": "p-dm",
+  "useAsked": {
+    "useId": "use-1",
+    "soFar": {
+      "actorId": "act-ada",
+      "abilityId": "lift",
+      "targetIds": [
+        "act-bram"
+      ],
+      "untoldActorIds": [
+        "act-bram"
+      ]
+    },
+    "question": {
+      "ordinal": 2,
+      "askedActorId": "act-ada",
+      "kind": "KIND_ITEM",
+      "wording": "Which?",
+      "sheetActorId": "act-bram",
+      "items": [
+        {
+          "referenceId": "ref-echo",
+          "entryId": "echo",
+          "name": "Echo",
+          "place": "mike"
+        }
+      ]
+    },
+    "given": [
+      {
+        "ordinal": 1,
+        "referenceId": "ref-delta",
+        "chosenNames": [
+          "Delta"
+        ]
+      }
+    ]
+  }
+}

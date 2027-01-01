@@ -2,6 +2,7 @@ package perceive_test
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -77,7 +78,7 @@ func TestAResourceAddedOrRemovedInSightIsForwardedAloneAndHeld(t *testing.T) {
 	}
 }
 
-// VTT-780 VTT-781 VTT-796
+// VTT-1492 VTT-781
 func TestResourcesChangedOutOfSightAreCorrectedAtSightInByteOrderBeforeConditions(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
@@ -104,7 +105,7 @@ func TestResourcesChangedOutOfSightAreCorrectedAtSightInByteOrderBeforeCondition
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
-// VTT-780
+// VTT-1492
 func TestAResourceRemovedOutOfSightIsRemovedAtSightAndOneWhoseCurrentMovedIsChanged(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "focus", Value: &vttv1.Resource{Current: 1, Max: 3}})
@@ -119,7 +120,7 @@ func TestAResourceRemovedOutOfSightIsRemovedAtSightAndOneWhoseCurrentMovedIsChan
 	sheetHeldAsTheWorldHoldsIt(t, tb)
 }
 
-// VTT-796 VTT-224 VTT-782
+// VTT-1492 VTT-224 VTT-782
 func TestACurrentNoResourceChangedCanLandOnIsCorrectedByARemovalAndAnAddition(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "nerve", Value: &vttv1.Resource{Current: 2}})
@@ -155,7 +156,7 @@ func TestACurrentNoResourceChangedCanLandOnIsCorrectedByARemovalAndAnAddition(t 
 	}
 }
 
-// VTT-796
+// VTT-1492
 func TestACurrentAtItsMaxOrAtZeroIsCorrectedByOneResourceChanged(t *testing.T) {
 	tb := newSheetTable(t, sheetAlly(t, false, true))
 	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
@@ -269,4 +270,25 @@ func TestAResumeHoldsTheWorldsResourcesAndStartsAfreshFromALaggingSet(t *testing
 			t.Errorf("a fold %s holds %v after the frames, the world %v", name, got, w)
 		}
 	}
+}
+
+// VTT-1492
+func TestAMinimumIsCorrectedAtSight(t *testing.T) {
+	tb := newSheetTable(t, sheetAlly(t, false, true))
+	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "depth", Value: &vttv1.Resource{Current: 1, Max: 3, Min: -5}})
+	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "well", Value: &vttv1.Resource{Current: 2, Min: -5}})
+	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "abyss", Value: &vttv1.Resource{Current: math.MaxInt32, Min: math.MinInt32}})
+	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+	tb.step(&vttv1.DoorClosed{SceneId: "s", At: sheetDoor})
+	tb.step(&vttv1.ResourceChanged{ActorId: "ally", Resource: "depth", Delta: -9, NewValue: -5})
+	tb.step(&vttv1.ResourceRemoved{ActorId: "ally", Resource: "well"})
+	tb.step(&vttv1.ResourceAdded{ActorId: "ally", Resource: "well", Value: &vttv1.Resource{Current: 2, Min: -4}})
+	tb.step(&vttv1.ResourceChanged{ActorId: "ally", Resource: "abyss", Delta: -math.MaxInt32, NewValue: 0})
+	tb.step(&vttv1.ResourceChanged{ActorId: "ally", Resource: "abyss", Delta: -9, NewValue: -9})
+	out := tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+	want := []string{"removed abyss", "added abyss -9/0", "changed depth -5", "removed well", "added well 2/0"}
+	if got := resourceLines(out, "ally"); !sameLines(got, want) {
+		t.Errorf("the ally's return sent %v, want %v", got, want)
+	}
+	sheetHeldAsTheWorldHoldsIt(t, tb)
 }

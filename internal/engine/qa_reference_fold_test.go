@@ -599,7 +599,7 @@ func TestQARFReferenceRemovedRefusesEachFault(t *testing.T) {
 	}
 }
 
-// VTT-1025, VTT-1026.
+// VTT-1025, VTT-1497.
 func TestQARFAnUnknownActorIsRefusedBeforeAnIdNotHeld(t *testing.T) {
 	heldA8 := qarfWorldWith(qarfAdded(&vttv1.Actor{
 		ActorId: "a-8", ModuleId: "mod-q",
@@ -635,7 +635,7 @@ func TestQARFReferenceRemovedWritesAFreshMap(t *testing.T) {
 	}
 }
 
-// VTT-1026.
+// VTT-1497.
 func TestQARFReferenceChangedSetsPlaceAndStateKeepingItsEntry(t *testing.T) {
 	st := qarfWorld(t)
 	before := qarfTake(t, st)
@@ -646,7 +646,7 @@ func TestQARFReferenceChangedSetsPlaceAndStateKeepingItsEntry(t *testing.T) {
 	qarfOnlyRefs(t, before, st, "a-1", want)
 }
 
-// VTT-1026.
+// VTT-1497.
 func TestQARFReferenceChangedSetsTheEventsValuesWhatever(t *testing.T) {
 	cases := []struct {
 		name, place, state string
@@ -678,7 +678,7 @@ func TestQARFReferenceChangedSetsTheEventsValuesWhatever(t *testing.T) {
 	})
 }
 
-// VTT-1026.
+// VTT-1497.
 func TestQARFReferenceChangedRefusesEachFault(t *testing.T) {
 	cases := map[string]*vttv1.Envelope{
 		"unknown actor":          qarfRefChanged("a-8", "r-1", "kilo", "lima"),
@@ -693,7 +693,7 @@ func TestQARFReferenceChangedRefusesEachFault(t *testing.T) {
 	}
 }
 
-// VTT-1026.
+// VTT-1497.
 func TestQARFReferenceChangedWritesAFreshMap(t *testing.T) {
 	t.Run("old map", func(t *testing.T) {
 		st := qarfWorld(t)
@@ -718,7 +718,7 @@ func TestQARFReferenceChangedWritesAFreshMap(t *testing.T) {
 	})
 }
 
-// VTT-1024, VTT-1025, VTT-1026.
+// VTT-1024, VTT-1025, VTT-1497.
 func TestQARFAReferenceRemovedCanBeAddedAgain(t *testing.T) {
 	st := qarfWorld(t)
 	before := qarfTake(t, st)

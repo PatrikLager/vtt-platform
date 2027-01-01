@@ -333,7 +333,7 @@ func TestQAQFAQuestionReachesEachLogThatSeesIt(t *testing.T) {
 	qaPauseNoDrops(t, w)
 }
 
-// VTT-1455 VTT-1456
+// VTT-1455 VTT-1511
 func TestQAQFALogResumedIsToldWhereTheQuestionStands(t *testing.T) {
 	ask := func(use string, n int32, targets ...string) *vttv1.Envelope {
 		return qaQFAsk(use, n, qaPauseEye, targets...)
@@ -456,7 +456,7 @@ func TestQAQFALogResumedIsToldWhereTheQuestionStands(t *testing.T) {
 	}
 }
 
-// VTT-1456
+// VTT-1511
 func TestQAQFALogThatOpensIsToldTheOpenQuestion(t *testing.T) {
 	for _, c := range []struct {
 		name    string

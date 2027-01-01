@@ -92,6 +92,7 @@ func ToEvent(cmd *vttv1.ClientCommand, p *identity.Participant) (*vttv1.Envelope
 			ReferenceId: c.ChangeReference.GetReferenceId(),
 			Place:       c.ChangeReference.GetPlace(),
 			State:       c.ChangeReference.GetState(),
+			Tally:       c.ChangeReference.Tally,
 		}}
 	case *vttv1.ClientCommand_AddTeam:
 		env.Payload = &vttv1.Envelope_TeamAdded{TeamAdded: &vttv1.TeamAdded{

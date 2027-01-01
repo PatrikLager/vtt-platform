@@ -130,8 +130,15 @@ func (pr *Projection) Event(eyes Eyes, env *vttv1.Envelope, shown, st *engine.St
 		if ua := f.GetUseAsked(); ua != nil {
 			cutQuestion(ua, now)
 		}
-		if g := f.GetUseReplied().GetGiven(); g != nil && !now.sees[g.GetTargetId()] {
-			g.TargetId = nil
+		if ur := f.GetUseReplied(); ur != nil {
+			g := ur.GetGiven()
+			ur.UntoldActorIds = nil
+			if g != nil && !now.sees[g.GetTargetId()] {
+				g.TargetId = nil
+			}
+			if g != nil && !now.eyes[pr.question.GetQuestion().GetAskedActorId()] {
+				cutItem(g)
+			}
 		}
 		out = append(out, f)
 	}
@@ -639,12 +646,12 @@ func (pr *Projection) classify(env *vttv1.Envelope, now sightView) verdict {
 		return passIf(saw(p.AttackRolled.GetAttackerId(), p.AttackRolled.GetTargetId()))
 
 	case *vttv1.Envelope_AbilityUsed, *vttv1.Envelope_UseAsked:
-		return passIf(saw(slices.Concat(namedBy(env.GetAbilityUsed()), namedBy(env.GetUseAsked().GetSoFar()))...))
+		return passIf(toldUse(env, now, saw))
 
 	// Forward the end of a question to every log that holds it, seen or not
 	// (VTT-1455).
 	case *vttv1.Envelope_UseReplied, *vttv1.Envelope_UseBrokenOff:
-		return passIf(pr.holdsQuestion(cmp.Or(env.GetUseReplied().GetUseId(), env.GetUseBrokenOff().GetUseId())))
+		return passIf(pr.toldEnd(env, now))
 
 	case *vttv1.Envelope_ActorControlGranted:
 		return passIf(saw(p.ActorControlGranted.GetActorId()))
@@ -849,16 +856,40 @@ func namedBy(u *vttv1.AbilityUsed) []string {
 	return slices.Concat([]string{u.GetActorId()}, u.GetTargetIds(), u.GetChosenTargetIds())
 }
 
-func (pr *Projection) holdsQuestion(useID string) bool {
-	return pr.question != nil && pr.question.GetUseId() == useID
+// untold answers whether the viewer's own character is among ids, those a use is
+// not told to (VTT-1506).
+func untold(ids []string, now sightView) bool {
+	return slices.ContainsFunc(ids, func(id string) bool { return now.eyes[id] })
+}
+
+func toldUse(env *vttv1.Envelope, now sightView, saw func(...string) bool) bool {
+	if ua := env.GetUseAsked(); ua != nil {
+		return saw(namedBy(ua.GetSoFar())...) && !questionUntold(ua, now)
+	}
+	return saw(namedBy(env.GetAbilityUsed())...) && !untold(env.GetAbilityUsed().GetUntoldActorIds(), now)
+}
+
+// Tell the character asked, whatever the use says: it has to reply.
+func questionUntold(ua *vttv1.UseAsked, now sightView) bool {
+	return untold(ua.GetSoFar().GetUntoldActorIds(), now) && !now.eyes[ua.GetQuestion().GetAskedActorId()]
+}
+
+// Withhold a reply that first names the viewer's own character: the log is then
+// told only that its question closed (VTT-1506).
+func (pr *Projection) toldEnd(env *vttv1.Envelope, now sightView) bool {
+	ur := env.GetUseReplied()
+	return pr.question != nil && pr.question.GetUseId() == cmp.Or(ur.GetUseId(), env.GetUseBrokenOff().GetUseId()) &&
+		(!untold(ur.GetUntoldActorIds(), now) || now.eyes[pr.question.GetQuestion().GetAskedActorId()])
 }
 
 // questionTransitions brings the question this viewer holds to the one the
-// world waits on (VTT-1455, VTT-1456). Skip what cause, which Event passes only
+// world waits on (VTT-1455, VTT-1511). Skip what cause, which Event passes only
 // when it forwards it, is about to say.
 func (pr *Projection) questionTransitions(cause *vttv1.Envelope, seq int64, now sightView, st *engine.State) []*vttv1.Envelope {
 	held, open := pr.question, st.Waiting
-	if held.GetUseId() == open.GetUseId() && held.GetQuestion().GetOrdinal() == open.GetQuestion().GetOrdinal() {
+	told := open == nil || !questionUntold(open, now)
+	// Close one the viewer holds when new eyes are not told of it (VTT-1506).
+	if told && held.GetUseId() == open.GetUseId() && held.GetQuestion().GetOrdinal() == open.GetQuestion().GetOrdinal() {
 		return nil
 	}
 	var out []*vttv1.Envelope
@@ -867,7 +898,7 @@ func (pr *Projection) questionTransitions(cause *vttv1.Envelope, seq int64, now 
 			QuestionClosed: &vttv1.QuestionClosed{UseId: held.GetUseId()}}})
 	}
 	sees := func(id string) bool { return now.sees[id] }
-	if open == nil || cause.GetUseAsked() != nil || !all(namedBy(open.GetSoFar()), sees) {
+	if open == nil || cause.GetUseAsked() != nil || !told || !all(namedBy(open.GetSoFar()), sees) {
 		return out
 	}
 	late := proto.Clone(open).(*vttv1.UseAsked)
@@ -956,21 +987,34 @@ func teamFrame(id string, seq int64, team string) *vttv1.Envelope {
 		ActorTeamChanged: &vttv1.ActorTeamChanged{ActorId: id, TeamId: team}}}
 }
 
-type heldResource struct{ current, max int32 }
+type heldResource struct{ current, max, min int32 }
 
 // Hold each field of Reference here and copy it in referenceFrames, or one the
 // contract gains is never sent.
-type heldReference struct{ entry, place, state string }
+type heldReference struct {
+	entry, place, state string
+	tally               int32
+	tallied             bool
+}
 
 func heldAs(r *vttv1.Reference) heldReference {
-	return heldReference{entry: r.GetEntryId(), place: r.GetPlace(), state: r.GetState()}
+	return heldReference{entry: r.GetEntryId(), place: r.GetPlace(), state: r.GetState(),
+		tally: r.GetTally(), tallied: r != nil && r.Tally != nil}
+}
+
+func (h heldReference) wire() *vttv1.Reference {
+	r := &vttv1.Reference{EntryId: h.entry, Place: h.place, State: h.state}
+	if h.tallied {
+		r.Tally = proto.Int32(h.tally)
+	}
+	return r
 }
 
 func beliefOf(a *vttv1.Actor, conditions []engine.ActorCondition) actorBelief {
 	b := actorBelief{resources: map[string]heldResource{}, references: map[string]heldReference{},
 		kind: a.GetKind(), team: a.GetTeamId()}
 	for name, r := range a.GetResources() {
-		b.resources[name] = heldResource{current: r.GetCurrent(), max: r.GetMax()}
+		b.resources[name] = heldResource{current: r.GetCurrent(), max: r.GetMax(), min: r.GetMin()}
 	}
 	for _, c := range conditions {
 		b.conditions = append(b.conditions, c.ID)
@@ -1072,7 +1116,7 @@ func statusFrames(id string, seq int64, b actorBelief, a *vttv1.Actor, team stri
 }
 
 // resourceFrames are the frames, in byte order of the names, that bring the
-// resources of belief b to actor a's (VTT-780, VTT-796).
+// resources of belief b to actor a's (VTT-1492).
 func resourceFrames(id string, b actorBelief, a *vttv1.Actor) []*vttv1.Envelope {
 	var out []*vttv1.Envelope
 	names := map[string]bool{}
@@ -1085,32 +1129,27 @@ func resourceFrames(id string, b actorBelief, a *vttv1.Actor) []*vttv1.Envelope 
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		was, believed := b.resources[name]
 		r, present := a.GetResources()[name]
-		// Remove and add a current no ResourceChanged can land on: the fold floors at
-		// zero and caps at a max above zero (VTT-796).
-		unlandable := r.GetCurrent() < 0 || (r.GetMax() > 0 && r.GetCurrent() > r.GetMax())
-		renewed := believed && present && (was.max != r.GetMax() || (unlandable && r.GetCurrent() != was.current))
+		// Remove and add a current no one ResourceChanged can land on: the fold stops
+		// at the minimum and at a max above zero, and a delta is an int32 (VTT-1492).
+		d := int64(r.GetCurrent()) - int64(was.current)
+		unlandable := r.GetCurrent() < r.GetMin() || (r.GetMax() > 0 && r.GetCurrent() > r.GetMax()) ||
+			d > math.MaxInt32 || d < math.MinInt32
+		renewed := believed && present && (was.max != r.GetMax() || was.min != r.GetMin() || (unlandable && d != 0))
 		if believed && (!present || renewed) {
 			out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceRemoved{ResourceRemoved: &vttv1.ResourceRemoved{
 				ActorId: id, Resource: name}}})
 		}
 		if present && (!believed || renewed) {
 			out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceAdded{ResourceAdded: &vttv1.ResourceAdded{
-				ActorId: id, Resource: name, Value: &vttv1.Resource{Current: r.GetCurrent(), Max: r.GetMax()}}}})
+				ActorId: id, Resource: name, Value: &vttv1.Resource{Current: r.GetCurrent(), Max: r.GetMax(), Min: r.GetMin()}}}})
 			continue
 		}
-		if !present || r.GetCurrent() == was.current {
+		if !present || d == 0 {
 			continue
 		}
-		cur, from := r.GetCurrent(), was.current
-		// Pass through zero when the difference does not fit int32: the fold floors
-		// a negative current at 0 (TestAResourceStartedBelowZeroIsCorrectedOnSight).
-		if d := int64(cur) - int64(from); d > math.MaxInt32 {
-			out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: &vttv1.ResourceChanged{
-				ActorId: id, Resource: name}}})
-			from = 0
-		}
+		// State no changed: nobody asked for a correction.
 		out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: &vttv1.ResourceChanged{
-			ActorId: id, Resource: name, Delta: cur - from, NewValue: cur}}})
+			ActorId: id, Resource: name, Delta: r.GetCurrent() - was.current, NewValue: r.GetCurrent()}}})
 	}
 	return out
 }
@@ -1138,14 +1177,14 @@ func referenceFrames(id string, b actorBelief, a *vttv1.Actor) []*vttv1.Envelope
 		}
 		if present && (!believed || renewed) {
 			out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_ReferenceAdded{ReferenceAdded: &vttv1.ReferenceAdded{
-				ActorId: id, ReferenceId: rid, Reference: &vttv1.Reference{EntryId: now.entry, Place: now.place, State: now.state}}}})
+				ActorId: id, ReferenceId: rid, Reference: now.wire()}}})
 			continue
 		}
 		if !present || now == was {
 			continue
 		}
 		out = append(out, &vttv1.Envelope{Payload: &vttv1.Envelope_ReferenceChanged{ReferenceChanged: &vttv1.ReferenceChanged{
-			ActorId: id, ReferenceId: rid, Place: now.place, State: now.state}}})
+			ActorId: id, ReferenceId: rid, Place: now.place, State: now.state, Tally: now.wire().Tally}}})
 	}
 	return out
 }
@@ -1167,7 +1206,7 @@ func sameSet(a, b map[string]bool) bool {
 // VTT-1424, VTT-1430). Hand it forwardable's clone, never the event every seat
 // shares.
 func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
-	u.Compared = nil
+	u.Compared, u.UntoldActorIds = nil, nil
 	byParty := party[u.GetActorId()]
 	if !byParty {
 		u.ReferenceId, u.EntryId = "", ""
@@ -1204,10 +1243,14 @@ func cutUse(u *vttv1.AbilityUsed, party map[string]bool) {
 }
 
 // cutQuestion leaves in ua what a log seeing now may hold of an open question
-// (VTT-1454). Hand it a clone, as cutUse. Keep a figure whole for the character
-// asked: it cannot reply within a bound it does not know.
+// (VTT-1454, VTT-1508). Hand it a clone, as cutUse. Keep a figure whole for the
+// character asked: it cannot reply within a bound it does not know.
 func cutQuestion(ua *vttv1.UseAsked, now sightView) {
 	cutUse(ua.GetSoFar(), now.party)
+	// A Given does not say whom it was asked of: cut the item whoever reads it.
+	for _, g := range ua.GetGiven() {
+		cutItem(g)
+	}
 	q := ua.GetQuestion()
 	q.TargetIds = slices.DeleteFunc(q.GetTargetIds(), func(id string) bool { return !now.sees[id] })
 	if now.eyes[q.GetAskedActorId()] {
@@ -1215,6 +1258,7 @@ func cutQuestion(ua *vttv1.UseAsked, now sightView) {
 	}
 	// VTT-1464. Who is offered tells how two teams stand (SPEC-031).
 	q.TargetIds, q.AimsAtEnemy = nil, false
+	q.SheetActorId, q.Items = "", nil
 	byParty, onParty := now.party[ua.GetSoFar().GetActorId()], now.party[q.GetAboutTargetId()]
 	withheld := func(ops []*vttv1.AbilityUsed_Operand) bool {
 		return slices.ContainsFunc(ops, func(o *vttv1.AbilityUsed_Operand) bool { return operandWithheld(o, byParty, onParty) })
@@ -1233,6 +1277,13 @@ func cutQuestion(ua *vttv1.UseAsked, now sightView) {
 	q.Conditions = nil
 	for _, o := range q.GetOptions() {
 		o.Cost = shown(o.GetCost())
+	}
+}
+
+// cutItem takes the item out of a reply that chose one (VTT-1508).
+func cutItem(g *vttv1.Given) {
+	if g.ReferenceId != nil {
+		g.ReferenceId, g.ChosenNames = nil, nil
 	}
 }
 

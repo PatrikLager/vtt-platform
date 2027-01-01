@@ -9,6 +9,7 @@
     "actorId": "act-ada",
     "referenceId": "ref-echo",
     "place": "mike",
-    "state": "lima"
+    "state": "lima",
+    "tally": 0
   }
 }

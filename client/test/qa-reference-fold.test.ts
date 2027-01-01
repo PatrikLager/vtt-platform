@@ -307,12 +307,12 @@ function actorOf(st: State, id: string) {
   return a;
 }
 
-// VTT-1023, VTT-1024, VTT-1025, VTT-1026
+// VTT-1023, VTT-1024, VTT-1025, VTT-1497
 test("a log of reference events dumps as the server's fold dumps it", () => {
   expect(foldToDumpJSON(SHEET_LOG)).toBe(SHEET_DUMP);
 });
 
-// VTT-1023, VTT-1024, VTT-1025, VTT-1026
+// VTT-1023, VTT-1024, VTT-1025, VTT-1497
 test("each reference refusal is the server's, in the server's order", () => {
   expect(SHEET_REFUSED.length).toBe(SHEET_WORDS.length);
   SHEET_REFUSED.forEach((e, i) => {
@@ -377,7 +377,7 @@ test("a ReferenceRemoved takes only that reference off its actor's sheet", () =>
   expect(fold(upTo(13))).toEqual(emptied);
 });
 
-// VTT-1026
+// VTT-1497
 test("a ReferenceChanged sets the place and the state, keeps the entry and changes nothing else", () => {
   const intoNoState = fold(upTo(6));
   actorOf(intoNoState, "act-rook").references = {
@@ -394,13 +394,13 @@ test("a ReferenceChanged sets the place and the state, keeps the entry and chang
   expect(fold(upTo(9))).toEqual(want);
 });
 
-// VTT-1026
+// VTT-1497
 test("a ReferenceChanged to the place and state it holds changes nothing", () => {
   expect(only(SHEET_LOG, 14).payload.case).toBe("referenceChanged");
   expect(fold(upTo(14))).toEqual(fold(upTo(13)));
 });
 
-// VTT-1024, VTT-1025, VTT-1026
+// VTT-1024, VTT-1025, VTT-1497
 test("folding a log changes none of the envelopes it folds", () => {
   const before = JSON.stringify(SHEET_LOG.map((e) => e.payload));
   fold(SHEET_LOG);
@@ -409,7 +409,7 @@ test("folding a log changes none of the envelopes it folds", () => {
   expect(foldToDumpJSON(SHEET_LOG)).toBe(SHEET_DUMP);
 });
 
-// VTT-1024, VTT-1025, VTT-1026
+// VTT-1024, VTT-1025, VTT-1497
 test("reference ids that name a prototype member in a reference event fold and refuse as the server's do", () => {
   expect(foldToDumpJSON(PROTO_LOG)).toBe(PROTO_DUMP);
   expect(PROTO_REFUSED.length).toBe(PROTO_WORDS.length);

@@ -289,7 +289,7 @@ func TestAKindChangedOutOfSightIsBroughtToItsPresentOnSight(t *testing.T) {
 	}
 }
 
-// VTT-469 VTT-796
+// VTT-469 VTT-1492
 func TestAResourceStartedBelowZeroIsCorrectedOnSight(t *testing.T) {
 	frames := runTestimony(t, player(), testimonyLog(
 		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "wraith", Name: "Wraith",
@@ -303,15 +303,9 @@ func TestAResourceStartedBelowZeroIsCorrectedOnSight(t *testing.T) {
 		&vttv1.DoorOpened{SceneId: "s", At: testimonyDoor},
 	))
 	viewer := foldSteps(t, frames)
-	fix := correctionFrames(t, frames[15], "wraith")
-	if len(fix) != 2 {
-		t.Fatalf("seeing the wraith sent %v, want two frames through zero", fix)
-	}
-	first, second := fix[0].GetResourceChanged(), fix[1].GetResourceChanged()
-	if first.GetDelta() != 0 || first.GetNewValue() != 0 ||
-		second.GetDelta() != math.MaxInt32 || second.GetNewValue() != math.MaxInt32 {
-		t.Errorf("the wraith's pool arrived as %v then %v, want 0/0 then %d/%d",
-			first, second, math.MaxInt32, math.MaxInt32)
+	fix := frames[15]
+	if got, want := resourceLines(fix, "wraith"), []string{"removed pool", fmt.Sprintf("added pool %d/0", math.MaxInt32)}; !sameLines(got, want) {
+		t.Errorf("seeing the wraith sent %v, want %v", got, want)
 	}
 	if got := viewer.Actors["wraith"].GetResources()["pool"].GetCurrent(); got != math.MaxInt32 {
 		t.Errorf("the player's wraith holds pool %d, want %d", got, math.MaxInt32)
@@ -353,7 +347,7 @@ func TestConditionsReorderedOutOfSightSendNothingOnSight(t *testing.T) {
 	}
 }
 
-// VTT-469 VTT-796
+// VTT-469 VTT-1492
 func TestADifferenceOfExactlyMaxInt32IsOneCorrection(t *testing.T) {
 	frames := runTestimony(t, player(), testimonyLog(
 		&vttv1.ActorAdded{Actor: &vttv1.Actor{ActorId: "wraith", Name: "Wraith",

@@ -324,3 +324,21 @@ func TestANamelessPartyMemberHoldingOnlyReferencesMadeACreatureInSightIsIntroduc
 		t.Errorf("the log holds the creature holding %v, want none", refs)
 	}
 }
+
+// VTT-1164
+func TestATallyIsCorrectedAtSight(t *testing.T) {
+	ally := referencedAlly()
+	ally.References["r1"].Tally = proto.Int32(2)
+	tb := newSheetTable(t, ally)
+	tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+	sheetHeldAsTheWorldHoldsIt(t, tb)
+	for _, tally := range []*int32{proto.Int32(0), nil, proto.Int32(5)} {
+		tb.step(&vttv1.DoorClosed{SceneId: "s", At: sheetDoor})
+		tb.step(&vttv1.ReferenceChanged{ActorId: "ally", ReferenceId: "r1", Place: "mike", State: "lima", Tally: tally})
+		out := tb.step(&vttv1.DoorOpened{SceneId: "s", At: sheetDoor})
+		if got, want := referenceLines(out, "ally"), []string{"changed r1 mike/lima"}; !sameStrings(got, want) {
+			t.Errorf("a tally that became %v out of sight sent %q at sight, want %q", tally, got, want)
+		}
+		sheetHeldAsTheWorldHoldsIt(t, tb)
+	}
+}

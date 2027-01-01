@@ -125,3 +125,26 @@ test("each resource refusal in the committed fixture, the client's fold refuses"
   expect(refused.length).toBeGreaterThan(0);
   for (const e of refused) expect(() => fold([...log, e])).toThrow(FoldError);
 });
+
+// VTT-1493 VTT-1497
+test("the dump of minimums and tallies matches the committed dump, as Go's writeDump does", () => {
+  expect(foldToDumpJSON(envelopes("minimum_and_tally_log.json"))).toBe(
+    readFileSync(testdata("minimum_and_tally_dump.json"), "utf8"));
+});
+
+// VTT-1493 VTT-1494
+test("each refusal of a minimum or a stated change in the committed fixture, the client's fold refuses", () => {
+  const log = envelopes("minimum_and_tally_log.json");
+  const refused = envelopes("minimum_and_tally_refused.json");
+  expect(refused.length).toBeGreaterThan(0);
+  for (const e of refused) expect(() => fold([...log, e])).toThrow(FoldError);
+});
+
+// VTT-1493
+test("a resource stops at its sheet's minimum, and at zero where the sheet states none", () => {
+  const st = fold(envelopes("minimum_and_tally_log.json"));
+  expect(st.Actors["act-lera"]!.resources["pool"]).toEqual({ current: -3, max: 9, min: -5 });
+  expect(st.Actors["act-lera"]!.resources["ward"]).toEqual({ current: 0, max: 3 });
+  expect(st.Actors["act-lera"]!.references["r-echo"]!.tally).toBe(0);
+  expect(st.Actors["act-lera"]!.references["r-echo-3"]!.tally).toBeUndefined();
+});

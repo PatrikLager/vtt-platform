@@ -267,7 +267,8 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		if res == nil {
 			res = map[string]*vttv1.Resource{}
 		}
-		res[ra.GetResource()] = &vttv1.Resource{Current: ra.GetValue().GetCurrent(), Max: ra.GetValue().GetMax()}
+		res[ra.GetResource()] = &vttv1.Resource{
+			Current: ra.GetValue().GetCurrent(), Max: ra.GetValue().GetMax(), Min: ra.GetValue().GetMin()}
 		actor.Resources = res
 		return nil
 
@@ -307,7 +308,8 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		}
 		r := ra.GetReference()
 		// Copy every field of Reference here: one the contract gains is dropped otherwise.
-		refs[ra.GetReferenceId()] = &vttv1.Reference{EntryId: r.GetEntryId(), Place: r.GetPlace(), State: r.GetState()}
+		refs[ra.GetReferenceId()] = &vttv1.Reference{
+			EntryId: r.GetEntryId(), Place: r.GetPlace(), State: r.GetState(), Tally: r.Tally}
 		actor.References = refs
 		return nil
 
@@ -338,7 +340,8 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		// Write a fresh map and a fresh reference: a caller may hold either.
 		refs := maps.Clone(actor.GetReferences())
 		// Copy every field of Reference here: one the contract gains is dropped otherwise.
-		refs[rc.GetReferenceId()] = &vttv1.Reference{EntryId: was.GetEntryId(), Place: rc.GetPlace(), State: rc.GetState()}
+		refs[rc.GetReferenceId()] = &vttv1.Reference{
+			EntryId: was.GetEntryId(), Place: rc.GetPlace(), State: rc.GetState(), Tally: rc.Tally}
 		actor.References = refs
 		return nil
 
@@ -643,8 +646,8 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		// dishonest new_value (spec §3; matches internal/rules' int32-bounded
 		// emission so a legitimately-emitted event still verifies exactly).
 		computed := int64(res.Current) + int64(rc.Delta)
-		if computed < 0 {
-			computed = 0
+		if computed < int64(res.Min) {
+			computed = int64(res.Min)
 		}
 		if res.Max > 0 && computed > int64(res.Max) {
 			computed = int64(res.Max)
@@ -655,8 +658,10 @@ func Apply(st *State, env *vttv1.Envelope) error {
 		if computed != int64(rc.NewValue) {
 			return fmt.Errorf("engine: resource %q on actor %q: event new_value %d does not match computed %d", rc.Resource, rc.ActorId, rc.NewValue, computed)
 		}
-		// computed == rc.NewValue (an int32), so it fits int32 for storage.
-		actor.Resources[rc.Resource] = &vttv1.Resource{Current: int32(computed), Max: res.Max}
+		if came := computed - int64(res.Current); rc.Changed != nil && came != int64(rc.GetChanged()) {
+			return fmt.Errorf("engine: resource %q on actor %q: event changed %d does not match computed %d", rc.Resource, rc.ActorId, rc.GetChanged(), came)
+		}
+		actor.Resources[rc.Resource] = &vttv1.Resource{Current: rc.NewValue, Max: res.Max, Min: res.Min}
 		return nil
 
 	case *vttv1.Envelope_ConditionApplied:

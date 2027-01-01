@@ -125,3 +125,34 @@ func TestAResourceRemovedNamingNoActorOrNoHeldResourceIsRefused(t *testing.T) {
 	must(t, engine.Apply(st, resourceRemoved(9, "a1", "stamina")))
 	refusedAsItWas(t, st, resourceRemoved(10, "a1", "stamina"), `engine: actor "a1" does not hold resource "stamina"`)
 }
+
+func resourceMoved(seq int64, name string, delta, to int32, changed *int32) *vttv1.Envelope {
+	return &vttv1.Envelope{EventId: "e", Sequence: seq, SessionId: "s1",
+		Payload: &vttv1.Envelope_ResourceChanged{ResourceChanged: &vttv1.ResourceChanged{
+			ActorId: "a1", Resource: name, Delta: delta, NewValue: to, Changed: changed}}}
+}
+
+// VTT-1493
+func TestAResourceStopsAtItsMinimum(t *testing.T) {
+	st := sheetTable(t)
+	must(t, engine.Apply(st, resourceAdded(9, "a1", "depth", &vttv1.Resource{Current: 2, Max: 4, Min: -6})))
+	refusedAsItWas(t, st, resourceMoved(10, "depth", -20, 0, nil),
+		`engine: resource "depth" on actor "a1": event new_value 0 does not match computed -6`)
+	must(t, engine.Apply(st, resourceMoved(10, "depth", -20, -6, nil)))
+	must(t, engine.Apply(st, resourceMoved(11, "depth", 1, -5, nil)))
+	if got := st.Actors["a1"].GetResources()["depth"]; !proto.Equal(got, &vttv1.Resource{Current: -5, Max: 4, Min: -6}) {
+		t.Errorf("depth is %v, want -5 with its bounds kept", got)
+	}
+	must(t, engine.Apply(st, resourceMoved(12, "stamina", -20, 0, nil)))
+}
+
+// VTT-1494
+func TestAStatedChangeThatIsNotTheOneMadeIsRefused(t *testing.T) {
+	st := sheetTable(t)
+	refusedAsItWas(t, st, resourceMoved(9, "stamina", -5, 0, proto.Int32(-5)),
+		`engine: resource "stamina" on actor "a1": event changed -5 does not match computed -3`)
+	refusedAsItWas(t, st, resourceMoved(9, "stamina", -5, 0, proto.Int32(0)),
+		`engine: resource "stamina" on actor "a1": event changed 0 does not match computed -3`)
+	must(t, engine.Apply(st, resourceMoved(9, "stamina", -5, 0, proto.Int32(-3))))
+	must(t, engine.Apply(st, resourceMoved(10, "stamina", -5, 0, proto.Int32(0))))
+}

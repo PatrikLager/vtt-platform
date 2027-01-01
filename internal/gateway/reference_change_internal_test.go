@@ -468,3 +468,18 @@ func appendedAt(t *testing.T, camp *campaign.Campaign, seq int64) *vttv1.Envelop
 	}
 	return <-events
 }
+
+// VTT-1047
+func TestAChangeReferenceCarriesItsTallyAndOneWithNoneStatesNone(t *testing.T) {
+	s, camp, dm := referenceSheet(t, nil, fitSheet(nil))
+	for _, tally := range []*int32{proto.Int32(3), proto.Int32(0), nil} {
+		cmd := sheetChangeReference("fit", "a", "mike", "oscar")
+		cmd.GetChangeReference().Tally = tally
+		want := reference("echo", "mike", "oscar")
+		want.Tally = tally
+		env := issueOne(t, s, camp, dm, cmd, fitSheet(map[string]*vttv1.Reference{"a": want}))
+		if got := env.GetReferenceChanged().Tally; (got == nil) != (tally == nil) || env.GetReferenceChanged().GetTally() != want.GetTally() {
+			t.Errorf("a change stating the tally %v appended %v", tally, env)
+		}
+	}
+}

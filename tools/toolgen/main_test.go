@@ -1013,9 +1013,9 @@ func TestTheReferenceToolsSayWhatTheyChangeWhatTheyRefuseAndWhoMayUseThem(t *tes
 			"an ability added without the value of a resource it spends that the sheet does not hold",
 			"with no ruleset served, any resources, and nothing else: the entry, the place and the state are not read"},
 		"change_reference": {"Move a reference on an actor's sheet to a place, or set its state in the place it is in",
-			"send the place and the state whole", "the place even when it stays",
+			"send the place, the state and the item's own number whole", "the place and the number even when they stay",
 			"The reference keeps its entry: to make it name another entry, remove it and add one",
-			"Only that reference's place and state change", "Refused, appending nothing",
+			"Only that reference's place, state and number change", "Refused, appending nothing",
 			"an actor the campaign does not hold", "a reference id the sheet does not hold",
 			"with a ruleset served, a place the ruleset does not declare", "a place that does not hold the entry's form",
 			"no state in a place that names its states", "a state its place does not name",
@@ -1074,7 +1074,7 @@ func TestAddAndRemoveReferenceSayHowAnAbilityComesAndGoesWithItsResource(t *test
 	for name, wants := range map[string][]string{
 		"add_reference": {told, "nothing else about the actor changes",
 			"An ability that spends a resource the sheet does not hold is added with that resource's value under " +
-				"resources, its current required, 0 included, and its max optional: the sheet then holds that resource too",
+				"resources, its current required, 0 included, and its max and min optional: the sheet then holds that resource too",
 			"with a ruleset served, remove_reference takes it with the ability when no other ability the sheet " +
 				"holds by reference spends it"},
 		"remove_reference": {told, "nothing else about the actor changes",
@@ -1107,7 +1107,7 @@ func TestAddReferenceDocumentsItsResourcesAndDoesNotRequireThem(t *testing.T) {
 	}
 	desc, _ := res["description"].(string)
 	for _, want := range []string{"Optional. Only for a reference to an ability that spends a resource the sheet " +
-		"does not hold, and then required", "with its current, 0 included, and its max if it has one",
+		"does not hold, and then required", "with its current, 0 included, its max if it has one and its min",
 		"Any other resource refuses the whole command", "so does any with no ruleset served",
 		"a current null or left out"} {
 		if !strings.Contains(desc, want) {

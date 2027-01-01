@@ -154,7 +154,7 @@ test("a reference removed and added again under its id holds the new reference",
   expect(fold(log)).toEqual(tableHolding("a1", { "r-delta": held(DELTA), "r-echo": held(DELTA) }));
 });
 
-// VTT-1026
+// VTT-1497
 test("a referenceChanged sets its place and state and keeps its entry, changing nothing else", () => {
   expect(fold([...table, changed(9, "a1", "r-echo", "kilo")])).toEqual(
     tableHolding("a1", { ...A1_REFS, "r-echo": { entryId: "echo", place: "kilo", state: "" } }));
@@ -162,7 +162,7 @@ test("a referenceChanged sets its place and state and keeps its entry, changing 
     tableHolding("a1", { ...A1_REFS, "r-delta": { entryId: "delta", place: "mike", state: "oscar" } }));
 });
 
-// VTT-1026
+// VTT-1497
 test("a referenceChanged leaves the reference an earlier event carried as it was", () => {
   const a3 = bram({ references: { "r-echo": ECHO } });
   const add = added(10, "a3", "r-delta", ECHO);
@@ -172,7 +172,7 @@ test("a referenceChanged leaves the reference an earlier event carried as it was
   expect((add.payload.value as { reference: Reference }).reference).toMatchObject(held(ECHO));
 });
 
-// VTT-1026
+// VTT-1497
 test("a referenceChanged naming no actor the fold holds, then an id the sheet does not hold, is refused", () => {
   rejects([...table, changed(9, "ghost", "r-echo", "kilo")], 'reference_changed names unknown actor "ghost"');
   rejects([...table, changed(9, "a2", "r-echo", "kilo")], 'actor "a2" does not hold reference "r-echo"');

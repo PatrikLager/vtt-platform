@@ -824,6 +824,7 @@ func TestGetStateDescriptionSaysHowAnOpenQuestionIsWritten(t *testing.T) {
 		vttv1.Question_KIND_ONE: "one choice", vttv1.Question_KIND_SEVERAL: "several",
 		vttv1.Question_KIND_NUMBER: "a number", vttv1.Question_KIND_TARGET: "a target",
 		vttv1.Question_KIND_RULING: "a ruling", vttv1.Question_KIND_TEXT: "text",
+		vttv1.Question_KIND_ITEM: "an item",
 	}
 	for n, name := range vttv1.Question_Kind_name {
 		if n == 0 {

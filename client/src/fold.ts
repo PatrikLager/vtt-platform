@@ -218,7 +218,7 @@ function apply(st: State, env: Envelope): void {
       if (a.resources[v.resource] !== undefined) {
         throw new FoldError(`resource "${v.resource}" already held by actor "${v.actorId}"`);
       }
-      a.resources = withResources(a.resources, v.resource, { current: v.value.current, max: v.value.max });
+      a.resources = withResources(a.resources, v.resource, heldResource(v.value));
       return;
     }
     case "resourceRemoved": {
@@ -232,7 +232,8 @@ function apply(st: State, env: Envelope): void {
       return;
     }
     // Refuse in engine.Apply's order and words, less their "engine: " prefix;
-    // an id is quoted as written where Go's %q escapes (VTT-1024 to VTT-1026).
+    // an id is quoted as written where Go's %q escapes (VTT-1024, VTT-1025,
+    // VTT-1497).
     case "referenceAdded": {
       const v = p.value;
       if (v.referenceId === "") throw new FoldError("reference_added requires a reference id");
@@ -243,7 +244,7 @@ function apply(st: State, env: Envelope): void {
       if (a.references[v.referenceId] !== undefined) {
         throw new FoldError(`actor "${v.actorId}" already holds reference "${v.referenceId}"`);
       }
-      a.references = withReferences(a.references, v.referenceId, { entryId: r.entryId, place: r.place, state: r.state });
+      a.references = withReferences(a.references, v.referenceId, { entryId: r.entryId, place: r.place, state: r.state, tally: r.tally });
       return;
     }
     case "referenceRemoved": {
@@ -264,7 +265,7 @@ function apply(st: State, env: Envelope): void {
       if (was === undefined) {
         throw new FoldError(`actor "${v.actorId}" does not hold reference "${v.referenceId}"`);
       }
-      a.references = withReferences(a.references, v.referenceId, { entryId: was.entryId, place: v.place, state: v.state });
+      a.references = withReferences(a.references, v.referenceId, { entryId: was.entryId, place: v.place, state: v.state, tally: v.tally });
       return;
     }
     case "tokenPlaced": {
@@ -461,7 +462,8 @@ function apply(st: State, env: Envelope): void {
       // Go computes in int64 so int32 cannot wrap before the clamp; JS numbers
       // are exact across this range.
       let computed = res.current + v.delta;
-      if (computed < 0) computed = 0;
+      const min = res.min ?? 0;
+      if (computed < min) computed = min;
       if (res.max > 0 && computed > res.max) computed = res.max; // max <= 0 = unlimited
       if (computed !== v.newValue) {
         throw new FoldError(
@@ -469,8 +471,14 @@ function apply(st: State, env: Envelope): void {
             `does not match computed ${computed}`,
         );
       }
-      // Max is carried over from state, never taken from the event.
-      actor.resources[v.resource] = { current: computed, max: res.max };
+      if (v.changed !== undefined && v.changed !== computed - res.current) {
+        throw new FoldError(
+          `resource "${v.resource}" on actor "${v.actorId}": event changed ${v.changed} ` +
+            `does not match computed ${computed - res.current}`,
+        );
+      }
+      // The bounds are carried over from state, never taken from the event.
+      actor.resources[v.resource] = { current: computed, max: res.max, min: res.min };
       return;
     }
     case "narrationAdded": {
@@ -652,6 +660,10 @@ function checkLen(what: string, s: string, min: number, max: number): void {
   if (n > max) throw new FoldError(`${what} exceeds ${max} bytes`);
 }
 
+function heldResource(r: { current: number; max: number; min: number }): Resource {
+  return { current: r.current, max: r.max, min: r.min === 0 ? undefined : r.min };
+}
+
 // Return a fresh map, never write the held one: a caller may hold it.
 function withResources(
   held: Record<string, Resource>, name: string, value: Resource | undefined,
@@ -681,7 +693,7 @@ function copyActor(a: {
   name: string;
   moduleId: string;
   attributes: Record<string, number>;
-  resources: Record<string, { current: number; max: number }>;
+  resources: Record<string, { current: number; max: number; min: number }>;
   controllerId: string;
   controllerIds: string[];
   kind: ActorKind;
@@ -692,11 +704,11 @@ function copyActor(a: {
 }): Actor {
   const resources = emptyMap<Resource>();
   for (const [k, v] of Object.entries(a.resources ?? {})) {
-    resources[k] = { current: v.current, max: v.max };
+    resources[k] = heldResource(v);
   }
   const references = emptyMap<Reference>();
   for (const [k, r] of Object.entries(a.references)) {
-    references[k] = { entryId: r.entryId, place: r.place, state: r.state };
+    references[k] = { entryId: r.entryId, place: r.place, state: r.state, tally: r.tally };
   }
   const perValue = emptyMap<Record<string, number>>();
   for (const [k, held] of Object.entries(a.perValue)) {
@@ -909,6 +921,7 @@ function actorJSON(a: Actor): Record<string, unknown> {
       const o: Record<string, number> = {};
       if (r.current !== 0) o["current"] = r.current; // omitempty
       if (r.max !== 0) o["max"] = r.max;
+      if (r.min !== undefined) o["min"] = r.min;
       return o;
     });
   }
@@ -920,10 +933,11 @@ function actorJSON(a: Actor): Record<string, unknown> {
   if (a.kind !== 0) out["kind"] = a.kind;
   if (Object.keys(a.references).length > 0) {
     out["references"] = sortedMap(a.references, (r) => {
-      const o: Record<string, string> = {};
+      const o: Record<string, string | number> = {};
       if (r.entryId !== "") o["entry_id"] = r.entryId;
       if (r.place !== "") o["place"] = r.place;
       if (r.state !== "") o["state"] = r.state;
+      if (r.tally !== undefined) o["tally"] = r.tally;
       return o;
     });
   }

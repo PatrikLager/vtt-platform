@@ -46,6 +46,8 @@ message AttackRolled {
 message Resource {
   int32 current = 1;
   int32 max = 2;
+  // The value a change stops at going down (SPEC-025).
+  int32 min = 3;
 }
 
 // ActorKind is WHAT an actor is, and it is the ONLY thing the "always known"
@@ -185,6 +187,8 @@ message Reference {
   string entry_id = 1;
   string place = 2;
   string state = 3;
+  // The item's own number, stated exactly where its form has one (SPEC-028).
+  optional int32 tally = 4;
 }
 
 // ActorControlGranted adds a participant to an actor's controller set, and
@@ -633,6 +637,9 @@ message AbilityUsed {
   // The actors chosen in reply to a question of the use, in the order chosen.
   // Never forward the entry to a log that did not see each of them (SPEC-016).
   repeated string chosen_target_ids = 12;
+  // The actors whose own logs are not told of this use. Withhold it from a log
+  // of one of them, and clear this from every copy a log is sent (SPEC-016).
+  repeated string untold_actor_ids = 13;
 }
 // What a participant gives in reply to a question of a use.
 message Given {
@@ -650,6 +657,9 @@ message Given {
   // The name of each option chosen, which the server writes: a log may hold a
   // question without its options.
   repeated string chosen_names = 8;
+  // The item chosen, for KIND_ITEM. Forward it, and chosen_names with it, to
+  // the log of the character asked alone (SPEC-016).
+  optional string reference_id = 9;
 }
 // What a use asks a participant before it goes on.
 message Question {
@@ -661,6 +671,7 @@ message Question {
     KIND_TARGET = 4;
     KIND_RULING = 5;
     KIND_TEXT = 6;
+    KIND_ITEM = 7;
   }
   // A number of the question and each value it was read from.
   message Figure {
@@ -672,6 +683,13 @@ message Question {
     string name = 2;
     // Set for KIND_SEVERAL alone.
     Figure cost = 3;
+  }
+  // One item offered, as its sheet holds it.
+  message Item {
+    string reference_id = 1;
+    string entry_id = 2;
+    string name = 3;
+    string place = 4;
   }
   // Which input of the use this is, counted from 1 over each it reached, one
   // that had nothing to offer and asked nothing among them.
@@ -699,6 +717,10 @@ message Question {
   // uses the ability; false when the ruleset sorts no aim by team. Forward it
   // only where target_ids goes.
   bool aims_at_enemy = 13;
+  // For KIND_ITEM, the actor whose sheet holds the items, and the items
+  // offered. Forward both to the log of the character asked alone.
+  string sheet_actor_id = 14;
+  repeated Item items = 15;
 }
 // A use stopped at a question, and the table waits for the reply.
 message UseAsked {
@@ -713,6 +735,9 @@ message UseAsked {
 message UseReplied {
   string use_id = 1;
   Given given = 2;
+  // The actors whose own logs are not told of the use this reply goes on with,
+  // one it names among them. Withhold it and clear it as AbilityUsed's.
+  repeated string untold_actor_ids = 3;
 }
 // The DM or the agent ended a use that waited, and no effect of it was written.
 message UseBrokenOff { string use_id = 1; }
@@ -726,6 +751,15 @@ message ResourceChanged {
   // Never forward reason to a player or spectator: it can name an ability
   // whose user they do not see (SPEC-016).
   string reason = 5;
+  // What the value changed by, which each fold checks where it is stated.
+  // delta is what was asked.
+  optional int32 changed = 6;
+  // Set where this resource took part of a change asked of another, as that
+  // one's buffer: the other's key.
+  string buffer_of = 7;
+  // Set where this is what another resource could not take at its bound: the
+  // other's key.
+  string spilled_from = 8;
 }
 message ConditionApplied {
   string actor_id = 1;
@@ -787,13 +821,14 @@ message ReferenceRemoved {
   string reference_id = 2;
 }
 
-// ReferenceChanged sets a reference's place and state, keeping its entry
+// ReferenceChanged sets a reference's place, state and tally, keeping its entry
 // (SPEC-028).
 message ReferenceChanged {
   string actor_id = 1;
   string reference_id = 2;
   string place = 3;
   string state = 4;
+  optional int32 tally = 5;
 }
 
 // Stance is how two teams stand to each other (SPEC-030).

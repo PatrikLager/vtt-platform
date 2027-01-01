@@ -186,7 +186,7 @@ func TestAReferenceRemovedNamingNoActorOrAnIdTheSheetDoesNotHoldIsRefused(t *tes
 	refusedAsBefore(t, st, referenceRemoved(10, "a1", "r1"), `engine: actor "a1" does not hold reference "r1"`)
 }
 
-// VTT-1026
+// VTT-1497
 func TestAReferenceChangedSetsItsPlaceAndStateAndKeepsItsEntry(t *testing.T) {
 	st := sheetTable(t)
 	before := st.Snapshot()
@@ -206,7 +206,7 @@ func TestAReferenceChangedSetsItsPlaceAndStateAndKeepsItsEntry(t *testing.T) {
 	})
 }
 
-// VTT-1026
+// VTT-1497
 func TestAReferenceChangedNamingNoActorOrAnIdTheSheetDoesNotHoldIsRefused(t *testing.T) {
 	st := sheetTable(t)
 	refusedAsBefore(t, st, referenceChanged(9, "ghost", "r1", "kilo", ""), `engine: reference_changed names unknown actor "ghost"`)
@@ -214,4 +214,26 @@ func TestAReferenceChangedNamingNoActorOrAnIdTheSheetDoesNotHoldIsRefused(t *tes
 	refusedAsBefore(t, st, referenceChanged(9, "a1", "r9", "kilo", ""), `engine: actor "a1" does not hold reference "r9"`)
 	must(t, engine.Apply(st, referenceRemoved(9, "a1", "r1")))
 	refusedAsBefore(t, st, referenceChanged(10, "a1", "r1", "kilo", ""), `engine: actor "a1" does not hold reference "r1"`)
+}
+
+// VTT-1497
+func TestAReferenceKeepsTheTallyAnEventStatesAndNoOther(t *testing.T) {
+	st := sheetTable(t)
+	change := func(tally *int32) *int32 {
+		t.Helper()
+		must(t, engine.Apply(st, &vttv1.Envelope{Payload: &vttv1.Envelope_ReferenceChanged{ReferenceChanged: &vttv1.ReferenceChanged{
+			ActorId: "a1", ReferenceId: "r-tallied", Place: "kilo", Tally: tally}}}))
+		return st.Actors["a1"].GetReferences()["r-tallied"].Tally
+	}
+	must(t, engine.Apply(st, &vttv1.Envelope{Payload: &vttv1.Envelope_ReferenceAdded{ReferenceAdded: &vttv1.ReferenceAdded{
+		ActorId: "a1", ReferenceId: "r-tallied", Reference: &vttv1.Reference{EntryId: "echo", Place: "mike", Tally: proto.Int32(4)}}}}))
+	if got := st.Actors["a1"].GetReferences()["r-tallied"].Tally; got == nil || *got != 4 {
+		t.Errorf("a reference added with a tally of 4 holds %v", got)
+	}
+	if got := change(proto.Int32(0)); got == nil || *got != 0 {
+		t.Errorf("a change stating 0 leaves %v, want 0", got)
+	}
+	if got := change(nil); got != nil {
+		t.Errorf("a change stating no tally leaves %d, want none", *got)
+	}
 }

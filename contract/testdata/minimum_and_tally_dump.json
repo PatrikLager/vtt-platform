@@ -1,0 +1,57 @@
+{
+  "Actors": {
+    "act-lera": {
+      "actor_id": "act-lera",
+      "name": "Lera",
+      "resources": {
+        "grit": {
+          "current": 1,
+          "min": 1
+        },
+        "pool": {
+          "current": -3,
+          "max": 9,
+          "min": -5
+        },
+        "ward": {
+          "max": 3
+        }
+      },
+      "kind": 1,
+      "references": {
+        "r-delta": {
+          "entry_id": "delta",
+          "place": "mike"
+        },
+        "r-echo": {
+          "entry_id": "echo",
+          "place": "kilo",
+          "tally": 0
+        },
+        "r-echo-2": {
+          "entry_id": "echo",
+          "place": "kilo",
+          "state": "lima",
+          "tally": 7
+        },
+        "r-echo-3": {
+          "entry_id": "echo",
+          "place": "mike"
+        }
+      }
+    }
+  },
+  "Conditions": {},
+  "Notes": {},
+  "Scenes": {},
+  "Sessions": [
+    {
+      "ID": "sess-1",
+      "Name": "Night",
+      "StartSeq": 1,
+      "EndSeq": 0
+    }
+  ],
+  "Tokens": {},
+  "headSequence": 12
+}

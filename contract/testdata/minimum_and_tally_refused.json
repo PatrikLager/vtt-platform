@@ -1,0 +1,6 @@
+[
+  {"eventId": "evt-13", "sequence": "13", "sessionId": "sess-1", "actorRole": "dm", "participantId": "p-dm", "resourceChanged": {"actorId": "act-lera", "resource": "pool", "delta": -20, "newValue": 0}},
+  {"eventId": "evt-13", "sequence": "13", "sessionId": "sess-1", "actorRole": "dm", "participantId": "p-dm", "resourceChanged": {"actorId": "act-lera", "resource": "pool", "delta": -20, "newValue": -5, "changed": -20}},
+  {"eventId": "evt-13", "sequence": "13", "sessionId": "sess-1", "actorRole": "dm", "participantId": "p-dm", "resourceChanged": {"actorId": "act-lera", "resource": "pool", "delta": -20, "newValue": -5, "changed": 0}},
+  {"eventId": "evt-13", "sequence": "13", "sessionId": "sess-1", "actorRole": "dm", "participantId": "p-dm", "resourceChanged": {"actorId": "act-lera", "resource": "grit", "delta": -4, "newValue": 0}}
+]

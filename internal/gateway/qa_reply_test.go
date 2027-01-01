@@ -1461,7 +1461,7 @@ func TestQAREAPlayerRemovedLeavesTheQuestionToTheDM(t *testing.T) {
 	dm.ok(qareReply(use, qareSeveral(q)))
 }
 
-// VTT-1448 VTT-1454 VTT-1456
+// VTT-1448 VTT-1454 VTT-1511
 func TestQAREACreatureGivenAwayMidQuestionIsItsNewPlayers(t *testing.T) {
 	tb := qareOpen(t, qareRuleset(t))
 	dm, ada, cleo := tb.dial("dm"), tb.dial("ada"), tb.dial("cleo")
