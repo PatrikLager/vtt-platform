@@ -110,7 +110,7 @@ func qaFMRefused(t *testing.T, dir, field string) {
 
 func TestQAFMTheBaseLoadsWithNoForms(t *testing.T) {
 	rs := qaFMLoads(t, qaFMCopyBase(t))
-	if len(rs.Forms) != 0 { // VTT-993
+	if len(rs.Forms) != 0 { // VTT-1527
 		t.Fatalf("Forms = %+v, want none", rs.Forms)
 	}
 }
@@ -130,14 +130,14 @@ func TestQAFMFormsAreKeptAsWrittenInDeclaredOrder(t *testing.T) {
 			qaFMForm(f.Key, f.Name, f.Description, f.Properties...))
 	}
 	rs := qaFMLoads(t, qaFMWithForms(t, forms))
-	if len(rs.Forms) != len(want) { // VTT-993
+	if len(rs.Forms) != len(want) { // VTT-1527
 		t.Fatalf("Forms = %+v, want %+v", rs.Forms, want)
 	}
 	for i := range want {
 		got := rs.Forms[i]
 		if got.Key != want[i].Key || got.Name != want[i].Name ||
 			got.Description != want[i].Description ||
-			!slices.Equal(got.Properties, want[i].Properties) { // VTT-993
+			!slices.Equal(got.Properties, want[i].Properties) { // VTT-1527
 			t.Fatalf("Forms[%d] = %+v, want %+v", i, got, want[i])
 		}
 	}
@@ -148,7 +148,7 @@ func TestQAFMAFormListingNoKeysLoadsWithNone(t *testing.T) {
 		qaFMForm("first", "First", "One that lists keys.", "brawn"),
 		qaFMForm("second", "Second", "One that lists none."),
 	}))
-	if len(rs.Forms) != 2 || len(rs.Forms[1].Properties) != 0 { // VTT-993
+	if len(rs.Forms) != 2 || len(rs.Forms[1].Properties) != 0 { // VTT-1527
 		t.Fatalf("Forms = %+v, want the second listing no keys", rs.Forms)
 	}
 }
@@ -162,7 +162,7 @@ func TestQAFMNoFormsNullFormsAndEmptyFormsLoadWithNone(t *testing.T) {
 	for name, edit := range cases {
 		t.Run(name, func(t *testing.T) {
 			rs := qaFMLoads(t, qaFMManifest(t, edit))
-			if len(rs.Forms) != 0 { // VTT-993
+			if len(rs.Forms) != 0 { // VTT-1527
 				t.Fatalf("Forms = %+v, want none", rs.Forms)
 			}
 		})
@@ -371,7 +371,7 @@ func TestQAFMTheSchemaDescribesFormsAndTheKeyBound(t *testing.T) {
 	if !ok || forms.Type != "array" { // VTT-1008
 		t.Fatalf("schema has no array forms: %+v", forms)
 	}
-	if slices.Contains(s.Required, "forms") { // VTT-993, VTT-1008
+	if slices.Contains(s.Required, "forms") { // VTT-1527, VTT-1008
 		t.Fatalf("schema requires forms: %v", s.Required)
 	}
 	for _, f := range []string{"key", "name", "description", "properties"} {

@@ -250,7 +250,7 @@ func qaplWantPlaces() []rules.Place {
 	}
 }
 
-// VTT-1015.
+// VTT-1528.
 func TestQAPLPlacesAreKeptAsWrittenInDeclaredOrder(t *testing.T) {
 	for _, withSheet := range []bool{false, true} {
 		t.Run(fmt.Sprintf("sheet=%v", withSheet), func(t *testing.T) {
@@ -263,7 +263,7 @@ func TestQAPLPlacesAreKeptAsWrittenInDeclaredOrder(t *testing.T) {
 	}
 }
 
-// VTT-1015.
+// VTT-1528.
 func TestQAPLNoPlacesWhenAbsentNullOrEmpty(t *testing.T) {
 	cases := map[string]func(m qaplObj){
 		"absent": func(m qaplObj) { delete(m, "places") },

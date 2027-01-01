@@ -123,9 +123,9 @@ client/src/fold.ts  OptionalChaining  offset=13  span=29  nth=1  copies=1  actor
     code: const res = actor.resources?.[v.resource];
     `actor.resources?.[v.resource]` -> `actor.resources[v.resource]`. Removing the guard only matters if a stored Actor can have undefined resources. It cannot: the actorAdded arm is the only writer to st.Actors and it always goes through copyActor, which builds `resources` as an object literal before returning.
 
-client/src/fold.ts  EqualityOperator  offset=5  span=12  nth=1  copies=1  computed <= 0
-    code: if (computed < 0) computed = 0;
-    `computed < 0` -> `<= 0` in the resource clamp. The arms differ only at computed === 0, where the mutant assigns 0 over 0.
+client/src/fold.ts  EqualityOperator  offset=5  span=14  nth=1  copies=1  computed <= min
+    code: if (computed < min) computed = min;
+    `computed < min` -> `<= min` in the resource clamp. The arms differ only at computed === min, where the mutant assigns min over min.
 
 client/src/fold.ts  EqualityOperator  offset=20  span=18  nth=1  copies=1  computed >= res.max
     code: if (res.max > 0 && computed > res.max) computed = res.max; // max <= 0 = unlimited
@@ -275,14 +275,6 @@ client/src/view/dm.ts  StringLiteral  offset=27  span=13  nth=1  copies=1  ""
 client/src/view/dm.ts  StringLiteral  offset=29  span=13  nth=1  copies=1  ""
     code: button("Delete", sending(d, "delete-note", () => {
     Delete note. `sending` uses this key only as the member `unanswered.has`, `.add` and `.delete` name, and `unanswered` is private to dm.ts, never iterated and never sized. `""` is no other call's key: the other literal keys are non-empty and differ from each other, and every template key opens with a non-empty prefix. So Delete note still holds back itself (VTT-960) and no other control (VTT-541), as under the original; applied by hand, it leaves `bun test client/test contract` passing whole. The button's label, "Delete", is not this mutant, and its own mutant is killed: the Delete note tests in client/test/dm-view.test.ts press the button found by that label. What the keys share, and the reflective distinguishers, are in the block at the head of this section's entries.
-
-# The full run of 2026-11-16 on 09c55a9 found the entry below, on the namer
-# the DM console builds. The run's other survivors there stood on the value
-# fields a give showed, which have left the console.
-
-client/src/view/dm.ts  BooleanLiteral  offset=31  span=4  nth=1  copies=1  false
-    code: const names = namer(d.st, [], true, d.abilities, d.properties, d.conditions, d.catalogue, d.places);
-    The namer the console builds to name a condition on a removal button, an entry, an ability and a place in the Catalogue group, and the resource an addition's value fields and refusals name, its `dm` argument `true` -> `false`. The console reads nothing of the namer but `condition`, `entry`, `ability`, `place` and `resource` (`git grep -n 'names\.' client/src/view/dm.ts` finds those five), and each reads its own list alone, `conditions`, `catalogue`, `abilities`, `places` and `properties`: `dm` reaches only the namer's token and actor names and its `dm` member, and the console reads none of them. Built with either value, the namer runs the same lookups over State.Tokens and over the log, which is `[]` here, and neither throws. So every removal button names the condition, every Catalogue label, choice and question names the entry or the ability and the place, and every value field and refusal of an addition names the resource, as under the original (VTT-864, VTT-1057, VTT-1058, VTT-1139, VTT-1140, VTT-1157, VTT-1158, VTT-1159, VTT-1161). WHOEVER MAKES namer's `condition`, `entry`, `ability`, `place` OR `resource` DEPEND ON `dm`, DIRECTLY OR THROUGH ANYTHING THE NAMER BUILDS FROM IT, OR MAKES THE CONSOLE READ ANOTHER MEMBER OF ITS NAMER, RE-JUDGES THIS ENTRY: its premise is in client/src/view/naming.ts, and no gate asks.
 
 # The full run on 86619cb found the entries below, on the drafts that Delete
 # note, a Remove condition button and a reference's Remove clear once
@@ -486,8 +478,8 @@ client/src/view/player.ts  StringLiteral  offset=85  span=2  nth=1  copies=1  "S
 
 # The full run on 86619cb found the entry below, on an offered button's title.
 
-client/src/view/player.ts  OptionalChaining  offset=72  span=21  nth=1  copies=1  layout.freeUsageName
-    code: b.title = buttonTitle(ab.description, costTitle(ab, actor, names, can, layout?.freeUsageName));
+client/src/view/player.ts  OptionalChaining  offset=78  span=21  nth=1  copies=1  layout.freeUsageName
+    code: b.title = buttonTitle(ab.description, costTitle(ab, actor, names, can, held, layout?.freeUsageName));
     The free-usage name an offered button's title reads, `layout?.freeUsageName` -> `layout.freeUsageName`. The two differ only while `layout` is undefined, where the mutant throws. renderPlayerPanel's type allows no layout, but this line is reached only through `button`, which drawSection calls once for each offer of a section of abilities, and those offers are sheetFor's `offersFor(abilities, actor, places, catalogue)` with `places` the panel's `layout?.places`: with no layout `places` is undefined, `holdsAbilities` answers false for every reference, so no ability is offered (VTT-1120) and no button's title is computed. A probe that renders an actor holding an ability by reference in a place that holds abilities draws no titled button with no layout and one with the place in the layout. With a layout, `layout.` and `layout?.` read the same member. app.ts always hands the panel a layout, `{}` before the first ruleset answer. WHOEVER MAKES THE PANEL OFFER AN ABILITY WITH NO LAYOUT, OR CALLS `button` FROM ANOTHER PATH, RE-JUDGES THIS ENTRY.
 
 # --- client/src/view/spectator.ts --------------------------------------------

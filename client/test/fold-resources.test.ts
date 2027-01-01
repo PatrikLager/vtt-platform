@@ -58,13 +58,13 @@ function rejects(log: Envelope[], message: string) {
   expect(() => fold(log)).toThrow(new FoldError(message));
 }
 
-// VTT-769 VTT-773
+// VTT-1526 VTT-773
 test("a resource added gives the actor the resource at its value and changes nothing else", () => {
   expect(fold([...table, added(9, "a1", "focus", { current: 0, max: 2 })])).toEqual(
     tableHolding({ stamina: { current: 3, max: 5 }, focus: { current: 0, max: 2 } }));
 });
 
-// VTT-769
+// VTT-1526
 test("a resource added with no max holds none, and one with an empty value holds zeros", () => {
   const st = fold([...table, added(9, "a2", "focus", { current: 4 }), added(10, "a2", "nerve", {})]);
   expect(st.Actors["a2"]!.resources).toEqual({ focus: { current: 4, max: 0 }, nerve: { current: 0, max: 0 } });
@@ -75,7 +75,7 @@ test("a resource removed takes the resource from the actor and changes nothing e
   expect(fold([...table, removed(9, "a1", "stamina")])).toEqual(tableHolding({}));
 });
 
-// VTT-769 VTT-771
+// VTT-1526 VTT-771
 test("a resource removed then added again holds the new value", () => {
   expect(fold([...table, removed(9, "a1", "stamina"), added(10, "a1", "stamina", { current: 1, max: 1 })])).toEqual(
     tableHolding({ stamina: { current: 1, max: 1 } }));

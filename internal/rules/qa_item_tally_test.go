@@ -208,7 +208,7 @@ func TestQAITTheTallyIsReadPerReferenceAndBeforeCopies(t *testing.T) {
 	}
 }
 
-// VTT-993 VTT-1015
+// VTT-1527 VTT-1528
 func TestQAITLoadKeepsATallyAndWhoMayChooseAsWritten(t *testing.T) {
 	rs := qaitMust(t)
 	if f := rs.Forms[0]; f.Tally == nil ||
@@ -241,7 +241,7 @@ func qaitSchema(t *testing.T) map[string]any {
 	return s
 }
 
-// VTT-1504 VTT-993
+// VTT-1504 VTT-1527
 func TestQAITTheSchemaAndLoadAgree(t *testing.T) {
 	schema := qaitSchema(t)
 	tally := func(v string) string {

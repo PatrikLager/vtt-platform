@@ -126,7 +126,7 @@ func TestQAEFAChangeStopsAtTheSheetsBoundsAndStatesOnlyWhatItMade(t *testing.T) 
 	}
 }
 
-// VTT-1493
+// VTT-1493 VTT-1526
 func TestQAEFAMinimumHoldsThroughARunOfChanges(t *testing.T) {
 	st := qaEFState(t,
 		qaEFActor(&vttv1.Resource{Current: 9, Min: 3}),

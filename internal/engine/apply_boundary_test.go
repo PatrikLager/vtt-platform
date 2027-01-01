@@ -9,24 +9,9 @@ import (
 	"github.com/PatrikLager/vtt-platform/internal/engine"
 )
 
-// At-cap accept tests: every size cap in Apply is written `> max`, so a value
-// of EXACTLY max must be accepted. TestApplyRejections covers the exceeding
-// side of each cap; this file covers the accepting side, pinning each
-// comparison at `>` rather than `>=`.
-//
-// PROVENANCE (do not delete these without re-running the mutation audit):
-// gremlins found five surviving CONDITIONALS_BOUNDARY mutants in apply.go
-// (:174:40, :189:24, :202:38, :205:20, :208:40) — each flipping a cap from
-// `>` to `>=` with no test noticing. The gap was ledgered as a carry-forward
-// at the world-layer merge gate ("multibyte/at-cap boundary tests") and went
-// unpaid; separately, TestNarrationAddedAsAtCapIsAccepted's doc comment
-// asserted the note key/title/text caps "already follow implicitly via their
-// own accept tests" — the surviving mutants show that claim was untrue.
-//
-// The two remaining survivors in ResourceChanged (:141:15 `computed < 0` and
-// :144:30 `computed > int64(res.Max)`) are EQUIVALENT, not gaps: flipping
-// either to its inclusive form assigns the value it already holds. They are
-// unkillable by construction and must not be "fixed" with a test.
+// Every size cap in Apply is written `> max`: hold each at exactly max, which
+// must be accepted. TestApplyRejections holds the far side. Write no such test
+// for the two clamps of ResourceChanged: tools/mutation-equivalents.txt.
 
 func TestNarrationTextAtCapIsAccepted(t *testing.T) {
 	st := seedScene(t)

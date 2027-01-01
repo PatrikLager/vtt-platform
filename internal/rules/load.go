@@ -328,7 +328,7 @@ func loadManifest(path string) (*loadedManifest, error) {
 }
 
 // loadForms checks each form against the properties declared beside it and
-// returns them in order, or nil when there are none (VTT-993, VTT-994, VTT-1407).
+// returns them in order, or nil when there are none (VTT-1527, VTT-994, VTT-1407).
 func loadForms(path string, raw []formJSON, props []Property) ([]Form, error) {
 	types := map[string]string{}
 	for _, p := range props {
@@ -381,7 +381,7 @@ func loadForms(path string, raw []formJSON, props []Property) ([]Form, error) {
 }
 
 // loadPlaces checks each place against the forms declared beside it and
-// returns them in order, or nil when there are none (VTT-1015, VTT-1016,
+// returns them in order, or nil when there are none (VTT-1528, VTT-1016,
 // VTT-1076, VTT-1077, VTT-1504).
 func loadPlaces(path string, raw []placeJSON, forms []Form) ([]Place, error) {
 	declared := map[string]bool{}

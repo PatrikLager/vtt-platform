@@ -93,14 +93,14 @@ const removed = (seq: number, actorId: string, resource: string): Envelope =>
   env(seq, { resourceRemoved: { actorId, resource } });
 
 describe("the client's fold at a ResourceAdded", () => {
-  // VTT-769: the client's fold gives the named actor the named resource at the
-  // event's current and max.
+  // VTT-1526, its current and max; the min is held by the dump in
+  // qa-minimum-and-tally.test.ts.
   test("gives the named actor the resource at the event's current and max", () => {
     const res = resourcesOf([...base(), added(4, "act-lera", "focus", { current: 3, max: 5 })], "act-lera");
     expect(res.focus).toEqual({ current: 3, max: 5 });
   });
 
-  // VTT-769 (0 is a value): a value whose numbers are 0 is given, and dumped as
+  // VTT-1526 (0 is a value): a value whose numbers are 0 is given, and dumped as
   // `vtt state dump` writes a zero.
   test("gives a value whose numbers are zero", () => {
     expect(resourcesOf([...base(), added(4, "act-lera", "spark", {})], "act-lera")).toHaveProperty("spark", {});
@@ -118,7 +118,7 @@ describe("the client's fold at a ResourceAdded", () => {
     });
   });
 
-  // VTT-769 with VTT-770: "already holds" is the named actor's resource; an
+  // VTT-1526 with VTT-770: "already holds" is the named actor's resource; an
   // attribute of that name, or another actor's resource of that name, is not.
   test("gives a resource whose name another actor holds or is the actor's attribute", () => {
     const d = dumpOf([...base(), added(4, "act-lera", "focus", { current: 1, max: 2 })]);
@@ -163,7 +163,7 @@ describe("the client's fold at a ResourceAdded", () => {
 
 describe("the client's fold at a ResourceRemoved", () => {
   // VTT-771: the client's fold takes the named resource from the named actor;
-  // so taken, it can be added again (VTT-769).
+  // so taken, it can be added again (VTT-1526).
   test("takes the named resource from the named actor", () => {
     const log = [...base(), removed(4, "act-lera", "grit")];
     expect(resourcesOf(log, "act-lera")).not.toHaveProperty("grit");

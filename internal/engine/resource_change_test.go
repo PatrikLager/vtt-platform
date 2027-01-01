@@ -38,7 +38,7 @@ func sameExceptResources(t *testing.T, before, after *engine.State, want map[str
 	sameExcept(t, before, after, "resources")
 }
 
-// VTT-769 VTT-773 VTT-792
+// VTT-1526 VTT-773 VTT-792
 func TestAResourceAddedGivesTheActorTheResourceAtItsValueAndChangesNothingElse(t *testing.T) {
 	st := sheetTable(t)
 	before := st.Snapshot()
@@ -51,7 +51,7 @@ func TestAResourceAddedGivesTheActorTheResourceAtItsValueAndChangesNothingElse(t
 	}
 }
 
-// VTT-769
+// VTT-1526
 func TestAResourceAddedWithNoMaxHoldsNone(t *testing.T) {
 	st := sheetTable(t)
 	must(t, engine.Apply(st, resourceAdded(9, "a2", "focus", &vttv1.Resource{Current: 4})))
@@ -72,7 +72,7 @@ func TestAResourceRemovedTakesTheResourceFromTheActorAndChangesNothingElse(t *te
 	}
 }
 
-// VTT-769 VTT-771
+// VTT-1526 VTT-771
 func TestAResourceRemovedThenAddedAgainHoldsTheNewValue(t *testing.T) {
 	st := sheetTable(t)
 	before := st.Snapshot()

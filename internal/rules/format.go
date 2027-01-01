@@ -43,10 +43,10 @@ type Ruleset struct {
 	// FreeUsageName is the ruleset's name for free usage, or none (VTT-856).
 	FreeUsageName string
 
-	// Forms is every form the ruleset declares, in its order, or nil (VTT-993).
+	// Forms is every form the ruleset declares, in its order, or nil (VTT-1527).
 	Forms []Form
 
-	// Places is every place the ruleset declares, in its order, or nil (VTT-1015).
+	// Places is every place the ruleset declares, in its order, or nil (VTT-1528).
 	Places []Place
 
 	// Catalogue is every entry of catalogue/, keyed by its id (VTT-997).
@@ -201,7 +201,7 @@ type SheetSection struct {
 }
 
 // Form is a kind of catalogue entry, with the number and category properties
-// its entries carry as keys, in the order it lists them (VTT-993, VTT-1407).
+// its entries carry as keys, in the order it lists them (VTT-1527, VTT-1407).
 type Form struct {
 	Key, Name, Description string
 	Properties             []string
@@ -213,7 +213,7 @@ type FormTally struct{ Name, Description string }
 
 // Place is where a sheet holds references to abilities when Abilities, else to
 // entries of the forms it lists, each once unless Copies, in one of States when
-// it names any (VTT-1015, VTT-1076).
+// it names any (VTT-1528, VTT-1076).
 type Place struct {
 	Key, Name, Description string
 	Forms                  []string

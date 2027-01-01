@@ -121,8 +121,8 @@ func qaRCWorld(t *testing.T) (*engine.State, *qaRCLog) {
 	return st, l
 }
 
-// VTT-769: engine.Apply, at a ResourceAdded, gives the named actor the named
-// resource at the event's current and max.
+// VTT-1526, its current and max; TestQAEFAMinimumHoldsThroughARunOfChanges
+// holds the min.
 func TestQAResourceAddedGivesTheResourceAtTheEventsCurrentAndMax(t *testing.T) {
 	st, l := qaRCWorld(t)
 	qaRCMustApply(t, st, l.env(&vttv1.ResourceAdded{ActorId: "act-lera", Resource: "focus", Value: &vttv1.Resource{Current: 3, Max: 5}}))
@@ -135,7 +135,7 @@ func TestQAResourceAddedGivesTheResourceAtTheEventsCurrentAndMax(t *testing.T) {
 	}
 }
 
-// VTT-769 (the event's current and max, each 0): 0 is a value, so a value whose
+// VTT-1526 (the event's current and max, each 0): 0 is a value, so a value whose
 // numbers are both 0 is given as held at 0 and 0, not refused as no value.
 func TestQAResourceAddedGivesAZeroValue(t *testing.T) {
 	cases := []struct {
@@ -186,7 +186,7 @@ func TestQAResourceAddedReadsNoNumbers(t *testing.T) {
 	}
 }
 
-// VTT-769 with VTT-770: "already holds" is the named actor's. The goblin holds
+// VTT-1526 with VTT-770: "already holds" is the named actor's. The goblin holds
 // a resource named focus and Lera an attribute named focus; neither is Lera's
 // resource, so Lera's ResourceAdded of focus is given.
 func TestQAResourceAddedHeldElsewhereIsGiven(t *testing.T) {
@@ -251,7 +251,7 @@ func TestQAResourceAddedNameOf128BytesIsGiven(t *testing.T) {
 }
 
 // VTT-771: engine.Apply, at a ResourceRemoved, takes the named resource from
-// the named actor; a resource so taken can be added again (VTT-769).
+// the named actor; a resource so taken can be added again (VTT-1526).
 func TestQAResourceRemovedTakesTheResource(t *testing.T) {
 	st, l := qaRCWorld(t)
 	qaRCMustApply(t, st, l.env(&vttv1.ResourceRemoved{ActorId: "act-lera", Resource: "grit"}))

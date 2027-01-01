@@ -98,7 +98,7 @@ func expectLoadedPlaces(t *testing.T, dir string, want []rules.Place) *rules.Rul
 	return rs
 }
 
-// VTT-1015
+// VTT-1528
 func TestARulesetKeepsItsPlacesInDeclaredOrder(t *testing.T) {
 	rs := expectLoadedPlaces(t, placesRuleset(t, mikePlace(), kiloPlace()), []rules.Place{mikeAsLoaded(), kiloAsLoaded()})
 	if p := rs.Place("kilo"); p == nil || !reflect.DeepEqual(*p, kiloAsLoaded()) {
@@ -112,7 +112,7 @@ func TestARulesetKeepsItsPlacesInDeclaredOrder(t *testing.T) {
 	}
 }
 
-// VTT-1015
+// VTT-1528
 func TestAPlaceKeepsItsFormsAndStatesInTheOrderWritten(t *testing.T) {
 	m := mikePlace()
 	m["forms"] = []any{"yankee", "zulu"}
@@ -123,7 +123,7 @@ func TestAPlaceKeepsItsFormsAndStatesInTheOrderWritten(t *testing.T) {
 	expectLoadedPlaces(t, placesRuleset(t, kiloPlace(), m), []rules.Place{kiloAsLoaded(), want})
 }
 
-// VTT-1015
+// VTT-1528
 func TestAPlaceWritingNeitherCopiesNorStatesLoadsWithNoCopiesAndNoState(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -143,7 +143,7 @@ func TestAPlaceWritingNeitherCopiesNorStatesLoadsWithNoCopiesAndNoState(t *testi
 	}
 }
 
-// VTT-1015
+// VTT-1528
 func TestTheFixtureKeepsItsPlaces(t *testing.T) {
 	expectLoadedPlaces(t, "testdata/valid", []rules.Place{
 		{Key: "shelf", Name: "Shelf", Description: "The fixture's shelf, which holds a crate more than once.",
@@ -155,7 +155,7 @@ func TestTheFixtureKeepsItsPlaces(t *testing.T) {
 	})
 }
 
-// VTT-1015 VTT-1018
+// VTT-1528 VTT-1018
 func TestARulesetDeclaringNoPlacesLoadsWithNone(t *testing.T) {
 	for _, c := range []struct {
 		name string

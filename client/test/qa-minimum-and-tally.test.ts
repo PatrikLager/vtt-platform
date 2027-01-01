@@ -159,7 +159,7 @@ const HIGH = 2147483647;
 const BOUNDS = [LOW, LOW + 1, -7, -1, 0, 1, 7, HIGH - 1, HIGH];
 
 group("qaEF: minimums and stated changes", () => {
-  // VTT-1493 VTT-1497
+  // VTT-1493 VTT-1497 VTT-1526
   test("qaEF: the dump of minimums, tallies and an item question is the server's", () => {
     expect(foldToDumpJSON(envs(LOG))).toBe(DUMP);
   });

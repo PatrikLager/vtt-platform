@@ -13,7 +13,7 @@ import (
 
 type formDoc = map[string]any
 
-// VTT-993
+// VTT-1527
 func formsManifest(t *testing.T, edit func(m map[string]any)) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -63,7 +63,7 @@ func expectForms(t *testing.T, got, want []rules.Form) {
 	}
 }
 
-// VTT-993
+// VTT-1527
 func TestARulesetKeepsItsFormsInDeclaredOrder(t *testing.T) {
 	rs, err := rules.Load(formsRuleset(t,
 		plainForm(),
@@ -82,7 +82,7 @@ func TestARulesetKeepsItsFormsInDeclaredOrder(t *testing.T) {
 	})
 }
 
-// VTT-993
+// VTT-1527
 func TestTheFixtureKeepsItsForm(t *testing.T) {
 	rs, err := rules.Load("testdata/valid")
 	if err != nil {
@@ -95,7 +95,7 @@ func TestTheFixtureKeepsItsForm(t *testing.T) {
 	})
 }
 
-// VTT-993
+// VTT-1527
 func TestARulesetDeclaringNoFormsLoadsWithNone(t *testing.T) {
 	for _, c := range []struct {
 		name string
