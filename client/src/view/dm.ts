@@ -6,7 +6,7 @@
 
 import type { State } from "../state";
 import type { Participant } from "../session";
-import type { Ability, AdventureMeta, CatalogueEntry, ConditionDef, JoinLink, MapMeta, PlaceDef, Property, Roster } from "../metadata";
+import type { Ability, AdventureMeta, CatalogueEntry, ConditionDef, JoinLink, MapMeta, FormDef, PlaceDef, Property, Roster } from "../metadata";
 import { ActorKind, NoteVisibility, Stance } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
 import {
@@ -19,7 +19,7 @@ import {
   promoteParticipant,
   removeParticipant,
 } from "../commands";
-import { holdsAbilities, readLine } from "../player";
+import { holdsAbilities, readLine, tallyOf } from "../player";
 import { STANCE_WORDS, namer } from "./naming";
 
 /** whisperTargets resolves /w's name to party member ids, or says why it cannot (VTT-593, VTT-594). */
@@ -216,6 +216,14 @@ function int32(text: string): number | undefined {
   return /^[+-]?\d+$/.test(text) && n >= -2147483648 && n <= 2147483647 ? n : undefined;
 }
 
+const NO_LESS = "a value that is a whole number from 0 to 2147483647";
+
+// VTT-1518
+function count(text: string): number | undefined {
+  const n = int32(text);
+  return n === undefined || n < 0 ? undefined : n;
+}
+
 function button(label: string, onClick: () => void, action?: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.className = "chip";
@@ -271,6 +279,8 @@ export interface DMDeps {
   catalogue?: readonly CatalogueEntry[] | undefined;
   /** The ruleset's places, which the Catalogue group names and offers (VTT-1057). */
   places?: readonly PlaceDef[] | undefined;
+  /** The ruleset's forms, which name the tally an item keeps (VTT-1509). */
+  forms?: readonly FormDef[] | undefined;
   guideFor: (id: string) => Promise<string | null>;
   /**
    * The shared join link, or null when there is none to show.
@@ -560,7 +570,7 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
     ),
   );
 
-  const names = namer(d.st, [], true, d.abilities, d.properties, d.conditions, d.catalogue, d.places);
+  const names = namer(d.st, [], true, d.abilities, d.properties, d.conditions, d.catalogue, d.places, undefined, d.forms);
 
   // --- catalogue: what each sheet refers to (VTT-1057, VTT-1058) ---
   const entries = d.catalogue ?? [];
@@ -586,20 +596,32 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
       const r = a.references[id]!;
       const entry = holdsAbilities(places, r.place) ? names.ability(r.entryId) : names.entry(r.entryId);
       const place = names.place(r.place);
+      const kept = names.tally(r.entryId, r.tally);
       const line = el("div", "reference-row");
       line.dataset["reference"] = id;
-      line.appendChild(el("span", "reference-label", `${id}: ${entry} in ${place}${r.state === "" ? "" : ` (${r.state})`}`));
+      line.appendChild(el("span", "reference-label", `${id}: ${entry} in ${place}${r.state === "" ? "" : ` (${r.state})`}${kept === "" ? "" : `, ${kept}`}`));
       const placeField = `change-reference-place:${a.actorId}:${id}`;
       const stateField = `change-reference-state:${a.actorId}:${id}`;
       const pick = choiceSelect("change-reference-place", placeField,
         (placeKeys.includes(r.place) ? placeKeys : [...placeKeys, r.place]).map(placeChoice), r.place);
       const state = input("state", stateField, "reference-state", r.state);
-      line.append(pick, state, button("Change", sending(d, `change-reference:${a.actorId}:${id}`, () => ({
-        command: changeReference(a.actorId, id, pick.value, state.value.trim()), clears: [placeField, stateField],
-      })), "change-reference"));
+      const tallyField = `change-reference-tally:${a.actorId}:${id}`;
+      const counted = holdsAbilities(places, r.place) ? undefined
+        : tallyOf(r.entryId, entries, d.forms) ?? (r.tally === undefined ? undefined : "tally");
+      const tally = input(counted ?? "", tallyField, "reference-tally", r.tally === undefined ? "" : String(r.tally));
+      tally.title = counted ?? "";
+      line.append(pick, state, ...(counted === undefined ? [] : [tally]),
+        button("Change", sending(d, `change-reference:${a.actorId}:${id}`, () => {
+          const left = counted === undefined ? undefined : count(tally.value.trim());
+          if (counted !== undefined && left === undefined) return void d.notify(`Give ${counted} ${NO_LESS}.`);
+          return {
+            command: changeReference(a.actorId, id, pick.value, state.value.trim(), left),
+            clears: [placeField, stateField, tallyField],
+          };
+        }), "change-reference"));
       // Ask inside the press `sending` runs (SPEC-022). VTT-1058
       line.appendChild(button("Remove", sending(d, `remove-reference:${a.actorId}:${id}`, () => {
-        if (!d.confirm(`Remove ${id}: ${entry} in ${place} from ${held}? Its id and state go with it.`)) return;
+        if (!d.confirm(`Remove ${id}: ${entry} in ${place} from ${held}? Its ${counted === undefined ? "id and state" : "id, state and tally"} go with it.`)) return;
         return { command: removeReference(a.actorId, id), clears: [] };
       }), "remove-reference"));
       row.appendChild(line);
@@ -611,6 +633,7 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
       const stateField = `add-reference-state:${a.actorId}`;
       const currentField = `add-reference-current:${a.actorId}`;
       const maxField = `add-reference-max:${a.actorId}`;
+      const tallyField = `add-reference-tally:${a.actorId}`;
       const refId = input("reference id", idField, "reference-id");
       const place = choiceSelect("add-reference-place", placeField,
         [["", "choose a place"], ...placeKeys.map(placeChoice)]);
@@ -628,20 +651,36 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
         return usage?.kind === "resource" && usage.resource && a.resources[usage.resource] === undefined
           ? usage.resource : undefined;
       };
+      const tally = input("", tallyField);
+      const tallyLabel = el("label", "reference-tally");
+      tallyLabel.append(el("span"), tally);
+      const counted = () => (holdsAbilities(places, place.value) ? undefined : tallyOf(entry.value, entries, d.forms));
       const follow = () => {
+        tallyLabel.hidden = counted() === undefined;
+        tallyLabel.firstChild!.textContent = counted() ?? "";
         const asked = lacking();
         labels.forEach((l, i) => {
           l.hidden = asked === undefined;
           l.firstChild!.textContent = asked === undefined ? "" : `${names.resource(asked)} ${i === 0 ? "now" : "max"}`;
         });
       };
+      // Never carry a number typed for one item to another.
+      const recount = () => {
+        tally.value = "";
+        delete draft[tallyField];
+      };
       follow();
       place.addEventListener("change", () => {
+        const was = entry.value;
         fillChoices(entry, entryField, entryChoices(place.value));
+        if (entry.value !== was) recount();
         follow();
       });
-      entry.addEventListener("change", follow);
-      row.append(refId, place, entry, state, ...labels, button("Add", sending(d, `add-reference:${a.actorId}`, () => {
+      entry.addEventListener("change", () => {
+        recount();
+        follow();
+      });
+      row.append(refId, place, entry, state, tallyLabel, ...labels, button("Add", sending(d, `add-reference:${a.actorId}`, () => {
         const id = refId.value.trim();
         if (id === "" || entry.value === "" || place.value === "") {
           const chosen = holdsAbilities(places, place.value) ? "an ability" : "an entry";
@@ -660,9 +699,12 @@ export function renderDMConsole(d: DMDeps): HTMLElement {
           }
           resources[spent] = { current: now, max: ceiling };
         }
+        const keeps = counted();
+        const left = keeps === undefined ? undefined : count(tally.value.trim());
+        if (keeps !== undefined && left === undefined) return void d.notify(`Give ${keeps} ${NO_LESS}.`);
         return {
-          command: addReference(a.actorId, id, entry.value, place.value, state.value.trim(), resources),
-          clears: [idField, entryField, placeField, stateField, currentField, maxField],
+          command: addReference(a.actorId, id, entry.value, place.value, state.value.trim(), resources, left),
+          clears: [idField, entryField, placeField, stateField, currentField, maxField, tallyField],
         };
       }), "add-reference"));
     }

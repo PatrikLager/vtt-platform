@@ -43,45 +43,45 @@ const T = (a: Ability, layout?: PanelLayout, res?: Record<string, { current: num
   titleOf(a, layout, res, role) ?? "";
 const named: PanelLayout = { freeUsageName: "At will" };
 
-// VTT-854, VTT-844
+// VTT-1515, VTT-1514
 test("a resource ability's title is its description, a line break, then the cost line", () => {
   expect(T(spell("s", "Spark", 2, "Zap"))).toBe("Zap\nMana 5/10, costs 2");
 });
 
-// VTT-854, VTT-844
+// VTT-1515, VTT-1514
 test("an unaffordable resource ability is still titled, its cost line ending — not enough", () => {
   expect(T(spell("s", "Spark", 2, "Zap"), undefined, { mana: { current: 1, max: 10 } })).toBe(
     "Zap\nMana 1/10, costs 2 \u2014 not enough",
   );
 });
 
-// VTT-854
+// VTT-1515
 test("a resource ability with no description is titled by its cost line alone", () => {
   expect(T(spell("s", "Spark", 2))).toBe("Mana 5/10, costs 2");
 });
 
-// VTT-854
+// VTT-1515
 test("a resource ability with an empty description is titled by its cost line alone", () => {
   expect(T(spell("s", "Spark", 2, ""))).toBe("Mana 5/10, costs 2");
 });
 
-// VTT-844, VTT-854
+// VTT-1514, VTT-1515
 test("a resource the sheet does not hold names neither current nor max", () => {
   expect(T(spell("s", "Spark", 2, "Zap"), undefined, {})).toBe("Zap\nMana, costs 2 \u2014 not enough");
 });
 
-// VTT-855, VTT-854
+// VTT-1516, VTT-1515
 test("an ability that spends no resource: description, a line break, the layout's name", () => {
   expect(T(free("p", "Poke", "Jab"), named)).toBe("Jab\nAt will");
 });
 
-// VTT-855
+// VTT-1516
 test("an ability that spends no resource and has no description is titled by the layout's name", () => {
   expect(T(free("p", "Poke"), named)).toBe("At will");
   expect(T(free("p", "Poke", ""), { freeUsageName: "Cantrip" })).toBe("Cantrip");
 });
 
-// VTT-855, VTT-854
+// VTT-1516, VTT-1515
 test("with no free-usage name the title is the description alone", () => {
   expect(T(free("p", "Poke", "Jab"))).toBe("Jab");
   expect(T(free("p", "Poke", "Jab"), {})).toBe("Jab");
@@ -89,7 +89,7 @@ test("with no free-usage name the title is the description alone", () => {
   expect(T(free("p", "Poke", "Jab"), { freeUsageName: "" })).toBe("Jab");
 });
 
-// VTT-855, VTT-854
+// VTT-1516, VTT-1515
 test("an ability with neither description nor cost line has an empty title, and never says at will", () => {
   expect(T(free("p", "Poke"))).toBe("");
   expect(T(free("p", "Poke", ""))).toBe("");
@@ -97,14 +97,14 @@ test("an ability with neither description nor cost line has an empty title, and 
   expect(T(free("p", "Poke"), { sheet: [] })).not.toContain("at will");
 });
 
-// VTT-854
+// VTT-1515
 test("a description's own line breaks and unusual characters stand as written", () => {
   const d = "  first\n\nsecond\r\n<b>&amp;</b> \"q\" \u00e5\u00e4\u00f6 \u{1F4A5}\ttab  ";
   expect(T(free("p", "Poke", d), named)).toBe(d + "\nAt will");
   expect(T(spell("s", "Spark", 2, d))).toBe(d + "\nMana 5/10, costs 2");
 });
 
-// VTT-854
+// VTT-1515
 test("a description of only whitespace is a description as written", () => {
   expect(T(free("p", "Poke", " "), named)).toBe(" \nAt will");
 });
@@ -117,7 +117,7 @@ test("the label is the ability's name, else its id", () => {
   expect(a).not.toContain("");
 });
 
-// VTT-854
+// VTT-1515
 test("a DM's and an agent's panel titles its buttons the same way", () => {
   for (const role of ["dm", "agent"] as const) {
     expect(T(free("p", "Poke", "Jab"), named, undefined, role)).toBe("Jab\nAt will");
@@ -193,7 +193,7 @@ const pokeTitle = (r: HTMLElement) =>
 
 const last = (a: unknown[]) => a.length - 1;
 
-// VTT-855
+// VTT-1516
 test("a booted window titles a free ability by the name its newest answer gives", async () => {
   const { r, s, sock, answers } = boots(["poke"]);
   await settle();
@@ -205,7 +205,7 @@ test("a booted window titles a free ability by the name its newest answer gives"
   s?.close();
 });
 
-// VTT-855
+// VTT-1516
 test("an older answer arriving after the newest changes nothing, and an answer without the name reads as none", async () => {
   const { r, s, sock, answers } = boots(["poke"]);
   await settle();
@@ -231,7 +231,7 @@ test("an older answer arriving after the newest changes nothing, and an answer w
   s?.close();
 });
 
-// VTT-855
+// VTT-1516
 test("an answer giving an empty free-usage name reads as none", async () => {
   const { r, s, sock, answers } = boots(["poke"]);
   await settle();

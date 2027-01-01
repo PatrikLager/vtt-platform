@@ -3,11 +3,11 @@
 // a security boundary, since the server checks each.
 
 import type { ReplyDraft } from "./question";
-import type { Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, SheetPage } from "../metadata";
+import type { Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, FormDef, PlaceDef, Property, SheetPage } from "../metadata";
 import type { Actor, State, Token } from "../state";
 import {
   affordable, armedAim, armedOffer, controlledActors, offersFor, onOwnTeam, readLine, sheetFor, tokenForActor,
-  type Aim, type Offer, type ShownSection,
+  type Aim, type Offer, type ShownSection, tallyText,
 } from "../player";
 import { moveToken, useAbility, setViewpoint, speakAs, speakOutOfCharacter, addWhisper } from "../commands";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
@@ -35,13 +35,14 @@ export interface PlayerUIState {
   replied?: ReplyDraft["of"];
 }
 
-/** PanelLayout is what the window's newest ruleset answer lays out (VTT-845, VTT-855, VTT-1055). */
+/** PanelLayout is what the window's newest ruleset answer lays out (VTT-845, VTT-1516, VTT-1055). */
 export interface PanelLayout {
   sheet?: SheetPage[] | undefined;
   conditions?: ConditionDef[] | undefined;
   freeUsageName?: string | undefined;
   catalogue?: CatalogueEntry[] | undefined;
   places?: PlaceDef[] | undefined;
+  forms?: FormDef[] | undefined;
 }
 
 /** A player's switch between the party members the gateway lets them watch (VTT-918). */
@@ -128,7 +129,7 @@ export function renderPlayerPanel(
   }
 
   const pages = sheetFor(actor, st.Conditions[actorId] ?? [], abilities, properties, layout?.conditions, layout?.sheet,
-    layout?.catalogue, layout?.places, derived);
+    layout?.catalogue, layout?.places, derived, layout?.forms);
   const page = pages.find((p) => p.name === ui.page) ?? pages[0]!;
   if (pages.length > 1) {
     const tabs = el("div", "tabs");
@@ -147,11 +148,12 @@ export function renderPlayerPanel(
   const button = (o: Offer) => {
     offered = true;
     const ab = o.ability;
-    const can = affordable(ab, actor);
+    const can = affordable(ab, actor, o.referenceId);
+    const held = o.entry ? tallyText(actor.references[o.referenceId]!, layout?.catalogue, layout?.forms) : "";
     const b = el("button", armedOffer([o], ui) ? "chip sel" : "chip", offerLabel(o));
     // Show an unaffordable ability disabled, never hide it (VTT-1120).
     (b as HTMLButtonElement).disabled = !can || tokenId === "";
-    b.title = buttonTitle(ab.description, costTitle(ab, actor, names, can, layout?.freeUsageName));
+    b.title = buttonTitle(ab.description, costTitle(ab, actor, names, can, held, layout?.freeUsageName));
     b.addEventListener("click", () => {
       ui.selectedAbilityId = armedOffer([o], ui) ? "" : ab.id;
       ui.selectedReferenceId = o.referenceId;
@@ -258,18 +260,26 @@ function abilityName(o: Offer): string {
   return o.ability.name || o.ability.id;
 }
 
-// VTT-854
+// VTT-1515
 function buttonTitle(description: string | undefined, costLine: string): string {
   return [description ?? "", costLine].filter((part) => part !== "").join("\n");
 }
 
-// VTT-844 VTT-855
-function costTitle(ab: Ability, actor: Actor, names: Namer, can: boolean, freeUsageName: string | undefined): string {
-  if (ab.usage.kind !== "resource") return freeUsageName ?? "";
+// VTT-1514 VTT-1515 VTT-1516 VTT-1517
+function costTitle(
+  ab: Ability, actor: Actor, names: Namer, can: boolean, held: string, freeUsageName: string | undefined,
+): string {
+  const short = can ? "" : " — not enough";
+  if (ab.usage.kind === "tally") return `${held}, costs ${ab.usage.cost ?? 1}${short}`;
+  const cost = ab.usage.kind === "atWill" ? freeUsageName ?? "" : resourceCost(ab, actor, names) + short;
+  return [cost, held].filter((part) => part !== "").join("\n");
+}
+
+function resourceCost(ab: Ability, actor: Actor, names: Namer): string {
   const key = ab.usage.resource ?? "";
   const held = actor.resources[key];
   const amount = held ? ` ${held.current}/${held.max}` : "";
-  return `${names.resource(key)}${amount}, costs ${ab.usage.cost ?? 0}${can ? "" : " — not enough"}`;
+  return `${names.resource(key)}${amount}, costs ${ab.usage.cost ?? 0}`;
 }
 
 // VTT-839 VTT-842 VTT-1055 VTT-1121 VTT-1194 VTT-1217
@@ -306,7 +316,7 @@ function drawSection(s: ShownSection, button: (o: Offer) => HTMLElement): HTMLEl
       const list = el("div", "references");
       for (const r of s.references) {
         // VTT-1075
-        const detail = [r.place, r.state].filter((part) => part !== "");
+        const detail = [r.place, r.state, r.tally].filter((part) => part !== "");
         const n = el("span", "reference", detail.length === 0 ? r.name : `${r.name} (${detail.join(", ")})`);
         if (r.title !== "") n.title = r.title;
         list.appendChild(n);

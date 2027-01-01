@@ -203,7 +203,7 @@ test("each offered ability is one button in the section of its usage, labelled b
   expect(Array.from(p.node().querySelectorAll("button")).filter((b) => b.textContent === "Flare")).toHaveLength(1);
 });
 
-// VTT-844
+// VTT-1514
 test("a resource ability's button names the resource, its current and max, and the cost", () => {
   const btn = (st: State) => Array.from(draw({ st }).node().querySelectorAll("button")).find((b) => b.textContent === "Flare")!;
   expect(btn(table()).title).toBe("Sparks 1/2, costs 1");
@@ -220,7 +220,7 @@ const titleOf = (o: Parameters<typeof draw>[0], label: string) =>
 const described = (descriptions: Record<string, string>): Ability[] =>
   ABILITIES.map((a) => (a.id in descriptions ? { ...a, description: descriptions[a.id]! } : a));
 
-// VTT-854
+// VTT-1515
 test("a resource ability's title is its description, a line break and its cost line", () => {
   expect(titleOf({ abilities: described({ flare: "Throws a spark." }) }, "Flare")).toBe("Throws a spark.\nSparks 1/2, costs 1");
   const spent = table();
@@ -229,13 +229,13 @@ test("a resource ability's title is its description, a line break and its cost l
     .toBe("Throws a spark.\nSparks 0/2, costs 1 — not enough");
 });
 
-// VTT-854
+// VTT-1515
 test("a resource ability with no description, or an empty one, is titled by its cost line alone", () => {
   expect(titleOf({}, "Flare")).toBe("Sparks 1/2, costs 1");
   expect(titleOf({ abilities: described({ flare: "" }) }, "Flare")).toBe("Sparks 1/2, costs 1");
 });
 
-// VTT-854 VTT-855
+// VTT-1515 VTT-1516
 test("an ability that spends no resource is titled by its description and the name the ruleset gives such an ability", () => {
   const named = { sheet: SHEET, conditions: CONDS, freeUsageName: "Freely" };
   const lifts = described({ rally: "Lifts a friend." });
@@ -249,7 +249,7 @@ test("an ability that spends no resource is titled by its description and the na
   expect(titleOf({ layout: named, abilities: described({ flare: "Throws a spark." }) }, "Flare")).toBe("Throws a spark.\nSparks 1/2, costs 1");
 });
 
-// VTT-854
+// VTT-1515
 test("a description's own line breaks stand in the title as written", () => {
   expect(titleOf({ abilities: described({ flare: "One.\nTwo." }) }, "Flare")).toBe("One.\nTwo.\nSparks 1/2, costs 1");
 });

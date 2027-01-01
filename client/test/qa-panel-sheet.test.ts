@@ -459,7 +459,7 @@ test("an ability the sheet does not hold gets no button", () => {
   expect(texts(within(section(el, "Free"), "button"))).toEqual(["Slash"]);
 });
 
-// VTT-844
+// VTT-1514
 test("a resource ability's title: affordable, unaffordable, off the sheet", () => {
   const r = abilityRig();
   const bolt = () => within(section(r.draw(), "Spells"), "button")[0]?.title;
@@ -478,7 +478,7 @@ test("a resource ability's title: affordable, unaffordable, off the sheet", () =
   expect(bolt()).toBe("Mana, costs 2 — not enough");
 });
 
-// VTT-844
+// VTT-1514
 test("a resource the window does not declare is named by its key", () => {
   const r = abilityRig();
   r.properties = undefined;
@@ -487,7 +487,7 @@ test("a resource the window does not declare is named by its key", () => {
   expect(within(section(r.draw(), "Spells"), "button")[0]?.title).toBe("mana 5/8, costs 2");
 });
 
-// VTT-855
+// VTT-1516
 test("a button for an ability that spends no resource is titled by the ruleset's name for it and names no cost", () => {
   const r = abilityRig();
   r.layout = { ...r.layout, freeUsageName: "Freely" };

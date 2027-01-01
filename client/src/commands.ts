@@ -233,19 +233,21 @@ export function removeCondition(actorId: string, conditionId: string): ClientCom
 /** Add a reference to an entry, in a place and a state there, to an actor's sheet (SPEC-028). */
 export function addReference(
   actorId: string, referenceId: string, entryId: string, place: string, state: string,
-  resources: Record<string, { current: number; max: number }> = {},
+  resources: Record<string, { current: number; max: number }> = {}, tally?: number,
 ): ClientCommand {
+  const reference = { entryId, place, state, ...(tally === undefined ? {} : { tally }) };
   return create(ClientCommandSchema, {
     requestId: requestId(),
-    command: { case: "addReference", value: { actorId, referenceId, reference: { entryId, place, state }, resources } },
+    command: { case: "addReference", value: { actorId, referenceId, reference, resources } },
   });
 }
 
-/** Set a reference's place and state whole, keeping its entry (SPEC-028). */
-export function changeReference(actorId: string, referenceId: string, place: string, state: string): ClientCommand {
+/** Set a reference's place, state and tally whole, keeping its entry (SPEC-028). Leave the tally out only where it keeps none. */
+export function changeReference(actorId: string, referenceId: string, place: string, state: string, tally?: number): ClientCommand {
+  const value = { actorId, referenceId, place, state, ...(tally === undefined ? {} : { tally }) };
   return create(ClientCommandSchema, {
     requestId: requestId(),
-    command: { case: "changeReference", value: { actorId, referenceId, place, state } },
+    command: { case: "changeReference", value },
   });
 }
 

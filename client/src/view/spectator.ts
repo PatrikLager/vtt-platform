@@ -11,7 +11,7 @@ import {
   type AbilityUsed, type AbilityUsed_Lookup, type AbilityUsed_Operand, type AbilityUsed_Reading, type AbilityUsed_Roll,
   type Envelope, type Given, type ResourceChanged, type UseAsked,
 } from "../../../contract/gen/ts/vtt/v1/events_pb";
-import type { Ability, CatalogueEntry, ChartDef, ConditionDef, PlaceDef, Property } from "../metadata";
+import type { Ability, CatalogueEntry, ChartDef, ConditionDef, FormDef, PlaceDef, Property } from "../metadata";
 import { buildFeed, type FeedEntry } from "./feed";
 import { cellFromPoint, tokensOnScene, type Geometry, type TokenDisc } from "./grid";
 import { STANCE_WORDS, namer, type Namer } from "./naming";
@@ -160,7 +160,7 @@ export function describe(e: Envelope, names: Namer): string {
       return `${names.actor(p.value.actorId)} no longer has ${names.resource(p.value.resource)}`;
     case "referenceAdded": {
       const r = p.value.reference;
-      const what = r ? `${names.entry(r.entryId)} in ${names.place(r.place)}${stateOf(r.state)}` : p.value.referenceId;
+      const what = r ? `${names.entry(r.entryId)} in ${names.place(r.place)}${stateOf(r.state)}${tallyOn(names.tally(r.entryId, r.tally))}` : p.value.referenceId;
       return `${names.actor(p.value.actorId)} now holds ${what}`;
     }
     case "referenceRemoved": {
@@ -171,7 +171,7 @@ export function describe(e: Envelope, names: Namer): string {
     case "referenceChanged": {
       const h = names.held(e);
       const what = h ? names.entry(h.entryId) : p.value.referenceId;
-      return `${names.actor(p.value.actorId)}'s ${what} is now in ${names.place(p.value.place)}${stateOf(p.value.state)}`;
+      return `${names.actor(p.value.actorId)}'s ${what} is now in ${names.place(p.value.place)}${stateOf(p.value.state)}${tallyOn(names.tally(h?.entryId ?? "", p.value.tally))}`;
     }
     case "actorControlGranted":
       return `control of ${names.actor(p.value.actorId)} given`;
@@ -238,6 +238,10 @@ function tell(e: Envelope, names: Namer): string {
 
 function stateOf(state: string): string {
   return state === "" ? "" : ` (${state})`;
+}
+
+function tallyOn(tally: string): string {
+  return tally === "" ? "" : `, ${tally}`;
 }
 
 function door(actorId: string, verb: "opened" | "closed", names: Namer): string {
@@ -789,6 +793,7 @@ export interface ViewExtras {
   /** The ruleset's catalogue and places, which name a reference in the Events panel (VTT-1030). */
   catalogue?: CatalogueEntry[] | undefined;
   places?: PlaceDef[] | undefined;
+  forms?: FormDef[] | undefined;
   /** The ruleset's charts, which name a lookup in the Events panel (VTT-1427). */
   charts?: ChartDef[] | undefined;
   /** The token whose card a right-click pinned (VTT-474). */
@@ -822,7 +827,7 @@ export function renderSpectator(
   // all falls back to the documented default.
   const pane = paneSize(root.querySelector<HTMLElement>(".grid"));
   const names = namer(st, log, extras.dm ?? false, extras.abilities, extras.properties, extras.conditions,
-    extras.catalogue, extras.places, extras.charts);
+    extras.catalogue, extras.places, extras.charts, extras.forms);
 
   const nodes: HTMLElement[] = [
     renderStatus(st, status, extras),

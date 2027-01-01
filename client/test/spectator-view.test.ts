@@ -487,7 +487,7 @@ test("an unaffordable ability is shown but DISABLED, not hidden", () => {
   expect(btn.title).toContain("not enough");
 });
 
-// VTT-844
+// VTT-1514
 test("a cost is judged by what stands above the resource's minimum", () => {
   const surge = (min: number, current: number) => {
     const st = world();
@@ -1871,7 +1871,7 @@ test("the armed ability's chip is marked", () => {
   expect(p.button("Swing").className).toBe("chip sel");
 });
 
-// VTT-855
+// VTT-1516
 test("an ability that spends no resource is enabled, and untitled when the ruleset names no such ability", () => {
   const p = panel(world(), [atWill]);
   expect(p.button("Swing").disabled).toBe(false);

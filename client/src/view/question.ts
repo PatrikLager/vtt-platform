@@ -1,12 +1,12 @@
 // The form an open question is replied to in (SPEC-022). The server judges each
 // reply again: nothing here is a security boundary.
 
-import type { Ability, Me } from "../metadata";
+import type { Ability, CatalogueEntry, FormDef, Me, PlaceDef } from "../metadata";
 import type { State, Token } from "../state";
 import type { ClientCommand, CommandResult } from "../../../contract/gen/ts/vtt/v1/commands_pb";
-import { Question_Kind, type Question, type UseAsked } from "../../../contract/gen/ts/vtt/v1/events_pb";
+import { Question_Kind, type Question, type Question_Item, type UseAsked } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import { breakOffUse, replyToQuestion } from "../commands";
-import { onOwnTeam, tokenForActor } from "../player";
+import { onOwnTeam, tallyText, tokenForActor } from "../player";
 import { currentSceneId } from "./doors";
 import { namer } from "./naming";
 import { seenScene, type PlayerUIState } from "./player";
@@ -24,6 +24,9 @@ export interface Asking {
   me: Me;
   ui: PlayerUIState;
   abilities: readonly Ability[];
+  catalogue?: readonly CatalogueEntry[] | undefined;
+  places?: readonly PlaceDef[] | undefined;
+  forms?: readonly FormDef[] | undefined;
   send: (c: ClientCommand) => Promise<CommandResult>;
   rerender: () => void;
   notify: (msg: string) => void;
@@ -112,6 +115,13 @@ function nameTarget(a: Asking, actorId: string): string {
   return tokenId === "" ? names.actor(actorId) : names.token(tokenId);
 }
 
+function nameItem(a: Asking, q: Question, i: Question_Item): string {
+  const place = a.places?.find((p) => p.key === i.place)?.name || i.place;
+  const own = q.sheetActorId === q.askedActorId ? a.st.Actors[q.sheetActorId]?.references[i.referenceId] : undefined;
+  const tally = own ? tallyText(own, a.catalogue, a.forms) : "";
+  return `${i.name} (${[place, tally].filter((part) => part !== "").join(", ")})`;
+}
+
 const keyOf = (open: Open): string => JSON.stringify([open.useId, open.question.ordinal]);
 
 // Keep a draft for its own question alone: the next one starts empty.
@@ -198,7 +208,7 @@ function form(a: Asking, open: Open): HTMLElement[] {
       return [row(box, button("Reply", "reply", () => reply(a, open, { text: box.value })))];
     }
     case Question_Kind.ITEM:
-      return [row(...q.items.map((i) => button(i.name, "reply", () => reply(a, open, { referenceId: i.referenceId }))))];
+      return [row(...q.items.map((i) => button(nameItem(a, q, i), "reply", () => reply(a, open, { referenceId: i.referenceId }))))];
     case Question_Kind.UNSPECIFIED:
       return [];
   }

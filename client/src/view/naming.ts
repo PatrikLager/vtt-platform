@@ -1,5 +1,7 @@
 import { ActorKind, Stance, type Envelope } from "../../../contract/gen/ts/vtt/v1/events_pb";
 import type { SheetChange } from "../session";
+import type { CatalogueEntry, FormDef } from "../metadata";
+import { tallyText } from "../player";
 import type { State } from "../state";
 
 /** UNNAMED is what a window calls a token or an actor it has no name for. */
@@ -29,6 +31,7 @@ export interface Namer {
   entry(id: string): string;
   chart(id: string): string;
   place(key: string): string;
+  tally(entryId: string, tally: number | undefined): string;
   team(id: string): string;
   /** held answers only an envelope of the log this namer walked (by identity). */
   held(e: Envelope): Held | undefined;
@@ -58,9 +61,10 @@ export function namer(
   abilities: readonly { id: string; name: string }[] | undefined,
   properties?: readonly { key: string; type: string; name: string }[],
   conditions?: readonly { id: string; name: string; description: string }[] | undefined,
-  catalogue?: Named,
+  catalogue?: readonly CatalogueEntry[] | undefined,
   places?: readonly { key: string; name: string }[] | undefined,
   charts?: Named,
+  forms?: readonly FormDef[] | undefined,
 ): Namer {
   // Name what the fold lost as the log last named it, a reference as of each event.
   const pastTokens = new Map<string, Known>();
@@ -129,6 +133,7 @@ export function namer(
     entry: (id) => nameIn(catalogue, id),
     chart: (id) => nameIn(charts, id),
     place: (key) => places?.find((p) => p.key === key)?.name || key,
+    tally: (entryId, tally) => tallyText({ entryId, tally }, catalogue, forms),
     team: (id) => st.Teams?.[id]?.Name ?? UNNAMED_TEAM,
     held: (e) => before.get(e),
   };

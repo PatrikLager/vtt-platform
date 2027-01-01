@@ -12,7 +12,7 @@ export interface Ability {
   range?: number;
   rangeFrom?: string;
   maxTargets: number;
-  usage: { kind: "atWill" | "resource"; resource?: string; cost?: number };
+  usage: { kind: "atWill" | "resource" | "tally"; resource?: string; cost?: number };
   item?: { place: string; form: string };
   aimAt?: Relation[];
 }
@@ -59,7 +59,7 @@ export type DerivedValue =
   | { key: string; why: string; missing?: string; noMaximum?: boolean; fault?: string };
 
 /** SheetUsage picks the abilities a sheet's section shows (VTT-831). */
-export type SheetUsage = { kind: "atWill" } | { kind: "resource"; resource: string };
+export type SheetUsage = { kind: "atWill" } | { kind: "tally" } | { kind: "resource"; resource: string };
 
 /** SheetSection is one section of a ruleset's sheet, by what it shows (VTT-831, VTT-1053). */
 export type SheetSection =
@@ -74,12 +74,13 @@ export interface SheetPage {
   sections: SheetSection[];
 }
 
-/** FormDef is one form a ruleset declares, in the ruleset's words (VTT-1004). */
+/** FormDef is one form a ruleset declares, in its words, with the tally its items keep, if any (VTT-1004, VTT-1512). */
 export interface FormDef {
   key: string;
   name: string;
   description: string;
   properties: string[];
+  tally?: { name: string; description: string };
 }
 
 /** CatalogueEntry is one entry, what it holds after what it extends (VTT-1005, VTT-1425). */
@@ -105,7 +106,7 @@ export interface ChartDef {
   rows?: Record<string, unknown>[];
 }
 
-/** PlaceDef is one place a ruleset declares on a sheet, in its words (VTT-1052, VTT-1099). */
+/** PlaceDef is one place a ruleset declares on a sheet, in its words (VTT-1052, VTT-1099, VTT-1512). */
 export interface PlaceDef {
   key: string;
   name: string;
@@ -114,6 +115,7 @@ export interface PlaceDef {
   abilities: boolean;
   copies: boolean;
   states: string[];
+  othersMayChoose?: boolean;
 }
 
 export interface RulesetMeta {

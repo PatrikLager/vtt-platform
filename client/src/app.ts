@@ -412,7 +412,8 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
     // actor repaints with no frame, and a window with no panel must hold none.
     readDerivedIfStale(canAct ? drawnActor(session.state, me!, ui, switcher) : "");
     const replies: Asking | undefined = me === null ? undefined
-      : { st: session.state, me, ui, abilities: [...everRead.values()], send: act, rerender: paint, notify, confirm: ask };
+      : { st: session.state, me, ui, abilities: [...everRead.values()], catalogue: layout.catalogue, places: layout.places, forms: layout.forms,
+          send: act, rerender: paint, notify, confirm: ask };
     const question = replies && renderQuestion(replies);
     // Keep the question first in the panel or the console (VTT-1459, VTT-1460).
     const asking = (into: HTMLElement): HTMLElement => {
@@ -435,6 +436,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
             conditions: layout.conditions,
             catalogue: layout.catalogue,
             places: layout.places,
+            forms: layout.forms,
             guideFor: (id) => fetchAdventureGuide(location.origin, token, id),
             joinLink,
             roster,
@@ -482,6 +484,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
       conditions: layout.conditions,
       catalogue: layout.catalogue,
       places: layout.places,
+      forms: layout.forms,
       charts,
       pinnedCard,
       onCardPin: (id) => {
@@ -580,7 +583,7 @@ function startSession(root: HTMLElement, token: string, auth: Auth): Session {
         properties = rs.properties;
         charts = rs.charts;
         layout = {
-          sheet: rs.sheet, conditions: rs.conditions, freeUsageName: rs.freeUsageName, catalogue: rs.catalogue, places: rs.places,
+          sheet: rs.sheet, conditions: rs.conditions, freeUsageName: rs.freeUsageName, catalogue: rs.catalogue, places: rs.places, forms: rs.forms,
         };
       }
       tell();

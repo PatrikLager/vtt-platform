@@ -248,7 +248,8 @@ test("an actor's addition row draws the place chooser before the entry or abilit
     : e.tagName === "LABEL" ? `${e.textContent} [${e.querySelector("input")?.getAttribute("data-field")}]`
       : e.getAttribute("data-field") ?? e.textContent);
   expect(Array.from(c.row("cab-order")!.children, drawn)).toEqual(["Dorn", "add-reference-id:cab-order", "add-reference-place",
-    "add-reference-entry", "add-reference-state:cab-order", "Romeo Reserve now [add-reference-current:cab-order]",
+    "add-reference-entry", "add-reference-state:cab-order", " [add-reference-tally:cab-order]",
+    "Romeo Reserve now [add-reference-current:cab-order]",
     "Romeo Reserve max [add-reference-max:cab-order]", "Add"]);
 });
 

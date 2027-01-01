@@ -368,7 +368,7 @@ test("a player's ability reaches the creature they aim it at", async ({ page, br
 
 // After "a DM starts a session and loads an adventure" and "a player's ability
 // reaches the creature they aim it at", whose grant this test reads.
-// VTT-834 VTT-837 VTT-854 VTT-855
+// VTT-834 VTT-837 VTT-1515 VTT-1516
 test("a player's panel draws the pages the ruleset declares, and only the DM's board draws chips", async ({ page, browser }) => {
   const shipped = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "rulesets", "dnd45e-minimal");
   const declared = JSON.parse(readFileSync(join(shipped, "ruleset.json"), "utf8")) as {

@@ -1495,7 +1495,7 @@ test("an older ruleset read answering after a newer one sets neither the sheet's
   s?.close();
 });
 
-// VTT-854 VTT-855
+// VTT-1515 VTT-1516
 test("a player's ability button is titled by the description and the free-usage name of the newest ruleset answer", async () => {
   localStorage.setItem("vtt.token", "tok");
   const reads: ((body: object) => void)[] = [];
@@ -4697,6 +4697,41 @@ test("a ruleset answer's catalogue and places reach the player panel and the DM 
     const texts = (selector: string) => Array.from(r.querySelectorAll(selector), (n) => n.textContent);
     expect([role, texts(".player .sheet h3"), texts(".player .reference")]).toEqual([role, ["Mike Rack"], ["Echo Blade (lima)"]]);
     expect([role, texts(".dm .reference-label")]).toEqual([role, role === "dm" ? ["r-b: Echo Blade in Mike Rack (lima)"] : []]);
+    s?.close();
+  }
+});
+
+// VTT-1509
+test("a ruleset answer's forms reach the sheet, the console, the Events panel and the question form", async () => {
+  for (const role of ["player", "dm"]) {
+    localStorage.setItem("vtt.token", "tok");
+    stubMetadata({
+      "/api/me": { participantId: "p", name: "Lera", role },
+      "/api/ruleset": {
+        id: "r", name: "R", abilities: [], conditions: [], resources: [], properties: [],
+        forms: [{ key: "zulu", name: "Zulu", description: "", properties: [], tally: { name: "Drops", description: "" } }],
+        catalogue: [{ id: "echo", name: "Echo Flask", description: "", form: "zulu", values: {} }],
+        places: [{ key: "mike", name: "Mike Rack", description: "", forms: ["zulu"], copies: true, states: [] }],
+      },
+      "/api/adventures": { adventures: [] },
+    });
+    useFakeSocket();
+    const r = root();
+    const s = boot(r);
+    const sock = FakeSocket.instances[0]!;
+    sock.open();
+    if (role === "player") opensOn(sock, "a1");
+    seedTable(sock);
+    sock.deliver(envelope(6, { referenceAdded: { actorId: "a1", referenceId: "r-b", reference: { entryId: "echo", place: "mike", tally: 3 } } }));
+    sock.deliver(envelope(7, { useAsked: { useId: "u1", soFar: { actorId: "a1", abilityId: "poke", targetIds: [], useId: "u1" }, question: {
+      ordinal: 1, kind: "KIND_ITEM", wording: "Which?", askedActorId: "a1", sheetActorId: "a1",
+      items: [{ referenceId: "r-b", entryId: "echo", name: "Echo Flask", place: "mike" }] } } }));
+    await settle();
+    const texts = (selector: string) => Array.from(r.querySelectorAll(selector), (n) => n.textContent);
+    expect([role, texts(".player .reference"), texts('.question [data-action="reply"]')])
+      .toEqual([role, ["Echo Flask (Drops 3)"], ["Echo Flask (Mike Rack, Drops 3)"]]);
+    expect([role, texts(".dm .reference-label")]).toEqual([role, role === "dm" ? ["r-b: Echo Flask in Mike Rack, Drops 3"] : []]);
+    expect([role, texts(".ticker .tick").includes("Lera now holds Echo Flask in Mike Rack, Drops 3")]).toEqual([role, role === "dm"]);
     s?.close();
   }
 });

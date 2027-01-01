@@ -7,7 +7,7 @@
 
 import type { Actor, ActorCondition, State, Token } from "./state";
 import type {
-  Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, PlaceDef, Property, Relation, SheetPage, SheetUsage,
+  Ability, CatalogueEntry, ConditionDef, DerivedValue, Me, FormDef, PlaceDef, Property, Relation, SheetPage, SheetUsage,
 } from "./metadata";
 import type { Point } from "./commands";
 
@@ -75,6 +75,22 @@ export function holdsAbilities(places: readonly PlaceDef[] | undefined, key: str
   return places?.some((p) => p.key === key && p.abilities) === true;
 }
 
+/** tallyOf answers what the form of an entry calls the tally its items keep, if they keep one (VTT-1509). */
+export function tallyOf(
+  entryId: string, catalogue: readonly CatalogueEntry[] | undefined, forms: readonly FormDef[] | undefined,
+): string | undefined {
+  const form = catalogue?.find((e) => e.id === entryId)?.form;
+  return forms?.find((f) => f.key === form)?.tally?.name;
+}
+
+/** tallyText writes a reference's tally under its form's name, "" for one that keeps none (VTT-1509). */
+export function tallyText(
+  r: { entryId: string; tally?: number | undefined },
+  catalogue: readonly CatalogueEntry[] | undefined, forms: readonly FormDef[] | undefined,
+): string {
+  return r.tally === undefined ? "" : `${tallyOf(r.entryId, catalogue, forms) || "tally"} ${r.tally}`;
+}
+
 /** reachOf answers how far o aims, or undefined with no reach (VTT-1313). */
 export function reachOf(o: Offer): number | undefined {
   const key = o.ability.rangeFrom;
@@ -106,6 +122,7 @@ export interface ShownReference {
   /** The place named, in a section listing more than one place, else "" (VTT-1075). */
   place: string;
   state: string;
+  tally: string;
   title: string;
 }
 
@@ -178,7 +195,8 @@ function namedValues(
 function usageShows(u: SheetUsage, a: Ability): boolean {
   switch (u.kind) {
     case "atWill":
-      return a.usage.kind === "atWill";
+    case "tally":
+      return a.usage.kind === u.kind;
     case "resource":
       return a.usage.kind === "resource" && a.usage.resource === u.resource;
   }
@@ -212,6 +230,7 @@ export function sheetFor(
   catalogue?: readonly CatalogueEntry[],
   places?: readonly PlaceDef[],
   derived?: readonly DerivedValue[],
+  forms?: readonly FormDef[],
 ): ShownPage[] {
   const props = properties ?? [];
   const shownConditions = conditions.map((c): ShownCondition => {
@@ -226,7 +245,7 @@ export function sheetFor(
       const r = actor.references[id]!;
       const e = catalogue?.find((x) => x.id === r.entryId);
       const place = keys.length > 1 ? placeName(key) : "";
-      return { id, name: e?.name || r.entryId, place, state: r.state, title: e?.description ?? "" };
+      return { id, name: e?.name || r.entryId, place, state: r.state, tally: tallyText(r, catalogue, forms), title: e?.description ?? "" };
     }));
 
   if (!sheet || sheet.length === 0) {
@@ -280,9 +299,10 @@ export function sheetFor(
   }));
 }
 
-/** Whether actor can currently pay for ability. */
-export function affordable(ability: Ability, actor: Actor): boolean {
+/** Whether actor can currently pay for ability, used through the reference named. */
+export function affordable(ability: Ability, actor: Actor, referenceId = ""): boolean {
   if (ability.usage.kind === "atWill") return true;
+  if (ability.usage.kind === "tally") return (actor.references[referenceId]?.tally ?? 0) >= (ability.usage.cost ?? 1);
   const name = ability.usage.resource ?? "";
   const res = actor.resources[name];
   // A resource the actor does not have is NOT free — treating it as zero-cost
