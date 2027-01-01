@@ -126,6 +126,19 @@ message UseAbility {
   string reference_id = 4;
 }
 
+// ReplyToQuestion replies to the open question of a use that waits, naming the
+// question by its ordinal. Given.name and Given.chosen_names are the server's
+// to write, and what a command holds there is not read.
+message ReplyToQuestion {
+  string use_id = 1;
+  Given given = 2;
+}
+
+// BreakOffUse ends a use that waits, writing no effect of it.
+message BreakOffUse {
+  string use_id = 1;
+}
+
 message RemoveCondition {
   string actor_id = 1;
   string condition_id = 2;
@@ -268,6 +281,8 @@ message ClientCommand {
     AddTeam add_team = 42;
     SetStance set_stance = 43;
     SetActorTeam set_actor_team = 44;
+    ReplyToQuestion reply_to_question = 45;
+    BreakOffUse break_off_use = 46;
   }
 }
 

@@ -26,33 +26,40 @@ func (s *Server) handleUseAbility(requestID string, cmd *vttv1.UseAbility, st *e
 		return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
 	}
 
-	envs, err := rules.Resolve(s.ruleset, st, cmd, s.roller)
+	envs, err := rules.ResolveSeen(s.ruleset, st, cmd, s.roller, seesThrough(st))
 	if err != nil {
 		return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
+	}
+	if asked := envs[0].GetUseAsked(); asked != nil {
+		if asked.UseId, err = newEventID(); err != nil {
+			return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
+		}
 	}
 	if entry := s.rulesetNamed(st); entry != nil {
 		envs = append([]*vttv1.Envelope{entry}, envs...)
 	}
+	firstSeq, err := s.appendIssued(envs, p)
+	if err != nil {
+		return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
+	}
+	return &vttv1.CommandResult{RequestId: requestID, Ok: true, Sequence: firstSeq}
+}
 
-	// Stamp what Resolve and rulesetNamed leave zero: the store needs an EventId
-	// (SPEC-012), and the entry names its issuer (VTT-976).
+// Keep both stamps: the store needs an EventId (SPEC-012), and each entry names
+// its issuer (VTT-976).
+func (s *Server) appendIssued(envs []*vttv1.Envelope, p *identity.Participant) (int64, error) {
 	now := timestamppb.Now()
 	for _, env := range envs {
 		id, err := newEventID()
 		if err != nil {
-			return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
+			return 0, err
 		}
 		env.EventId = id
 		env.ParticipantId = p.ID
 		env.ActorRole = string(p.Role)
 		env.OccurredAt = now
 	}
-
-	firstSeq, err := s.campaign.AppendBatch(envs)
-	if err != nil {
-		return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: err.Error()}
-	}
-	return &vttv1.CommandResult{RequestId: requestID, Ok: true, Sequence: firstSeq}
+	return s.campaign.AppendBatch(envs)
 }
 
 // Prepend it to a use's or ability removal's batch; needs s.ruleset (SPEC-026).

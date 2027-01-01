@@ -579,7 +579,7 @@ func isBatchCommand(cmd *vttv1.ClientCommand) bool {
 	switch cmd.GetCommand().(type) {
 	case *vttv1.ClientCommand_UseAbility, *vttv1.ClientCommand_LoadAdventure,
 		*vttv1.ClientCommand_LoadMap, *vttv1.ClientCommand_AddReference,
-		*vttv1.ClientCommand_RemoveReference:
+		*vttv1.ClientCommand_RemoveReference, *vttv1.ClientCommand_ReplyToQuestion:
 		return true
 	default:
 		return false

@@ -398,7 +398,7 @@ awaited, by ruling 5.
 |---|---|
 | A command the table waits with | `An ability is not finished, and the table waits for it.` |
 | A player with no question to reply to; a late reply | `There is no question for you to reply to.` |
-| Breaking off when none waits | `No ability is waiting.` |
+| Breaking off a use that does not wait | `That ability is not waiting.` |
 | An option not offered | `That is not one of the choices.` |
 | An option twice | `A choice can be made once.` |
 | Over the budget | `That costs more than there is to spend.` |

@@ -103,6 +103,8 @@ export const COMMAND_SURFACE: Record<
   addTeam: { surface: "dm-console", action: "add-team" },
   setStance: { surface: "dm-console", action: "set-stance" },
   setActorTeam: { surface: "dm-console", action: "set-actor-team" },
+  replyToQuestion: { surface: "not-user-issued", why: "only the agent's tool sends it until the window draws an open question" },
+  breakOffUse: { surface: "not-user-issued", why: "only the agent's tool sends it until the window draws an open question" },
   grantActorControl: { surface: "dm-console", action: "grant-actor-control" },
   revokeActorControl: { surface: "dm-console", action: "revoke-actor-control" },
   promoteParticipant: { surface: "dm-console", action: "demote-", dynamic: true },

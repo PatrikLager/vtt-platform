@@ -391,7 +391,7 @@ func TestQAINAUseStopsAtItsQuestionAndEndsInOneBatch(t *testing.T) {
 	g.ends(g.reply(qainOption("down")), "ada lima -2, ada kilo 4, bo +foxed")
 }
 
-// On chosen_names.
+// VTT-1482
 func TestQAINAReplyIsKeptWithTheNamesChosen(t *testing.T) {
 	g := qainGameOf(t, "", qainLap(qainMenu))
 	g.use(qainUse("bo"))

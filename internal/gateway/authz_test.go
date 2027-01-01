@@ -90,6 +90,12 @@ func commandFor(t *testing.T, name string) *vttv1.ClientCommand {
 		}}
 	case "use_ability":
 		return useAbilityCmd("a1")
+	case "reply_to_question":
+		return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_ReplyToQuestion{
+			ReplyToQuestion: &vttv1.ReplyToQuestion{UseId: "use-1", Given: &vttv1.Given{Ordinal: 1}}}}
+	case "break_off_use":
+		return &vttv1.ClientCommand{Command: &vttv1.ClientCommand_BreakOffUse{
+			BreakOffUse: &vttv1.BreakOffUse{UseId: "use-1"}}}
 	case "remove_condition":
 		return removeConditionCmd("a1")
 	case "add_reference":
@@ -391,6 +397,14 @@ var authzCases = []authzCase{
 	{"use_ability", identity.RolePlayer, true},
 	{"use_ability", identity.RoleSpectator, false},
 
+	{"reply_to_question", identity.RoleDM, true},
+	{"reply_to_question", identity.RoleAgent, true},
+	{"reply_to_question", identity.RolePlayer, true},
+	{"reply_to_question", identity.RoleSpectator, false},
+	{"break_off_use", identity.RoleDM, true},
+	{"break_off_use", identity.RoleAgent, true},
+	{"break_off_use", identity.RolePlayer, false},
+	{"break_off_use", identity.RoleSpectator, false},
 	{"remove_condition", identity.RoleDM, true},
 	{"remove_condition", identity.RoleAgent, true},
 	{"remove_condition", identity.RolePlayer, true},
@@ -572,6 +586,8 @@ func ownershipFixture() *engine.State {
 	// ((0,1) in this same scene, "scn") for the open_door/close_door player
 	// cells in the matrix test to hold — see authzCases' own comment.
 	st.Tokens["t1"] = engine.Token{ID: "t1", SceneID: "scn", ActorID: "a1", X: 0, Y: 0}
+	// Ask a1, which p-1 controls: reply_to_question's player cell needs it.
+	st.Waiting = &vttv1.UseAsked{UseId: "use-1", Question: &vttv1.Question{Ordinal: 1, AskedActorId: "a1"}}
 	return st
 }
 
@@ -591,8 +607,8 @@ func authzCaseID(role identity.Role) string {
 
 // VTT-028 VTT-139 VTT-140 VTT-450 VTT-344 VTT-565 VTT-590
 func TestAuthorizeTableAllCommandsAllRoles(t *testing.T) {
-	if len(authzCases) != 124 {
-		t.Fatalf("authzCases has %d entries, want 124 (31 commands x 4 roles)", len(authzCases))
+	if want := 4 * (&vttv1.ClientCommand{}).ProtoReflect().Descriptor().Oneofs().ByName("command").Fields().Len(); len(authzCases) != want {
+		t.Fatalf("authzCases has %d entries, want %d, one for each role of each command", len(authzCases), want)
 	}
 	st := ownershipFixture()
 	for _, tc := range authzCases {

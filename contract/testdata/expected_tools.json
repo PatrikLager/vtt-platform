@@ -316,7 +316,7 @@
     "name": "end_session"
   },
   {
-    "description": "Use an ability the acting actor's sheet holds by reference, in a place that holds abilities (get_ruleset answers which places do), against explicit targets. A use of an ability the sheet does not hold by reference is refused, whatever your role. A use of an ability that draws an item names, as referenceId, the reference on the sheet it goes through, whose entry is that item. Refused, appending nothing: naming no reference, a reference the sheet does not hold, one in another place than the ability draws from, or one whose entry is of another form than it draws, and a reference named for an ability that draws none. Under a ruleset that sorts aim by team (get_ruleset answers `aimByTeam` true), a DM's or an agent's use is also refused, appending nothing, at a target whose relation to the acting actor is not in the ability's `aimAt`: `own_team` for the acting actor itself and for an actor on its team, and `allied`, `neutral` or `enemy` for an actor on another team, as the two teams stand (get_state answers each actor's team and each two teams' stance). An actor on no team has no relation to any other actor, so a use between the two is refused until set_actor_team puts it on one. That is how a DM's or an agent's use is judged, and its refusal says how the two stand. A player's use is judged only by whether the target is on the acting actor's own team: it is refused at the own team when `aimAt` lacks `own_team`, and outside it when `aimAt` holds `own_team` alone. That refusal names no target and no team, and an accepted use says nothing of how the two teams stand.",
+    "description": "Use an ability the acting actor's sheet holds by reference, in a place that holds abilities (get_ruleset answers which places do), against explicit targets. A use of an ability the sheet does not hold by reference is refused, whatever your role. A use of an ability that draws an item names, as referenceId, the reference on the sheet it goes through, whose entry is that item. Refused, appending nothing: naming no reference, a reference the sheet does not hold, one in another place than the ability draws from, or one whose entry is of another form than it draws, and a reference named for an ability that draws none. Under a ruleset that sorts aim by team (get_ruleset answers `aimByTeam` true), a DM's or an agent's use is also refused, appending nothing, at a target whose relation to the acting actor is not in the ability's `aimAt`: `own_team` for the acting actor itself and for an actor on its team, and `allied`, `neutral` or `enemy` for an actor on another team, as the two teams stand (get_state answers each actor's team and each two teams' stance). An actor on no team has no relation to any other actor, so a use between the two is refused until set_actor_team puts it on one. That is how a DM's or an agent's use is judged, and its refusal says how the two stand. A player's use is judged only by whether the target is on the acting actor's own team: it is refused at the own team when `aimAt` lacks `own_team`, and outside it when `aimAt` holds `own_team` alone. That refusal names no target and no team, and an accepted use says nothing of how the two teams stand. An ability may stop at a question. The use is then answered ok and nothing on the board or a sheet has changed yet, its cost included: the question stands in get_state's Waiting, and until it is closed every command that changes the board or a sheet is refused. reply_to_question carries the use on, to a further question or to its outcome, and break_off_use ends it.",
     "inputSchema": {
       "properties": {
         "abilityId": {
@@ -345,6 +345,86 @@
       "type": "object"
     },
     "name": "use_ability"
+  },
+  {
+    "description": "Reply to the open question of an ability that waits (get_state's Waiting). You may reply for any character asked, and to a question asked of the DM, which asks no actor; a player replies only for a character they control. The use then goes on to a further question, which stands in Waiting, or to its outcome, appended in one batch. Refused, appending nothing and leaving the question open: a use or an ordinal that is not the open one, a reply of another kind than the question asks for, a choice it does not offer or one named twice, choices that cost more than the budget, a number outside its range, a target it does not allow, text that is blank or longer than 8192 bytes of UTF-8, a reply after which a step of the ability refuses the use, and any reply when what was recorded no longer fits the steps or when the served ruleset is not the one the use began under.",
+    "inputSchema": {
+      "properties": {
+        "given": {
+          "description": "The reply: the question's ordinal, and the one field its kind asks for.",
+          "properties": {
+            "chosenNames": {
+              "description": "Leave it out: the server writes it.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "name": {
+              "description": "Leave it out: the server writes it.",
+              "type": "string"
+            },
+            "number": {
+              "description": "For a question of a number: the number, within the question's range.",
+              "type": "integer"
+            },
+            "option": {
+              "description": "For a question of one choice or a ruling: the label of the option chosen.",
+              "type": "string"
+            },
+            "options": {
+              "description": "For a question of several choices: the label of each option chosen. None chosen is a reply too.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "ordinal": {
+              "description": "REQUIRED. The ordinal of the question replied to, as Waiting holds it.",
+              "type": "integer"
+            },
+            "targetId": {
+              "description": "For a question of a target: the ACTOR id of the target chosen, one the question offers.",
+              "type": "string"
+            },
+            "text": {
+              "description": "For a question of text: what is written, at most 8192 bytes of UTF-8.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ordinal"
+          ],
+          "type": "object"
+        },
+        "useId": {
+          "description": "The id of the use that waits (get_state's Waiting, use_id).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "useId",
+        "given"
+      ],
+      "type": "object"
+    },
+    "name": "reply_to_question"
+  },
+  {
+    "description": "End an ability that waits for a reply (get_state's Waiting). No effect of it is written, its cost included; the log keeps the dice it had rolled. Refused when no ability waits, or when the one that waits is another. DM/agent only.",
+    "inputSchema": {
+      "properties": {
+        "useId": {
+          "description": "The id of the use that waits (get_state's Waiting, use_id).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "useId"
+      ],
+      "type": "object"
+    },
+    "name": "break_off_use"
   },
   {
     "description": "Remove a named condition from an actor (DM-ended durations).",

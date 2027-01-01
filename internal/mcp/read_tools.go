@@ -52,8 +52,11 @@ const getStateDescription = `Return the campaign's current folded state, ` +
 	`and is the DM's and yours alone; "Teams" holds each team by its id, ` +
 	`with its "Name" and its "Stances", the stance toward each other team ` +
 	`by that team's id as a plain JSON number: 1 for STANCE_ENEMY, 2 for ` +
-	`STANCE_NEUTRAL, 3 for STANCE_ALLIED — while nested ` +
-	`Actor values use their ` +
+	`STANCE_NEUTRAL, 3 for STANCE_ALLIED; "Waiting" is there only while an ` +
+	`ability waits for a reply, and holds the use's "use_id" and its open ` +
+	`"question", whose "kind" is a plain JSON number: 1 for one choice, ` +
+	`2 for several, 3 for a number, 4 for a target, 5 for a ruling, 6 for ` +
+	`text — while "Waiting" and nested Actor values use their ` +
 	`protobuf-generated snake_case tags instead (e.g. "actor_id"). ` +
 	`Neither matches protojson's camelCase; headSequence, wireConnected and ` +
 	`log are the keys added on top of this body, deliberately camelCase. ` +

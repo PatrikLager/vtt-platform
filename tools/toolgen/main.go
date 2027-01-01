@@ -189,7 +189,7 @@ var manifest = []toolSpec{
 	{
 		message:     "vtt.v1.UseAbility",
 		name:        "use_ability",
-		description: "Use an ability the acting actor's sheet holds by reference, in a place that holds abilities (get_ruleset answers which places do), against explicit targets. A use of an ability the sheet does not hold by reference is refused, whatever your role. A use of an ability that draws an item names, as referenceId, the reference on the sheet it goes through, whose entry is that item. Refused, appending nothing: naming no reference, a reference the sheet does not hold, one in another place than the ability draws from, or one whose entry is of another form than it draws, and a reference named for an ability that draws none. Under a ruleset that sorts aim by team (get_ruleset answers `aimByTeam` true), a DM's or an agent's use is also refused, appending nothing, at a target whose relation to the acting actor is not in the ability's `aimAt`: `own_team` for the acting actor itself and for an actor on its team, and `allied`, `neutral` or `enemy` for an actor on another team, as the two teams stand (get_state answers each actor's team and each two teams' stance). An actor on no team has no relation to any other actor, so a use between the two is refused until set_actor_team puts it on one. That is how a DM's or an agent's use is judged, and its refusal says how the two stand. A player's use is judged only by whether the target is on the acting actor's own team: it is refused at the own team when `aimAt` lacks `own_team`, and outside it when `aimAt` holds `own_team` alone. That refusal names no target and no team, and an accepted use says nothing of how the two teams stand.",
+		description: "Use an ability the acting actor's sheet holds by reference, in a place that holds abilities (get_ruleset answers which places do), against explicit targets. A use of an ability the sheet does not hold by reference is refused, whatever your role. A use of an ability that draws an item names, as referenceId, the reference on the sheet it goes through, whose entry is that item. Refused, appending nothing: naming no reference, a reference the sheet does not hold, one in another place than the ability draws from, or one whose entry is of another form than it draws, and a reference named for an ability that draws none. Under a ruleset that sorts aim by team (get_ruleset answers `aimByTeam` true), a DM's or an agent's use is also refused, appending nothing, at a target whose relation to the acting actor is not in the ability's `aimAt`: `own_team` for the acting actor itself and for an actor on its team, and `allied`, `neutral` or `enemy` for an actor on another team, as the two teams stand (get_state answers each actor's team and each two teams' stance). An actor on no team has no relation to any other actor, so a use between the two is refused until set_actor_team puts it on one. That is how a DM's or an agent's use is judged, and its refusal says how the two stand. A player's use is judged only by whether the target is on the acting actor's own team: it is refused at the own team when `aimAt` lacks `own_team`, and outside it when `aimAt` holds `own_team` alone. That refusal names no target and no team, and an accepted use says nothing of how the two teams stand. An ability may stop at a question. The use is then answered ok and nothing on the board or a sheet has changed yet, its cost included: the question stands in get_state's Waiting, and until it is closed every command that changes the board or a sheet is refused. reply_to_question carries the use on, to a further question or to its outcome, and break_off_use ends it.",
 		descriptor:  (&vttv1.UseAbility{}).ProtoReflect().Descriptor(),
 		overrides: map[protoreflect.FullName]fieldOverride{
 			"vtt.v1.UseAbility": {
@@ -197,6 +197,49 @@ var manifest = []toolSpec{
 				fieldDocs: map[string]string{
 					"referenceId": "Optional. Only for an ability that draws an item: the id of the reference on the acting actor's sheet whose entry is that item, in the place the ability draws from and of the form it draws. Leave it out for an ability that draws none. Refused, appending nothing: an ability that draws an item used naming no reference, through a reference the sheet does not hold, one in another place, or one whose entry is of another form, and an ability that draws none used through a reference.",
 					"targetIds":   "The ACTOR ids of the creatures the ability is aimed at, never a token's id: a token is only where an actor stands on a scene, and an id that names no actor is refused. Each target must have a token in the caster's scene within the ability's range, which for an ability whose range is its item's is the value that item holds. A player's every target must be an actor the character judging their moves sees; any other is refused exactly as an id that names no actor is.",
+				},
+			},
+		},
+	},
+	{
+		message:     "vtt.v1.ReplyToQuestion",
+		name:        "reply_to_question",
+		description: "Reply to the open question of an ability that waits (get_state's Waiting). You may reply for any character asked, and to a question asked of the DM, which asks no actor; a player replies only for a character they control. The use then goes on to a further question, which stands in Waiting, or to its outcome, appended in one batch. Refused, appending nothing and leaving the question open: a use or an ordinal that is not the open one, a reply of another kind than the question asks for, a choice it does not offer or one named twice, choices that cost more than the budget, a number outside its range, a target it does not allow, text that is blank or longer than 8192 bytes of UTF-8, a reply after which a step of the ability refuses the use, and any reply when what was recorded no longer fits the steps or when the served ruleset is not the one the use began under.",
+		descriptor:  (&vttv1.ReplyToQuestion{}).ProtoReflect().Descriptor(),
+		// Only the one field the question's kind asks for may be given, and the
+		// server writes name and chosenNames.
+		overrides: map[protoreflect.FullName]fieldOverride{
+			"vtt.v1.ReplyToQuestion": {
+				requiredOverride: []string{"useId", "given"},
+				fieldDocs: map[string]string{
+					"useId": "The id of the use that waits (get_state's Waiting, use_id).",
+					"given": "The reply: the question's ordinal, and the one field its kind asks for.",
+				},
+			},
+			"vtt.v1.Given": {
+				requiredOverride: []string{"ordinal"},
+				fieldDocs: map[string]string{
+					"ordinal":     "REQUIRED. The ordinal of the question replied to, as Waiting holds it.",
+					"option":      "For a question of one choice or a ruling: the label of the option chosen.",
+					"options":     "For a question of several choices: the label of each option chosen. None chosen is a reply too.",
+					"number":      "For a question of a number: the number, within the question's range.",
+					"targetId":    "For a question of a target: the ACTOR id of the target chosen, one the question offers.",
+					"text":        "For a question of text: what is written, at most 8192 bytes of UTF-8.",
+					"name":        "Leave it out: the server writes it.",
+					"chosenNames": "Leave it out: the server writes it.",
+				},
+			},
+		},
+	},
+	{
+		message:     "vtt.v1.BreakOffUse",
+		name:        "break_off_use",
+		description: "End an ability that waits for a reply (get_state's Waiting). No effect of it is written, its cost included; the log keeps the dice it had rolled. Refused when no ability waits, or when the one that waits is another. DM/agent only.",
+		descriptor:  (&vttv1.BreakOffUse{}).ProtoReflect().Descriptor(),
+		overrides: map[protoreflect.FullName]fieldOverride{
+			"vtt.v1.BreakOffUse": {
+				fieldDocs: map[string]string{
+					"useId": "The id of the use that waits (get_state's Waiting, use_id).",
 				},
 			},
 		},

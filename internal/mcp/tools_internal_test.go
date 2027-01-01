@@ -38,6 +38,8 @@ var theCommandTools = []string{
 	"start_session",
 	"end_session",
 	"use_ability",
+	"reply_to_question",
+	"break_off_use",
 	"remove_condition",
 	"add_reference",
 	"change_reference",

@@ -681,41 +681,14 @@ func (s *Server) handleCommand(p *identity.Participant, cmd *vttv1.ClientCommand
 		return refusal
 	}
 
-	// Keep this gate the player's alone: the DM and the agent author the world
-	// (SPEC-013).
-	if p.Role == identity.RolePlayer {
-		if mt, ok := cmd.GetCommand().(*vttv1.ClientCommand_MoveToken); ok {
-			if tok, known := st.Tokens[mt.MoveToken.GetTokenId()]; known {
-				to := mt.MoveToken.GetTo()
-				// Ask sight FIRST and answer with one string: a refusal that varies with
-				// the occupant is a terrain oracle
-				// (TestAPlayerCannotProbeTheDarkWithMoveCommands).
-				if !canSee(sub.judgedBy(p, st.Actors), st, tok.SceneID, to) {
-					return &vttv1.CommandResult{
-						RequestId: requestID, Ok: false,
-						Error: "You cannot move there: you cannot see that square.",
-					}
-				}
-				// Name the obstruction only here, after sight: this player has been sent
-				// this square's terrain (SPEC-013).
-				if blocked, why := st.Blocked(tok.SceneID, to.GetX(), to.GetY()); blocked {
-					return &vttv1.CommandResult{
-						RequestId: requestID, Ok: false,
-						Error: "You cannot move there: " + describeBlockage(why) + ".",
-					}
-				}
-			}
-		}
-		// Answer a target these eyes do not see as one naming no actor, before
-		// Resolve: any other answer tells the player that the id exists (VTT-472).
-		if ua, ok := cmd.GetCommand().(*vttv1.ClientCommand_UseAbility); ok {
-			eyes := perceive.Eyes{Shoulder: sub.judgedBy(p, st.Actors)}
-			for _, tid := range ua.UseAbility.GetTargetIds() {
-				if !perceive.SeesActor(eyes, st, tid) {
-					return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: rules.UnknownTarget(tid).Error()}
-				}
-			}
-		}
+	// Keep this after authorize: a command its sender may not issue is refused
+	// as that, waiting or not (VTT-1479).
+	if st.Waiting != nil && !whileWaiting[commandName(cmd)] {
+		return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: engine.ErrWaiting.Error()}
+	}
+
+	if refusal := s.unseenRefusal(requestID, cmd, st, p, sub); refusal != nil {
+		return refusal
 	}
 
 	// Keep this after authorize: before it, a player asks of any square of any
@@ -745,8 +718,8 @@ func (s *Server) handleCommand(p *identity.Participant, cmd *vttv1.ClientCommand
 
 	// Dispatch these before ToEvent: each appends its events in one append, or
 	// nothing (SPEC-012, SPEC-013).
-	if ua, ok := cmd.GetCommand().(*vttv1.ClientCommand_UseAbility); ok {
-		return s.handleUseAbility(requestID, ua.UseAbility, st, p)
+	if r, dispatched := s.handleUse(requestID, cmd, st, p); dispatched {
+		return r
 	}
 	if r, dispatched := s.handleSheetChange(requestID, cmd, st, p); dispatched {
 		return r
@@ -797,6 +770,62 @@ func (s *Server) handleCommand(p *identity.Participant, cmd *vttv1.ClientCommand
 	// After the append, never before: a refused change announces nothing (VTT-924).
 	s.reannounceControlChange(cmd)
 	return &vttv1.CommandResult{RequestId: requestID, Ok: true, Sequence: seq}
+}
+
+// unseenRefusal refuses a player what their character does not see. Keep it the
+// player's alone: the DM and the agent author the world (SPEC-013).
+func (s *Server) unseenRefusal(requestID string, cmd *vttv1.ClientCommand, st *engine.State,
+	p *identity.Participant, sub *seat) *vttv1.CommandResult {
+	if p.Role != identity.RolePlayer {
+		return nil
+	}
+	if mt, ok := cmd.GetCommand().(*vttv1.ClientCommand_MoveToken); ok {
+		if tok, known := st.Tokens[mt.MoveToken.GetTokenId()]; known {
+			to := mt.MoveToken.GetTo()
+			// Ask sight FIRST and answer with one string: a refusal that varies with
+			// the occupant is a terrain oracle
+			// (TestAPlayerCannotProbeTheDarkWithMoveCommands).
+			if !canSee(sub.judgedBy(p, st.Actors), st, tok.SceneID, to) {
+				return &vttv1.CommandResult{
+					RequestId: requestID, Ok: false,
+					Error: "You cannot move there: you cannot see that square.",
+				}
+			}
+			// Name the obstruction only here, after sight: this player has been sent
+			// this square's terrain (SPEC-013).
+			if blocked, why := st.Blocked(tok.SceneID, to.GetX(), to.GetY()); blocked {
+				return &vttv1.CommandResult{
+					RequestId: requestID, Ok: false,
+					Error: "You cannot move there: " + describeBlockage(why) + ".",
+				}
+			}
+		}
+	}
+	// Answer a target these eyes do not see as one naming no actor, before
+	// Resolve: any other answer tells the player that the id exists (VTT-472).
+	if ua, ok := cmd.GetCommand().(*vttv1.ClientCommand_UseAbility); ok {
+		eyes := perceive.Eyes{Shoulder: sub.judgedBy(p, st.Actors)}
+		for _, tid := range ua.UseAbility.GetTargetIds() {
+			if !perceive.SeesActor(eyes, st, tid) {
+				return &vttv1.CommandResult{RequestId: requestID, Ok: false, Error: rules.UnknownTarget(tid).Error()}
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Server) handleUse(requestID string, cmd *vttv1.ClientCommand, st *engine.State,
+	p *identity.Participant) (*vttv1.CommandResult, bool) {
+	if ua, ok := cmd.GetCommand().(*vttv1.ClientCommand_UseAbility); ok {
+		return s.handleUseAbility(requestID, ua.UseAbility, st, p), true
+	}
+	if r, ok := cmd.GetCommand().(*vttv1.ClientCommand_ReplyToQuestion); ok {
+		return s.handleReply(requestID, r.ReplyToQuestion, st, p), true
+	}
+	if b, ok := cmd.GetCommand().(*vttv1.ClientCommand_BreakOffUse); ok {
+		return s.handleBreakOff(requestID, b.BreakOffUse, st, p), true
+	}
+	return nil, false
 }
 
 func (s *Server) handleSheetChange(requestID string, cmd *vttv1.ClientCommand, st *engine.State,

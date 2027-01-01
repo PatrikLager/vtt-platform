@@ -42,7 +42,7 @@ import (
 var wantCommandToolNames = []string{
 	"move_token", "add_actor", "place_token", "describe_token", "remove_token", "remove_actor",
 	"start_session", "end_session",
-	"use_ability", "remove_condition",
+	"use_ability", "reply_to_question", "break_off_use", "remove_condition",
 	"add_reference", "change_reference", "remove_reference",
 	"add_team", "set_stance", "set_actor_team",
 	"add_narration", "add_whisper", "upsert_note", "delete_note",

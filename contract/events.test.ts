@@ -60,6 +60,8 @@ const cases = [
   ["add_team_command.json", ClientCommandSchema],
   ["set_stance_command.json", ClientCommandSchema],
   ["set_actor_team_command.json", ClientCommandSchema],
+  ["reply_to_question_command.json", ClientCommandSchema],
+  ["break_off_use_command.json", ClientCommandSchema],
 ] as const;
 
 for (const [fixture, schema] of cases) {

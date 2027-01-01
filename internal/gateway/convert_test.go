@@ -464,8 +464,10 @@ func TestEveryClientCommandConverts(t *testing.T) {
 	// Commands that deliberately do NOT convert here, each with its reason.
 	// Adding a name to this list is a decision; forgetting one is a failure.
 	notConverted := map[string]string{
-		"use_ability":    "resolved through the ruleset, which emits its own events (server.go)",
-		"load_adventure": "expands to a batch of events, handled before ToEvent (adventure.go)",
+		"use_ability":       "resolved through the ruleset, which emits its own events (server.go)",
+		"reply_to_question": "carries a waiting use on through the ruleset, which emits the events (reply.go)",
+		"break_off_use":     "ends a waiting use, in one batch of its own (reply.go)",
+		"load_adventure":    "expands to a batch of events, handled before ToEvent (adventure.go)",
 		"load_map": "expands to a batch of events, handled before ToEvent (map.go) — the " +
 			"same shape as load_adventure directly above",
 		"remove_actor": "expands to a batch of events — one TokenRemoved per token of " +

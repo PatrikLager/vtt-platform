@@ -4,7 +4,7 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Actor, ActorKind, Envelope, GridPosition, NoteVisibility, Reference, Resource, Stance, TeamStance, TokenMoved } from "./events_pb";
+import type { Actor, ActorKind, Envelope, Given, GridPosition, NoteVisibility, Reference, Resource, Stance, TeamStance, TokenMoved } from "./events_pb";
 import { file_vtt_v1_events } from "./events_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vtt/v1/commands.proto.
  */
 export const file_vtt_v1_commands: GenFile = /*@__PURE__*/
-  fileDesc("ChV2dHQvdjEvY29tbWFuZHMucHJvdG8SBnZ0dC52MSJmChBNb3ZlVG9rZW5SZXF1ZXN0EhAKCHRva2VuX2lkGAEgASgJEiAKAnRvGAIgASgLMhQudnR0LnYxLkdyaWRQb3NpdGlvbhITCgZyZWFzb24YAyABKAlIAIgBAUIJCgdfcmVhc29uIlEKEU1vdmVUb2tlblJlc3BvbnNlEgoKAm9rGAEgASgIEg0KBWVycm9yGAIgASgJEiEKBWV2ZW50GAMgASgLMhIudnR0LnYxLlRva2VuTW92ZWQiUAoIT3BlbkRvb3ISEAoIc2NlbmVfaWQYASABKAkSIAoCYXQYAiABKAsyFC52dHQudjEuR3JpZFBvc2l0aW9uEhAKCGFjdG9yX2lkGAMgASgJIlEKCUNsb3NlRG9vchIQCghzY2VuZV9pZBgBIAEoCRIgCgJhdBgCIAEoCzIULnZ0dC52MS5HcmlkUG9zaXRpb24SEAoIYWN0b3JfaWQYAyABKAkiKAoIQWRkQWN0b3ISHAoFYWN0b3IYASABKAsyDS52dHQudjEuQWN0b3IiqgEKClBsYWNlVG9rZW4SEAoIdG9rZW5faWQYASABKAkSEAoIc2NlbmVfaWQYAiABKAkSEAoIYWN0b3JfaWQYAyABKAkSJgoIcG9zaXRpb24YBCABKAsyFC52dHQudjEuR3JpZFBvc2l0aW9uEgwKBG5hbWUYBSABKAkSDQoFbm90ZXMYBiABKAkSDwoHZ21fbmFtZRgHIAEoCRIQCghnbV9ub3RlcxgIIAEoCSJhCg1EZXNjcmliZVRva2VuEhAKCHRva2VuX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFbm90ZXMYAyABKAkSDwoHZ21fbmFtZRgEIAEoCRIQCghnbV9ub3RlcxgFIAEoCSIfCgtSZW1vdmVUb2tlbhIQCgh0b2tlbl9pZBgBIAEoCSIfCgtSZW1vdmVBY3RvchIQCghhY3Rvcl9pZBgBIAEoCSIcCgxTdGFydFNlc3Npb24SDAoEbmFtZRgBIAEoCSIMCgpFbmRTZXNzaW9uIlwKClVzZUFiaWxpdHkSEAoIYWN0b3JfaWQYASABKAkSEgoKYWJpbGl0eV9pZBgCIAEoCRISCgp0YXJnZXRfaWRzGAMgAygJEhQKDHJlZmVyZW5jZV9pZBgEIAEoCSI5Cg9SZW1vdmVDb25kaXRpb24SEAoIYWN0b3JfaWQYASABKAkSFAoMY29uZGl0aW9uX2lkGAIgASgJItgBCgxBZGRSZWZlcmVuY2USEAoIYWN0b3JfaWQYASABKAkSFAoMcmVmZXJlbmNlX2lkGAIgASgJEiQKCXJlZmVyZW5jZRgDIAEoCzIRLnZ0dC52MS5SZWZlcmVuY2USNgoJcmVzb3VyY2VzGAQgAygLMiMudnR0LnYxLkFkZFJlZmVyZW5jZS5SZXNvdXJjZXNFbnRyeRpCCg5SZXNvdXJjZXNFbnRyeRILCgNrZXkYASABKAkSHwoFdmFsdWUYAiABKAsyEC52dHQudjEuUmVzb3VyY2U6AjgBIjkKD1JlbW92ZVJlZmVyZW5jZRIQCghhY3Rvcl9pZBgBIAEoCRIUCgxyZWZlcmVuY2VfaWQYAiABKAkiVwoPQ2hhbmdlUmVmZXJlbmNlEhAKCGFjdG9yX2lkGAEgASgJEhQKDHJlZmVyZW5jZV9pZBgCIAEoCRINCgVwbGFjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCSJNCgdBZGRUZWFtEg8KB3RlYW1faWQYASABKAkSDAoEbmFtZRgCIAEoCRIjCgdzdGFuY2VzGAMgAygLMhIudnR0LnYxLlRlYW1TdGFuY2UiSwoJU2V0U3RhbmNlEg4KBnRlYW1fYRgBIAEoCRIOCgZ0ZWFtX2IYAiABKAkSHgoGc3RhbmNlGAMgASgOMg4udnR0LnYxLlN0YW5jZSIxCgxTZXRBY3RvclRlYW0SEAoIYWN0b3JfaWQYASABKAkSDwoHdGVhbV9pZBgCIAEoCSKEAQoMQWRkTmFycmF0aW9uEgwKBHRleHQYASABKAkSCgoCYXMYAiABKAkSFwoPYW5jaG9yX2Zyb21fc2VxGAMgASgDEhUKDWFuY2hvcl90b19zZXEYBCABKAMSEAoIYWN0b3JfaWQYBSABKAkSGAoQb3V0X29mX2NoYXJhY3RlchgGIAEoCCJHCgpBZGRXaGlzcGVyEgwKBHRleHQYASABKAkSFAoMdG9fYWN0b3JfaWRzGAIgAygJEhUKDWZyb21fYWN0b3JfaWQYAyABKAkiYgoKVXBzZXJ0Tm90ZRILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdGV4dBgDIAEoCRIqCgp2aXNpYmlsaXR5GAQgASgOMhYudnR0LnYxLk5vdGVWaXNpYmlsaXR5IhkKCkRlbGV0ZU5vdGUSCwoDa2V5GAEgASgJIiUKDUxvYWRBZHZlbnR1cmUSFAoMYWR2ZW50dXJlX2lkGAEgASgJIhkKB0xvYWRNYXASDgoGbWFwX2lkGAEgASgJIiAKDFNldFZpZXdwb2ludBIQCghhY3Rvcl9pZBgBIAEoCSLpCwoNQ2xpZW50Q29tbWFuZBISCgpyZXF1ZXN0X2lkGAEgASgJEi4KCm1vdmVfdG9rZW4YCiABKAsyGC52dHQudjEuTW92ZVRva2VuUmVxdWVzdEgAEiUKCWFkZF9hY3RvchgMIAEoCzIQLnZ0dC52MS5BZGRBY3RvckgAEikKC3BsYWNlX3Rva2VuGA0gASgLMhIudnR0LnYxLlBsYWNlVG9rZW5IABItCg1zdGFydF9zZXNzaW9uGA4gASgLMhQudnR0LnYxLlN0YXJ0U2Vzc2lvbkgAEikKC2VuZF9zZXNzaW9uGA8gASgLMhIudnR0LnYxLkVuZFNlc3Npb25IABIpCgt1c2VfYWJpbGl0eRgRIAEoCzISLnZ0dC52MS5Vc2VBYmlsaXR5SAASMwoQcmVtb3ZlX2NvbmRpdGlvbhgSIAEoCzIXLnZ0dC52MS5SZW1vdmVDb25kaXRpb25IABItCg1hZGRfbmFycmF0aW9uGBMgASgLMhQudnR0LnYxLkFkZE5hcnJhdGlvbkgAEikKC3Vwc2VydF9ub3RlGBQgASgLMhIudnR0LnYxLlVwc2VydE5vdGVIABIpCgtkZWxldGVfbm90ZRgVIAEoCzISLnZ0dC52MS5EZWxldGVOb3RlSAASLwoObG9hZF9hZHZlbnR1cmUYFiABKAsyFS52dHQudjEuTG9hZEFkdmVudHVyZUgAEjgKE2dyYW50X2FjdG9yX2NvbnRyb2wYFyABKAsyGS52dHQudjEuR3JhbnRBY3RvckNvbnRyb2xIABI6ChRyZXZva2VfYWN0b3JfY29udHJvbBgYIAEoCzIaLnZ0dC52MS5SZXZva2VBY3RvckNvbnRyb2xIABI5ChNwcm9tb3RlX3BhcnRpY2lwYW50GBkgASgLMhoudnR0LnYxLlByb21vdGVQYXJ0aWNpcGFudEgAEiwKDXNldF9qb2luX2Rvb3IYGiABKAsyEy52dHQudjEuU2V0Sm9pbkRvb3JIABIyChByb3RhdGVfam9pbl9saW5rGBsgASgLMhYudnR0LnYxLlJvdGF0ZUpvaW5MaW5rSAASJQoJb3Blbl9kb29yGBwgASgLMhAudnR0LnYxLk9wZW5Eb29ySAASJwoKY2xvc2VfZG9vchgdIAEoCzIRLnZ0dC52MS5DbG9zZURvb3JIABIjCghsb2FkX21hcBgeIAEoCzIPLnZ0dC52MS5Mb2FkTWFwSAASLQoNc2V0X3ZpZXdwb2ludBgfIAEoCzIULnZ0dC52MS5TZXRWaWV3cG9pbnRIABIrCgxyZW1vdmVfdG9rZW4YICABKAsyEy52dHQudjEuUmVtb3ZlVG9rZW5IABIrCgxyZW1vdmVfYWN0b3IYISABKAsyEy52dHQudjEuUmVtb3ZlQWN0b3JIABIvCg5kZXNjcmliZV90b2tlbhgiIAEoCzIVLnZ0dC52MS5EZXNjcmliZVRva2VuSAASNwoScmVtb3ZlX3BhcnRpY2lwYW50GCMgASgLMhkudnR0LnYxLlJlbW92ZVBhcnRpY2lwYW50SAASKQoLYWRkX3doaXNwZXIYJCABKAsyEi52dHQudjEuQWRkV2hpc3BlckgAEi0KDWFkZF9yZWZlcmVuY2UYJyABKAsyFC52dHQudjEuQWRkUmVmZXJlbmNlSAASMwoQcmVtb3ZlX3JlZmVyZW5jZRgoIAEoCzIXLnZ0dC52MS5SZW1vdmVSZWZlcmVuY2VIABIzChBjaGFuZ2VfcmVmZXJlbmNlGCkgASgLMhcudnR0LnYxLkNoYW5nZVJlZmVyZW5jZUgAEiMKCGFkZF90ZWFtGCogASgLMg8udnR0LnYxLkFkZFRlYW1IABInCgpzZXRfc3RhbmNlGCsgASgLMhEudnR0LnYxLlNldFN0YW5jZUgAEi4KDnNldF9hY3Rvcl90ZWFtGCwgASgLMhQudnR0LnYxLlNldEFjdG9yVGVhbUgAQgkKB2NvbW1hbmRKBAglECZKBAgmECciQgoLU2V0Sm9pbkRvb3ISHgoEZG9vchgBIAEoDjIQLnZ0dC52MS5Kb2luRG9vchITCgthZG1pdF9saW1pdBgCIAEoBSIQCg5Sb3RhdGVKb2luTGluayJeChFHcmFudEFjdG9yQ29udHJvbBIQCghhY3Rvcl9pZBgBIAEoCRIWCg5wYXJ0aWNpcGFudF9pZBgCIAEoCRIfCgRraW5kGAMgASgOMhEudnR0LnYxLkFjdG9yS2luZCI+ChJSZXZva2VBY3RvckNvbnRyb2wSEAoIYWN0b3JfaWQYASABKAkSFgoOcGFydGljaXBhbnRfaWQYAiABKAkiOgoSUHJvbW90ZVBhcnRpY2lwYW50EhYKDnBhcnRpY2lwYW50X2lkGAEgASgJEgwKBHJvbGUYAiABKAkiKwoRUmVtb3ZlUGFydGljaXBhbnQSFgoOcGFydGljaXBhbnRfaWQYASABKAkiYgoNQ29tbWFuZFJlc3VsdBISCgpyZXF1ZXN0X2lkGAEgASgJEgoKAm9rGAIgASgIEg0KBWVycm9yGAMgASgJEhAKCHNlcXVlbmNlGAQgASgDEhAKCHdhcm5pbmdzGAUgAygJIiQKC0NhdGNoVXBIZWFkEhUKDWhlYWRfc2VxdWVuY2UYASABKAMiJAoQVmlld3BvaW50Q2hhbmdlZBIQCghhY3Rvcl9pZBgBIAEoCSJcChBXYXRjaGFibGVDaGFuZ2VkEiYKBmFjdG9ycxgBIAMoCzIWLnZ0dC52MS5XYXRjaGFibGVBY3RvchIgChhjb250cm9sc19ub19wYXJ0eV9tZW1iZXIYAiABKAgiRQoOV2F0Y2hhYmxlQWN0b3ISEAoIYWN0b3JfaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgthYmlsaXR5X2lkcxgDIAMoCSLqAgoLU2VydmVyRnJhbWUSJwoGcmVzdWx0GAEgASgLMhUudnR0LnYxLkNvbW1hbmRSZXN1bHRIABIhCgVldmVudBgCIAEoCzIQLnZ0dC52MS5FbnZlbG9wZUgAEiwKDWNhdGNoX3VwX2hlYWQYAyABKAsyEy52dHQudjEuQ2F0Y2hVcEhlYWRIABI1ChFwcmVzZW5jZV9zbmFwc2hvdBgEIAEoCzIYLnZ0dC52MS5QcmVzZW5jZVNuYXBzaG90SAASMwoQcHJlc2VuY2VfY2hhbmdlZBgFIAEoCzIXLnZ0dC52MS5QcmVzZW5jZUNoYW5nZWRIABI1ChF2aWV3cG9pbnRfY2hhbmdlZBgGIAEoCzIYLnZ0dC52MS5WaWV3cG9pbnRDaGFuZ2VkSAASNQoRd2F0Y2hhYmxlX2NoYW5nZWQYByABKAsyGC52dHQudjEuV2F0Y2hhYmxlQ2hhbmdlZEgAQgcKBWZyYW1lImUKD1ByZXNlbmNlQ2hhbmdlZBIWCg5wYXJ0aWNpcGFudF9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSJAoFc3RhdGUYAyABKA4yFS52dHQudjEuUHJlc2VuY2VTdGF0ZSI8ChBQcmVzZW5jZVNuYXBzaG90EigKB3ByZXNlbnQYASADKAsyFy52dHQudjEuUHJlc2VuY2VDaGFuZ2VkKk8KCEpvaW5Eb29yEhkKFUpPSU5fRE9PUl9VTlNQRUNJRklFRBAAEhIKDkpPSU5fRE9PUl9PUEVOEAESFAoQSk9JTl9ET09SX0NMT1NFRBACKm4KDVByZXNlbmNlU3RhdGUSHgoaUFJFU0VOQ0VfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhQUkVTRU5DRV9TVEFURV9DT05ORUNURUQQARIfChtQUkVTRU5DRV9TVEFURV9ESVNDT05ORUNURUQQAkJCWkBnaXRodWIuY29tL1BhdHJpa0xhZ2VyL3Z0dC1wbGF0Zm9ybS9jb250cmFjdC9nZW4vZ28vdnR0L3YxO3Z0dHYxYgZwcm90bzM", [file_vtt_v1_events]);
+  fileDesc("ChV2dHQvdjEvY29tbWFuZHMucHJvdG8SBnZ0dC52MSJmChBNb3ZlVG9rZW5SZXF1ZXN0EhAKCHRva2VuX2lkGAEgASgJEiAKAnRvGAIgASgLMhQudnR0LnYxLkdyaWRQb3NpdGlvbhITCgZyZWFzb24YAyABKAlIAIgBAUIJCgdfcmVhc29uIlEKEU1vdmVUb2tlblJlc3BvbnNlEgoKAm9rGAEgASgIEg0KBWVycm9yGAIgASgJEiEKBWV2ZW50GAMgASgLMhIudnR0LnYxLlRva2VuTW92ZWQiUAoIT3BlbkRvb3ISEAoIc2NlbmVfaWQYASABKAkSIAoCYXQYAiABKAsyFC52dHQudjEuR3JpZFBvc2l0aW9uEhAKCGFjdG9yX2lkGAMgASgJIlEKCUNsb3NlRG9vchIQCghzY2VuZV9pZBgBIAEoCRIgCgJhdBgCIAEoCzIULnZ0dC52MS5HcmlkUG9zaXRpb24SEAoIYWN0b3JfaWQYAyABKAkiKAoIQWRkQWN0b3ISHAoFYWN0b3IYASABKAsyDS52dHQudjEuQWN0b3IiqgEKClBsYWNlVG9rZW4SEAoIdG9rZW5faWQYASABKAkSEAoIc2NlbmVfaWQYAiABKAkSEAoIYWN0b3JfaWQYAyABKAkSJgoIcG9zaXRpb24YBCABKAsyFC52dHQudjEuR3JpZFBvc2l0aW9uEgwKBG5hbWUYBSABKAkSDQoFbm90ZXMYBiABKAkSDwoHZ21fbmFtZRgHIAEoCRIQCghnbV9ub3RlcxgIIAEoCSJhCg1EZXNjcmliZVRva2VuEhAKCHRva2VuX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFbm90ZXMYAyABKAkSDwoHZ21fbmFtZRgEIAEoCRIQCghnbV9ub3RlcxgFIAEoCSIfCgtSZW1vdmVUb2tlbhIQCgh0b2tlbl9pZBgBIAEoCSIfCgtSZW1vdmVBY3RvchIQCghhY3Rvcl9pZBgBIAEoCSIcCgxTdGFydFNlc3Npb24SDAoEbmFtZRgBIAEoCSIMCgpFbmRTZXNzaW9uIlwKClVzZUFiaWxpdHkSEAoIYWN0b3JfaWQYASABKAkSEgoKYWJpbGl0eV9pZBgCIAEoCRISCgp0YXJnZXRfaWRzGAMgAygJEhQKDHJlZmVyZW5jZV9pZBgEIAEoCSI/Cg9SZXBseVRvUXVlc3Rpb24SDgoGdXNlX2lkGAEgASgJEhwKBWdpdmVuGAIgASgLMg0udnR0LnYxLkdpdmVuIh0KC0JyZWFrT2ZmVXNlEg4KBnVzZV9pZBgBIAEoCSI5Cg9SZW1vdmVDb25kaXRpb24SEAoIYWN0b3JfaWQYASABKAkSFAoMY29uZGl0aW9uX2lkGAIgASgJItgBCgxBZGRSZWZlcmVuY2USEAoIYWN0b3JfaWQYASABKAkSFAoMcmVmZXJlbmNlX2lkGAIgASgJEiQKCXJlZmVyZW5jZRgDIAEoCzIRLnZ0dC52MS5SZWZlcmVuY2USNgoJcmVzb3VyY2VzGAQgAygLMiMudnR0LnYxLkFkZFJlZmVyZW5jZS5SZXNvdXJjZXNFbnRyeRpCCg5SZXNvdXJjZXNFbnRyeRILCgNrZXkYASABKAkSHwoFdmFsdWUYAiABKAsyEC52dHQudjEuUmVzb3VyY2U6AjgBIjkKD1JlbW92ZVJlZmVyZW5jZRIQCghhY3Rvcl9pZBgBIAEoCRIUCgxyZWZlcmVuY2VfaWQYAiABKAkiVwoPQ2hhbmdlUmVmZXJlbmNlEhAKCGFjdG9yX2lkGAEgASgJEhQKDHJlZmVyZW5jZV9pZBgCIAEoCRINCgVwbGFjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCSJNCgdBZGRUZWFtEg8KB3RlYW1faWQYASABKAkSDAoEbmFtZRgCIAEoCRIjCgdzdGFuY2VzGAMgAygLMhIudnR0LnYxLlRlYW1TdGFuY2UiSwoJU2V0U3RhbmNlEg4KBnRlYW1fYRgBIAEoCRIOCgZ0ZWFtX2IYAiABKAkSHgoGc3RhbmNlGAMgASgOMg4udnR0LnYxLlN0YW5jZSIxCgxTZXRBY3RvclRlYW0SEAoIYWN0b3JfaWQYASABKAkSDwoHdGVhbV9pZBgCIAEoCSKEAQoMQWRkTmFycmF0aW9uEgwKBHRleHQYASABKAkSCgoCYXMYAiABKAkSFwoPYW5jaG9yX2Zyb21fc2VxGAMgASgDEhUKDWFuY2hvcl90b19zZXEYBCABKAMSEAoIYWN0b3JfaWQYBSABKAkSGAoQb3V0X29mX2NoYXJhY3RlchgGIAEoCCJHCgpBZGRXaGlzcGVyEgwKBHRleHQYASABKAkSFAoMdG9fYWN0b3JfaWRzGAIgAygJEhUKDWZyb21fYWN0b3JfaWQYAyABKAkiYgoKVXBzZXJ0Tm90ZRILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdGV4dBgDIAEoCRIqCgp2aXNpYmlsaXR5GAQgASgOMhYudnR0LnYxLk5vdGVWaXNpYmlsaXR5IhkKCkRlbGV0ZU5vdGUSCwoDa2V5GAEgASgJIiUKDUxvYWRBZHZlbnR1cmUSFAoMYWR2ZW50dXJlX2lkGAEgASgJIhkKB0xvYWRNYXASDgoGbWFwX2lkGAEgASgJIiAKDFNldFZpZXdwb2ludBIQCghhY3Rvcl9pZBgBIAEoCSLNDAoNQ2xpZW50Q29tbWFuZBISCgpyZXF1ZXN0X2lkGAEgASgJEi4KCm1vdmVfdG9rZW4YCiABKAsyGC52dHQudjEuTW92ZVRva2VuUmVxdWVzdEgAEiUKCWFkZF9hY3RvchgMIAEoCzIQLnZ0dC52MS5BZGRBY3RvckgAEikKC3BsYWNlX3Rva2VuGA0gASgLMhIudnR0LnYxLlBsYWNlVG9rZW5IABItCg1zdGFydF9zZXNzaW9uGA4gASgLMhQudnR0LnYxLlN0YXJ0U2Vzc2lvbkgAEikKC2VuZF9zZXNzaW9uGA8gASgLMhIudnR0LnYxLkVuZFNlc3Npb25IABIpCgt1c2VfYWJpbGl0eRgRIAEoCzISLnZ0dC52MS5Vc2VBYmlsaXR5SAASMwoQcmVtb3ZlX2NvbmRpdGlvbhgSIAEoCzIXLnZ0dC52MS5SZW1vdmVDb25kaXRpb25IABItCg1hZGRfbmFycmF0aW9uGBMgASgLMhQudnR0LnYxLkFkZE5hcnJhdGlvbkgAEikKC3Vwc2VydF9ub3RlGBQgASgLMhIudnR0LnYxLlVwc2VydE5vdGVIABIpCgtkZWxldGVfbm90ZRgVIAEoCzISLnZ0dC52MS5EZWxldGVOb3RlSAASLwoObG9hZF9hZHZlbnR1cmUYFiABKAsyFS52dHQudjEuTG9hZEFkdmVudHVyZUgAEjgKE2dyYW50X2FjdG9yX2NvbnRyb2wYFyABKAsyGS52dHQudjEuR3JhbnRBY3RvckNvbnRyb2xIABI6ChRyZXZva2VfYWN0b3JfY29udHJvbBgYIAEoCzIaLnZ0dC52MS5SZXZva2VBY3RvckNvbnRyb2xIABI5ChNwcm9tb3RlX3BhcnRpY2lwYW50GBkgASgLMhoudnR0LnYxLlByb21vdGVQYXJ0aWNpcGFudEgAEiwKDXNldF9qb2luX2Rvb3IYGiABKAsyEy52dHQudjEuU2V0Sm9pbkRvb3JIABIyChByb3RhdGVfam9pbl9saW5rGBsgASgLMhYudnR0LnYxLlJvdGF0ZUpvaW5MaW5rSAASJQoJb3Blbl9kb29yGBwgASgLMhAudnR0LnYxLk9wZW5Eb29ySAASJwoKY2xvc2VfZG9vchgdIAEoCzIRLnZ0dC52MS5DbG9zZURvb3JIABIjCghsb2FkX21hcBgeIAEoCzIPLnZ0dC52MS5Mb2FkTWFwSAASLQoNc2V0X3ZpZXdwb2ludBgfIAEoCzIULnZ0dC52MS5TZXRWaWV3cG9pbnRIABIrCgxyZW1vdmVfdG9rZW4YICABKAsyEy52dHQudjEuUmVtb3ZlVG9rZW5IABIrCgxyZW1vdmVfYWN0b3IYISABKAsyEy52dHQudjEuUmVtb3ZlQWN0b3JIABIvCg5kZXNjcmliZV90b2tlbhgiIAEoCzIVLnZ0dC52MS5EZXNjcmliZVRva2VuSAASNwoScmVtb3ZlX3BhcnRpY2lwYW50GCMgASgLMhkudnR0LnYxLlJlbW92ZVBhcnRpY2lwYW50SAASKQoLYWRkX3doaXNwZXIYJCABKAsyEi52dHQudjEuQWRkV2hpc3BlckgAEi0KDWFkZF9yZWZlcmVuY2UYJyABKAsyFC52dHQudjEuQWRkUmVmZXJlbmNlSAASMwoQcmVtb3ZlX3JlZmVyZW5jZRgoIAEoCzIXLnZ0dC52MS5SZW1vdmVSZWZlcmVuY2VIABIzChBjaGFuZ2VfcmVmZXJlbmNlGCkgASgLMhcudnR0LnYxLkNoYW5nZVJlZmVyZW5jZUgAEiMKCGFkZF90ZWFtGCogASgLMg8udnR0LnYxLkFkZFRlYW1IABInCgpzZXRfc3RhbmNlGCsgASgLMhEudnR0LnYxLlNldFN0YW5jZUgAEi4KDnNldF9hY3Rvcl90ZWFtGCwgASgLMhQudnR0LnYxLlNldEFjdG9yVGVhbUgAEjQKEXJlcGx5X3RvX3F1ZXN0aW9uGC0gASgLMhcudnR0LnYxLlJlcGx5VG9RdWVzdGlvbkgAEiwKDWJyZWFrX29mZl91c2UYLiABKAsyEy52dHQudjEuQnJlYWtPZmZVc2VIAEIJCgdjb21tYW5kSgQIJRAmSgQIJhAnIkIKC1NldEpvaW5Eb29yEh4KBGRvb3IYASABKA4yEC52dHQudjEuSm9pbkRvb3ISEwoLYWRtaXRfbGltaXQYAiABKAUiEAoOUm90YXRlSm9pbkxpbmsiXgoRR3JhbnRBY3RvckNvbnRyb2wSEAoIYWN0b3JfaWQYASABKAkSFgoOcGFydGljaXBhbnRfaWQYAiABKAkSHwoEa2luZBgDIAEoDjIRLnZ0dC52MS5BY3RvcktpbmQiPgoSUmV2b2tlQWN0b3JDb250cm9sEhAKCGFjdG9yX2lkGAEgASgJEhYKDnBhcnRpY2lwYW50X2lkGAIgASgJIjoKElByb21vdGVQYXJ0aWNpcGFudBIWCg5wYXJ0aWNpcGFudF9pZBgBIAEoCRIMCgRyb2xlGAIgASgJIisKEVJlbW92ZVBhcnRpY2lwYW50EhYKDnBhcnRpY2lwYW50X2lkGAEgASgJImIKDUNvbW1hbmRSZXN1bHQSEgoKcmVxdWVzdF9pZBgBIAEoCRIKCgJvaxgCIAEoCBINCgVlcnJvchgDIAEoCRIQCghzZXF1ZW5jZRgEIAEoAxIQCgh3YXJuaW5ncxgFIAMoCSIkCgtDYXRjaFVwSGVhZBIVCg1oZWFkX3NlcXVlbmNlGAEgASgDIiQKEFZpZXdwb2ludENoYW5nZWQSEAoIYWN0b3JfaWQYASABKAkiXAoQV2F0Y2hhYmxlQ2hhbmdlZBImCgZhY3RvcnMYASADKAsyFi52dHQudjEuV2F0Y2hhYmxlQWN0b3ISIAoYY29udHJvbHNfbm9fcGFydHlfbWVtYmVyGAIgASgIIkUKDldhdGNoYWJsZUFjdG9yEhAKCGFjdG9yX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLYWJpbGl0eV9pZHMYAyADKAki6gIKC1NlcnZlckZyYW1lEicKBnJlc3VsdBgBIAEoCzIVLnZ0dC52MS5Db21tYW5kUmVzdWx0SAASIQoFZXZlbnQYAiABKAsyEC52dHQudjEuRW52ZWxvcGVIABIsCg1jYXRjaF91cF9oZWFkGAMgASgLMhMudnR0LnYxLkNhdGNoVXBIZWFkSAASNQoRcHJlc2VuY2Vfc25hcHNob3QYBCABKAsyGC52dHQudjEuUHJlc2VuY2VTbmFwc2hvdEgAEjMKEHByZXNlbmNlX2NoYW5nZWQYBSABKAsyFy52dHQudjEuUHJlc2VuY2VDaGFuZ2VkSAASNQoRdmlld3BvaW50X2NoYW5nZWQYBiABKAsyGC52dHQudjEuVmlld3BvaW50Q2hhbmdlZEgAEjUKEXdhdGNoYWJsZV9jaGFuZ2VkGAcgASgLMhgudnR0LnYxLldhdGNoYWJsZUNoYW5nZWRIAEIHCgVmcmFtZSJlCg9QcmVzZW5jZUNoYW5nZWQSFgoOcGFydGljaXBhbnRfaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEiQKBXN0YXRlGAMgASgOMhUudnR0LnYxLlByZXNlbmNlU3RhdGUiPAoQUHJlc2VuY2VTbmFwc2hvdBIoCgdwcmVzZW50GAEgAygLMhcudnR0LnYxLlByZXNlbmNlQ2hhbmdlZCpPCghKb2luRG9vchIZChVKT0lOX0RPT1JfVU5TUEVDSUZJRUQQABISCg5KT0lOX0RPT1JfT1BFThABEhQKEEpPSU5fRE9PUl9DTE9TRUQQAipuCg1QcmVzZW5jZVN0YXRlEh4KGlBSRVNFTkNFX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYUFJFU0VOQ0VfU1RBVEVfQ09OTkVDVEVEEAESHwobUFJFU0VOQ0VfU1RBVEVfRElTQ09OTkVDVEVEEAJCQlpAZ2l0aHViLmNvbS9QYXRyaWtMYWdlci92dHQtcGxhdGZvcm0vY29udHJhY3QvZ2VuL2dvL3Z0dC92MTt2dHR2MWIGcHJvdG8z", [file_vtt_v1_events]);
 
 /**
  * @generated from message vtt.v1.MoveTokenRequest
@@ -389,6 +389,51 @@ export const UseAbilitySchema: GenMessage<UseAbility> = /*@__PURE__*/
   messageDesc(file_vtt_v1_commands, 11);
 
 /**
+ * ReplyToQuestion replies to the open question of a use that waits, naming the
+ * question by its ordinal. Given.name and Given.chosen_names are the server's
+ * to write, and what a command holds there is not read.
+ *
+ * @generated from message vtt.v1.ReplyToQuestion
+ */
+export type ReplyToQuestion = Message<"vtt.v1.ReplyToQuestion"> & {
+  /**
+   * @generated from field: string use_id = 1;
+   */
+  useId: string;
+
+  /**
+   * @generated from field: vtt.v1.Given given = 2;
+   */
+  given?: Given | undefined;
+};
+
+/**
+ * Describes the message vtt.v1.ReplyToQuestion.
+ * Use `create(ReplyToQuestionSchema)` to create a new message.
+ */
+export const ReplyToQuestionSchema: GenMessage<ReplyToQuestion> = /*@__PURE__*/
+  messageDesc(file_vtt_v1_commands, 12);
+
+/**
+ * BreakOffUse ends a use that waits, writing no effect of it.
+ *
+ * @generated from message vtt.v1.BreakOffUse
+ */
+export type BreakOffUse = Message<"vtt.v1.BreakOffUse"> & {
+  /**
+   * @generated from field: string use_id = 1;
+   */
+  useId: string;
+};
+
+/**
+ * Describes the message vtt.v1.BreakOffUse.
+ * Use `create(BreakOffUseSchema)` to create a new message.
+ */
+export const BreakOffUseSchema: GenMessage<BreakOffUse> = /*@__PURE__*/
+  messageDesc(file_vtt_v1_commands, 13);
+
+/**
  * @generated from message vtt.v1.RemoveCondition
  */
 export type RemoveCondition = Message<"vtt.v1.RemoveCondition"> & {
@@ -408,7 +453,7 @@ export type RemoveCondition = Message<"vtt.v1.RemoveCondition"> & {
  * Use `create(RemoveConditionSchema)` to create a new message.
  */
 export const RemoveConditionSchema: GenMessage<RemoveCondition> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 12);
+  messageDesc(file_vtt_v1_commands, 14);
 
 /**
  * AddReference adds one reference to an actor's sheet (SPEC-028).
@@ -444,7 +489,7 @@ export type AddReference = Message<"vtt.v1.AddReference"> & {
  * Use `create(AddReferenceSchema)` to create a new message.
  */
 export const AddReferenceSchema: GenMessage<AddReference> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 13);
+  messageDesc(file_vtt_v1_commands, 15);
 
 /**
  * RemoveReference takes a reference off an actor's sheet (SPEC-028).
@@ -468,7 +513,7 @@ export type RemoveReference = Message<"vtt.v1.RemoveReference"> & {
  * Use `create(RemoveReferenceSchema)` to create a new message.
  */
 export const RemoveReferenceSchema: GenMessage<RemoveReference> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 14);
+  messageDesc(file_vtt_v1_commands, 16);
 
 /**
  * ChangeReference sets a reference's place and state, keeping its entry (SPEC-028).
@@ -502,7 +547,7 @@ export type ChangeReference = Message<"vtt.v1.ChangeReference"> & {
  * Use `create(ChangeReferenceSchema)` to create a new message.
  */
 export const ChangeReferenceSchema: GenMessage<ChangeReference> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 15);
+  messageDesc(file_vtt_v1_commands, 17);
 
 /**
  * AddTeam adds a team, naming its stance toward every team the campaign
@@ -532,7 +577,7 @@ export type AddTeam = Message<"vtt.v1.AddTeam"> & {
  * Use `create(AddTeamSchema)` to create a new message.
  */
 export const AddTeamSchema: GenMessage<AddTeam> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 16);
+  messageDesc(file_vtt_v1_commands, 18);
 
 /**
  * SetStance sets the stance of two teams (SPEC-030).
@@ -561,7 +606,7 @@ export type SetStance = Message<"vtt.v1.SetStance"> & {
  * Use `create(SetStanceSchema)` to create a new message.
  */
 export const SetStanceSchema: GenMessage<SetStance> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 17);
+  messageDesc(file_vtt_v1_commands, 19);
 
 /**
  * SetActorTeam moves an actor to a team the campaign holds (SPEC-030).
@@ -585,7 +630,7 @@ export type SetActorTeam = Message<"vtt.v1.SetActorTeam"> & {
  * Use `create(SetActorTeamSchema)` to create a new message.
  */
 export const SetActorTeamSchema: GenMessage<SetActorTeam> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 18);
+  messageDesc(file_vtt_v1_commands, 20);
 
 /**
  * @generated from message vtt.v1.AddNarration
@@ -631,7 +676,7 @@ export type AddNarration = Message<"vtt.v1.AddNarration"> & {
  * Use `create(AddNarrationSchema)` to create a new message.
  */
 export const AddNarrationSchema: GenMessage<AddNarration> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 19);
+  messageDesc(file_vtt_v1_commands, 21);
 
 /**
  * The DM and the agent name to_actor_ids, a player from_actor_id, never both;
@@ -661,7 +706,7 @@ export type AddWhisper = Message<"vtt.v1.AddWhisper"> & {
  * Use `create(AddWhisperSchema)` to create a new message.
  */
 export const AddWhisperSchema: GenMessage<AddWhisper> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 20);
+  messageDesc(file_vtt_v1_commands, 22);
 
 /**
  * @generated from message vtt.v1.UpsertNote
@@ -693,7 +738,7 @@ export type UpsertNote = Message<"vtt.v1.UpsertNote"> & {
  * Use `create(UpsertNoteSchema)` to create a new message.
  */
 export const UpsertNoteSchema: GenMessage<UpsertNote> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 21);
+  messageDesc(file_vtt_v1_commands, 23);
 
 /**
  * @generated from message vtt.v1.DeleteNote
@@ -710,7 +755,7 @@ export type DeleteNote = Message<"vtt.v1.DeleteNote"> & {
  * Use `create(DeleteNoteSchema)` to create a new message.
  */
 export const DeleteNoteSchema: GenMessage<DeleteNote> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 22);
+  messageDesc(file_vtt_v1_commands, 24);
 
 /**
  * @generated from message vtt.v1.LoadAdventure
@@ -727,7 +772,7 @@ export type LoadAdventure = Message<"vtt.v1.LoadAdventure"> & {
  * Use `create(LoadAdventureSchema)` to create a new message.
  */
 export const LoadAdventureSchema: GenMessage<LoadAdventure> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 23);
+  messageDesc(file_vtt_v1_commands, 25);
 
 /**
  * LoadMap loads a standalone map (maps-as-geometry design spec §4.3: "a map
@@ -759,7 +804,7 @@ export type LoadMap = Message<"vtt.v1.LoadMap"> & {
  * Use `create(LoadMapSchema)` to create a new message.
  */
 export const LoadMapSchema: GenMessage<LoadMap> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 24);
+  messageDesc(file_vtt_v1_commands, 26);
 
 /**
  * SetViewpoint names the character log a player's or a spectator's connection
@@ -780,7 +825,7 @@ export type SetViewpoint = Message<"vtt.v1.SetViewpoint"> & {
  * Use `create(SetViewpointSchema)` to create a new message.
  */
 export const SetViewpointSchema: GenMessage<SetViewpoint> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 25);
+  messageDesc(file_vtt_v1_commands, 27);
 
 /**
  * @generated from message vtt.v1.ClientCommand
@@ -991,6 +1036,18 @@ export type ClientCommand = Message<"vtt.v1.ClientCommand"> & {
      */
     value: SetActorTeam;
     case: "setActorTeam";
+  } | {
+    /**
+     * @generated from field: vtt.v1.ReplyToQuestion reply_to_question = 45;
+     */
+    value: ReplyToQuestion;
+    case: "replyToQuestion";
+  } | {
+    /**
+     * @generated from field: vtt.v1.BreakOffUse break_off_use = 46;
+     */
+    value: BreakOffUse;
+    case: "breakOffUse";
   } | { case: undefined; value?: undefined };
 };
 
@@ -999,7 +1056,7 @@ export type ClientCommand = Message<"vtt.v1.ClientCommand"> & {
  * Use `create(ClientCommandSchema)` to create a new message.
  */
 export const ClientCommandSchema: GenMessage<ClientCommand> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 26);
+  messageDesc(file_vtt_v1_commands, 28);
 
 /**
  * SetJoinDoor opens or closes the shared join link.
@@ -1045,7 +1102,7 @@ export type SetJoinDoor = Message<"vtt.v1.SetJoinDoor"> & {
  * Use `create(SetJoinDoorSchema)` to create a new message.
  */
 export const SetJoinDoorSchema: GenMessage<SetJoinDoor> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 27);
+  messageDesc(file_vtt_v1_commands, 29);
 
 /**
  * RotateJoinLink mints a new join secret and returns nothing.
@@ -1065,7 +1122,7 @@ export type RotateJoinLink = Message<"vtt.v1.RotateJoinLink"> & {
  * Use `create(RotateJoinLinkSchema)` to create a new message.
  */
 export const RotateJoinLinkSchema: GenMessage<RotateJoinLink> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 28);
+  messageDesc(file_vtt_v1_commands, 30);
 
 /**
  * GrantActorControl adds participant_id to actor_id's controller set, which
@@ -1115,7 +1172,7 @@ export type GrantActorControl = Message<"vtt.v1.GrantActorControl"> & {
  * Use `create(GrantActorControlSchema)` to create a new message.
  */
 export const GrantActorControlSchema: GenMessage<GrantActorControl> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 29);
+  messageDesc(file_vtt_v1_commands, 31);
 
 /**
  * RevokeActorControl removes participant_id from actor_id's controller set.
@@ -1144,7 +1201,7 @@ export type RevokeActorControl = Message<"vtt.v1.RevokeActorControl"> & {
  * Use `create(RevokeActorControlSchema)` to create a new message.
  */
 export const RevokeActorControlSchema: GenMessage<RevokeActorControl> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 30);
+  messageDesc(file_vtt_v1_commands, 32);
 
 /**
  * PromoteParticipant makes a player a spectator: the gateway appends one
@@ -1171,7 +1228,7 @@ export type PromoteParticipant = Message<"vtt.v1.PromoteParticipant"> & {
  * Use `create(PromoteParticipantSchema)` to create a new message.
  */
 export const PromoteParticipantSchema: GenMessage<PromoteParticipant> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 31);
+  messageDesc(file_vtt_v1_commands, 33);
 
 /**
  * RemoveParticipant revokes a participant for good (SPEC-009): their credential
@@ -1197,7 +1254,7 @@ export type RemoveParticipant = Message<"vtt.v1.RemoveParticipant"> & {
  * Use `create(RemoveParticipantSchema)` to create a new message.
  */
 export const RemoveParticipantSchema: GenMessage<RemoveParticipant> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 32);
+  messageDesc(file_vtt_v1_commands, 34);
 
 /**
  * @generated from message vtt.v1.CommandResult
@@ -1244,7 +1301,7 @@ export type CommandResult = Message<"vtt.v1.CommandResult"> & {
  * Use `create(CommandResultSchema)` to create a new message.
  */
 export const CommandResultSchema: GenMessage<CommandResult> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 33);
+  messageDesc(file_vtt_v1_commands, 35);
 
 /**
  * CatchUpHead is sent ONCE, first, on every connection: the highest sequence
@@ -1281,7 +1338,7 @@ export type CatchUpHead = Message<"vtt.v1.CatchUpHead"> & {
  * Use `create(CatchUpHeadSchema)` to create a new message.
  */
 export const CatchUpHeadSchema: GenMessage<CatchUpHead> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 34);
+  messageDesc(file_vtt_v1_commands, 36);
 
 /**
  * ViewpointChanged names the character log this connection is sent from here
@@ -1301,7 +1358,7 @@ export type ViewpointChanged = Message<"vtt.v1.ViewpointChanged"> & {
  * Use `create(ViewpointChangedSchema)` to create a new message.
  */
 export const ViewpointChangedSchema: GenMessage<ViewpointChanged> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 35);
+  messageDesc(file_vtt_v1_commands, 37);
 
 /**
  * WatchableChanged names every party member this connection may watch and
@@ -1330,7 +1387,7 @@ export type WatchableChanged = Message<"vtt.v1.WatchableChanged"> & {
  * Use `create(WatchableChangedSchema)` to create a new message.
  */
 export const WatchableChangedSchema: GenMessage<WatchableChanged> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 36);
+  messageDesc(file_vtt_v1_commands, 38);
 
 /**
  * @generated from message vtt.v1.WatchableActor
@@ -1360,7 +1417,7 @@ export type WatchableActor = Message<"vtt.v1.WatchableActor"> & {
  * Use `create(WatchableActorSchema)` to create a new message.
  */
 export const WatchableActorSchema: GenMessage<WatchableActor> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 37);
+  messageDesc(file_vtt_v1_commands, 39);
 
 /**
  * The server->client frame; the oneof key is the frame discriminator.
@@ -1450,7 +1507,7 @@ export type ServerFrame = Message<"vtt.v1.ServerFrame"> & {
  * Use `create(ServerFrameSchema)` to create a new message.
  */
 export const ServerFrameSchema: GenMessage<ServerFrame> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 38);
+  messageDesc(file_vtt_v1_commands, 40);
 
 /**
  * PresenceChanged reports one participant joining or leaving, or re-announces
@@ -1494,7 +1551,7 @@ export type PresenceChanged = Message<"vtt.v1.PresenceChanged"> & {
  * Use `create(PresenceChangedSchema)` to create a new message.
  */
 export const PresenceChangedSchema: GenMessage<PresenceChanged> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 39);
+  messageDesc(file_vtt_v1_commands, 41);
 
 /**
  * PresenceSnapshot is the full present-set, sent once immediately after
@@ -1517,7 +1574,7 @@ export type PresenceSnapshot = Message<"vtt.v1.PresenceSnapshot"> & {
  * Use `create(PresenceSnapshotSchema)` to create a new message.
  */
 export const PresenceSnapshotSchema: GenMessage<PresenceSnapshot> = /*@__PURE__*/
-  messageDesc(file_vtt_v1_commands, 40);
+  messageDesc(file_vtt_v1_commands, 42);
 
 /**
  * JoinDoor is the state of the shared join link (joining-a-table spec §2).

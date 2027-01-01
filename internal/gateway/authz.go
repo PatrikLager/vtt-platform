@@ -25,6 +25,8 @@ var commandRoles = map[string]map[identity.Role]bool{
 	"start_session":        {identity.RoleDM: true, identity.RoleAgent: true},
 	"end_session":          {identity.RoleDM: true, identity.RoleAgent: true},
 	"use_ability":          {identity.RoleDM: true, identity.RoleAgent: true, identity.RolePlayer: true},
+	"reply_to_question":    {identity.RoleDM: true, identity.RoleAgent: true, identity.RolePlayer: true},
+	"break_off_use":        {identity.RoleDM: true, identity.RoleAgent: true},
 	"remove_condition":     {identity.RoleDM: true, identity.RoleAgent: true, identity.RolePlayer: true},
 	"add_reference":        {identity.RoleDM: true, identity.RoleAgent: true},
 	"change_reference":     {identity.RoleDM: true, identity.RoleAgent: true},
@@ -121,6 +123,9 @@ var playerRules = map[string]playerRule{
 	},
 	"use_ability": func(p *identity.Participant, cmd *vttv1.ClientCommand, st *engine.State) error {
 		return authorizeActorOwnership(p, cmd.GetUseAbility().GetActorId(), st)
+	},
+	"reply_to_question": func(p *identity.Participant, _ *vttv1.ClientCommand, st *engine.State) error {
+		return mayReply(p, st)
 	},
 	"remove_condition": func(p *identity.Participant, cmd *vttv1.ClientCommand, st *engine.State) error {
 		return authorizeActorOwnership(p, cmd.GetRemoveCondition().GetActorId(), st)
@@ -396,6 +401,18 @@ func teamCommandName(cmd *vttv1.ClientCommand) string {
 		return "set_stance"
 	case *vttv1.ClientCommand_SetActorTeam:
 		return "set_actor_team"
+	default:
+		return questionCommandName(cmd)
+	}
+}
+
+// Keep each name the proto field's (TestEveryClientCommandHasRoleCells).
+func questionCommandName(cmd *vttv1.ClientCommand) string {
+	switch cmd.GetCommand().(type) {
+	case *vttv1.ClientCommand_ReplyToQuestion:
+		return "reply_to_question"
+	case *vttv1.ClientCommand_BreakOffUse:
+		return "break_off_use"
 	default:
 		return ""
 	}

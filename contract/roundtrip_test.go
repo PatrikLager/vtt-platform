@@ -169,6 +169,12 @@ func TestSetStanceCommandRoundTrip(t *testing.T) {
 func TestSetActorTeamCommandRoundTrip(t *testing.T) {
 	roundTrip(t, "set_actor_team_command.json", &vttv1.ClientCommand{})
 }
+func TestReplyToQuestionCommandRoundTrip(t *testing.T) {
+	roundTrip(t, "reply_to_question_command.json", &vttv1.ClientCommand{})
+}
+func TestBreakOffUseCommandRoundTrip(t *testing.T) {
+	roundTrip(t, "break_off_use_command.json", &vttv1.ClientCommand{})
+}
 func TestActorWithATeamRoundTrip(t *testing.T) {
 	roundTrip(t, "actor_team.json", &vttv1.Actor{})
 }

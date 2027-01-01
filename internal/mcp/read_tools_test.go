@@ -803,6 +803,41 @@ func TestGetEventsSinceLimitClampedToMaximum(t *testing.T) {
 
 // VTT-1295
 func TestGetStateDescriptionSaysHowATeamsStancesAreWritten(t *testing.T) {
+	desc := getStateDescription(t)
+	for _, want := range []string{`"Teams"`, `"Stances"`, "1 for STANCE_ENEMY",
+		"2 for STANCE_NEUTRAL", "3 for STANCE_ALLIED"} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("get_state's description does not hold %q", want)
+		}
+	}
+}
+
+// VTT-1484
+func TestGetStateDescriptionSaysHowAnOpenQuestionIsWritten(t *testing.T) {
+	desc := getStateDescription(t)
+	for _, want := range []string{`"Waiting" is there only while`, `"use_id"`, `"question"`, `"kind"`} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("get_state's description does not hold %q", want)
+		}
+	}
+	words := map[vttv1.Question_Kind]string{
+		vttv1.Question_KIND_ONE: "one choice", vttv1.Question_KIND_SEVERAL: "several",
+		vttv1.Question_KIND_NUMBER: "a number", vttv1.Question_KIND_TARGET: "a target",
+		vttv1.Question_KIND_RULING: "a ruling", vttv1.Question_KIND_TEXT: "text",
+	}
+	for n, name := range vttv1.Question_Kind_name {
+		if n == 0 {
+			continue
+		}
+		word := words[vttv1.Question_Kind(n)]
+		if word == "" || !strings.Contains(desc, fmt.Sprintf("%d for %s", n, word)) {
+			t.Errorf("get_state's description does not say that %d is %s", n, name)
+		}
+	}
+}
+
+func getStateDescription(t *testing.T) string {
+	t.Helper()
 	fs := newFakeServer(t, func(conn *websocket.Conn, cmd *vttv1.ClientCommand) {})
 	cs, cleanup := startSession(t, fs.wsURL())
 	defer cleanup()
@@ -812,16 +847,11 @@ func TestGetStateDescriptionSaysHowATeamsStancesAreWritten(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	var desc string
 	for _, tl := range res.Tools {
 		if tl.Name == "get_state" {
-			desc = tl.Description
+			return tl.Description
 		}
 	}
-	for _, want := range []string{`"Teams"`, `"Stances"`, "1 for STANCE_ENEMY",
-		"2 for STANCE_NEUTRAL", "3 for STANCE_ALLIED"} {
-		if !strings.Contains(desc, want) {
-			t.Errorf("get_state's description does not hold %q", want)
-		}
-	}
+	t.Fatal("no tool is named get_state")
+	return ""
 }
