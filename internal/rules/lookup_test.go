@@ -604,3 +604,17 @@ func TestARehearsalLooksUpEveryLabelOfAnInput(t *testing.T) {
 		t.Errorf("Rehearse of a use with no fault = %v", err)
 	}
 }
+
+// VTT-1327
+func TestTwoBranchesOverOneChartKeepTheirOwnLabels(t *testing.T) {
+	join := func(name, other string) string {
+		return fmt.Sprintf(`{"branch": "temper", "arms": {
+			"solid": [{"lookup": "sierra", "keys": {"push": "$shove", "frame": "~target.golf"}, "word": %q, "numbers": {}}],
+			"light": [{"compare": "shove", "is": "at_least", "against": "5", "then": "held", "else": %q, "as": %q}]}}`,
+			name, other, name)
+	}
+	loadProbe(t, probe(strings.Join([]string{rollShove, temper("solid", "light"),
+		join("one", "first"), join("two", "second"),
+		`{"branch": "one", "arms": {"held": [], "down": [], "swayed": [], "first": []}}`,
+		`{"branch": "two", "arms": {"held": [], "down": [], "swayed": [], "second": []}}`}, ", ")))
+}

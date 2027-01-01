@@ -155,6 +155,14 @@ internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=7  nth=1  copies=1
     code: if dx > dy {
     `if dx > dy { return dx }; return dy` -> `>=`. At dx == dy the mutant returns dx where the original returns dy, and those are the same value.
 
+internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=26  nth=1  copies=1
+    code: if buffer == "" || delta >= 0 {
+    `delta >= 0` -> `>` in resolveState.drain: at delta 0 the mutant goes on to the buffer behind and asks 0 of it, so each call reaches the end of the chain, where `buffer == ""` answers no entries and 0; the caller then finds `left == 0` and answers what it was handed, no entries and 0, as the original does at once. Only reads stand between, and checkTies refuses a chain that comes back to itself, so the calls end. WHOEVER MAKES drain WRITE BEFORE ITS `left == 0` CHECK, OR LETS TIES LEAD BACK, RE-JUDGES THIS ENTRY.
+
+internal/rules  resolve.go  CONDITIONALS_BOUNDARY  offset=10  nth=1  copies=1
+    code: if asked < 0 {
+    `asked < 0` -> `<=` in beyond: at asked 0 the original answers max(-max(changed, 0), 0) and the mutant min(-min(changed, 0), 0). The first holds a number that is never above 0 up to 0, the second one never below 0 down to 0: both are 0 whatever changed is.
+
 # ------------------------------------------------------------------------
 # internal/sight (visibility Task 1). Gated from the package's first commit,
 # which is why these five are the whole list: the other 36 survivors of the
