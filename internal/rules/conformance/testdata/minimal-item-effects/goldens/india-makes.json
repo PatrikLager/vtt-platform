@@ -1,0 +1,74 @@
+{
+  "name": "india-makes",
+  "ability_id": "india",
+  "actors": [
+    {
+      "id": "caster",
+      "x": 0,
+      "y": 0,
+      "references": {
+        "r": {
+          "entry_id": "echo",
+          "place": "mike",
+          "tally": 5
+        }
+      }
+    },
+    {
+      "id": "target",
+      "x": 1,
+      "y": 0,
+      "resources": {
+        "pool": {
+          "current": 0,
+          "max": 9
+        }
+      },
+      "references": {
+        "r": {
+          "entry_id": "whiskey",
+          "place": "mike"
+        }
+      }
+    }
+  ],
+  "actor_id": "caster",
+  "reference_id": "r",
+  "target_ids": [
+    "target"
+  ],
+  "rolls": [],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "caster",
+      "ability_id": "india",
+      "target_ids": [
+        "target"
+      ],
+      "rolls": [],
+      "outcome_summary": "India on target"
+    },
+    {
+      "type": "ReferenceAdded",
+      "actor_id": "caster",
+      "reference_id": "echo",
+      "entry_id": "echo",
+      "place": "papa",
+      "state": "up",
+      "tally": 3
+    },
+    {
+      "type": "ReferenceAdded",
+      "actor_id": "caster",
+      "reference_id": "whiskey",
+      "entry_id": "whiskey",
+      "place": "mike"
+    },
+    {
+      "type": "ReferenceRemoved",
+      "actor_id": "caster",
+      "reference_id": "r"
+    }
+  ]
+}

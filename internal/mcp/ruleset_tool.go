@@ -21,7 +21,8 @@ const getRulesetDescription = "Read the table's ruleset as your role may: its id
 	"the actors they control hold by reference. An ability that draws an item answers `item`, the `place` " +
 	"on a character's sheet it draws that item from and the `form` the item is of, and no `item` " +
 	"when it draws none; a use of it names, as use_ability's `referenceId`, the reference on the " +
-	"acting actor's sheet that it goes through, whose entry is the item. An ability whose targeting " +
+	"acting actor's sheet that it goes through, whose entry is the item. A `usage` of kind " +
+	"`tally` takes its `cost` from that reference's tally, and a use is refused when less is left. An ability whose targeting " +
 	"range is its item's answers `rangeFrom`, the key of the item's value that is its range, in " +
 	"place of `range`; any other answers its `range` and no `rangeFrom`. " +
 	"It answers, as `aimByTeam`, whether the ruleset sorts aim by team. When it does, each ability " +

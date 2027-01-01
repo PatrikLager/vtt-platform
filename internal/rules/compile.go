@@ -81,6 +81,12 @@ func (s *itemScope) read(path, field string, r ScopedRef) error {
 	if s == nil {
 		return fieldErr(path, field, fmt.Sprintf("reads %s, and the ability names no item", shown))
 	}
+	if r.Sigil == '#' && r.Name == tallyRef {
+		if s.rs.form(s.item.Form).Tally == nil {
+			return fieldErr(path, field, fmt.Sprintf("reads %s, and form %q keeps no tally", shown, s.item.Form))
+		}
+		return nil
+	}
 	if r.Sigil != '@' && r.Sigil != '~' {
 		return fieldErr(path, field, fmt.Sprintf("reads %s, and an item holds no resource", shown))
 	}

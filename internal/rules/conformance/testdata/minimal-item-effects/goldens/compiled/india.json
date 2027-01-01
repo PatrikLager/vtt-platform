@@ -1,0 +1,35 @@
+{
+  "id": "india",
+  "name": "India",
+  "usage": {
+    "at_will": true
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "procedure": [
+    {
+      "effect": "add_item",
+      "on": "caster",
+      "place": "papa",
+      "state": "up",
+      "entry": "echo",
+      "tally": "2 + 1"
+    },
+    {
+      "effect": "add_item",
+      "on": "caster",
+      "place": "mike",
+      "entry": "whiskey"
+    },
+    {
+      "effect": "remove_item",
+      "item": "used"
+    }
+  ]
+}

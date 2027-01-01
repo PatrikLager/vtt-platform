@@ -53,6 +53,10 @@
 //	     "delta": 0, "new_value": 0, "reason": "...",
 //	     "changed": 0,                     // optional: the whole delta when left out
 //	     "buffer_of": "...", "spilled_from": "..."},  // each optional
+//	    {"type": "ReferenceAdded", "actor_id": "...", "reference_id": "...",
+//	     "entry_id": "...", "place": "...", "state": "...", "tally": 0},
+//	                                       // ReferenceChanged holds no entry_id,
+//	                                       // ReferenceRemoved the two ids alone
 //	    {"type": "ConditionApplied", "actor_id": "...",
 //	     "condition_id": "...", "source": "..."},
 //	    {"type": "ConditionRemoved", "actor_id": "...",
@@ -76,6 +80,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -143,8 +148,6 @@ func (smokeRoller) Roll(n, sides int) ([]int, int) {
 }
 
 func smokeTest(rs *rules.Ruleset) error {
-	st, unheld := buildFixtureState(rs)
-
 	ids := make([]string, 0, len(rs.Compiled))
 	for id := range rs.Compiled {
 		ids = append(ids, id)
@@ -153,6 +156,7 @@ func smokeTest(rs *rules.Ruleset) error {
 
 	for _, id := range ids {
 		cp := rs.Compiled[id]
+		st, unheld := buildFixtureState(rs, cp)
 		if err := unheldRead(rs, cp, st, unheld); err != nil {
 			return fmt.Errorf("ability %q failed to resolve against the generated fixture actor: %w", id, err)
 		}
@@ -172,6 +176,7 @@ func smokeTest(rs *rules.Ruleset) error {
 	}
 	// Keep this after every ability: a failing ability is named first (VTT-1066,
 	// VTT-1216).
+	st, _ := buildFixtureState(rs, slices.Collect(maps.Values(rs.Compiled))...)
 	if err := absentDerived(rs, st.Actors[fixtureCasterID], rules.ScopeCaster); err != nil {
 		return err
 	}
@@ -356,8 +361,8 @@ func fixtureWords(rs *rules.Ruleset, unheld map[string]*rules.SheetFault) (map[s
 // sheet may hold is fixturePlaceholder on both (VTT-1066), each holds what
 // fixtureWords answers, and every resource starts full at its default_max_expr
 // when that is positive, else at fixtureResourceFallbackMax
-// (minimal-zero-default-max).
-func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.SheetFault) {
+// (minimal-zero-default-max). The caster holds the items abilities draw.
+func buildFixtureState(rs *rules.Ruleset, abilities ...*rules.CompiledPower) (*engine.State, map[string]*rules.SheetFault) {
 	st := engine.NewState()
 	st.Scenes[fixtureSceneID] = engine.Scene{ID: fixtureSceneID, Name: fixtureSceneID, GridWidth: 1, GridHeight: 1}
 
@@ -417,7 +422,7 @@ func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.Shee
 	}
 
 	st.Actors[fixtureCasterID] = &vttv1.Actor{ActorId: fixtureCasterID, Name: fixtureCasterID, Attributes: cloneAttrs(), Resources: buildResources(),
-		References: fixtureReferences(rs)}
+		References: fixtureReferences(rs, abilities)}
 	st.Actors[fixtureTargetID] = &vttv1.Actor{ActorId: fixtureTargetID, Name: fixtureTargetID, Attributes: cloneAttrs(), Resources: buildResources()}
 	for _, a := range st.Actors {
 		a.Categories, a.PerValue = fixtureWords(rs, unheld)
@@ -427,23 +432,34 @@ func buildFixtureState(rs *rules.Ruleset) (*engine.State, map[string]*rules.Shee
 	return st, unheld
 }
 
-func fixtureReferences(rs *rules.Ruleset) map[string]*vttv1.Reference {
+func fixtureReferences(rs *rules.Ruleset, abilities []*rules.CompiledPower) map[string]*vttv1.Reference {
 	refs := map[string]*vttv1.Reference{}
-	for _, cp := range rs.Compiled {
+	for _, cp := range abilities {
 		if cp.Item == nil {
 			continue
 		}
-		// Give a place's first state when it names any: a sheet's reference
-		// there needs one (SPEC-028).
-		var state string
-		if p := rs.Place(cp.Item.Place); len(p.States) > 0 {
-			state = p.States[0]
-		}
 		for _, entry := range entriesOf(rs, cp.Item.Form) {
-			refs[fixtureReferenceID(cp.Item.Place, entry)] = &vttv1.Reference{EntryId: entry, Place: cp.Item.Place, State: state}
+			refs[fixtureReferenceID(cp.Item.Place, entry)] = fixtureReference(rs, cp.Item.Place, entry)
 		}
 	}
 	return refs
+}
+
+// fixtureReference is entry in place, in the place's first state when it names
+// any, with fixtureResourceFallbackMax as its tally when its form keeps one: a
+// sheet's reference states both (SPEC-028).
+func fixtureReference(rs *rules.Ruleset, place, entry string) *vttv1.Reference {
+	ref := &vttv1.Reference{EntryId: entry, Place: place}
+	if p := rs.Place(place); len(p.States) > 0 {
+		ref.State = p.States[0]
+	}
+	for _, f := range rs.Forms {
+		if f.Key == rs.Catalogue[entry].Form && f.Tally != nil {
+			tally := fixtureResourceFallbackMax
+			ref.Tally = &tally
+		}
+	}
+	return ref
 }
 
 // Keep both quoted: a place's key and an entry's id are free strings, and a bare
@@ -590,6 +606,10 @@ type goldenEvent struct {
 	Reason         string            `json:"reason"`
 	ConditionID    string            `json:"condition_id"`
 	Source         string            `json:"source"`
+
+	// What the three reference events hold beside ActorID.
+	ReferenceID string `json:"reference_id"`
+	goldenReference
 }
 
 // goldenLookup is one chart looked up and its answer, each number by its
@@ -824,6 +844,32 @@ func sameChange(rc *vttv1.ResourceChanged, w goldenEvent) bool {
 		rc.BufferOf == w.BufferOf && rc.SpilledFrom == w.SpilledFrom
 }
 
+func referenceLine(e goldenEvent) string {
+	tally := "none"
+	if e.Tally != nil {
+		tally = fmt.Sprint(*e.Tally)
+	}
+	return fmt.Sprintf("%s{actor:%s reference:%s entry:%s place:%s state:%s tally:%s}",
+		e.Type, e.ActorID, e.ReferenceID, e.EntryID, e.Place, e.State, tally)
+}
+
+// referenceEvent is env, one of the three reference events, as a golden writes it.
+func referenceEvent(env *vttv1.Envelope) (goldenEvent, error) {
+	if p := env.GetReferenceChanged(); p != nil {
+		return goldenEvent{Type: "ReferenceChanged", ActorID: p.GetActorId(), ReferenceID: p.GetReferenceId(),
+			goldenReference: goldenReference{Place: p.GetPlace(), State: p.GetState(), Tally: p.Tally}}, nil
+	}
+	if p := env.GetReferenceAdded(); p != nil {
+		r := p.GetReference()
+		return goldenEvent{Type: "ReferenceAdded", ActorID: p.GetActorId(), ReferenceID: p.GetReferenceId(),
+			goldenReference: goldenReference{EntryID: r.GetEntryId(), Place: r.GetPlace(), State: r.GetState(), Tally: r.Tally}}, nil
+	}
+	if p := env.GetReferenceRemoved(); p != nil {
+		return goldenEvent{Type: "ReferenceRemoved", ActorID: p.GetActorId(), ReferenceID: p.GetReferenceId()}, nil
+	}
+	return goldenEvent{}, fmt.Errorf("payload = %T", env.Payload)
+}
+
 func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 	switch w.Type {
 	case "AbilityUsed":
@@ -887,6 +933,16 @@ func compareOneEvent(env *vttv1.Envelope, w goldenEvent) error {
 		}
 		return nil
 
+	case "ReferenceChanged", "ReferenceAdded", "ReferenceRemoved":
+		got, err := referenceEvent(env)
+		if err != nil {
+			return fmt.Errorf("%w, want %s", err, w.Type)
+		}
+		if !reflect.DeepEqual(got, w) {
+			return fmt.Errorf("%s, want %s", referenceLine(got), referenceLine(w))
+		}
+		return nil
+
 	default:
 		return fmt.Errorf("golden declares unknown event type %q", w.Type)
 	}
@@ -918,6 +974,11 @@ type compiledPowerDump struct {
 type usageDump struct {
 	AtWill  bool         `json:"at_will,omitempty"`
 	Limited *limitedDump `json:"limited,omitempty"`
+	Tally   *tallyDump   `json:"tally,omitempty"`
+}
+
+type tallyDump struct {
+	Cost int `json:"cost"`
 }
 
 type limitedDump struct {
@@ -977,6 +1038,13 @@ type stepDump struct {
 	Scope    string `json:"scope,omitempty"`
 	Category string `json:"category,omitempty"`
 	Value    string `json:"value,omitempty"`
+	// What an effect that changes items holds beside Effect, By and On.
+	Item  string `json:"item,omitempty"`
+	Place string `json:"place,omitempty"`
+	State string `json:"state,omitempty"`
+	To    string `json:"to,omitempty"`
+	Entry string `json:"entry,omitempty"`
+	Tally string `json:"tally,omitempty"`
 
 	inputDump
 }
@@ -1091,6 +1159,9 @@ func toCompiledPowerDump(cp *rules.CompiledPower) compiledPowerDump {
 	if cp.Usage.Limited != nil {
 		dto.Usage.Limited = &limitedDump{Resource: cp.Usage.Limited.Resource, Cost: cp.Usage.Limited.Cost}
 	}
+	if cp.Usage.Tally != nil {
+		dto.Usage.Tally = &tallyDump{Cost: cp.Usage.Tally.Cost}
+	}
 	if cp.Item != nil {
 		dto.Item = &itemDump{Place: cp.Item.Place, Form: cp.Item.Form}
 	}
@@ -1107,6 +1178,19 @@ func toStepDumps(steps []rules.Step) []stepDump {
 }
 
 var scopeWords = map[rules.Scope]string{rules.ScopeCaster: "caster", rules.ScopeTarget: "target", rules.ScopeItem: "item"}
+
+// toEffectDump writes on and to only for an effect an author writes them in.
+func toEffectDump(s rules.EffectStep) stepDump {
+	d := stepDump{Effect: s.Effect, Resource: s.Resource, By: s.By.String(), Condition: s.Condition,
+		Item: s.Item, Place: s.Place, State: s.State, Entry: s.Entry, Tally: s.Tally.String()}
+	if s.Item == "" {
+		d.On = scopeWords[s.On]
+	}
+	if s.Effect == rules.EffectMoveItem {
+		d.To = scopeWords[s.To]
+	}
+	return d
+}
 
 // Keep these ifs, never a type switch (tools/mutation-scope.md).
 func toStepDump(step rules.Step) stepDump {
@@ -1137,7 +1221,7 @@ func toStepDump(step rules.Step) stepDump {
 		return stepDump{Outcome: s.Outcome, From: s.From}
 	}
 	if s, ok := step.(rules.EffectStep); ok {
-		return stepDump{Effect: s.Effect, Resource: s.Resource, By: s.By.String(), Condition: s.Condition, On: scopeWords[s.On]}
+		return toEffectDump(s)
 	}
 	if s, ok := step.(rules.BranchStep); ok {
 		arms := armsDump{}

@@ -1,0 +1,37 @@
+{
+  "id": "golf",
+  "name": "Golf",
+  "usage": {
+    "tally": {
+      "cost": 1
+    }
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "effect": "resource_change",
+          "resource": "pool",
+          "by": "#item.tally",
+          "on": "target"
+        }
+      ]
+    },
+    {
+      "effect": "change_item",
+      "by": "0 - 2",
+      "item": "used",
+      "place": "papa",
+      "state": "down"
+    }
+  ]
+}

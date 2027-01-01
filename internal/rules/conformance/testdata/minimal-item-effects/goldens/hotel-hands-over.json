@@ -1,0 +1,66 @@
+{
+  "name": "hotel-hands-over",
+  "ability_id": "hotel",
+  "actors": [
+    {
+      "id": "caster",
+      "x": 0,
+      "y": 0,
+      "references": {
+        "r": {
+          "entry_id": "echo",
+          "place": "mike",
+          "tally": 5
+        }
+      }
+    },
+    {
+      "id": "target",
+      "x": 1,
+      "y": 0,
+      "resources": {
+        "pool": {
+          "current": 0,
+          "max": 9
+        }
+      },
+      "references": {
+        "r": {
+          "entry_id": "whiskey",
+          "place": "mike"
+        }
+      }
+    }
+  ],
+  "actor_id": "caster",
+  "reference_id": "r",
+  "target_ids": [
+    "target"
+  ],
+  "rolls": [],
+  "want_events": [
+    {
+      "type": "AbilityUsed",
+      "actor_id": "caster",
+      "ability_id": "hotel",
+      "target_ids": [
+        "target"
+      ],
+      "rolls": [],
+      "outcome_summary": "Hotel on target"
+    },
+    {
+      "type": "ReferenceRemoved",
+      "actor_id": "caster",
+      "reference_id": "r"
+    },
+    {
+      "type": "ReferenceAdded",
+      "actor_id": "target",
+      "reference_id": "r-2",
+      "entry_id": "echo",
+      "place": "mike",
+      "tally": 5
+    }
+  ]
+}

@@ -327,7 +327,7 @@ func TestQAAIAnItemsPlaceIsReadBeforeItsFormAndBeforeAnyBinding(t *testing.T) {
 
 var qaaiPlainRoll = qaaiResolution("zz-roll", "1d20", "@target.footing")
 
-// VTT-1083
+// VTT-1498
 func TestQAAIAnItemReadInAnAbilityNamingNoItemIsRefused(t *testing.T) {
 	cases := []struct {
 		name, field string
@@ -363,7 +363,7 @@ func TestQAAIAnItemReadInAnAbilityNamingNoItemIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1083
+// VTT-1498
 func TestQAAIAResourceReadOfTheItemIsRefused(t *testing.T) {
 	for _, expr := range []string{"#item.quebec", "#item.drink"} {
 		for _, item := range []qaaiDoc{qaaiItem("mike", "zulu"), nil} {

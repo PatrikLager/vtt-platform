@@ -11,6 +11,14 @@ import (
 	"testing"
 )
 
+func compiledIn(dir string, rs *Ruleset) (map[string]*CompiledPower, map[string]*itemScope, map[string]string, error) {
+	all, err := compileProcedures(dir, rs)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return all.abilities, all.scopes, all.files, nil
+}
+
 // procedureRuleset is what the fixtures below are compiled against: numbers
 // alfa and bravo, resources victor and whiskey, conditions hotel and india,
 // and a form zulu, listing quebec and reach, that the place mike holds.
@@ -75,7 +83,7 @@ func writeFixture(t *testing.T, files map[string]string) string {
 
 func compiledFixture(t *testing.T, files map[string]string) map[string]*CompiledPower {
 	t.Helper()
-	compiled, _, _, err := compileProcedures(writeFixture(t, files), procedureRuleset())
+	compiled, _, _, err := compiledIn(writeFixture(t, files), procedureRuleset())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +119,7 @@ func expectRefusals(t *testing.T, cases map[string]refusal) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := writeFixture(t, c.files)
-			_, _, _, err := compileProcedures(dir, procedureRuleset())
+			_, _, _, err := compiledIn(dir, procedureRuleset())
 			if err == nil {
 				t.Fatalf("the fixture compiled; want a refusal saying %q", c.words)
 			}
@@ -339,7 +347,7 @@ func TestAnAbilityWithComposeIsRefused(t *testing.T) {
 	dir := writeFixture(t, map[string]string{golfFile: `{"id": "golf", "name": "Golf",
 		"usage": "at_will", "targeting": {"range": 1, "max_targets": 2},
 		"procedure": [` + letKilo + `], "compose": []}`})
-	_, _, _, err := compileProcedures(dir, procedureRuleset())
+	_, _, _, err := compiledIn(dir, procedureRuleset())
 	want := fmt.Sprintf(`rules: %s: json: unknown field "compose"`, filepath.Join(dir, golfFile))
 	if err == nil || err.Error() != want {
 		t.Errorf("refusal = %v, want %s", err, want)
@@ -407,7 +415,7 @@ func TestAStepIsHeldToTheFieldsOfItsWord(t *testing.T) {
 			"procedure[0].steps[2].from", set),
 		"an effect it does not know": in(`[{"effect": "mend", "on": "caster"}]`,
 			"procedure[0].effect", `unknown effect "mend": must be one of resource_change, `+
-				`apply_condition, remove_condition`),
+				`apply_condition, remove_condition, change_item, move_item, remove_item, add_item`),
 		"a resource_change with a condition": in(`[{"effect": "resource_change",
 			"resource": "victor", "by": "1", "on": "caster", "condition": "hotel"}]`,
 			"procedure[0].condition", `is not a field of effect "resource_change"`),
@@ -1129,7 +1137,7 @@ func TestAProcedureFileIsHeldToItsShape(t *testing.T) {
 
 	dir := writeFixture(t, map[string]string{golfFile: golf(unused),
 		oscarFile: called("oscar", `{}`, letKilo, `, "reads": "kilo"`)})
-	_, _, _, err := compileProcedures(dir, procedureRuleset())
+	_, _, _, err := compiledIn(dir, procedureRuleset())
 	want := fmt.Sprintf(`rules: %s: json: unknown field "reads"`, filepath.Join(dir, oscarFile))
 	if err == nil || err.Error() != want {
 		t.Errorf("refusal = %v, want %s", err, want)
@@ -1139,7 +1147,7 @@ func TestAProcedureFileIsHeldToItsShape(t *testing.T) {
 func TestAPlaceholderInAScopePositionIsRefused(t *testing.T) {
 	dir := writeFixture(t, map[string]string{golfFile: golf(`[` + letKilo + `]`),
 		oscarFile: called("oscar", `{"who": "number"}`, `{"let": "@{who}.alfa", "as": "kilo"}`, "")})
-	_, _, _, err := compileProcedures(dir, procedureRuleset())
+	_, _, _, err := compiledIn(dir, procedureRuleset())
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, oscarFile)) ||
 		!strings.Contains(err.Error(), `field "steps[0].let"`) ||
 		!strings.Contains(err.Error(), "occupies a reference's scope position") {
@@ -1153,7 +1161,7 @@ func TestAPlaceholderInAnArmsScopePositionIsRefused(t *testing.T) {
 	dir := writeFixture(t, map[string]string{golfFile: golf(`[` + letKilo + `]`),
 		oscarFile: called("oscar", `{"who": "number"}`,
 			letKilo+`, `+labelLima+`, `+arms, "")})
-	_, _, _, err := compileProcedures(dir, procedureRuleset())
+	_, _, _, err := compiledIn(dir, procedureRuleset())
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, oscarFile)) ||
 		!strings.Contains(err.Error(), `field "steps[2].arms.yes[0].let"`) ||
 		!strings.Contains(err.Error(), "occupies a reference's scope position") {
@@ -1221,7 +1229,7 @@ func TestAnAbilitysItemReadsAreHeldToEveryEntryOfItsForm(t *testing.T) {
 			"procedure": [{"each": "target", "steps": [{"call": "oscar", "with": {}}]}]}`,
 	}
 	dir := writeFixture(t, files)
-	_, scopes, paths, err := compileProcedures(dir, procedureRuleset())
+	_, scopes, paths, err := compiledIn(dir, procedureRuleset())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1266,7 +1274,7 @@ func TestAnAbilityFileKeepsTheHeadItHadAndItsRelations(t *testing.T) {
 		"an empty description": head(`"id": "golf", "name": "Golf", "description": "",
 			"usage": "at_will", `).saying("description", "must not be empty"),
 		"no usage": head(`"id": "golf", "name": "Golf", `).saying("usage",
-			`must be set (either "at_will" or {"limited": {...}})`),
+			`must be set ("at_will", {"limited": {...}} or {"tally": {...}})`),
 		"a relation under a ruleset that sorts no aim": head(`"id": "golf", "name": "Golf",
 			"usage": "at_will", "aim_at": ["enemy"], `).saying("aim_at",
 			`must not be set: the ruleset's manifest does not say "aim_by_team": true`),
@@ -1283,7 +1291,7 @@ func TestAnAbilityFileKeepsTheHeadItHadAndItsRelations(t *testing.T) {
 	sorting.AimByTeam = true
 	dir := writeFixture(t, head(`"id": "golf", "name": "Golf", "usage": "at_will",
 		"aim_at": ["enemy", "own_team"], `).files)
-	compiled, _, _, err := compileProcedures(dir, sorting)
+	compiled, _, _, err := compiledIn(dir, sorting)
 	if err != nil {
 		t.Fatal(err)
 	}

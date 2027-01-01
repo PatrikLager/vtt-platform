@@ -13,7 +13,7 @@ func TestAReadNoFixtureSheetHoldsAndNoFormListsIsRefusedInWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, unheld := buildFixtureState(rs)
+	st, unheld := buildFixtureState(rs, rs.Compiled["poke"])
 	if _, noted := unheld["str"]; noted {
 		t.Fatal("fixture: minimal lists str in a form")
 	}

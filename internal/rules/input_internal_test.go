@@ -162,12 +162,12 @@ func TestAnInputsTargetNamesItsTeamsWhenAimIsByTeam(t *testing.T) {
 		return strings.Replace(golf(`[`+step+`]`), `"usage"`, `"aim_at": ["enemy"], "usage"`, 1)
 	}
 	dir := writeFixture(t, map[string]string{golfFile: ability(askTarget)})
-	_, _, _, err := compileProcedures(dir, rs)
+	_, _, _, err := compiledIn(dir, rs)
 	if err == nil || !strings.Contains(err.Error(), `field "procedure[0].aim_at": must name at least one of`) {
 		t.Errorf("a target of no team = %v", err)
 	}
 	teams := strings.Replace(askTarget, `"range": 1`, `"range": 1, "aim_at": ["enemy", "own_team"]`, 1)
-	compiled, _, _, err := compileProcedures(writeFixture(t, map[string]string{golfFile: ability(teams)}), rs)
+	compiled, _, _, err := compiledIn(writeFixture(t, map[string]string{golfFile: ability(teams)}), rs)
 	if err != nil {
 		t.Fatal(err)
 	}

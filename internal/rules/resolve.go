@@ -50,7 +50,7 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, h
 		return nil, err
 	}
 	use := &resolveState{
-		rs: rs, st: st, rng: rng, running: map[resKey]int{}, condOverride: map[string]map[string]bool{},
+		rs: rs, st: st, rng: rng, running: map[resKey]int{}, condOverride: map[string]map[string]bool{}, references: map[string]map[string]*vttv1.Reference{},
 		abilityID: ability.ID, abilityName: ability.Name, casterID: casterID, targetIDs: cmd.GetTargetIds(), terms: how,
 	}
 	used := &vttv1.AbilityUsed{ActorId: casterID, AbilityId: ability.ID, TargetIds: append([]string(nil), use.targetIDs...)}
@@ -58,6 +58,8 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, h
 		used.ReferenceId = cmd.GetReferenceId()
 		used.EntryId = caster.GetReferences()[used.ReferenceId].GetEntryId()
 		use.item = rs.Catalogue[used.EntryId]
+		use.items = []standing{{actor: casterID, id: used.ReferenceId}}
+		use.entries = []*Entry{use.item}
 	}
 	if err := use.named(ability); err != nil {
 		return nil, err
@@ -77,6 +79,13 @@ func resolve(rs *Ruleset, st *engine.State, cmd *vttv1.UseAbility, rng Roller, h
 			return nil, err
 		}
 		events = append(events, resourceChangedEnvelope(spent, fmt.Sprintf("ability:%s:usage", ability.ID)))
+	}
+	if spent := ability.Usage.Tally; spent != nil {
+		event, err := use.spendTally(spent.Cost)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, event)
 	}
 	done, err := use.perform(ability.Procedure)
 	if errors.Is(err, errAsked) {
@@ -124,6 +133,9 @@ func (r *resolveState) named(ability *CompiledPower) error {
 // Keep the refusal of a missing resource: a sheet can hold a limited ability
 // without the resource it spends (VTT-1110).
 func (r *resolveState) afforded(ability *CompiledPower, caster *vttv1.Actor) error {
+	if ability.Usage.Tally != nil {
+		return r.tallyLeft(ability)
+	}
 	lu := ability.Usage.Limited
 	if lu == nil {
 		return nil
@@ -189,8 +201,8 @@ func UnknownTarget(id string) error {
 // changed-order tracking a single Resolve call needs.
 type resKey struct{ actor, resource string }
 
-// resolveState is one use as its steps have left it so far: resource values
-// and conditions laid over the state, which is never changed.
+// resolveState is one use as its steps have left it so far: resource values,
+// conditions and references laid over the state, which is never changed.
 type resolveState struct {
 	rs   *Ruleset
 	st   *engine.State
@@ -201,6 +213,13 @@ type resolveState struct {
 	changedOrder []resKey
 
 	condOverride map[string]map[string]bool
+
+	// references is every sheet's references the use changed, whole. items is
+	// where each item the use knows is now, the used one first, and entries what
+	// each is, which stays readable once the item is gone.
+	references map[string]map[string]*vttv1.Reference
+	items      []standing
+	entries    []*Entry
 
 	// The use a procedure runs as: target and arm are empty outside theirs.
 	abilityID, abilityName, casterID string
@@ -418,6 +437,7 @@ func (r actorSheet) noMaximum(key string) error {
 // VTT-1353).
 func (r *resolveState) sheetOf(actorID string) actorSheet {
 	h := holdingOf(r.st.Actors[actorID])
+	h.references = r.referencesOf(actorID)
 	for key := range h.current {
 		h.current[key] = r.currentResource(actorID, key)
 	}
@@ -523,6 +543,9 @@ func (s *stepRead) number(n *Node) (int, error) {
 	}
 	if n.worded() {
 		return s.perValue(n)
+	}
+	if n.kind == nodeResourceRef && n.scope == ScopeItem && n.ident == tallyRef {
+		return s.tallyRead(n)
 	}
 	v, err := s.held.number(n)
 	if err != nil {

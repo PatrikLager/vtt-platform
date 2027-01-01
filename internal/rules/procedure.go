@@ -42,6 +42,10 @@ var kindFields = map[string]map[string]fieldSet{
 		EffectResourceChange:  {required: []string{"resource", "by", "on"}},
 		EffectApplyCondition:  {required: []string{"condition", "on"}},
 		EffectRemoveCondition: {required: []string{"condition", "on"}},
+		EffectChangeItem:      {required: []string{"item"}, optional: []string{"place", "state", "by"}},
+		EffectMoveItem:        {required: []string{"item", "to", "place"}, optional: []string{"state"}},
+		EffectRemoveItem:      {required: []string{"item"}},
+		EffectAddItem:         {required: []string{"entry", "place", "on"}, optional: []string{"state", "tally"}},
 	},
 	"each": {
 		EachTarget: {required: []string{"steps"}},
@@ -60,7 +64,7 @@ var kindFields = map[string]map[string]fieldSet{
 
 // kindWords is how a refusal lists the kinds of a step whose word names one.
 var kindWords = map[string]string{
-	"effect": "must be one of resource_change, apply_condition, remove_condition",
+	"effect": "must be one of resource_change, apply_condition, remove_condition, change_item, move_item, remove_item, add_item",
 	"each":   `must be "target", "count" or "chosen"`,
 	"input":  "must be one of one, several, number, target, ruling, text",
 }
@@ -270,7 +274,7 @@ func (s *stepDef) checkWord(path, field, key string) error {
 	if key == "is" {
 		return checkComparison(path, field, text)
 	}
-	if key == "on" && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) {
+	if (key == "on" || key == "to") && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) {
 		return fieldErr(path, field, `must be "caster" or "target"`)
 	}
 	if key == "ask" && text != scopeName(ScopeCaster) && text != scopeName(ScopeTarget) && text != askDM {
@@ -698,8 +702,8 @@ func loadAbility(path string, aimByTeam bool) (*abilityDef, error) {
 		def.description = *raw.Description
 	}
 	// Keep this check: a file with no usage decodes to the zero Usage.
-	if !raw.Usage.AtWill && raw.Usage.Limited == nil {
-		return nil, fieldErr(path, "usage", `must be set (either "at_will" or {"limited": {...}})`)
+	if raw.Usage == (Usage{}) {
+		return nil, fieldErr(path, "usage", `must be set ("at_will", {"limited": {...}} or {"tally": {...}})`)
 	}
 	var err error
 	if def.aimAt, err = loadAimAt(path, "aim_at", raw.AimAt, aimByTeam); err != nil {
@@ -722,33 +726,41 @@ func loadAbility(path string, aimByTeam bool) (*abilityDef, error) {
 	return def, checkTemplates(path, "procedure", def.steps, nil)
 }
 
+// compiledAll is every ability compiled by id, with what waits for the
+// catalogue: each ability's item scope and file, and a check of each item added.
+type compiledAll struct {
+	abilities map[string]*CompiledPower
+	scopes    map[string]*itemScope
+	files     map[string]string
+	added     []func(catalogue map[string]*Entry) error
+}
+
 // compileProcedures reads dir's procedures and abilities and compiles each
-// ability against what rs declares, answering each ability's item scope and
-// file beside it.
-func compileProcedures(dir string, rs *Ruleset) (map[string]*CompiledPower, map[string]*itemScope, map[string]string, error) {
+// ability against what rs declares.
+func compileProcedures(dir string, rs *Ruleset) (*compiledAll, error) {
 	procedures, err := loadProcedures(filepath.Join(dir, "procedures"))
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	abilities, err := loadAbilities(filepath.Join(dir, "abilities"), rs.AimByTeam)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	compiled := make(map[string]*CompiledPower, len(abilities))
-	scopes, files := map[string]*itemScope{}, map[string]string{}
+	all := &compiledAll{abilities: map[string]*CompiledPower{}, scopes: map[string]*itemScope{}, files: map[string]string{}}
 	types := propertyTypes(rs)
 	for _, id := range slices.Sorted(maps.Keys(abilities)) {
 		c := &compiler{rs: rs, types: types, procedures: procedures, path: abilities[id].path}
 		power, err := c.ability(abilities[id])
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, err
 		}
-		compiled[id], files[id] = power, c.path
+		all.abilities[id], all.files[id] = power, c.path
 		if c.scope != nil {
-			scopes[id] = c.scope
+			all.scopes[id] = c.scope
 		}
+		all.added = append(all.added, c.added...)
 	}
-	return compiled, scopes, files, nil
+	return all, nil
 }
 
 // nameKind is what a bound name holds.
@@ -801,6 +813,9 @@ type compiler struct {
 	bindings map[string]string
 	names    map[string]boundName
 	inLap    bool
+
+	// added checks each item an effect adds, once the catalogue is loaded.
+	added []func(catalogue map[string]*Entry) error
 }
 
 func (c *compiler) ability(def *abilityDef) (*CompiledPower, error) {
@@ -814,6 +829,11 @@ func (c *compiler) ability(def *abilityDef) (*CompiledPower, error) {
 	}
 	if def.usage.Limited != nil {
 		if err := checkPropertyRef(c.path, "usage.limited.resource", def.usage.Limited.Resource, PropertyResource, c.types); err != nil {
+			return nil, err
+		}
+	}
+	if def.usage.Tally != nil {
+		if err := c.tallySpent(); err != nil {
 			return nil, err
 		}
 	}
@@ -1225,13 +1245,28 @@ func (c *compiler) outcome(at string, def stepDef) (Step, error) {
 	return OutcomeStep{Outcome: def.text["outcome"], From: def.text["from"]}, nil
 }
 
+func (c *compiler) scopeIn(field, word string) (Scope, error) {
+	if word != scopeName(ScopeTarget) {
+		return ScopeCaster, nil
+	}
+	if !c.inLap {
+		return ScopeCaster, fieldErr(c.path, field, "names the target outside an each over targets")
+	}
+	return ScopeTarget, nil
+}
+
 func (c *compiler) effect(at string, def stepDef) (Step, error) {
-	step := EffectStep{Effect: def.kind, On: ScopeCaster}
-	if def.text["on"] == scopeName(ScopeTarget) {
-		if !c.inLap {
-			return nil, fieldErr(c.path, at+".on", "names the target outside an each over targets")
-		}
-		step.On = ScopeTarget
+	step := EffectStep{Effect: def.kind, Item: def.text["item"], Place: def.text["place"], State: def.text["state"], Entry: def.text["entry"]}
+	var err error
+	if step.On, err = c.scopeIn(at+".on", def.text["on"]); err != nil {
+		return nil, err
+	}
+	items := map[string]func(string, stepDef, *EffectStep) error{
+		EffectChangeItem: c.changeItem, EffectMoveItem: c.moveItem, EffectRemoveItem: c.removeItem, EffectAddItem: c.addItem,
+	}
+	if compile, item := items[def.kind]; item {
+		err := compile(at, def, &step)
+		return step, err
 	}
 	if def.kind != EffectResourceChange {
 		step.Condition = substTemplate(def.text["condition"], c.bindings)

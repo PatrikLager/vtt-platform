@@ -1,0 +1,9 @@
+{
+  "id": "echo",
+  "name": "Echo",
+  "description": "An entry.",
+  "form": "zulu",
+  "values": {
+    "quebec": 2
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "id": "minimal-item-effects",
+  "name": "Minimal Item Effects",
+  "format_version": "7",
+  "version": "1",
+  "properties": [
+    {
+      "key": "quebec",
+      "type": "number",
+      "name": "Quebec",
+      "description": "A number the form lists."
+    },
+    {
+      "key": "pool",
+      "type": "resource",
+      "name": "Pool",
+      "description": "The fixture's pool.",
+      "default_max_expr": "5",
+      "thresholds": []
+    }
+  ],
+  "forms": [
+    {
+      "key": "zulu",
+      "name": "Zulu",
+      "description": "A form.",
+      "properties": [
+        "quebec"
+      ],
+      "tally": {
+        "name": "Drops",
+        "description": "How many it has left."
+      }
+    },
+    {
+      "key": "xray",
+      "name": "Xray",
+      "description": "A form with no tally.",
+      "properties": [
+        "quebec"
+      ]
+    }
+  ],
+  "places": [
+    {
+      "key": "mike",
+      "name": "Mike",
+      "description": "Holds copies.",
+      "forms": [
+        "zulu",
+        "xray"
+      ],
+      "copies": true,
+      "others_may_choose": false
+    },
+    {
+      "key": "papa",
+      "name": "Papa",
+      "description": "Holds a zulu once.",
+      "forms": [
+        "zulu"
+      ],
+      "states": [
+        "up",
+        "down"
+      ],
+      "others_may_choose": false
+    }
+  ]
+}

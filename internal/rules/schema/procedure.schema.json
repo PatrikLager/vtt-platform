@@ -246,7 +246,7 @@
     },
     "effect": {
       "type": "object",
-      "description": "Changes a resource of the caster or the target by an expression that holds no die, or applies or removes a condition.",
+      "description": "Changes a resource of the caster or the target by an expression that holds no die, or applies or removes a condition, or changes, moves, removes or adds an item (VTT-1500, VTT-1501). A use, or a reply to its question, that comes to an item change that does not fit the sheet it lands on is refused and appends nothing. place, state, item and entry are written as they are, never as a parameter.",
       "oneOf": [
         {
           "type": "object",
@@ -296,6 +296,142 @@
               "$ref": "#/$defs/on"
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "effect",
+            "item"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "effect": {
+              "const": "change_item"
+            },
+            "item": {
+              "const": "used",
+              "description": "The item the use goes through, in an ability that names one."
+            },
+            "place": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The key of a place that holds entries, the item's form among those it holds."
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A state the place names: set where a place is written that names its states, and left out where it names none. With no place, one that some place holding the item's form names."
+            },
+            "by": {
+              "$ref": "#/$defs/expr"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "place"
+              ]
+            },
+            {
+              "required": [
+                "state"
+              ]
+            },
+            {
+              "required": [
+                "by"
+              ]
+            }
+          ],
+          "description": "Puts the item in a place, sets its state or changes its tally, at least one of them. by is added to the tally, which its form must keep; a use, or a reply to its question, that would take it below 0 is refused and appends nothing."
+        },
+        {
+          "type": "object",
+          "required": [
+            "effect",
+            "item",
+            "to",
+            "place"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "effect": {
+              "const": "move_item"
+            },
+            "item": {
+              "const": "used",
+              "description": "The item the use goes through, in an ability that names one."
+            },
+            "to": {
+              "$ref": "#/$defs/on"
+            },
+            "place": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The key of a place that holds entries, the item's form among those it holds."
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A state the place names: set where the place names its states, and left out where it names none."
+            }
+          },
+          "description": "Puts the item, with its tally, on the sheet of the caster or the target. It keeps its reference id, or takes the first free of that id followed by -2, -3 and on."
+        },
+        {
+          "type": "object",
+          "required": [
+            "effect",
+            "item"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "effect": {
+              "const": "remove_item"
+            },
+            "item": {
+              "const": "used",
+              "description": "The item the use goes through, in an ability that names one."
+            }
+          },
+          "description": "Takes the item off the sheet that holds it."
+        },
+        {
+          "type": "object",
+          "required": [
+            "effect",
+            "entry",
+            "place",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "effect": {
+              "const": "add_item"
+            },
+            "entry": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The id of a catalogue entry."
+            },
+            "place": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The key of a place that holds entries, the item's form among those it holds."
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A state the place names: set where the place names its states, and left out where it names none."
+            },
+            "tally": {
+              "$ref": "#/$defs/expr"
+            },
+            "on": {
+              "$ref": "#/$defs/on"
+            }
+          },
+          "description": "Adds an item of the entry to the sheet of the caster or the target. tally is set where the entry's form keeps one, and left out where it does not. Its reference id is the entry's, or the first free of that id followed by -2, -3 and on."
         }
       ]
     },

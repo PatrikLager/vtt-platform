@@ -22,7 +22,7 @@
       "description": "Whom the ability may be aimed at, by how the target's team stands to the team of the actor using it: the actor's own team, the actor itself among it, or a team allied, neutral or enemy to it. Required of every ability, with at least one word and no word twice, in a ruleset whose manifest says \"aim_by_team\": true, and refused in one whose manifest does not; this schema describes one file and cannot hold that tie, which internal/rules/load.go's loadAimAt enforces."
     },
     "usage": {
-      "description": "Either the bare string \"at_will\", or an object spending a declared resource.",
+      "description": "The bare string \"at_will\", an object spending a declared resource, or an object spending the tally of the item the use goes through, in an ability that names an item whose form keeps one.",
       "oneOf": [
         { "type": "string", "enum": ["at_will"] },
         {
@@ -40,12 +40,27 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "required": ["tally"],
+          "additionalProperties": false,
+          "properties": {
+            "tally": {
+              "type": "object",
+              "required": ["cost"],
+              "additionalProperties": false,
+              "properties": {
+                "cost": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
         }
       ]
     },
     "item": {
       "type": "object",
-      "description": "Optional. The item the ability is used with: a place of the ruleset's that holds entries, not abilities, and a form that place holds. A use names a reference on the caster's sheet in that place to an entry of that form, and the ability's steps read that entry's values, after what it extends, as @item.<key>, each key one the form lists (#item and ^item are refused: an item holds no resource): a number the form lists, a number written per value of a category with its word in brackets, as @item.<key>[~target.<category>], and, where a category is read, a category the form lists as ~item.<key>. The ruleset is refused when no catalogue entry has the form, or when an entry of the form holds no value for a key the ability reads.",
+      "description": "Optional. The item the ability is used with: a place of the ruleset's that holds entries, not abilities, and a form that place holds. A use names a reference on the caster's sheet in that place to an entry of that form, and the ability's steps read that entry's values, after what it extends, as @item.<key>, each key one the form lists (#item.tally reads the item's own number as the use has left it, where the form keeps one; any other #item, and ^item, is refused: an item holds no resource): a number the form lists, a number written per value of a category with its word in brackets, as @item.<key>[~target.<category>], and, where a category is read, a category the form lists as ~item.<key>. The ruleset is refused when no catalogue entry has the form, or when an entry of the form holds no value for a key the ability reads.",
       "required": ["place", "form"],
       "additionalProperties": false,
       "properties": {

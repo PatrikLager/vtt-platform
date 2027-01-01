@@ -254,3 +254,16 @@ func TestAnAbilityWhoseRangeIsItsItemsAnswersRangeFromAndNoRange(t *testing.T) {
 		}
 	}
 }
+
+// VTT-1499
+func TestAnAbilityThatSpendsItsItemAnswersWhatItTakes(t *testing.T) {
+	rs := itemRouteRuleset(t)
+	rs.Compiled["golf"].Usage = rules.Usage{Tally: &rules.TallyUsage{Cost: 3}}
+	tb := qacrServe(t, rs)
+	for _, role := range []string{"dm", "agent"} {
+		golf := itemRouteAbilitiesOf(t, tb, role)["golf"]
+		if got := decodedJSON(t, golf["usage"]); !reflect.DeepEqual(got, decodedJSON(t, []byte(`{"kind": "tally", "cost": 3}`))) {
+			t.Errorf("%s reads golf's usage as %v", role, got)
+		}
+	}
+}

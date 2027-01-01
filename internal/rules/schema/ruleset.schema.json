@@ -416,7 +416,10 @@
                   "items": {
                     "oneOf": [
                       {
-                        "const": "at_will"
+                        "enum": [
+                          "at_will",
+                          "tally"
+                        ]
                       },
                       {
                         "type": "object",
@@ -434,7 +437,7 @@
                       }
                     ]
                   },
-                  "description": "The usages whose abilities the section shows: \"at_will\", or an object naming the resource the abilities spend."
+                  "description": "The usages whose abilities the section shows: \"at_will\", \"tally\" for those that spend the tally of the item used, or an object naming the resource the abilities spend."
                 },
                 "places": {
                   "type": "array",

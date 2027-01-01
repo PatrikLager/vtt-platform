@@ -459,7 +459,7 @@ func TestQASheetSchemaDescribesTheSheet(t *testing.T) {
 	seenAtWill, seenSpends := false, false
 	for _, v := range one {
 		m := obj(v, "usage")
-		if m["const"] == "at_will" {
+		if reflect.DeepEqual(m["enum"], []any{"at_will", "tally"}) {
 			seenAtWill = true
 		}
 		if sp, ok := m["properties"].(map[string]any); ok {

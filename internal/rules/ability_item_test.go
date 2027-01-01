@@ -279,7 +279,7 @@ func TestTheAbilitySchemaDescribesAnItemAsAPlaceAndAForm(t *testing.T) {
 	}
 }
 
-// VTT-1083
+// VTT-1498
 func TestAnAbilityNamingNoItemThatReadsAnItemIsRefused(t *testing.T) {
 	const quebec = "reads @item.quebec, and the ability names no item"
 	t.Run("in a roll", func(t *testing.T) {
@@ -307,7 +307,7 @@ func TestAnAbilityNamingNoItemThatReadsAnItemIsRefused(t *testing.T) {
 	}
 }
 
-// VTT-1083
+// VTT-1498
 func TestAnItemReadAsAResourceIsRefused(t *testing.T) {
 	t.Run("in a delta", func(t *testing.T) {
 		f := itemBase(t)
@@ -344,7 +344,7 @@ func TestAnItemKeyTheItemsFormDoesNotListIsRefused(t *testing.T) {
 	})
 }
 
-// VTT-1083 VTT-1084
+// VTT-1498 VTT-1084
 func TestAnAbilityReadsItsItemInARollAVsAndADelta(t *testing.T) {
 	rs := itemBase(t).mustLoad(t)
 	golf := rs.Compiled["golf"]

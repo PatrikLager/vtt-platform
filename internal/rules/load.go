@@ -79,11 +79,11 @@ func Load(dir string) (*Ruleset, error) {
 		return nil, err
 	}
 
-	compiled, scopes, abilityFiles, err := compileProcedures(dir, rs)
+	compiled, err := compileProcedures(dir, rs)
 	if err != nil {
 		return nil, err
 	}
-	rs.Compiled = compiled
+	rs.Compiled = compiled.abilities
 
 	sheet, err := checkSheet(manifest.path, manifest.sheet, rs)
 	if err != nil {
@@ -98,11 +98,16 @@ func Load(dir string) (*Ruleset, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkOneNamespace(entryFiles, abilityFiles, conditionFiles, manifest.chartFiles); err != nil {
+	if err := checkOneNamespace(entryFiles, compiled.files, conditionFiles, manifest.chartFiles); err != nil {
 		return nil, err
 	}
-	if err := checkItemEntries(catalogue, scopes); err != nil {
+	if err := checkItemEntries(catalogue, compiled.scopes); err != nil {
 		return nil, err
+	}
+	for _, check := range compiled.added {
+		if err := check(catalogue); err != nil {
+			return nil, err
+		}
 	}
 	rs.Catalogue = catalogue
 	return rs, nil
@@ -1369,16 +1374,13 @@ func checkOneNamespace(sets ...map[string]string) error {
 	return nil
 }
 
-// UnmarshalJSON decodes Usage from either the bare string "at_will" or an
-// object {"limited": {"resource": ..., "cost": ...}} (spec §4) — a
-// heterogeneous shape encoding/json's struct tags alone can't express,
-// hence the hand-rolled dispatch. Both branches strictly reject unknown
-// fields/values.
+// UnmarshalJSON decodes a Usage from the bare string "at_will" or an object
+// holding "limited" or "tally", refusing any other field.
 func (u *Usage) UnmarshalJSON(data []byte) error {
 	var asString string
 	if err := json.Unmarshal(data, &asString); err == nil {
 		if asString != "at_will" {
-			return fmt.Errorf("invalid usage %q (want \"at_will\" or an object with \"limited\")", asString)
+			return fmt.Errorf("invalid usage %q (want \"at_will\" or an object with \"limited\" or \"tally\")", asString)
 		}
 		*u = Usage{AtWill: true}
 		return nil
@@ -1394,14 +1396,20 @@ func (u *Usage) UnmarshalJSON(data []byte) error {
 			// free-to-use.
 			Cost *int `json:"cost"`
 		} `json:"limited"`
+		Tally json.RawMessage `json:"tally"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&obj); err != nil {
 		return fmt.Errorf("invalid usage object: %w", err)
 	}
-	if obj.Limited == nil {
-		return fmt.Errorf(`usage object must set "limited"`)
+	if (obj.Limited == nil) == (obj.Tally == nil) {
+		return fmt.Errorf(`usage object must set exactly one of "limited" and "tally"`)
+	}
+	if obj.Tally != nil {
+		spent, err := tallyUsage(obj.Tally)
+		*u = Usage{Tally: spent}
+		return err
 	}
 	if obj.Limited.Resource == "" {
 		return fmt.Errorf(`usage.limited.resource must not be empty`)
@@ -1419,15 +1427,16 @@ func (u *Usage) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// UnmarshalJSON decodes a ShownUsage from the bare string "at_will" or an
-// object {"spends": "<resource key>"}, refusing any other field (VTT-1018).
+// UnmarshalJSON decodes a ShownUsage from the bare string "at_will" or
+// "tally", or an object {"spends": "<resource key>"}, refusing any other field
+// (VTT-1018).
 func (u *ShownUsage) UnmarshalJSON(data []byte) error {
 	var asString string
 	if err := json.Unmarshal(data, &asString); err == nil {
-		if asString != "at_will" {
-			return fmt.Errorf("invalid shown usage %q (want \"at_will\" or an object with \"spends\")", asString)
+		if asString != "at_will" && asString != "tally" {
+			return fmt.Errorf("invalid shown usage %q (want \"at_will\", \"tally\" or an object with \"spends\")", asString)
 		}
-		*u = ShownUsage{AtWill: true}
+		*u = ShownUsage{AtWill: asString == "at_will", Tally: asString == "tally"}
 		return nil
 	}
 	var obj struct {
@@ -1491,7 +1500,7 @@ func checkSheet(path string, raw *[]sheetPageJSON, rs *Ruleset) ([]SheetPage, er
 	sort.Strings(ids)
 	for _, id := range ids {
 		usage := rs.Compiled[id].Usage
-		usageShown := ShownUsage{AtWill: usage.AtWill}
+		usageShown := ShownUsage{AtWill: usage.AtWill, Tally: usage.Tally != nil}
 		if usage.Limited != nil {
 			usageShown = ShownUsage{Resource: usage.Limited.Resource}
 		}
@@ -1566,7 +1575,7 @@ func checkSection(path, field string, raw sheetSectionJSON, rs *Ruleset, types m
 		}
 		for k, u := range *raw.Abilities {
 			afield := fmt.Sprintf("%s.abilities[%d]", field, k)
-			if !u.AtWill && types[u.Resource] != PropertyResource {
+			if !u.AtWill && !u.Tally && types[u.Resource] != PropertyResource {
 				return SheetSection{}, fieldErr(path, afield, fmt.Sprintf("spends %q, which no resource property declares", u.Resource))
 			}
 			if shown.usages[u] {
@@ -1603,6 +1612,9 @@ func checkSection(path, field string, raw sheetSectionJSON, rs *Ruleset, types m
 func usageWords(u ShownUsage) string {
 	if u.AtWill {
 		return `"at_will"`
+	}
+	if u.Tally {
+		return `"tally"`
 	}
 	return fmt.Sprintf("spends %q", u.Resource)
 }

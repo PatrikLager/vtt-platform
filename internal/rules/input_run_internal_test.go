@@ -40,7 +40,7 @@ func askingTable(t *testing.T, files map[string]string, faces ...int) *asking {
 	t.Helper()
 	rs := procedureRuleset()
 	files[golfFile] = strings.Replace(files[golfFile], `"range": 1, "max_targets"`, `"range": 2, "max_targets"`, 1)
-	compiled, _, _, err := compileProcedures(writeFixture(t, files), rs)
+	compiled, _, _, err := compiledIn(writeFixture(t, files), rs)
 	if err != nil {
 		t.Fatal(err)
 	}

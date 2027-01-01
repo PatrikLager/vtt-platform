@@ -1,0 +1,9 @@
+{
+  "id": "whiskey",
+  "name": "Whiskey",
+  "description": "An entry.",
+  "form": "xray",
+  "values": {
+    "quebec": 2
+  }
+}

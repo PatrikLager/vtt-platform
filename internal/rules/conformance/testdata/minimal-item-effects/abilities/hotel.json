@@ -1,0 +1,26 @@
+{
+  "id": "hotel",
+  "name": "Hotel",
+  "usage": "at_will",
+  "item": {
+    "place": "mike",
+    "form": "zulu"
+  },
+  "targeting": {
+    "range": 1,
+    "max_targets": 1
+  },
+  "procedure": [
+    {
+      "each": "target",
+      "steps": [
+        {
+          "effect": "move_item",
+          "item": "used",
+          "to": "target",
+          "place": "mike"
+        }
+      ]
+    }
+  ]
+}

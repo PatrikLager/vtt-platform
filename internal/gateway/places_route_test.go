@@ -36,7 +36,7 @@ const placesRouteManifest = `{
       {"name": "Numbers", "values": ["sierra"]},
       {"name": "Marks", "conditions": true},
       {"name": "Holdings", "places": ["kilo", "mike"]},
-      {"name": "Moves", "abilities": ["at_will"]}
+      {"name": "Moves", "abilities": ["at_will", "tally"]}
     ]}
   ]
 }`
@@ -55,7 +55,7 @@ const placesRouteWantSheet = `[
     {"name": "Numbers", "kind": "values", "values": ["sierra"]},
     {"name": "Marks", "kind": "conditions"},
     {"name": "Holdings", "kind": "places", "places": ["kilo", "mike"]},
-    {"name": "Moves", "kind": "abilities", "abilities": [{"kind": "atWill"}]}
+    {"name": "Moves", "kind": "abilities", "abilities": [{"kind": "atWill"}, {"kind": "tally"}]}
   ]}
 ]`
 

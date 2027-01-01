@@ -169,13 +169,15 @@ type Threshold struct {
 	RemoveWhenFalse bool
 }
 
-// Usage is a oneof: exactly one of AtWill or Limited is set. JSON encodes
-// this as either the bare string "at_will" or an object {"limited": {...}}
-// — see (*Usage).UnmarshalJSON in load.go.
+// Usage is a oneof: exactly one of AtWill, Limited and Tally is set.
 type Usage struct {
 	AtWill  bool
 	Limited *LimitedUsage
+	Tally   *TallyUsage
 }
+
+// TallyUsage is what a use takes of its item's tally (VTT-1499).
+type TallyUsage struct{ Cost int }
 
 // SheetPage is one named page of a ruleset's sheet.
 type SheetPage struct {
@@ -287,10 +289,11 @@ type Answer struct {
 	Numbers []int
 }
 
-// ShownUsage picks the abilities a section shows: those used at will, or
-// those that spend Resource.
+// ShownUsage picks the abilities a section shows: those used at will, those
+// that spend their item's Tally, or those that spend Resource.
 type ShownUsage struct {
 	AtWill   bool
+	Tally    bool
 	Resource string
 }
 
@@ -436,14 +439,19 @@ const (
 	EffectRemoveCondition = "remove_condition"
 )
 
-// EffectStep changes Resource by By, or applies or removes Condition, on the
-// caster or the lap's target, as On says.
+// EffectStep changes Resource by By, applies or removes Condition, or adds an
+// item of Entry with Tally, on the caster or the lap's target, as On says; or
+// changes, moves to To or removes the item Item names (VTT-1500, VTT-1501).
 type EffectStep struct {
 	Effect    string
 	Resource  string
 	By        *Expr
 	Condition string
 	On        Scope
+
+	Item, Place, State, Entry string
+	To                        Scope
+	Tally                     *Expr
 }
 
 // Arm is the steps a BranchStep runs when its name holds Label.

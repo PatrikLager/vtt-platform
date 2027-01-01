@@ -41,8 +41,13 @@ func (r *resolveState) runAll(steps []Step) error {
 	return nil
 }
 
-// refused is a step's refusal of the use, opening with the ability and step.
+// refused is a step's refusal of the use. Keep the ability and step in front of
+// a participant's own words in a rehearsal (VTT-1349).
 func (r *resolveState) refused(step string, err error) error {
+	var told plain
+	if errors.As(err, &told) && !r.rehearsing {
+		return told
+	}
 	return fmt.Errorf("rules: resolve: ability %q %s: %w", r.abilityID, step, err)
 }
 
@@ -307,6 +312,9 @@ func (s EffectStep) run(r *resolveState) error {
 	if s.Effect == EffectRemoveCondition {
 		return s.mark(r, false)
 	}
+	if s.item() {
+		return s.onItem(r)
+	}
 	return r.refused("effect", fmt.Errorf("unknown effect %q", s.Effect))
 }
 
@@ -390,8 +398,10 @@ func (s BranchStep) runArm(r *resolveState, arm Arm) error {
 		r.inArmOf = map[string]bool{}
 	}
 	r.inArmOf[s.Branch] = true
+	before := r.itemsHeld()
 	err := r.runAll(arm.Steps)
 	r.arm, r.inArmOf = outer, within
+	r.lostInArm(before)
 	return err
 }
 
@@ -402,6 +412,7 @@ func (r *resolveState) apart(run func() error) error {
 	r.running, r.numbers, r.labels = maps.Clone(kept.running), maps.Clone(kept.numbers), maps.Clone(kept.labels)
 	r.dice, r.chosen = maps.Clone(kept.dice), maps.Clone(kept.chosen)
 	r.chosenIDs = slices.Clone(kept.chosenIDs)
+	r.references, r.items = maps.Clone(kept.references), slices.Clone(kept.items)
 	r.changedOrder = slices.Clone(kept.changedOrder)
 	r.condOverride = make(map[string]map[string]bool, len(kept.condOverride))
 	for actor, held := range kept.condOverride {
@@ -412,6 +423,7 @@ func (r *resolveState) apart(run func() error) error {
 		compared: slices.Clone(kept.done.compared), outcomes: slices.Clone(kept.done.outcomes),
 		lookups: slices.Clone(kept.done.lookups),
 	}
+	r.putBack()
 	err := run()
 	*r = kept
 	return err
@@ -525,7 +537,13 @@ func (s OutcomeStep) reads(*[]Read) {}
 func (s EffectStep) reads(into *[]Read) {
 	if s.By != nil {
 		where := fmt.Sprintf("resource_change on %q", s.Resource)
+		if s.item() {
+			where = s.itemTitle()
+		}
 		*into = append(*into, Read{Where: where, Expr: s.By})
+	}
+	if s.Tally != nil {
+		*into = append(*into, Read{Where: s.itemTitle(), Expr: s.Tally})
 	}
 }
 

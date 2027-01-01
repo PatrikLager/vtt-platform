@@ -309,6 +309,8 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 					Resource: p.Usage.Limited.Resource,
 					Cost:     p.Usage.Limited.Cost,
 				}
+			case p.Usage.Tally != nil:
+				a.Usage = usageJSON{Kind: "tally", Cost: p.Usage.Tally.Cost}
 			default:
 				a.Usage = usageJSON{Kind: "atWill"}
 			}
@@ -359,6 +361,8 @@ func (s *Server) handleRuleset(w http.ResponseWriter, r *http.Request) {
 					for _, u := range sec.Abilities {
 						if u.AtWill {
 							js.Abilities = append(js.Abilities, usageJSON{Kind: "atWill"})
+						} else if u.Tally {
+							js.Abilities = append(js.Abilities, usageJSON{Kind: "tally"})
 						} else {
 							js.Abilities = append(js.Abilities, usageJSON{Kind: "resource", Resource: u.Resource})
 						}
