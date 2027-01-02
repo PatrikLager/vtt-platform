@@ -63,25 +63,29 @@ Principles 13, 23, 24, 25, 27 and 35 of `docs/blueprint.md`:
 
 **A form.** `ruleset.json` may hold `forms`, each a `key`, a `name`, a
 `description` and, optionally, `properties`, the keys of the properties an
-entry of the form carries. `loadManifest` reads them through `loadForms`
-once every property has loaded, and `rules.Load` keeps them as
-`Ruleset.Forms`, each a `rules.Form` as written, in declared order, and nil
-when `forms` is absent, `null` or `[]` (VTT-993); a form whose `properties`
-is absent or `null` lists none. Naming `ruleset.json` and the field as
-`forms[<i>].<field>`, `loadForms` refuses, form by form: a `key`, `name` or
-`description` that is empty, absent and `null` read as empty, in that
+entry of the form carries, and `tally`, a `name` and a `description` for a
+number that each item of the form keeps for itself on the sheet that holds it,
+such as what a thing that runs out has left (SPEC-028). `loadManifest` reads
+them through `loadForms` once every property has loaded, and `rules.Load` keeps
+them as `Ruleset.Forms`, each a `rules.Form` as written, in declared order, and
+nil when `forms` is absent, `null` or `[]` (VTT-1527); a form whose
+`properties` is absent or `null` lists none. Naming `ruleset.json` and the
+field as `forms[<i>].<field>`, `loadForms` refuses, form by form: a `key`,
+`name` or `description` that is empty, absent and `null` read as empty, in that
 order; a key an earlier form declares (VTT-994); then, key by key, as
-`forms[<i>].properties[<j>]`, a key no property declares, one the form
-lists already, and one whose property is neither a `number` nor a
-`category`, as `names <type> property "<key>"; a form lists number and
-category properties only` (VTT-1407). A `number` a form lists may state
-`per` (SPEC-024). Before
-any property is read, and after the property keys' bound,
-`checkManifestBounds` refuses a form key longer than `maxIDBytes` (VTT-994,
-SPEC-018). `loadForms` and `checkManifestBounds` check nothing else of a
-key: its characters are free, and it may equal a property's key or an
-entry's id. The strict decode refuses a field a form does not define
-(VTT-1018, SPEC-024).
+`forms[<i>].properties[<j>]`, a key no property declares, one the form lists
+already, and one whose property is neither a `number` nor a `category`, as
+`names <type> property "<key>"; a form lists number and category properties
+only` (VTT-1407); and a `tally` whose `name` or `description` is absent or
+empty, as `forms[<i>].tally.name` or `forms[<i>].tally.description` (VTT-1513).
+`Form.Tally` keeps it, nil for a form that keeps none. No expression reads a
+tally by its name, and an entry holds none. A `number` a form lists may state
+`per` (SPEC-024). Before any property is read, and after the property keys'
+bound, `checkManifestBounds` refuses a form key longer than `maxIDBytes`
+(VTT-994, SPEC-018). `loadForms` and `checkManifestBounds` check nothing else
+of a key: its characters are free, and it may equal a property's key or an
+entry's id. The strict decode refuses a field a form does not define (VTT-1018,
+SPEC-024).
 
 **An entry.** Each `*.json` directly under a ruleset's `catalogue/` is one
 entry. `loadCatalogue` reads them through `jsonFilesIn`, in byte order of
@@ -232,24 +236,24 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 
 - An ability that names an item reads the values of the entry its use's
   reference names, after what the entry extends (SPEC-028), so an entry's
-  values decide the outcomes of the uses made through it, and an ability
-  that names no item reads an entry only through a derived value, a part
-  of which sums a value over the entries a sheet's references name in a
-  place (SPEC-029). `rulesets/dnd45e-minimal`'s attacks
-  read their attack bonus, their damage dice and their reach from the
+  values decide the outcomes of the uses made through it, and an ability that
+  names no item reads an entry only through a derived value, a part of which
+  sums a value over the entries a sheet's references name in a place
+  (SPEC-029). `rulesets/dnd45e-minimal`'s attacks read their attack bonus,
+  their reach and, where they change a resource, their damage dice from the
   weapon they are made with, so those numbers stand in its entries alone
-  (VTT-1143): `git grep -n -E '"prof": [0-9]|1d[0-9]+ *\+' --
+  (VTT-1519): `git grep -n -E '"prof": [0-9]|1d[0-9]+ *\+' --
   rulesets/dnd45e-minimal/abilities` prints only Rally's recovery, and `git
-  grep -n -E '"(reach|distance)": [0-9]' --
-  rulesets/dnd45e-minimal/abilities` only Rally's reach, Rally naming no
-  item. Outside `internal/rules/load.go`, `handleRuleset` reads
-  `Ruleset.Forms` and `Ruleset.Catalogue`, `formKeyFault` and `itemScopeOf`
-  `Ruleset.Forms`, and `ReferenceFault`, `ItemFault`, `Resolve`,
-  `reader.sum`, for a derived value's sum, and the conformance suite's
-  smoke pass `Ruleset.Catalogue` (`git grep -n -E
+  grep -n -E '"range": [0-9]' -- rulesets/dnd45e-minimal/abilities` only the
+  reach of Rally and of Draw Weapon, which name no item. Outside
+  `internal/rules/load.go`, `handleRuleset` reads `Ruleset.Forms` and
+  `Ruleset.Catalogue`, `formKeyFault`, `itemScopeOf`, `Ruleset.form` (for a
+  form's tally) and the suite's `fixtureReference` read `Ruleset.Forms`, and
+  `ReferenceFault`, `ItemFault`, `Resolve`, `reader.sum`, for a derived value's
+  sum, the steps that offer, add or change an item (SPEC-032, SPEC-035) and the
+  conformance suite's smoke pass read `Ruleset.Catalogue` (`git grep -n -E
   '\.(Catalogue|Forms)([^A-Za-z]|$)' -- '*.go' ':!*_test.go'`, which also
-  prints `ReferenceFault`'s, `itemScopeOf`'s and `handleRuleset`'s reads
-  of a place's `Forms`).
+  prints each read of a place's `Forms` and of an `item` input's).
 - A ruleset whose ability names an item ships an entry of the item's form,
   and every entry of that form holds each key the ability reads, after what
   it extends; an entry corrected to drop one refuses the ruleset at its
@@ -293,5 +297,5 @@ rune `unicode.IsDigit` reports. Each fails when it finds nothing to read.
 
 ## Requirements
 
-VTT-993, VTT-994, VTT-997, VTT-998, VTT-1000, VTT-1001, VTT-1002,
-VTT-1003, VTT-1007, VTT-1008, VTT-1407, VTT-1408, VTT-1432.
+VTT-994, VTT-997, VTT-998, VTT-1000, VTT-1001, VTT-1002, VTT-1003, VTT-1007,
+VTT-1008, VTT-1407, VTT-1408, VTT-1432, VTT-1513, VTT-1519, VTT-1527.

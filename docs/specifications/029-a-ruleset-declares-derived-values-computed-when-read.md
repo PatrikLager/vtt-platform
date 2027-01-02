@@ -163,23 +163,21 @@ parts read, the next always the earliest-declared key whose derived reads
 are all placed, and nil for a ruleset that declares no derived property
 (VTT-1211).
 
-**The value, for one holder.** `Ruleset.Derived(st, actorID)` answers nil
-when `st` holds no such actor, and otherwise one `DerivedValue` for each
-derived property, in the order the properties are declared, whatever reads
-what (`TestDerivedAnswersInDeclaredOrderWhateverReadsWhat`); for a ruleset
-declaring none it answers nil. `holdingOf`
-takes the actor's sheet as `st` holds it: its attributes, each resource's
-current value, each resource's maximum when that is above zero, its
-references, its categories and its numbers per value of a category; a
-resource held with a maximum that is not above zero has no
-maximum.
-`Ruleset.derive` computes the properties in `DerivedOrder`, each through
-`reader.value`, which evaluates the property's parts in the order declared,
-with no roller. A value that computes holds its `Key`, its `Parts`, each a
-`PartValue` of the part's `Name` and the `Value` it evaluated to, in the
+**The value, for one holder.** `Ruleset.Derived(st, actorID)` answers nil when
+`st` holds no such actor, and otherwise one `DerivedValue` for each derived
+property, in the order the properties are declared, whatever reads what
+(`TestDerivedAnswersInDeclaredOrderWhateverReadsWhat`); for a ruleset declaring
+none it answers nil. `holdingOf` takes the actor's sheet as `st` holds it: its
+attributes, each resource's current value, each resource's maximum when that is
+above zero, its references, its categories and its numbers per value of a
+category; a use hands it the references as its earlier steps have left them
+(VTT-1502); a resource held with a maximum that is not above zero has no
+maximum. `Ruleset.derive` computes the properties in `DerivedOrder`, each
+through `reader.value`, which evaluates the property's parts in the order
+declared, with no roller. A value that computes holds its `Key`, its `Parts`,
+each a `PartValue` of the part's `Name` and the `Value` it evaluated to, in the
 parts' order, and its `Total`, their sum (VTT-1179), so a part below zero
-lowers it.
-A part reads through `reader.resolve`:
+lowers it. A part reads through `reader.resolve`:
 - `#key` is the holder's current value of the resource, and `^key` its
   maximum;
 - `@key` is the total of the derived value under that key when the ruleset
@@ -193,14 +191,15 @@ A part reads through `reader.resolve`:
   (`lookedUp`, SPEC-034), a key given by an expression read through
   `reader.resolve`, as a part is, one given by `~category` being the value
   the holder's `categories` hold, and one given by a word that word;
-- `sum(place, key)` adds, over the holder's references, the value under
-  `key` of the catalogue entry each reference in `place` names, after what
-  the entry extends (SPEC-027). Each reference is counted once, so two
-  references to one entry add its value twice (VTT-1175); an entry holding
-  no value under the key adds nothing, and so does a reference naming an
-  entry the catalogue does not hold; a reference's state is not read. With
-  no reference in the place the sum is zero, and the value is not absent
-  for it (VTT-1176).
+- `sum(place, key)` adds, over the holder's references, the value under `key`
+  of the catalogue entry each reference in `place` names, after what the entry
+  extends (SPEC-027). Each reference is counted once, so two references to one
+  entry add its value twice (VTT-1175); an entry holding no value under the key
+  adds nothing, and so does a reference naming an entry the catalogue does not
+  hold; a reference's state is not read, nor its tally: a part adds what an
+  entry holds, once per reference, however much of the item is left. With no
+  reference in the place the sum is zero, and the value is not absent for it
+  (VTT-1176).
 
 **A value its holder cannot compute is absent.** `reader.value` stops at
 the first part that cannot be evaluated, and answers a `DerivedValue` whose
@@ -305,7 +304,6 @@ declares no derived property.
 
 ## Requirements
 
-VTT-1166, VTT-1167, VTT-1168, VTT-1169, VTT-1170, VTT-1171, VTT-1172,
-VTT-1175, VTT-1176, VTT-1179, VTT-1180, VTT-1181, VTT-1182, VTT-1188,
-VTT-1198, VTT-1204, VTT-1208, VTT-1211, VTT-1212, VTT-1214, VTT-1411,
-VTT-1417.
+VTT-1166, VTT-1167, VTT-1168, VTT-1169, VTT-1170, VTT-1171, VTT-1172, VTT-1175,
+VTT-1176, VTT-1179, VTT-1180, VTT-1181, VTT-1182, VTT-1188, VTT-1198, VTT-1204,
+VTT-1208, VTT-1211, VTT-1212, VTT-1214, VTT-1411, VTT-1417, VTT-1502.

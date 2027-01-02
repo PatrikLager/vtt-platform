@@ -177,17 +177,17 @@ content schemas. Go access walks `structpb.Value`.
 is an optional parameter in the derived MCP tool; an unannotated field is
 required. proto3 cannot express caller-facing optionality on its own, so this
 annotation is what `tools/toolgen` reads, unless its manifest replaces a
-message's `required` list for one tool, wherever that tool's schema reaches
-the message (`fieldOverride.requiredOverride`). `add_actor`'s
-`vtt.v1.Resource` requires `current` alone, so a resource's `max` may be
-left out for none (VTT-674), in `add_actor` and `add_reference`.
-`referenceOverride` makes a `vtt.v1.Reference` require `entryId` and
-`place` alone, in `add_actor` and `add_reference`, and `change_reference`
-requires `actorId`, `referenceId` and `place`, so a reference's `state` may
-be left out for none. `use_ability` requires `actorId`, `abilityId` and
-`targetIds`, so `referenceId` may be left out (VTT-1092), and
-`add_reference` requires `actorId`, `referenceId` and `reference`, so
-`resources` may be left out (VTT-1138).
+message's `required` list for one tool, wherever that tool's schema reaches the
+message (`fieldOverride.requiredOverride`). `add_actor`'s `vtt.v1.Resource`
+requires `current` alone, so a resource's `max` may be left out for none
+(VTT-674) and its `min` for 0, in `add_actor` and `add_reference`.
+`referenceOverride` makes a `vtt.v1.Reference` require `entryId` and `place`
+alone, in `add_actor` and `add_reference`, and `change_reference` requires
+`actorId`, `referenceId` and `place`, so a reference's `state` and `tally` may
+be left out for none; the descriptions say when a ruleset served requires them.
+`use_ability` requires `actorId`, `abilityId` and `targetIds`, so `referenceId`
+may be left out (VTT-1092), and `add_reference` requires `actorId`,
+`referenceId` and `reference`, so `resources` may be left out (VTT-1138).
 
 ### A token's texts and an ability's outcomes
 
@@ -249,7 +249,10 @@ SPEC-028's, and what a player or a spectator is sent of them is SPEC-016's.
 
 A use that asked carries `use_id` (field 11), the id every entry of it shares,
 and `chosen_target_ids` (field 12), each actor chosen by a reply, in the order
-chosen; both are empty for a use that asked nothing.
+chosen; both are empty for a use that asked nothing. `untold_actor_ids` (field
+13) names the actors whose own logs are not told of the use, for an ability
+that goes unnoticed; the projection reads it and clears it from every copy a
+log is sent (SPEC-016).
 
 ### A use that asks
 
@@ -258,24 +261,34 @@ chosen; both are empty for a use that asked nothing.
 projection's alone. `UseAsked` carries `use_id` (field 1), `so_far` (field 2),
 an `AbilityUsed` holding who uses what on whom, every roll so far and each
 actor chosen, and no comparison, outcome or lookup, `given` (field 3), each
-reply so far, and `question` (field 4). `UseReplied` carries `use_id` and
-`given`, and the other two `use_id`.
+reply so far, and `question` (field 4). `UseReplied` carries `use_id`, `given`
+and `untold_actor_ids` (field 3), as the use's, and the other two `use_id`.
 
 A `Question` carries its `ordinal`, its `name`, empty for several options, its
 `kind`, its `wording`, `asked_actor_id`, empty for one asked of the DM, the
 `options` offered and no other, each a `label`, a `name` and, where it has one,
 a `cost`, `conditions`, the operands every option's condition read, `budget`,
 `at_least` and `at_most`, `target_ids`, the actors offered, `about_target_id`,
-the lap's target, and `aims_at_enemy`. A cost, a budget and a bound is a
-`Figure`: a `value` and the operands it was worked out from.
+the lap's target, `aims_at_enemy`, and, for an item, `sheet_actor_id` (field
+14), whose sheet holds the items, and `items` (field 15), each a
+`reference_id`, an `entry_id`, a `name` and a `place`. A cost, a budget and a
+bound is a `Figure`: a `value` and the operands it was worked out from.
 
 `ReplyToQuestion` and `BreakOffUse`, arms 45 and 46 of `ClientCommand.command`,
 name the use, and a reply its `given`: the question's `ordinal` and the one of
-`option`, `options`, `number`, `target_id` and `text` its kind asks for.
-`Given` is flat, with no `oneof`, since a tool requires every member of one.
-Its `name` and `chosen_names` are the server's to write (VTT-1482).
+`option`, `options`, `number`, `target_id`, `text` and `reference_id` its kind
+asks for. `Given` is flat, with no `oneof`, since a tool requires every member
+of one. Its `name` and `chosen_names` are the server's to write (VTT-1482).
 `reply_to_question`'s tool says which field each kind takes, and `get_state`'s
 which number stands for each kind (VTT-1484).
+
+A `Resource` carries `current`, `max` and `min` (field 3), the value a change
+stops at going down. `ResourceChanged` carries the `delta` asked and the
+`new_value` it came to, and `changed` (field 6), what the value moved by, which
+both folds check where it is stated (VTT-1494); a use states it on every change
+it makes, and a correction of sight on none. `buffer_of` (field 7) is the key
+of the resource this one was taken for, and `spilled_from` (field 8) the key of
+the one whose rest this is, each empty for neither (SPEC-032).
 
 ### The abilities a sheet holds
 
@@ -320,22 +333,23 @@ draws an item, and does not require it (VTT-1092).
 
 ### A sheet's references
 
-`Actor` carries `references` (field 11), a `map<string, Reference>` keyed
-by each reference's id, and `Reference` carries `entry_id` (field 1),
-`place` (field 2) and `state` (field 3). `AddReference`, `RemoveReference`
+`Actor` carries `references` (field 11), a `map<string, Reference>` keyed by
+each reference's id, and `Reference` carries `entry_id` (field 1), `place`
+(field 2), `state` (field 3) and `tally` (field 4), the item's own number,
+`optional` so that 0 is told apart from none. `AddReference`, `RemoveReference`
 and `ChangeReference`, arms 39, 40 and 41 of `ClientCommand.command`, and
-`ReferenceAdded`, `ReferenceRemoved` and `ReferenceChanged`, arms 41, 42 and
-43 of `Envelope.payload`, each carry an `actor_id` (field 1) and a
-`reference_id` (field 2); an addition also carries a `reference` (field 3),
-and a change a `place` (field 3) and a `state` (field 4), and no entry.
-`AddReference` also carries `resources` (field 4), a `map<string,
+`ReferenceAdded`, `ReferenceRemoved` and `ReferenceChanged`, arms 41, 42 and 43
+of `Envelope.payload`, each carry an `actor_id` (field 1) and a `reference_id`
+(field 2); an addition also carries a `reference` (field 3), and a change a
+`place` (field 3), a `state` (field 4) and an `optional` `tally` (field 5), and
+no entry. `AddReference` also carries `resources` (field 4), a `map<string,
 Resource>` keyed as `Actor.resources` is: the resources an ability added
 brings. `ResourceAdded` and `ResourceRemoved`, arms 38 and 39 of
-`Envelope.payload`, each carry an `actor_id` (field 1) and a `resource`
-(field 2), the resource's name, and `ResourceAdded` a `value` (field 3),
-its current and max. `ToEvent` (`internal/gateway/convert.go`) makes each
-reference command its event, copying every field but an addition's
-`resources`, which `ReferenceAdded` does not carry.
+`Envelope.payload`, each carry an `actor_id` (field 1) and a `resource` (field
+2), the resource's name, and `ResourceAdded` a `value` (field 3), its current,
+max and min. `ToEvent` (`internal/gateway/convert.go`) makes each reference
+command its event, copying every field but an addition's `resources`, which
+`ReferenceAdded` does not carry.
 
 Each reference command appends one batch through `campaign.AppendBatch`.
 `handleReferenceChange` appends an addition's `ReferenceAdded` and then
@@ -355,16 +369,15 @@ SPEC-013's; what each event does to a sheet, SPEC-028's and SPEC-025's;
 what a character log is sent of each, SPEC-016's; what a client holds and
 shows of them, SPEC-022's.
 
-`add_actor`'s tool documents `references` as optional: the sheet's
-references to catalogue entries and abilities, each under a reference id
-the caller gives it, the sheet's own, so two sheets may use one id, each
-naming its entry by its id in the served ruleset's catalogue, the place on
-the sheet that holds it and its state there, and an ability as the section
-above says. It says which references refuse the whole command with a
-ruleset served, and that an empty reference id refuses it with a ruleset
-served or none (VTT-1136). Its `attributes` says that, with a
-ruleset served, a key a catalogue form lists refuses the whole command
-(VTT-1014).
+`add_actor`'s tool documents `references` as optional: the sheet's references
+to catalogue entries and abilities, each under a reference id the caller gives
+it, the sheet's own, so two sheets may use one id, each naming its entry by its
+id in the served ruleset's catalogue, the place on the sheet that holds it, its
+state there and, where its form keeps one, its tally, and an ability as the
+section above says. It says which references refuse the whole command with a
+ruleset served, and that an empty reference id refuses it with a ruleset served
+or none (VTT-1136). Its `attributes` says that, with a ruleset served, a key a
+catalogue form lists refuses the whole command (VTT-1014).
 
 ### A sheet's categories
 
@@ -381,28 +394,27 @@ and what of each refuses the whole command with a ruleset served
 and its `attributes` says that a key the ruleset declares as a number written
 per value of a category refuses the whole command, `perValue` holding those.
 
-The `add_reference`, `change_reference` and `remove_reference` tools each
-say what changes and that nothing else does, what each refuses with a
-ruleset served and with none, appending nothing, that no player is sent a
-message of a change to a reference to a catalogue entry and that whoever is
-sent the sheet sees it there, and that each is the DM's and the agent's
-alone. `add_reference`'s and `remove_reference`'s also say that, with a
-ruleset served, each player who controls the actor while it is a party
-member is told when an ability is added or removed, which `WatchableChanged`
-carries (below) and SPEC-022's window shows; that an ability spending a
-resource the sheet does not hold is added with that resource's value under
-`resources`, its current required, 0 included, and its max optional; which
-resource leaves with an ability removed; and that nothing else about the
-actor changes (VTT-1136). `add_reference`'s `resources` says it is only
-for a reference to an ability that spends a resource the sheet does not
-hold, and then required, and that any other resource, any with no ruleset
-served, and a current null or left out refuse the whole command; the MCP
-server refuses a current null or left out before it sends any command,
-naming the actor and the key, and passes a current of 0 (VTT-1137).
-`change_reference` says to send the place and the state whole, the place
-even when it stays, that a reference keeps its entry, so naming another
-entry is a removal and an addition, and that with a ruleset served a change
-cannot add or remove an ability.
+The `add_reference`, `change_reference` and `remove_reference` tools each say
+what changes and that nothing else does, what each refuses with a ruleset
+served and with none, appending nothing, that no player is sent a message of a
+change to a reference to a catalogue entry and that whoever is sent the sheet
+sees it there, and that each is the DM's and the agent's alone.
+`add_reference`'s and `remove_reference`'s also say that, with a ruleset
+served, each player who controls the actor while it is a party member is told
+when an ability is added or removed, which `WatchableChanged` carries (below)
+and SPEC-022's window shows; that an ability spending a resource the sheet does
+not hold is added with that resource's value under `resources`, its current
+required, 0 included, and its max and min optional; which resource leaves with
+an ability removed; and that nothing else about the actor changes (VTT-1136).
+`add_reference`'s `resources` says it is only for a reference to an ability
+that spends a resource the sheet does not hold, and then required, and that any
+other resource, any with no ruleset served, and a current null or left out
+refuse the whole command; the MCP server refuses a current null or left out
+before it sends any command, naming the actor and the key, and passes a current
+of 0 (VTT-1137). `change_reference` says to send the place, the state and the
+tally whole, the place and the tally even when they stay, that a reference
+keeps its entry, so naming another entry is a removal and an addition, and that
+with a ruleset served a change cannot add or remove an ability.
 
 ### The ruleset the log names
 
@@ -754,10 +766,10 @@ Those readers are not reading this record.
 
 ## Requirements
 
-VTT-184, VTT-232, VTT-479, VTT-480, VTT-505, VTT-559, VTT-560,
-VTT-561, VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-877, VTT-878,
-VTT-894, VTT-895, VTT-896, VTT-897, VTT-898, VTT-899, VTT-900, VTT-913,
-VTT-926, VTT-1014, VTT-1027, VTT-1091, VTT-1092, VTT-1102, VTT-1106,
-VTT-1108, VTT-1119, VTT-1132, VTT-1133, VTT-1136, VTT-1137, VTT-1138,
-VTT-1141, VTT-1145, VTT-1146, VTT-1149, VTT-1150, VTT-1344, VTT-1419, VTT-1482,
-VTT-1483, VTT-1484, VTT-1486.
+VTT-184, VTT-232, VTT-479, VTT-480, VTT-505, VTT-559, VTT-560, VTT-561,
+VTT-562, VTT-563, VTT-567, VTT-591, VTT-674, VTT-877, VTT-878, VTT-894,
+VTT-895, VTT-896, VTT-897, VTT-898, VTT-899, VTT-900, VTT-913, VTT-926,
+VTT-1014, VTT-1027, VTT-1091, VTT-1092, VTT-1102, VTT-1106, VTT-1108, VTT-1119,
+VTT-1132, VTT-1133, VTT-1136, VTT-1137, VTT-1138, VTT-1141, VTT-1145, VTT-1146,
+VTT-1149, VTT-1150, VTT-1344, VTT-1419, VTT-1482, VTT-1483, VTT-1484, VTT-1486,
+VTT-1494.

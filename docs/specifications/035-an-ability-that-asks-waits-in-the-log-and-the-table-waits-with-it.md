@@ -4,20 +4,25 @@
 
 Accepted. Implemented by `internal/rules/input.go` (`ResolveSeen`, `Continue`,
 `ErrUnfinishable`, `InputStep.run` and the methods it calls,
-`EachStep.overChosen`), `internal/rules/format.go` (`InputStep`,
-`InputOption`, `Comparison`), `internal/rules/procedure.go` (`stepFields`,
-`kindFields`), `internal/rules/resolve.go` (`resolve`, `Rehearse`),
+`EachStep.overChosen`), `internal/rules/format.go` (`InputStep`, `InputOption`,
+`Comparison`), `internal/rules/procedure.go` (`stepFields`, `kindFields`),
+`internal/rules/resolve.go` (`resolve`, `Rehearse`),
 `internal/engine/waiting.go` (`MayLandWhileWaiting`, `ErrWaiting`) with
 `State.Waiting`, `internal/campaign/campaign.go` (`appendLocked`),
 `internal/gateway/reply.go` (`whileWaiting`, `mayReply`, `handleReply`,
 `handleBreakOff`), `internal/perceive/projection.go` (`questionTransitions`,
-`cutQuestion`), `client/src/fold.ts` and `client/src/view/question.ts`. Pinned
-by `internal/rules/input_internal_test.go`,
-`internal/rules/input_run_internal_test.go`,
-`internal/engine/waiting_test.go`, `internal/gateway/reply_internal_test.go`,
-`internal/perceive/question_test.go`, `cmd/vtt/open_question_restart_test.go`,
-`client/test/question.test.ts` and the `qa_input_*`, `qa_question_*`,
-`qa_reply_*` and `qa-question-form` tests beside them.
+`cutQuestion`, `cutItem`, `toldUse`, `toldEnd`), `client/src/fold.ts` and
+`client/src/view/question.ts`. Pinned by
+`internal/rules/input_internal_test.go`,
+`internal/rules/input_run_internal_test.go`, `internal/engine/waiting_test.go`,
+`internal/gateway/reply_internal_test.go`,
+`internal/perceive/question_test.go`,
+`internal/perceive/qa_untold_use_test.go`,
+`internal/rules/item_question_test.go`,
+`internal/gateway/item_question_internal_test.go`,
+`cmd/vtt/open_question_restart_test.go`, `client/test/question.test.ts` and the
+`qa_input_*`, `qa_question_*`, `qa_reply_*`, `qa_item_question_*`,
+`qa-question-form` and `qa-item-question` tests beside them.
 
 What a step, a label and a bound name are is SPEC-032's; the fields of the
 messages SPEC-007's; which role may send which command SPEC-013's; what a log
@@ -27,7 +32,7 @@ the bounds on texts SPEC-018's; the browser's form SPEC-022's.
 ## Principles served
 
 4, 7, 9, 13, 19, 20, 22, 23, 24, 25 and 29. Whether an ability asks, whom and
-what is written in its ruleset (23), in six forms the engine knows (24) and
+what is written in its ruleset (23), in seven forms the engine knows (24) and
 checks when the ruleset loads (25). A use's effects land in one batch or not at
 all (9). Whoever plays the character when the reply arrives may reply (7), so
 the question outlives a lost connection (22). Every entry is judged against the
@@ -45,12 +50,12 @@ nothing of the use is told, on trying to act, that an ability is not finished
 ## How it works
 
 **An `input` step.** It holds `input`, one of `one`, `several`, `number`,
-`target`, `ruling` and `text`; `ask`, one of `caster`, `target` and `dm`;
-`question`, the words the table reads; and the fields of its kind. `target` is
-asked only where a lap has a target, and a `ruling` asks `dm` and nobody else.
-A ruleset whose input lacks a field, holds another, or holds a word outside
-these lists does not load, and the refusal names the file and the field
-(VTT-1440).
+`target`, `ruling`, `text` and `item`; `ask`, one of `caster`, `target` and
+`dm`; `question`, the words the table reads; and the fields of its kind.
+`target` is asked only where a lap has a target, and a `ruling` asks `dm` and
+nobody else. A ruleset whose input lacks a field, holds another, or holds a
+word outside these lists does not load, and the refusal names the file and the
+field (VTT-1503).
 
 - `one` and `ruling` hold `options`, each a `label` and a `name`, and `as`. The
   label given is bound to `as`.
@@ -65,6 +70,11 @@ these lists does not load, and the refusal names the file and the field
   `chosen` and by nothing else.
 - `text` holds `as`. No step reads what is typed: a read of it does not load
   (VTT-1471).
+- `item` holds `sheet`, `caster` or `target`, whose items are offered;
+  `places`, one or more places that hold items; `forms`, where only items of
+  some forms are; and `as`. The item chosen is named by an effect that changes
+  items (SPEC-032) and read by nothing else. No item is bound to the name
+  `used`, which is the item the use goes through.
 
 An option may hold `if`, one comparison of two expressions, and is offered when
 it holds (VTT-1445). The budget, the costs, the bounds and both sides of an
@@ -76,11 +86,11 @@ one that could not be computed.
 
 **When there is nothing to offer** the input asks nothing and the use goes on
 (VTT-1446): `one` and `ruling` bind `none`, `several` binds every option as
-left, `number` binds its `none`, and an `each` over the chosen of a `target`
-runs no lap. `none` is required exactly where that can happen: for `one` and
-`ruling` when every option has an `if`, for `number` when a bound reads
-anything. No other default exists. A `several` whose every option costs more
-than its budget still asks.
+left, `number` binds its `none`, an `each` over the chosen of a `target` runs
+no lap, and an effect on the item of an `item` changes nothing. `none` is
+required exactly where that can happen: for `one` and `ruling` when every
+option has an `if`, for `number` when a bound reads anything. No other default
+exists. A `several` whose every option costs more than its budget still asks.
 
 **An `each` over `chosen`.** It holds `from`, the name a `target` bound, and
 `steps`. It runs them once with the actor chosen as the lap's target
@@ -106,9 +116,9 @@ run reaches, one that asked nothing included.
 **What refuses a reply.** Nothing is appended and the question stays open
 (VTT-1444) when
 
-- the reply is another kind's, names an option not offered or one twice, costs
-  more than the budget, lies outside the range, or is a text that is blank or
-  over its bound;
+- the reply is another kind's, names an option or an item not offered or an
+  option twice, costs more than the budget, lies outside the range, or is a
+  text that is blank or over its bound;
 - the target is out of the input's reach, or of a team it may not be aimed at;
 - a step after it refuses the use, in that step's words;
 - the served ruleset's id or version is not the one the log names
@@ -131,6 +141,25 @@ alone; and one of another team is offered nobody less for a team, because a
 name left out would tell how that team stands (VTT-1469, VTT-1470). What the DM
 or the agent replies is accepted by the relation, whoever is asked, so an actor
 the question offers may be refused.
+
+**Which items a question offers.** Each item that stands on the sheet in one of
+the input's places, by place as the input lists them and then by id, and of one
+of its `forms` where it lists any. Asked of a player's character about
+another's sheet, only an item in a place whose ruleset says that others may
+choose there (`others_may_choose`, SPEC-028), and none of an actor that
+character does not perceive. Asked of a creature, of the DM or about the
+character's own sheet, neither leaves anything out (VTT-1505). As for a target,
+it goes by who is asked and not by who replies. An item is offered by its name,
+its entry's id, its place and its own id on the sheet.
+
+**Whether the one it is used on notices.** An ability in which another than the
+target chooses from the target's sheet states `noticed`, `true` or `false`, and
+no other ability does; one that lacks it, or states it without such a choice,
+does not load (VTT-1510). Where it is `false`, the log of an actor it is used
+on, other than its user, is not told of the use, whether it succeeds or not
+(VTT-1506); what that log is still sent is SPEC-016's. Where it is `true`, that
+actor's log is sent the use as any use of an ability. With either value the log
+does not say which item another chose; the actor's own sheet shows that.
 
 **The open question is state.** `State.Waiting` holds the `UseAsked` from its
 entry until a `UseReplied`, a `UseBrokenOff` or, in a character log, a
@@ -168,26 +197,30 @@ that, a figure read from a sheet that is no party member's, and the options
 when a condition read one, go to the log of the character asked alone among the
 character logs, save that a reply still names the option chosen (VTT-1454), and
 so do the actors offered and whether an enemy is among those it may be aimed at
-(VTT-1464). The end of the question goes to every log that holds it, also when
-the use's last entry does not (VTT-1455). A log that opens or resumes while a
-question is open is told it by the same rule (VTT-1456); one that held a
-question closed while it was paused is first sent a `QuestionClosed`, which the
-projection alone writes and no window shows.
+(VTT-1464), and the items offered and the one chosen (VTT-1508). The end of the
+question goes to every log that holds it, also when the use's last entry does
+not (VTT-1455). A log that opens or resumes while a question is open is told it
+by the same rule (VTT-1511); one that held a question closed while it was
+paused is first sent a `QuestionClosed`, which the projection alone writes and
+no window shows.
 
 **Proof.** A golden states `replies`, a list in the order asked, each holding
-`option`, `options`, `number`, `target_id` or `text`; its `want_events` are the
-last batch without the `UseReplied`. A golden with a reply too many or too few
-fails. It may state `stances` and, on an actor, `team`, for a ruleset that
-sorts aim by team, and `chosen_target_ids` of an `AbilityUsed`. The smoke pass
-runs a use once for each option of the input with the most of them, a range's
-two ends, a `none` and several with nothing chosen counted as options
-(VTT-1457).
+`option`, `options`, `number`, `target_id`, `text` or `reference_id`; its
+`want_events` are the last batch without the `UseReplied`. A golden with a
+reply too many or too few fails. It may state `stances` and, on an actor,
+`team`, for a ruleset that sorts aim by team, and `chosen_target_ids` of an
+`AbilityUsed`. The smoke pass runs a use once for each option of the input with
+the most of them, a range's two ends, each item offered, a `none`, no item and
+several with nothing chosen counted as options (VTT-1457). Its sheets hold, for
+the ability run, one of each entry each of its `item` inputs can offer, in each
+place.
 
 **The shipped rulesets.** In `rulesets/tavern-brawl` the ability `tackle` asks
 its user after a hit which of two results the target suffers, with a golden for
-each. No ability of `rulesets/dnd45e-minimal` asks. Both guides say how each
-kind is written, and `TestShippedGuidesSayHowAnInputIsWritten` loads what they
-show.
+each. In `rulesets/dnd45e-minimal` `draw-weapon` asks its user which carried
+weapon to draw, and `disarm`, which its target notices, asks after a hit which
+wielded weapon the target loses. Both guides say how each kind is written, and
+`TestShippedGuidesSayHowAnInputIsWritten` loads what they show.
 
 ## Consequences
 
@@ -198,16 +231,18 @@ show.
 - A reply sent in the moment its character is taken from the player may still
   land, as a use may.
 - An order among several things, a question put to a side, to everyone or to
-  whoever an earlier step gave, a menu made from a sheet's keys, and a
-  condition joined by `all`, `any` or `not` cannot be written.
+  whoever an earlier step gave, a menu made from a sheet's keys, its items
+  apart, and a condition joined by `all`, `any` or `not` cannot be written.
+- An item is chosen one at a time, and how much of its tally a use takes is
+  asked by a `number` input of its own.
 - A player who controls two characters reads a question asked of the one they
   do not watch through by changing viewpoint.
 - Who replied is in the world's log and in no character's.
 
 ## Requirements
 
-VTT-1440, VTT-1441, VTT-1442, VTT-1443, VTT-1444, VTT-1445, VTT-1446,
-VTT-1447, VTT-1448, VTT-1449, VTT-1450, VTT-1451, VTT-1452, VTT-1453,
-VTT-1454, VTT-1455, VTT-1456, VTT-1457, VTT-1461, VTT-1462, VTT-1464,
-VTT-1465, VTT-1466, VTT-1467, VTT-1468, VTT-1469, VTT-1470, VTT-1471,
-VTT-1479, VTT-1480, VTT-1481, VTT-1482.
+VTT-1441, VTT-1442, VTT-1443, VTT-1444, VTT-1445, VTT-1446, VTT-1447, VTT-1448,
+VTT-1449, VTT-1450, VTT-1451, VTT-1452, VTT-1453, VTT-1454, VTT-1455, VTT-1457,
+VTT-1461, VTT-1462, VTT-1464, VTT-1465, VTT-1466, VTT-1467, VTT-1468, VTT-1469,
+VTT-1470, VTT-1471, VTT-1479, VTT-1480, VTT-1481, VTT-1482, VTT-1503, VTT-1505,
+VTT-1506, VTT-1508, VTT-1510, VTT-1511.

@@ -211,6 +211,8 @@ appends nothing. What holds each text instead:
 | `Actor.team_id`, `ActorTeamChanged.team_id` | `engine.Apply` refuses no value of either (SPEC-030); `teamRefusal` refuses an `add_actor` and a `set_actor_team` naming a team the campaign does not hold, and `Compile` writes a team its adventure's manifest lists, so on the world's log each is empty or equals a team id the table bounds |
 | `Actor.controller_id`, `Actor.controller_ids` | `engine.Apply` refuses an `ActorAdded` that declares either, and fills them from `ActorControlGranted.participant_id` |
 | `AbilityUsed.actor_id`, `AbilityUsed.target_ids`, `AbilityUsed.Outcome.target_id` | `Resolve` refuses a value that names no folded actor |
+| `ResourceChanged.buffer_of`, `ResourceChanged.spilled_from` | `Resolve` writes each from a resource property's key, which `internal/rules/load.go` bounds at `maxIDBytes`, or none |
+| `AbilityUsed.untold_actor_ids`, `UseReplied.untold_actor_ids` | `Resolve` and `Continue` write each from the actors the use names, which the fold holds |
 | `AbilityUsed.Outcome.result` | `Resolve` writes a label a step of the ruleset binds, which `checkLabel` in `internal/rules/procedure.go` bounds at `maxIDBytes` |
 | `ConditionApplied.source`, `ResourceChanged.reason`, `ConditionRemoved.reason` | `Resolve` writes each as `ability:` followed by an ability id and the label of a branch's arm, `effect` or `usage`, or as `threshold:` followed by a resource property's key; `loadAbility` and `checkLabel` in `internal/rules/procedure.go` bound the id and the label, and `internal/rules/load.go` the key; `ToEvent` writes a `remove_condition`'s reason as `manual` |
 | `AbilityUsed.outcome_summary`, `AbilityUsed.Roll.expression`, `AbilityUsed.Reading.expression` | `Resolve` writes the first from an ability's display name, each target's id and, for each outcome stated for that target, its label and its number, and the second from the expressions of the ruleset's compiled steps, in `rolls` and in `compared`, and the third from a reading as a compiled step holds it; no loader bounds a display name or an expression |
@@ -220,8 +222,9 @@ appends nothing. What holds each text instead:
 | `AbilityUsed.Lookup.chart`, `AbilityUsed.Lookup.Key.name`, `AbilityUsed.Lookup.Key.word`, `AbilityUsed.Lookup.word`, `AbilityUsed.Lookup.Number.name`, `AbilityUsed.Lookup.target_id` | `Resolve` writes the chart's id, each key's name and each number's name as the chart declares them, which `writtenName` in `internal/rules/chart.go` bounds at `maxIDBytes`; a key's word as the first row says of an operand's, or as one of the chart's own words, which `writtenName` bounds; the answer's word, which `checkLabel` bounds; and the lap's target, the id of a folded actor, or none |
 | `AbilityUsed.reference_id`, `AbilityUsed.entry_id` | `Resolve` writes the first only when the acting actor's sheet holds a reference of that id, and the second from that reference's entry, which it requires the catalogue to hold; so the first has the bounds of the `Actor.references` keys' row, and `internal/rules/load.go` bounds the second at `maxIDBytes` |
 | `UseReplied.use_id`, `UseBrokenOff.use_id`, `QuestionClosed.use_id`, `AbilityUsed.use_id` | the folds refuse an end of any but the open question, so each of the first three equals a `UseAsked.use_id`; `Continue` copies the last from it |
-| `Given.option`, `Given.options`, `Given.name`, `Given.chosen_names`, `Given.target_id`, `AbilityUsed.chosen_target_ids` | `Continue` accepts an option the question offers and an actor the fold holds, and writes the names from the question (SPEC-035) |
-| `Question.name`, `Question.asked_actor_id`, `Question.about_target_id`, `Question.target_ids` | `ResolveSeen` and `Continue` write the first from the name a compiled step binds, which no loader bounds, and the others from folded actors |
+| `Given.option`, `Given.options`, `Given.name`, `Given.chosen_names`, `Given.target_id`, `Given.reference_id`, `AbilityUsed.chosen_target_ids` | `Continue` accepts an option or an item the question offers and an actor the fold holds, and writes the names from the question (SPEC-035) |
+| `Question.name`, `Question.asked_actor_id`, `Question.about_target_id`, `Question.target_ids`, `Question.sheet_actor_id` | `ResolveSeen` and `Continue` write the first from the name a compiled step binds, which no loader bounds, and the others from folded actors |
+| `Question.Item.reference_id`, `Question.Item.entry_id`, `Question.Item.place`, `Question.Item.name` | `ResolveSeen` and `Continue` write the first three from a reference on a folded actor's sheet, so each has the bounds of its row below, and the last from the catalogue entry's name, which no loader bounds |
 | `TileRef.kind`, `TileRef.material` | `BuildSceneCreated` writes them from `StandardTile`'s vocabulary |
 | `TileRef.art`, `SceneObject.art` | `BuildSceneCreated` writes an art id only when `internal/artlib` resolves it, and `isArtID` refuses one longer than `maxArtIDLen` |
 | `SceneCreated.tiles` keys | `BuildSceneCreated` writes a key only for a square of the grid |
@@ -231,70 +234,65 @@ appends nothing. What holds each text instead:
 | `SceneObject.kind` | nothing: it is a map's or an adventure's object `kind`, which no loader checks, and the fold keeps it; `describeBlockage` clips it where a player's move refusal names it (SPEC-013) |
 | `TokenPlaced.name`, `TokenPlaced.notes`, `TokenPlaced.gm_name`, `TokenPlaced.gm_notes`, and the same four on `TokenDescribed` | the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011) for `place_token` and `describe_token`, commands of the DM and the agent, and nothing for a placement in a map or an adventure file, which no loader bounds; the fold keeps each |
 | `Actor.module_data` | the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011): `add_actor`, a command of the DM and the agent, is its one writer, and the fold keeps it; its shape is a rule module's (SPEC-007) |
-| `Actor.references` keys, `ReferenceAdded.reference_id` | both folds refuse an empty one, and so do `add_actor` and `add_reference`, with a ruleset served or none, and `adventure.Load` (SPEC-028); otherwise the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor` and `add_reference`, commands of the DM and the agent, and nothing for an adventure's actor file, whose loader does not bound one; neither fold bounds its length, and each keeps it |
-| `Reference.entry_id`, `Reference.place`, `Reference.state`, `ReferenceChanged.place`, `ReferenceChanged.state` | with a ruleset served, `add_actor`, `adventure.Load`, `add_reference` and `change_reference` refuse an entry the catalogue does not hold, or in a place that holds abilities an ability the ruleset does not hold, a place the ruleset does not declare and a state its place does not name (SPEC-028), and `internal/rules/load.go` bounds an entry id, a place key and a state, and `internal/rules/procedure.go` an ability id, at `maxIDBytes`; with none, the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor`, `add_reference` and `change_reference`, commands of the DM and the agent, since `vtt serve` loads no adventure without a ruleset; neither fold bounds any of them, and each keeps them |
+| `Actor.references` keys, `ReferenceAdded.reference_id` | both folds refuse an empty one, and so do `add_actor` and `add_reference`, with a ruleset served or none, and `adventure.Load` (SPEC-028); otherwise the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor` and `add_reference`, commands of the DM and the agent, and nothing for an adventure's actor file, whose loader does not bound one; an ability that adds an item or moves one to another sheet writes the entry's id or the id the item had, and a number after it where the sheet holds that id (`resolveState.freeID`); neither fold bounds its length, and each keeps it |
+| `Reference.entry_id`, `Reference.place`, `Reference.state`, `ReferenceChanged.place`, `ReferenceChanged.state` | with a ruleset served, `add_actor`, `adventure.Load`, `add_reference` and `change_reference` refuse an entry the catalogue does not hold, or in a place that holds abilities an ability the ruleset does not hold, a place the ruleset does not declare and a state its place does not name (SPEC-028), and `internal/rules/load.go` bounds an entry id, a place key and a state, and `internal/rules/procedure.go` an ability id, at `maxIDBytes`; with none, the WebSocket frame alone (`maxWSFrameBytes`, SPEC-011), for `add_actor`, `add_reference` and `change_reference`, commands of the DM and the agent, since `vtt serve` loads no adventure without a ruleset; a use writes an entry, a place and a state its ruleset declares; neither fold bounds any of them, and each keeps them |
 | `ReferenceRemoved.reference_id`, `ReferenceChanged.reference_id` | both folds refuse an id the actor's sheet does not hold, so it equals a key of that actor's `Actor.references` and has that row's bounds |
 
 The cells that say nothing or none rest on these searches, each a `git grep`
 over `'*.go' ':!*_test.go' ':!contract/gen' ':!contract-spike'`: `-E
-'TokenHidden\{|SceneSeen\{'` prints only `internal/perceive/projection.go`
-and, for a resume's `TokenHidden`, `internal/campaign/fanout.go`'s `resume`;
-`'AttackRolled{'` prints nothing; `-E 'ModuleData *(:|=)[^=]'` prints
-nothing, so a
-`module_data` reaches the log only inside an `add_actor`'s actor, which
+'TokenHidden\{|SceneSeen\{'` prints only `internal/perceive/projection.go` and,
+for a resume's `TokenHidden`, `internal/campaign/fanout.go`'s `resume`;
+`'AttackRolled{'` prints nothing; `-E 'ModuleData *(:|=)[^=]'` prints nothing,
+so a `module_data` reaches the log only inside an `add_actor`'s actor, which
 `ToEvent` copies whole; and `-E 'o\.Kind|obj\.Kind' -- internal/mapdef
 internal/adventure ':!*_test.go'` prints only the loader's and
 `BuildSceneCreated`'s copies of an object's `kind`. `grep -n -E
-'len\([^)]*(Name|Expr|Src|Description)[^)]*\) >' internal/rules/load.go`
-prints only `checkManifestBounds`' bound on the manifest's `name`; and `-E
-'len\([^)]*(Name|Notes)[^)]*\) >'
--- internal/mapdef internal/adventure internal/engine ':!*_test.go'
-':!*/testdata/*'` prints only the bounds on a session's, a scene's, an
-actor's, an adventure's and a map's name, none on a token's text.
-`Reference -- internal/engine ':!*_test.go'` prints only
+'len\([^)]*(Name|Expr|Src|Description)[^)]*\) >' internal/rules/load.go` prints
+only `checkManifestBounds`' bound on the manifest's `name`; and `-E
+'len\([^)]*(Name|Notes)[^)]*\) >' -- internal/mapdef internal/adventure
+internal/engine ':!*_test.go' ':!*/testdata/*'` prints only the bounds on a
+session's, a scene's, an actor's, an adventure's and a map's name, none on a
+token's text. `Reference -- internal/engine ':!*_test.go'` prints only
 `ActorAdded`'s refusal of a reference with an empty id and lines of the
-`ReferenceAdded`, `ReferenceRemoved` and `ReferenceChanged` arms, none of
-which measures a length, and `grep -n -E
+`ReferenceAdded`, `ReferenceRemoved` and `ReferenceChanged` arms, none of which
+measures a length, and `grep -n -E
 'checkLen\("[^"]*(reference|entry|place|state)' client/src/fold.ts` prints
 nothing, so neither fold bounds a field of a reference. `-E
 'Envelope_Reference(Added|Removed|Changed)\{'` prints `ToEvent`'s, for
-`add_reference`, `remove_reference` and `change_reference`, the
-projection's correction, which copies a reference of the world's sheet
-into a character log (SPEC-016), and `internal/eventgen`'s draws for
-property tests.
+`add_reference`, `remove_reference` and `change_reference`, those of a use that
+changes an item, in `internal/rules/items.go` (SPEC-032), the projection's
+correction, which copies a reference of the world's sheet into a character log
+(SPEC-016), and `internal/eventgen`'s draws for property tests.
 
 A string a map, an adventure or a ruleset file carries and its loader does not
 bound is under the same decision: a ruleset's display names, descriptions, an
-ability's, a form's, a place's and a catalogue entry's among them, the names
-of a derived property's parts, expressions, a part's among them, a
+ability's, a form's, its tally's, a place's and a catalogue entry's among them,
+the names of a derived property's parts, expressions, a part's among them, a
 procedure's parameter names and the names its steps bind, its manifest's
 `free_usage_name`, its sheet's page and section names, and its guide; a map's
 or an adventure's `overrides` values and objects' `kind` and `art`; a map's or
-an adventure's placement `name`, `notes`, `gm_name` and `gm_notes`; and a
-map's placement `actor_id`. Where one reaches the log, it is only as a field
-of the tables above. A ruleset's manifest id, version and name are not among
-them: each reaches the log as a field of `RulesetNamed` in the first table
-(SPEC-026), and `checkManifestBounds` refuses a manifest whose id or version
-is longer than `maxIDBytes` or whose name is longer than `maxNameBytes`
+an adventure's placement `name`, `notes`, `gm_name` and `gm_notes`; and a map's
+placement `actor_id`. Where one reaches the log, it is only as a field of the
+tables above. A ruleset's manifest id, version and name are not among them:
+each reaches the log as a field of `RulesetNamed` in the first table
+(SPEC-026), and `checkManifestBounds` refuses a manifest whose id or version is
+longer than `maxIDBytes` or whose name is longer than `maxNameBytes`
 (SPEC-024). Through `/api/ruleset` (SPEC-012), a ruleset's manifest
-`free_usage_name`, its conditions', properties', forms', places' and catalogue
-entries' display names and descriptions, its sheet's page and section names
-and each derived property's parts' names and expressions
-reach every participant, and an ability's display name and description reach
-the DM, the agent and a player who controls an actor whose sheet holds it by
-reference; its
+`free_usage_name`, its conditions', properties', forms', tallies', places' and
+catalogue entries' display names and descriptions, its sheet's page and section
+names and each derived property's parts' names and expressions reach every
+participant, and an ability's display name and description reach the DM, the
+agent and a player who controls an actor whose sheet holds it by reference; its
 guide reaches the DM and the agent through `/api/ruleset/guide`. Through
-`/api/derived` (SPEC-012), a part's name reaches the DM, the agent and
-whoever controls the actor asked about, beside the part's value or in the
-words of a fault (SPEC-029). Through an `AbilityUsed`'s operands it
-reaches also each log that is sent one (SPEC-016). `checkManifestBounds`
-reads no part, and
-`loadParts` bounds neither a part's name nor its expression; `Parse` holds
-an expression's nesting to `maxExprDepth` and not its length (SPEC-024).
-A refusal
+`/api/derived` (SPEC-012), a part's name reaches the DM, the agent and whoever
+controls the actor asked about, beside the part's value or in the words of a
+fault (SPEC-029). Through an `AbilityUsed`'s operands it reaches also each log
+that is sent one (SPEC-016). `checkManifestBounds` reads no part, and
+`loadParts` bounds neither a part's name nor its expression; `Parse` holds an
+expression's nesting to `maxExprDepth` and not its length (SPEC-024). A refusal
 that quotes such a value, or an id a command gave that names nothing, goes to
-the issuer of the command that met it (SPEC-013), or, when a file is refused
-at boot, to whoever starts the server.
+the issuer of the command that met it (SPEC-013), or, when a file is refused at
+boot, to whoever starts the server.
 
 **The refusal reaches the issuer.** `campaign.Append` folds the envelope
 before it persists anything and returns the fold's error, so a command whose

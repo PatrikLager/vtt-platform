@@ -138,32 +138,31 @@ may issue it:
 | `reply_to_question` | yes | yes | `mayReply` | no |
 | `break_off_use` | yes | yes | no | no |
 
-A player cell names the `playerRules` entry that decides it; every other
-"yes" is the whole of the role's answer from the table. The DM and the agent
-hold every row but `set_viewpoint`, since they are sent the world and watch
-no character log (SPEC-015); `set_viewpoint` is the spectator's only cell and
-one of the player's. Removal authors the board and the cast, so
-`remove_token` holds `place_token`'s cells and `remove_actor` holds
-`add_actor`'s: a player may remove neither a token nor an actor they control.
-`describe_token` holds `place_token`'s cells too: what a token is called and
-what its notes say are the DM's and the agent's to write (VTT-463; "Ja, ett
-eget kommando", the owner's ruling of 2026-10-24). `add_reference`,
-`change_reference` and `remove_reference` change what a sheet refers to,
-the abilities it holds among it, so what a character can do, and are the
-DM's and the agent's alone: a player is refused any of them, an actor they
-control included, by the table before any player rule is asked, and
-`playerRules` holds no entry for any of them (VTT-1049, SPEC-028).
-Granting control, promotion, removing a participant and the join door are
-the DM's and the agent's alone, since each confers or takes away standing at
-a table whose shared link admits spectators (SPEC-009, VTT-028, VTT-565).
-Every refusal `Authorize` returns wraps `ErrUnauthorized`: every `fmt.Errorf`
-in `authz.go` and `viewpoint.go` wraps it with `%w`, and `plainRefusal`, a
-refusal whose text names no package, returns it from `Unwrap`.
-`TestEveryClientCommandHasRoleCells` walks the oneof and requires every arm
-to resolve through `commandName` to a name with a row, and
-`TestAuthorizeTableAllCommandsAllRoles` asserts every cell of the table
-above. The role maps the HTTP routes consult are not cells of this
-table (SPEC-012).
+A player cell names the `playerRules` entry that decides it; every other "yes"
+is the whole of the role's answer from the table. The DM and the agent hold
+every row but `set_viewpoint`, since they are sent the world and watch no
+character log (SPEC-015); `set_viewpoint` is the spectator's only cell and one
+of the player's. Removal authors the board and the cast, so `remove_token`
+holds `place_token`'s cells and `remove_actor` holds `add_actor`'s: a player
+may remove neither a token nor an actor they control. `describe_token` holds
+`place_token`'s cells too: what a token is called and what its notes say are
+the DM's and the agent's to write (VTT-463; "Ja, ett eget kommando", the
+owner's ruling of 2026-10-24). `add_reference`, `change_reference` and
+`remove_reference` change what a sheet refers to, the abilities it holds among
+it, so what a character can do, and are the DM's and the agent's alone, though
+an ability a player uses may change items on a sheet (SPEC-032): a player is
+refused any of them, an actor they control included, by the table before any
+player rule is asked, and `playerRules` holds no entry for any of them
+(VTT-1049, SPEC-028). Granting control, promotion, removing a participant and
+the join door are the DM's and the agent's alone, since each confers or takes
+away standing at a table whose shared link admits spectators (SPEC-009,
+VTT-028, VTT-565). Every refusal `Authorize` returns wraps `ErrUnauthorized`:
+every `fmt.Errorf` in `authz.go` and `viewpoint.go` wraps it with `%w`, and
+`plainRefusal`, a refusal whose text names no package, returns it from
+`Unwrap`. `TestEveryClientCommandHasRoleCells` walks the oneof and requires
+every arm to resolve through `commandName` to a name with a row, and
+`TestAuthorizeTableAllCommandsAllRoles` asserts every cell of the table above.
+The role maps the HTTP routes consult are not cells of this table (SPEC-012).
 
 **The role is the log's.** `Authorize` first judges the participant's role
 through `roleIn` against the snapshot's actors. A participant stored as the DM
@@ -655,16 +654,16 @@ A client or tool author is bound by these:
   until one is added. An ability that draws an item is used only through a
   reference the sheet holds in the item's place to an entry of its form,
   and one that draws none through no reference.
-- Only the DM and the agent change what a sheet refers to, the abilities it
-  holds among it: `add_reference`, `change_reference` and
-  `remove_reference` hold `no` in the player and spectator cells above, and
-  each appends one batch or nothing (SPEC-028). With a ruleset served, an
-  addition of an ability the ruleset does not hold is refused, an addition
-  of a limited ability whose resource the sheet does not hold is refused
-  unless it carries that resource's value, and a removal of an ability takes
-  the resource it spends when no ability left on the sheet spends it, save
-  two writers at once (SPEC-028); with none, an addition carrying resources
-  is refused, and a removal takes no resource.
+- Only the DM and the agent command a change of what a sheet refers to, the
+  abilities it holds among it, and an ability changes items alone:
+  `add_reference`, `change_reference` and `remove_reference` hold `no` in the
+  player and spectator cells above, and each appends one batch or nothing
+  (SPEC-028). With a ruleset served, an addition of an ability the ruleset does
+  not hold is refused, an addition of a limited ability whose resource the
+  sheet does not hold is refused unless it carries that resource's value, and a
+  removal of an ability takes the resource it spends when no ability left on
+  the sheet spends it, save two writers at once (SPEC-028); with none, an
+  addition carrying resources is refused, and a removal takes no resource.
 - An `add_actor` whose `references` holds an empty id is refused, with a
   ruleset served or none; with a ruleset served, so is one whose sheet holds
   a key a catalogue form lists, holds a reference that does not fit the

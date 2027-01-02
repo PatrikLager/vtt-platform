@@ -64,19 +64,18 @@ Principles 6, 7, 15 and 35 of `docs/blueprint.md`:
 - **15.** A piece of art is opened from the art directory on every request,
   and nothing is cached.
 - **35.** A ruleset is served as data to whoever may see each part of it: a
-  summary of every ability, with the ruleset's description of it where it
-  gives one, to the DM and the agent, and to a player of each ability the
-  sheets of the actors they control hold by reference; its conditions, every
-  property it declares with its display name and explanation, the layout of
-  its sheet, its name for an ability that spends no resource, its forms and
-  its catalogue, each entry with its explanation and its values, and the
-  places on its sheet, each with its explanation, to every role, a derived
-  property with its parts as the ruleset writes them; each chart's name,
-  explanation and visibility to every role, and its keys, the shape of its
-  answer and its rows to the DM and the agent, and of a chart that states
-  `seen` to a player and a spectator; its guide to
-  the DM and the agent; and an actor's derived values, each with its parts'
-  values, to the DM, the agent and whoever controls the actor. How an
+  summary of every ability, with the ruleset's description of it where it gives
+  one, to the DM and the agent, and to a player of each ability the sheets of
+  the actors they control hold by reference; its conditions, every property it
+  declares with its display name and explanation, the layout of its sheet, its
+  name for an ability used at will, its forms and its catalogue, each entry
+  with its explanation and its values, and the places on its sheet, each with
+  its explanation, to every role, a derived property with its parts as the
+  ruleset writes them; each chart's name, explanation and visibility to every
+  role, and its keys, the shape of its answer and its rows to the DM and the
+  agent, and of a chart that states `seen` to a player and a spectator; its
+  guide to the DM and the agent; and an actor's derived values, each with its
+  parts' values, to the DM, the agent and whoever controls the actor. How an
   ability resolves, and what a resource carries beyond its words, is not
   served.
 
@@ -153,112 +152,108 @@ route reveals nothing the caller did not prove by holding the token.
 **What `/api/ruleset` answers.** `handleRuleset` writes `rulesetJSON`: the
 ruleset's `id` and `name`, `abilities` as `abilityJSON` (`id`, `name`,
 `description`, `range` or `rangeFrom`, `maxTargets`, `usage`, which is
-`usageJSON` with `kind` `atWill`, or `kind` `resource` with `resource` and
-`cost`, and `item`; `description` is the ruleset's description of the
-ability, VTT-851, and an ability whose ruleset declares none has no such
-field, VTT-852; an ability whose targeting `range` is its item's answers
-`rangeFrom`, the key of its item's value that it reads, and no `range`, and
-any other answers its `range`, 0 included, and no `rangeFrom`, VTT-1100; an
-ability that names an item answers `item`, its `place` and its `form`, and
-one that names none answers no `item`, VTT-1098; what an item is, and where
-a reach taken from it is read, is SPEC-028's; under a ruleset that sorts
-aim by team an ability answers `aimAt`, the relations it may be aimed at,
-and otherwise none, VTT-1308, SPEC-031), `aimByTeam`, true or false,
-`conditions`
-as `conditionJSON` (`id`, `name`, `description`), `resources` as the keys of
-the ruleset's resource properties (VTT-631), and `properties` as
-`propertyJSON`, each property's `key`, `type`, `name` and `description`
-(VTT-619, SPEC-024), and, for a derived property, `parts`, each part's
-`name` and its `expression` as the ruleset writes it, in the order it
-writes them, a property that is not derived answering no `parts`
-(VTT-1190, SPEC-029), for a category property, `ordered`, true or false, and
-`values`, each value's `key` and `name` in the order the ruleset lists them,
-a property of another type answering neither, and, for a number written per
-value of a category, `per`, that category's key, any other property answering
-no `per` (VTT-1425, SPEC-024), and `sheet` as `sheetPageJSON`, the ruleset's declared
-pages in their order, each with its `name` and its `sections` in order, each
-section `sheetSectionJSON` with its `name`, its `kind` and the one list its
-kind names: `values`, the property keys, in order, for `kind` `values`; none
-for `kind` `conditions`; `abilities`, its usages in order, each a `usageJSON`
-with no cost, `{"kind": "atWill"}` or `{"kind": "resource", "resource":
-<key>}`, for `kind` `abilities` (VTT-831); `places`, the place keys, in order,
-for `kind` `places` (VTT-1053). `sheet` is `[]` when no ruleset is loaded or
-the loaded one declares none (VTT-832). `freeUsageName` is the ruleset's name
-for an ability that spends no resource, and the field is absent when the
-ruleset names none or none is loaded (VTT-859). `forms` is the ruleset's forms
-as `formJSON`, in declared order, each with its `key`, `name`, `description`
-and `properties`, the property keys it lists, in order, `[]` when it lists
-none (VTT-1004); `catalogue` is its entries as `entryJSON`, each with its
-`id`, `name`, `description`, `form` and `values`, an object from each property
-key the entry holds a plain number under, after what it extends, to that
-number, and `{}` when it holds none, since `rules.Load` gives every entry a
-non-nil `Values` (VTT-1005, SPEC-027), and with `categories`, an object from
-each category property the entry holds to its value's key, and `perValue`, an
-object from each number written per value to an object from each value's key
-to its number, both after what the entry extends and each `{}` when the entry
-holds none (VTT-1425); no entry's `extends` is served. `charts` is the
-ruleset's charts as `chartJSON`, each built by `servedChart` with its `id`,
-`name`, `description` and `visibility`, the word its file states, `seen` or
-`dm` (VTT-1425, SPEC-034). A chart is answered whole when the asker runs the
-table, by `runsTheTable`, or the chart states `seen`; to anyone else, a chart
-stating any other word is answered by name. Whole, it also holds `keys`, each
-with its `name` and one of `number`, `category` and `words`; `answer`, with
-`word`, whether an answer holds one, and `numbers`, the names of an answer's
-numbers, `[]` and never null for a chart of none; and `rows`, the rows of the
-chart's file as it writes them, `Chart.RowsWritten`, under the file's own
-names, `up_to` among them, each number of an answer the expression the file
-wrote (VTT-1433). So the DM and the agent are answered every chart whole, and
-a player and a spectator a `seen` chart whole and a `dm` chart with `keys`,
-`answer` and `rows` absent, neither null nor `[]` (VTT-1434). The rows served
-answer every combination of the keys' values as `(*Chart).Lookup` does, which
-`TestTheServedRowsAnswerAsTheChartDoes` holds with a reader of its own
-(VTT-1435). `places` is its
-places as `placeJSON`, in declared order, each with its `key`, `name`,
-`description`, `forms`, the form keys it lists, in order, `[]` for a place
-that holds abilities and never null, `abilities`, true for a place that
-holds abilities and false for any other, on every place, `copies` and
-`states`, in order, `[]` when it names none (VTT-1052, VTT-1099, SPEC-028).
-Each of
-`forms`, `catalogue`, `charts` and `places` is `[]` when no ruleset is loaded
-or the loaded one declares none, which
-`TestNoChartsAreAnEmptyListForEveryRole` holds of `charts`. A
-resource's `default_max_expr` and thresholds are not served. Which abilities
-it writes is decided on every request by `abilitiesReadBy`, from the
-participant `authed` returned: for the DM and the agent, every ability
+`usageJSON` with `kind` `atWill`, `kind` `resource` with `resource` and `cost`,
+or `kind` `tally` with `cost`, and `item`; `description` is the ruleset's
+description of the ability, VTT-851, and an ability whose ruleset declares none
+has no such field, VTT-852; an ability whose targeting `range` is its item's
+answers `rangeFrom`, the key of its item's value that it reads, and no `range`,
+and any other answers its `range`, 0 included, and no `rangeFrom`, VTT-1100; an
+ability that names an item answers `item`, its `place` and its `form`, and one
+that names none answers no `item`, VTT-1098; what an item is, and where a reach
+taken from it is read, is SPEC-028's; under a ruleset that sorts aim by team an
+ability answers `aimAt`, the relations it may be aimed at, and otherwise none,
+VTT-1308, SPEC-031), `aimByTeam`, true or false, `conditions` as
+`conditionJSON` (`id`, `name`, `description`), `resources` as the keys of the
+ruleset's resource properties (VTT-631), and `properties` as `propertyJSON`,
+each property's `key`, `type`, `name` and `description` (VTT-619, SPEC-024),
+and, for a derived property, `parts`, each part's `name` and its `expression`
+as the ruleset writes it, in the order it writes them, a property that is not
+derived answering no `parts` (VTT-1190, SPEC-029), for a category property,
+`ordered`, true or false, and `values`, each value's `key` and `name` in the
+order the ruleset lists them, a property of another type answering neither,
+and, for a number written per value of a category, `per`, that category's key,
+any other property answering no `per` (VTT-1425, SPEC-024), and `sheet` as
+`sheetPageJSON`, the ruleset's declared pages in their order, each with its
+`name` and its `sections` in order, each section `sheetSectionJSON` with its
+`name`, its `kind` and the one list its kind names: `values`, the property
+keys, in order, for `kind` `values`; none for `kind` `conditions`; `abilities`,
+its usages in order, each a `usageJSON` with no cost, `{"kind": "atWill"}`,
+`{"kind": "tally"}` or `{"kind": "resource", "resource": <key>}`, for `kind`
+`abilities` (VTT-831); `places`, the place keys, in order, for `kind` `places`
+(VTT-1053). `sheet` is `[]` when no ruleset is loaded or the loaded one
+declares none (VTT-832). `freeUsageName` is the ruleset's name for an ability
+used at will, and the field is absent when the ruleset names none or none is
+loaded (VTT-859). `forms` is the ruleset's forms as `formJSON`, in declared
+order, each with its `key`, `name`, `description` and `properties`, the
+property keys it lists, in order, `[]` when it lists none (VTT-1004), and
+`tally`, an object of the `name` and the `description` of the number each item
+of the form keeps, absent for a form that keeps none (VTT-1512); `catalogue` is
+its entries as `entryJSON`, each with its `id`, `name`, `description`, `form`
+and `values`, an object from each property key the entry holds a plain number
+under, after what it extends, to that number, and `{}` when it holds none,
+since `rules.Load` gives every entry a non-nil `Values` (VTT-1005, SPEC-027),
+and with `categories`, an object from each category property the entry holds to
+its value's key, and `perValue`, an object from each number written per value
+to an object from each value's key to its number, both after what the entry
+extends and each `{}` when the entry holds none (VTT-1425); no entry's
+`extends` is served. `charts` is the ruleset's charts as `chartJSON`, each
+built by `servedChart` with its `id`, `name`, `description` and `visibility`,
+the word its file states, `seen` or `dm` (VTT-1425, SPEC-034). A chart is
+answered whole when the asker runs the table, by `runsTheTable`, or the chart
+states `seen`; to anyone else, a chart stating any other word is answered by
+name. Whole, it also holds `keys`, each with its `name` and one of `number`,
+`category` and `words`; `answer`, with `word`, whether an answer holds one, and
+`numbers`, the names of an answer's numbers, `[]` and never null for a chart of
+none; and `rows`, the rows of the chart's file as it writes them,
+`Chart.RowsWritten`, under the file's own names, `up_to` among them, each
+number of an answer the expression the file wrote (VTT-1433). So the DM and the
+agent are answered every chart whole, and a player and a spectator a `seen`
+chart whole and a `dm` chart with `keys`, `answer` and `rows` absent, neither
+null nor `[]` (VTT-1434). The rows served answer every combination of the keys'
+values as `(*Chart).Lookup` does, which `TestTheServedRowsAnswerAsTheChartDoes`
+holds with a reader of its own (VTT-1435). `places` is its places as
+`placeJSON`, in declared order, each with its `key`, `name`, `description`,
+`forms`, the form keys it lists, in order, `[]` for a place that holds
+abilities and never null, `abilities`, true for a place that holds abilities
+and false for any other, on every place, `copies` and `states`, in order, `[]`
+when it names none (VTT-1052, VTT-1099, SPEC-028), and `othersMayChoose` on
+every place but one that holds abilities (VTT-1512). Each of `forms`,
+`catalogue`, `charts` and `places` is `[]` when no ruleset is loaded or the
+loaded one declares none, which `TestNoChartsAreAnEmptyListForEveryRole` holds
+of `charts`. A resource's `default_max_expr` and thresholds are not served.
+Which abilities it writes is decided on every request by `abilitiesReadBy`,
+from the participant `authed` returned: for the DM and the agent, every ability
 `rules.Ruleset.Compiled` holds (VTT-693); for anyone else, each ability that
 `rules.Ruleset.AbilitiesOf` answers for the references of an actor of
-`campaign.State()` whose controllers include them (`controls`), which is
-each ability that actor's sheet holds by reference in a place that holds
-abilities, whether or not the item the ability names is there, whatever the
-actor's kind (VTT-1105), so none for a spectator, who controls none
-(VTT-692), and none, with status 200, when the state is nil, as it is for a
-poisoned campaign. It reads the stored role only to tell the DM and the
-agent apart (`runsTheTable`): what anyone else reads follows from what they
-control. It reads the sheets of `campaign.State()` at each request and keeps
-nothing between requests, so an ability whose reference an `add_reference`
-adds to, or a `remove_reference` removes from, the sheet of an actor a
-player controls is in or out of that player's next answer, as a grant or a
-revocation is
+`campaign.State()` whose controllers include them (`controls`), which is each
+ability that actor's sheet holds by reference in a place that holds abilities,
+whether or not the item the ability names is there, whatever the actor's kind
+(VTT-1105), so none for a spectator, who controls none (VTT-692), and none,
+with status 200, when the state is nil, as it is for a poisoned campaign. It
+reads the stored role only to tell the DM and the agent apart (`runsTheTable`):
+what anyone else reads follows from what they control. It reads the sheets of
+`campaign.State()` at each request and keeps nothing between requests, so an
+ability whose reference an `add_reference` adds to, or a `remove_reference`
+removes from, the sheet of an actor a player controls is in or out of that
+player's next answer, as a grant or a revocation is
 (`TestAPlayersReadFollowsAReferenceToAnAbilityAddedAndRemoved`). An id a
-reference names that `Compiled` does not hold is not written.
-`conditions`, `resources`,
-`properties`, `sheet`, `freeUsageName`, `forms`, `catalogue`, `charts` and
-`places` are every role's (VTT-710, VTT-619, VTT-631, VTT-831, VTT-859,
-VTT-1004, VTT-1005, VTT-1052, VTT-1425), a chart with the cut above: the
-sheet names property keys, usages
-and places, never an ability, and a form, an entry, a chart as it is served
-and a place name no ability, so none of them holds
-anything `abilitiesReadBy` would filter, and an ability's description is
+reference names that `Compiled` does not hold is not written. `conditions`,
+`resources`, `properties`, `sheet`, `freeUsageName`, `forms`, `catalogue`,
+`charts` and `places` are every role's (VTT-710, VTT-619, VTT-631, VTT-831,
+VTT-859, VTT-1004, VTT-1005, VTT-1052, VTT-1425), a chart with the cut above:
+the sheet names property keys, usages and places, never an ability, and a form,
+an entry, a chart as it is served and a place name no ability, so none of them
+holds anything `abilitiesReadBy` would filter, and an ability's description is
 written with its ability, so it reaches whoever that ability reaches. The
 abilities are filtered as they are read from `Compiled`, and then they, the
 conditions, the catalogue and the charts are sorted by id with
-`slices.SortFunc`, because `rules.Ruleset.Compiled`, `Conditions`,
-`Catalogue` and `Charts` are maps and Go
-randomises map iteration; `resources` and `properties` are built from
-`rules.Ruleset.Properties`, `sheet` from `rules.Ruleset.Sheet`, `forms` from
-`rules.Ruleset.Forms` and `places` from `rules.Ruleset.Places`, slices, and
-keep the ruleset's declared order. `handleRulesetGuide` writes
-`{"guide": ...}` with the ruleset's `Guide` markdown, to the DM and the agent.
+`slices.SortFunc`, because `rules.Ruleset.Compiled`, `Conditions`, `Catalogue`
+and `Charts` are maps and Go randomises map iteration; `resources` and
+`properties` are built from `rules.Ruleset.Properties`, `sheet` from
+`rules.Ruleset.Sheet`, `forms` from `rules.Ruleset.Forms` and `places` from
+`rules.Ruleset.Places`, slices, and keep the ruleset's declared order.
+`handleRulesetGuide` writes `{"guide": ...}` with the ruleset's `Guide`
+markdown, to the DM and the agent.
 
 **What `/api/derived` answers.** `GET /api/derived?actor=<id>` answers one
 actor's derived values. After `authed`, `handleDerived` takes
@@ -294,67 +289,60 @@ For a fault, `why` and `fault` are one text, `DerivedValue.Fault`'s words
 unchanged (SPEC-029); the route adds nothing to them and names no value of
 the sheet.
 
-**The agent's reader.** The MCP tool `get_ruleset`, which
-`registerRulesetTool` adds and `GoRegisteredToolNames` lists, takes no
-arguments: `handleGetRuleset` runs `readMetadata` on `/api/ruleset` with the
-MCP server's own token, so it reads what `/api/ruleset` answers that
-token's participant.
-A 200 whose body is JSON is returned verbatim as the tool's text content
-(VTT-621); any other final status is returned as an error naming the route,
-never as content (VTT-633). `readMetadata` sends through
-`http.DefaultClient`, which follows a redirect. `getRulesetDescription` says
-that the DM and the agent read every ability and a player only the
-abilities the sheets of the actors they control hold by reference
-(VTT-1109), and that an actor may use only those and `use_ability` refuses
-any other; that an ability that draws an item answers `item`, the place on
-a sheet it draws the item from and the item's form, and no `item` when it
-draws none, and that a use of it names, as `use_ability`'s `referenceId`,
-the reference it goes through, whose entry is the item; that an ability
-whose targeting range is its item's answers `rangeFrom` in place of
-`range`, and any other its `range` and no `rangeFrom` (VTT-1101); that it
-answers, as `aimByTeam`, whether the ruleset sorts aim by team, and then
-each ability's `aimAt` (SPEC-031); that it
-answers, as `sheet`, the ruleset's pages of named sections, what
-each shows by its `kind`, and `[]` when it declares none (VTT-833); that
-each ability carries `description`, the ruleset's own words for what it
-does, absent when it gives none (VTT-853); that it answers, as
-`freeUsageName`, the ruleset's name for an ability that spends no
-resource, to every role, absent when it gives none (VTT-860) or none is
-loaded; and that it answers, to every role, as `forms`, each form in the
-ruleset's order with its key, name, description and `properties`, and, as
-`catalogue`, every entry sorted by id with its id, name, description,
-`form`, `values`, `categories` and `perValue`, its numbers, its categories'
-values and its numbers per value, each keyed by property after what it
-extends, `forms` and `catalogue` each `[]` when the ruleset declares none
-(VTT-1006); that it answers, to
-every role, as `places`, each place in the ruleset's order with its key,
-name, description, `abilities`, true for a place that holds abilities,
-`forms`, `[]` in such a place, `copies` and `states`, `states` `[]` when the
-place names none and `places` `[]` when the ruleset declares none (VTT-1101),
-and
-that a section of the kind `places` shows the references in the places it
-lists, each by its key (VTT-1054); and that a key a catalogue form lists
-names a value of the form's entries and is refused on a sheet, `add_actor`
-refusing an actor that holds one under `attributes` (VTT-1014, SPEC-025);
-that a property's type is number, resource, derived or category; that a
-category answers `ordered` and its `values`, each a key and a name, and a
-number written per value of a category `per`, that category's key; that it
-answers `charts`, each chart's id, its name, what it is for and its
-`visibility`, and its `keys`, `answer` and `rows` as the chart's file writes
-them, of every chart for the DM and the agent and of a `seen` chart for a
-player and a spectator, who are answered a `dm` chart with all three absent
-(VTT-1438); where an
-actor holds a category's value and a number written per value; and that a
-derived
-property also answers `parts`, each a `name` and the `expression` it
-adds, in the ruleset's order; that its value is computed from its parts
-and is never set on a sheet (VTT-1206); that `add_actor` refuses an actor
-holding one; and that `get_derived_values` reads a character's totals.
-`get_ruleset_guide`'s description points to `get_ruleset` for what a
-property means. `get_ruleset_guide` (`handleGetRulesetGuide`) reads no
-route: it answers with the guide `vtt mcp --ruleset` loaded from its own
-directory, whatever its token's role, so `rulesetGuideRoles` does not reach
-it.
+**The agent's reader.** The MCP tool `get_ruleset`, which `registerRulesetTool`
+adds and `GoRegisteredToolNames` lists, takes no arguments: `handleGetRuleset`
+runs `readMetadata` on `/api/ruleset` with the MCP server's own token, so it
+reads what `/api/ruleset` answers that token's participant. A 200 whose body is
+JSON is returned verbatim as the tool's text content (VTT-621); any other final
+status is returned as an error naming the route, never as content (VTT-633).
+`readMetadata` sends through `http.DefaultClient`, which follows a redirect.
+`getRulesetDescription` says that the DM and the agent read every ability and a
+player only the abilities the sheets of the actors they control hold by
+reference (VTT-1109), and that an actor may use only those and `use_ability`
+refuses any other; that an ability that draws an item answers `item`, the place
+on a sheet it draws the item from and the item's form, and no `item` when it
+draws none, and that a use of it names, as `use_ability`'s `referenceId`, the
+reference it goes through, whose entry is the item; that an ability whose
+targeting range is its item's answers `rangeFrom` in place of `range`, and any
+other its `range` and no `rangeFrom` (VTT-1101); that it answers, as
+`aimByTeam`, whether the ruleset sorts aim by team, and then each ability's
+`aimAt` (SPEC-031); that it answers, as `sheet`, the ruleset's pages of named
+sections, what each shows by its `kind`, and `[]` when it declares none
+(VTT-833); that each ability carries `description`, the ruleset's own words for
+what it does, absent when it gives none (VTT-853); that it answers, as
+`freeUsageName`, the ruleset's name for an ability that spends no resource, to
+every role, absent when it gives none (VTT-860) or none is loaded; and that it
+answers, to every role, as `forms`, each form in the ruleset's order with its
+key, name, description and `properties`, and its `tally` where its items keep
+one, and, as `catalogue`, every entry sorted by id with its id, name,
+description, `form`, `values`, `categories` and `perValue`, its numbers, its
+categories' values and its numbers per value, each keyed by property after what
+it extends, `forms` and `catalogue` each `[]` when the ruleset declares none
+(VTT-1006); that it answers, to every role, as `places`, each place in the
+ruleset's order with its key, name, description, `abilities`, true for a place
+that holds abilities, `forms`, `[]` in such a place, `copies`, `states` and, in
+a place of entries, `othersMayChoose`, `states` `[]` when the place names none
+and `places` `[]` when the ruleset declares none (VTT-1101), and that a section
+of the kind `places` shows the references in the places it lists, each by its
+key (VTT-1054); and that a key a catalogue form lists names a value of the
+form's entries and is refused on a sheet, `add_actor` refusing an actor that
+holds one under `attributes` (VTT-1014, SPEC-025); that a property's type is
+number, resource, derived or category; that a category answers `ordered` and
+its `values`, each a key and a name, and a number written per value of a
+category `per`, that category's key; that it answers `charts`, each chart's id,
+its name, what it is for and its `visibility`, and its `keys`, `answer` and
+`rows` as the chart's file writes them, of every chart for the DM and the agent
+and of a `seen` chart for a player and a spectator, who are answered a `dm`
+chart with all three absent (VTT-1438); where an actor holds a category's value
+and a number written per value; and that a derived property also answers
+`parts`, each a `name` and the `expression` it adds, in the ruleset's order;
+that its value is computed from its parts and is never set on a sheet
+(VTT-1206); that `add_actor` refuses an actor holding one; and that
+`get_derived_values` reads a character's totals. `get_ruleset_guide`'s
+description points to `get_ruleset` for what a property means.
+`get_ruleset_guide` (`handleGetRulesetGuide`) reads no route: it answers with
+the guide `vtt mcp --ruleset` loaded from its own directory, whatever its
+token's role, so `rulesetGuideRoles` does not reach it.
 
 The MCP tool `get_derived_values`, which `registerDerivedTool` adds and
 `GoRegisteredToolNames` lists, takes `actorId`, which its schema requires.
@@ -564,13 +552,13 @@ A client author is bound by these:
 
 ## Requirements
 
-VTT-112, VTT-113, VTT-114, VTT-116, VTT-118, VTT-119, VTT-120,
-VTT-121, VTT-122, VTT-123, VTT-124, VTT-125, VTT-126, VTT-127, VTT-128,
-VTT-129, VTT-130, VTT-131, VTT-132, VTT-133, VTT-134, VTT-135, VTT-136,
-VTT-137, VTT-578, VTT-581, VTT-619, VTT-620, VTT-621, VTT-631, VTT-632,
-VTT-633, VTT-682, VTT-692, VTT-693, VTT-702, VTT-709, VTT-710, VTT-711,
-VTT-831, VTT-832, VTT-833, VTT-851, VTT-852, VTT-853, VTT-859, VTT-860,
-VTT-889, VTT-975, VTT-976, VTT-1004, VTT-1005, VTT-1006, VTT-1052,
-VTT-1053, VTT-1054, VTT-1098, VTT-1099, VTT-1100, VTT-1101, VTT-1105,
-VTT-1109, VTT-1190, VTT-1191, VTT-1192, VTT-1193, VTT-1205, VTT-1206,
-VTT-1425, VTT-1433, VTT-1434, VTT-1435, VTT-1438.
+VTT-112, VTT-113, VTT-114, VTT-116, VTT-118, VTT-119, VTT-120, VTT-121,
+VTT-122, VTT-123, VTT-124, VTT-125, VTT-126, VTT-127, VTT-128, VTT-129,
+VTT-130, VTT-131, VTT-132, VTT-133, VTT-134, VTT-135, VTT-136, VTT-137,
+VTT-578, VTT-581, VTT-619, VTT-620, VTT-621, VTT-631, VTT-632, VTT-633,
+VTT-682, VTT-692, VTT-693, VTT-702, VTT-709, VTT-710, VTT-711, VTT-831,
+VTT-832, VTT-833, VTT-851, VTT-852, VTT-853, VTT-859, VTT-860, VTT-889,
+VTT-975, VTT-976, VTT-1004, VTT-1005, VTT-1006, VTT-1052, VTT-1053, VTT-1054,
+VTT-1098, VTT-1099, VTT-1100, VTT-1101, VTT-1105, VTT-1109, VTT-1190, VTT-1191,
+VTT-1192, VTT-1193, VTT-1205, VTT-1206, VTT-1425, VTT-1433, VTT-1434, VTT-1435,
+VTT-1438, VTT-1512.

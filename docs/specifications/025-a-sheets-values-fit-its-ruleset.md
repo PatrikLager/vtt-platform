@@ -127,43 +127,41 @@ Principles 26, 27 and 34 of `docs/blueprint.md`:
   those of the sheets they control (`abilitiesReadBy`, SPEC-012), both
   through `Ruleset.AbilitiesOf`, and the panel offers those (`offersFor`,
   SPEC-022).
-- **34.** `add_actor`'s description says what it refuses in a sheet, a key
-  the served ruleset does not declare or declares as the other type and a
-  resource whose `current` is null or left out (VTT-680), and a key a
-  catalogue form lists, as `get_ruleset`'s description says too
-  (VTT-1014); how a sheet holds a category, under `categories`, and a
-  number written per value of one, under `perValue`, and what it refuses
-  in either (VTT-1406, VTT-1412,
-  `TestAddActorSaysHowASheetHoldsACategory`); that a sheet holds an ability
-  as a reference in a place that
-  holds abilities, and that with a ruleset served such a reference naming
-  an ability the ruleset does not hold refuses the command (VTT-1119);
-  that `use_ability` refuses an actor any ability its sheet holds by no
-  reference, so an actor holding none can use none until one is added, and
-  that `add_reference` and `remove_reference` change them in play
-  (VTT-1145); and that with a ruleset served an actor holding by reference
-  a limited ability without the resource it spends, or holding a resource
-  some ability of the ruleset spends while no ability it holds spends it,
-  refuses the command (VTT-1146); its schema requires a resource's
-  `current` and not its `max` (VTT-674). What `add_reference`'s and
-  `remove_reference`'s descriptions say of an ability's resource is
-  SPEC-028's and SPEC-007's.
+- **34.** `add_actor`'s description says what it refuses in a sheet, a key the
+  served ruleset does not declare or declares as the other type and a resource
+  whose `current` is null or left out (VTT-680), and a key a catalogue form
+  lists, as `get_ruleset`'s description says too (VTT-1014); how a sheet holds
+  a category, under `categories`, and a number written per value of one, under
+  `perValue`, and what it refuses in either (VTT-1406, VTT-1412,
+  `TestAddActorSaysHowASheetHoldsACategory`); that a sheet holds an ability as
+  a reference in a place that holds abilities, and that with a ruleset served
+  such a reference naming an ability the ruleset does not hold refuses the
+  command (VTT-1119); that `use_ability` refuses an actor any ability its sheet
+  holds by no reference, so an actor holding none can use none until one is
+  added, and that `add_reference` and `remove_reference` change them in play
+  (VTT-1145); and that with a ruleset served an actor holding by reference a
+  limited ability without the resource it spends, or holding a resource some
+  ability of the ruleset spends while no ability it holds spends it, refuses
+  the command (VTT-1146); its schema requires a resource's `current` and not
+  its `max` (VTT-674) or its `min`. What `add_reference`'s and
+  `remove_reference`'s descriptions say of an ability's resource is SPEC-028's
+  and SPEC-007's.
 
 ## How it works
 
 **A sheet's values.** What this record reads of a character sheet is its
 values: an actor's `attributes`, each a number under a property's key; its
-`resources`, each a `current`, and a `max` if it has one, under a
-property's key; its `categories`, each the key of one value of a category
-property under that property's key; and its `per_value`, each a `PerValue`
-holding one number under each value's key of a category, under the key of
-a number property that states that category by `per` (SPEC-024, SPEC-007);
-and, for the spend rule, the abilities its references
-name. Which keys fit, and when a sheet's abilities and resources fit each
-other, is below. The sheet SPEC-016 sends a character log also holds the
-actor's module data and conditions, which this record does not read, and
-its references, whose fit SPEC-028 reads. How an expression reads a value
-is SPEC-024's.
+`resources`, each a `current`, a `max` if it has one and a `min`, the value it
+stops at going down, zero where none is stated, under a property's key; its
+`categories`, each the key of one value of a category property under that
+property's key; and its `per_value`, each a `PerValue` holding one number under
+each value's key of a category, under the key of a number property that states
+that category by `per` (SPEC-024, SPEC-007); and, for the spend rule, the
+abilities its references name. Which keys fit, and when a sheet's abilities and
+resources fit each other, is below. The sheet SPEC-016 sends a character log
+also holds the actor's module data and conditions, which this record does not
+read, and its references, whose fit SPEC-028 reads. How an expression reads a
+value is SPEC-024's.
 
 **A sheet's abilities.** A sheet holds an ability by a reference in a
 place that holds abilities, naming the ability by its id in the ruleset's
@@ -183,22 +181,25 @@ or a `remove_reference` of such a reference, the DM's and the agent's
 `ActorAdded` and change in play by two events, each naming one actor and one
 resource: `ResourceAdded`, which carries the resource's value, and
 `ResourceRemoved` (SPEC-007). `engine.Apply`'s `ResourceAdded` arm refuses a
-resource name that is empty or longer than 128 bytes (SPEC-018), then an
-event with no value (`engine: resource_added requires a value`), then an
-actor the state does not hold (`engine: resource_added names unknown actor
-"<actor>"`), then a resource the actor already holds (`engine: actor
-"<actor>" already holds resource "<resource>"`) (VTT-770), and otherwise
-writes the actor's resources as a new map holding the resource at the
-event's current and max (VTT-769, VTT-792), whatever their numbers, a
-current above its max or below zero included (VTT-791). Its
-`ResourceRemoved` arm refuses an actor the state does not hold (`engine:
-resource_removed names unknown actor "<actor>"`), then a resource the actor
-does not hold (`engine: actor "<actor>" does not hold resource
-"<resource>"`) (VTT-772), and otherwise writes a new map without it
+resource name that is empty or longer than 128 bytes (SPEC-018), then an event
+with no value (`engine: resource_added requires a value`), then an actor the
+state does not hold (`engine: resource_added names unknown actor "<actor>"`),
+then a resource the actor already holds (`engine: actor "<actor>" already holds
+resource "<resource>"`) (VTT-770), and otherwise writes the actor's resources
+as a new map holding the resource at the event's current, max and min
+(VTT-1526, VTT-792), whatever their numbers, a current above its max or below
+its min included (VTT-791). Its `ResourceRemoved` arm refuses an actor the
+state does not hold (`engine: resource_removed names unknown actor "<actor>"`),
+then a resource the actor does not hold (`engine: actor "<actor>" does not hold
+resource "<resource>"`) (VTT-772), and otherwise writes a new map without it
 (VTT-771, VTT-792). Neither arm changes anything else of the actor or of the
-state (VTT-773), and the client's fold refuses and changes what this one
-does (SPEC-022). `ResourceChanged` refuses a resource the actor does not
-hold, so a resource's value changes in play only while the sheet holds it.
+state (VTT-773), and the client's fold refuses and changes what this one does
+(SPEC-022). `ResourceChanged` refuses a resource the actor does not hold, so a
+resource's value changes in play only while the sheet holds it. It adds its
+`delta` to the current, stops at the sheet's min and at a max above zero
+(VTT-1493), and refuses a `new_value` other than the result and, where the
+event states one, a `changed` other than what the current moved by (VTT-1494).
+It changes neither bound.
 
 **What an ability spends.** `Ruleset.Spends` answers the resource a limited
 ability the ruleset holds spends, its `usage`'s `limited` resource, and
@@ -339,27 +340,25 @@ left on the sheet spends it, and nothing else; how each is read and what
 each appends is SPEC-028's. The gateway reads no `current`: an addition
 copies the value it carries whole, as `add_actor` copies an actor's.
 
-**A sheet's values in an adventure.** `actorJSON` and `resourceValJSON`
-decode an actor file's numbers and resources through pointers, the numbers
-of `per_value` among them, so `actorValues` and `actorPerValue` see what
-was written; `categories` decodes as a word under each key.
-`SheetCategoryFault` is handed the file's `per_value` through
-`wirePerValue`, which keeps each key and word and no number. After the key
-check and the check of the categories, `actorValues` reads `attributes`
-and then
-`resources`, each in byte order, and refuses a number written `null`
-(field `attributes.<key>`, `must be a number, 0 included, not null`), a
-resource written `null` (`resources.<key>`, `must be an object giving its
-current, not null`), and a resource whose `current` is written `null` or
-left out (`resources.<key>.current`, `must be a number, 0 included; a
-resource gives its current`), naming the file (VTT-670). A value of `0`
-loads, a `max` left out or written `null` is no maximum (VTT-679), and a
-`current` over a `max` above `0` is refused. `"attributes": null` or
-`"resources": null` loads as a sheet holding nothing in that map. Then
-`actorPerValue` reads `per_value`, its keys and each key's words in byte
-order, and refuses a number written `null` (field
-`per_value.<key>.<word>`, `must be a number, 0 included, not null`)
-(VTT-1412). `buildActor` writes the actor's `categories` and `per_value`
+**A sheet's values in an adventure.** `actorJSON` and `resourceValJSON` decode
+an actor file's numbers and resources through pointers, the numbers of
+`per_value` among them, so `actorValues` and `actorPerValue` see what was
+written; `categories` decodes as a word under each key. `SheetCategoryFault` is
+handed the file's `per_value` through `wirePerValue`, which keeps each key and
+word and no number. After the key check and the check of the categories,
+`actorValues` reads `attributes` and then `resources`, each in byte order, and
+refuses a number written `null` (field `attributes.<key>`, `must be a number, 0
+included, not null`), a resource written `null` (`resources.<key>`, `must be an
+object giving its current, not null`), and a resource whose `current` is
+written `null` or left out (`resources.<key>.current`, `must be a number, 0
+included; a resource gives its current`), naming the file (VTT-670). A value of
+`0` loads, a `max` left out or written `null` is no maximum (VTT-679), a `min`
+left out or written `null` is zero, and a `current` over a `max` above `0` or
+under the `min` is refused. `"attributes": null` or `"resources": null` loads
+as a sheet holding nothing in that map. Then `actorPerValue` reads `per_value`,
+its keys and each key's words in byte order, and refuses a number written
+`null` (field `per_value.<key>.<word>`, `must be a number, 0 included, not
+null`) (VTT-1412). `buildActor` writes the actor's `categories` and `per_value`
 into its `ActorAdded` as the file holds them.
 
 **Where a `current` with no value is refused.** Where it is written: in an
@@ -503,9 +502,9 @@ leave a `current` of `0` out of the command they send, so in a command a
 ## Requirements
 
 VTT-617, VTT-618, VTT-670, VTT-671, VTT-672, VTT-674, VTT-675, VTT-676,
-VTT-677, VTT-679, VTT-680, VTT-681, VTT-769, VTT-770, VTT-771, VTT-772,
-VTT-773, VTT-791, VTT-792, VTT-802, VTT-977, VTT-1010, VTT-1014, VTT-1062,
-VTT-1063, VTT-1064, VTT-1065, VTT-1066, VTT-1110, VTT-1111, VTT-1112,
-VTT-1113, VTT-1114, VTT-1115, VTT-1116, VTT-1117, VTT-1118, VTT-1119,
-VTT-1137, VTT-1145, VTT-1146, VTT-1157, VTT-1163, VTT-1201, VTT-1202,
-VTT-1203, VTT-1215, VTT-1406, VTT-1412.
+VTT-677, VTT-679, VTT-680, VTT-681, VTT-770, VTT-771, VTT-772, VTT-773,
+VTT-791, VTT-792, VTT-802, VTT-977, VTT-1010, VTT-1014, VTT-1062, VTT-1063,
+VTT-1064, VTT-1065, VTT-1066, VTT-1110, VTT-1111, VTT-1112, VTT-1113, VTT-1114,
+VTT-1115, VTT-1116, VTT-1117, VTT-1118, VTT-1119, VTT-1137, VTT-1145, VTT-1146,
+VTT-1157, VTT-1163, VTT-1201, VTT-1202, VTT-1203, VTT-1215, VTT-1406, VTT-1412,
+VTT-1493, VTT-1494, VTT-1526.
